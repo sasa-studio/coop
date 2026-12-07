@@ -1,0 +1,305 @@
+// 3D 世界：場景、鏡頭、燈光；每幀依「快照」擺角色、食材、烤箱、火……（主機與連線端共用）
+import * as THREE from 'three';
+import { setOutlineResolution, toon, addOutline } from './toon.js';
+import { buildKitchen, COUNTER_H, THEMES } from './kitchen.js';
+import { buildItem, itemKey } from './items.js';
+import { Character } from './chars.js';
+import { Fx } from './fx.js';
+import { Spring } from './feel.js';
+import { decodeItem } from './sim.js';
+
+export const ITEM_SCALE = 1.35;
+
+export class World {
+  constructor(canvas) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: /shot/.test(location.search) });
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(26, 1, 0.5, 160);
+    this.hemi = new THREE.HemisphereLight('#fff', '#ddd', 1.3); this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04; this.sun.shadow.radius = 3;
+    this.scene.add(this.sun, this.sun.target);
+    this.fx = new Fx(this.scene);
+    this.shake = new Spring(0, 300, 12);
+    this.zoom = new Spring(1, 120, 16);
+    this.chars = []; this.itemMeshes = new Map(); this.floorMeshes = new Map(); this.flyMeshes = [];
+    this.level = null; this.t = 0;
+    this.onEvent = null;
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    setOutlineResolution(w, h, this.renderer.getPixelRatio());
+    if (this.level) this.fitCamera();
+  }
+
+  clear() {
+    if (this.kitchen) this.scene.remove(this.kitchen.root);
+    for (const c of this.chars) this.scene.remove(c.root);
+    for (const m of this.itemMeshes.values()) m.mesh.parent && m.mesh.parent.remove(m.mesh);
+    for (const m of this.floorMeshes.values()) this.scene.remove(m.mesh);
+    for (const f of this.flyMeshes) this.scene.remove(f.mesh);
+    this.chars = []; this.itemMeshes.clear(); this.floorMeshes.clear(); this.flyMeshes = []; this.fires = new Map();
+  }
+
+  setLevel(lv, charIds) {
+    this.clear();
+    this.level = lv; this.W = lv.map[0].length; this.H = lv.map.length;
+    this.kitchen = buildKitchen(this.scene, lv);
+    const th = this.kitchen.theme;
+    this.scene.background = new THREE.Color(th.sky);
+    this.scene.fog = new THREE.Fog(th.fog, 30, 60);
+    this.hemi.color.set(th.hemi[0]); this.hemi.groundColor.set(th.hemi[1]); this.hemi.intensity = th.hemi[2];
+    this.sun.color.set(th.sun[0]); this.sun.intensity = th.sun[1];
+    this.sun.position.set(this.W / 2 - 5, 14, this.H / 2 + 7); this.sun.target.position.set(this.W / 2, 0, this.H / 2);
+    const sc = this.sun.shadow.camera; Object.assign(sc, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 }); sc.updateProjectionMatrix();
+    // 夜市：加幾盞暖色點光（燈籠）
+    if (this.lanternLights) for (const l of this.lanternLights) this.scene.remove(l);
+    this.lanternLights = [];
+    if (lv.theme === 'night') for (const x of [0.2, 0.5, 0.8]) { const l = new THREE.PointLight('#ffb36b', 6, 7, 1.6); l.position.set(this.W * x, 3.2, 0.4); this.scene.add(l); this.lanternLights.push(l); }
+    this.chars = charIds.map((id, i) => { const c = new Character(id, i); this.scene.add(c.root); return c; });
+    this.highlights = charIds.map((_, i) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.renderOrder = 2; this.scene.add(m); return m;
+    });
+    this.buildParade();
+    this.fitCamera();
+  }
+
+  // 鏡頭：斜 50 度往下看；距離用二分搜尋，讓整個廚房（含檯面高度）剛好放進畫面，上方留給點餐單
+  fitCamera() {
+    const W = this.W, H = this.H;
+    const pitch = 0.72, cx = W / 2, cz = H / 2 + 0.2;
+    const cam = this.camera.clone();
+    const pts = [];
+    for (const x of [-0.2, W + 0.2]) for (const z of [-0.3, H + 0.2]) for (const y of [0, 1.3]) pts.push(new THREE.Vector3(x, y, z));
+    const fits = (d) => {
+      cam.position.set(cx, Math.sin(pitch) * d, cz + Math.cos(pitch) * d); cam.lookAt(cx, 0.3, cz); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      const top = this.camera.aspect < 1 ? 0.45 : 0.52; // 上方留給點餐單
+      return pts.every((p) => { const v = p.clone().project(cam); return Math.abs(v.x) < 0.97 && v.y < top && v.y > -0.97; });
+    };
+    let lo = 4, hi = 80;
+    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+    // 稍微偏下，讓上方點餐單不擋到後排
+    this.camBase = { d: hi, pitch, cx, cz: cz - 0.15 };
+    // 霧跟著鏡頭距離走（直式手機鏡頭很遠，不能被霧吃掉）
+    if (this.scene.fog) { this.scene.fog.near = hi * 1.4; this.scene.fog.far = hi * 2.6; }
+  }
+
+  placeCamera(dt) {
+    const b = this.camBase; if (!b) return;
+    this.zoom.step(dt); this.shake.step(dt);
+    const d = b.d * this.zoom.value;
+    const s = this.shake.value;
+    this.camera.position.set(b.cx + Math.sin(this.t * 47) * s * 0.06, Math.sin(b.pitch) * d + Math.cos(this.t * 53) * s * 0.05, b.cz + Math.cos(b.pitch) * d);
+    this.camera.lookAt(b.cx, 0.3, b.cz);
+  }
+
+  // 世界座標 → 螢幕像素
+  project(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, vis: v.z < 1 };
+  }
+
+  buildParade() {
+    this.parade = null;
+    if (!this.level.parade) return;
+    const row = this.level.map.findIndex((r) => r.includes('='));
+    if (row < 0) return;
+    const g = new THREE.Group(); this.scene.add(g); g.visible = false;
+    const colors = ['#e8574a', '#f2c14e', '#e8574a', '#f08a7e', '#f2c14e', '#e8574a'];
+    const floats = [];
+    for (let i = 0; i < 6; i++) {
+      const f = new THREE.Group();
+      const lan = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 14), toon(colors[i], {}, 0.4)); lan.scale.set(1, 1.2, 1); lan.position.y = 1.0; addOutline(lan, 0.9);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 14), toon('#3b2f2f')); cap.position.y = 1.42;
+      const cap2 = cap.clone(); cap2.position.y = 0.6;
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); glow.position.y = 1.0;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 6), toon('#8a5a3a')); pole.position.y = 0.3;
+      f.add(lan, cap, cap2, glow, pole); g.add(f); floats.push(f);
+    }
+    this.parade = { g, floats, row, x: -3 };
+    // 警示：大街兩邊的小三角旗
+    this.paradeWarn = [];
+    for (let x = 0; x < this.W; x++) if (this.level.map[row][x] === '=') {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(x + 0.5, 0.015, row + 0.5); this.scene.add(m); this.paradeWarn.push(m);
+    }
+  }
+
+  cellPos(i) { return { x: i % this.W + 0.5, z: Math.floor(i / this.W) + 0.5 }; }
+
+  // ---------- 每幀 ----------
+  update(S, dt, localSlots = []) {
+    this.t += dt;
+    const k = this.kitchen;
+    const camYaw = 0;
+    // 角色
+    S.p.forEach((p, i) => {
+      const c = this.chars[i]; if (!c) return;
+      const held = decodeItem(p[5]);
+      const key = itemKey(held);
+      if (key !== c.heldKey) { const hm = held ? buildItem(held) : null; if (hm) hm.scale.setScalar(ITEM_SCALE); c.setHeld(hm, key); }
+      c.update(p, dt, this.t, camYaw);
+      // 走路揚起灰
+      const sp = Math.hypot(p[2], p[3]);
+      if (sp > 2.5 && Math.random() < dt * 6) this.fx.dust(p[0], p[1], 0.5);
+      if (p[8] && Math.random() < dt * 30) this.fx.dust(p[0], p[1], 1);
+    });
+    // 檯面上的東西、站台狀態
+    const seen = new Set();
+    const cellState = new Map(S.c.map((c) => [c[0], c]));
+    k.stations.forEach((st, i) => {
+      if (!st) return;
+      const cs = cellState.get(i);
+      const it = cs ? decodeItem(cs[1]) : null;
+      const pos = this.cellPos(i);
+      if (st.type === 'counter' || st.type === 'knead') {
+        const key = itemKey(it);
+        const cur = this.itemMeshes.get(i);
+        if ((cur ? cur.key : '') !== key) {
+          if (cur) cur.mesh.parent.remove(cur.mesh);
+          if (it) {
+            const m = new THREE.Group(); const inner = buildItem(it); inner.scale.setScalar(ITEM_SCALE); m.add(inner); m.position.set(pos.x, COUNTER_H, pos.z); this.scene.add(m);
+            const sp = new Spring(0.5, 520, 14); sp.target = 1; sp.kick(5);
+            this.itemMeshes.set(i, { mesh: m, key, sp });
+          } else this.itemMeshes.delete(i);
+        }
+        const im = this.itemMeshes.get(i);
+        if (im) { im.sp.step(dt); im.mesh.scale.set(im.sp.value, 2 - im.sp.value, im.sp.value); }
+        if (st.type === 'knead' && st.parts.pin) {
+          const prog = cs ? cs[2] : 0;
+          st.parts.pin.position.z = 0.28 - (prog > 0 ? Math.abs(Math.sin(this.t * 10)) * 0.4 : 0);
+          if (im && it && it.k === 'flour' && prog > 0) im.mesh.scale.set(1 + prog * 0.3, 1 - prog * 0.35, 1 + prog * 0.3);
+        }
+      }
+      if (st.type === 'oven') {
+        const ovenIt = cs ? decodeItem(cs[4]) : null, ovenT = cs ? cs[5] : 0;
+        const baking = !!ovenIt && ovenIt.k !== 'burnt';
+        const glow = baking ? 0.6 + Math.sin(this.t * 6) * 0.1 : 0;
+        const col = new THREE.Color('#4a2a22').lerp(new THREE.Color(ovenT > 7 ? '#ff6a2a' : '#ffb347'), glow);
+        if (ovenIt && ovenIt.k === 'burnt') col.set('#2a1c18');
+        st.parts.win.color.copy(col);
+        // 烤好：冒蒸氣；快焦：冒黑煙、烤箱抖
+        if (baking && ovenT > 7 && Math.random() < dt * 4) this.fx.steam(pos.x, 1.3, pos.z - 0.1);
+        if (ovenIt && (ovenT > 11.5 || ovenIt.k === 'burnt') && Math.random() < dt * 6) this.fx.smoke(pos.x + 0.2, 1.4, pos.z - 0.2);
+        const jitter = ovenT > 11.5 && baking ? Math.sin(this.t * 60) * 0.02 : 0;
+        st.parts.dome.position.x = jitter;
+      }
+      if (st.type === 'plates') this.stackPlates(st.parts.stack, cs ? cs[6] : 0, false);
+      if (st.type === 'sink') { this.stackPlates(st.parts.stack, cs ? cs[7] : 0, true); this.stackPlates(st.parts.clean, cs ? cs[8] : 0, false); }
+      if (st.type === 'return') this.stackPlates(st.parts.stack, cs ? cs[7] : 0, true);
+      if (st.type === 'crate' && st.parts.box) { const f = cs ? cs[0] : 0; st.parts.box.scale.y = 1; }
+      // 火
+      const fire = cs ? cs[3] : 0;
+      if (fire > 0) {
+        seen.add(i);
+        const top = st.type === 'oven' ? 1.15 : st.type === 'trash' ? 0.9 : COUNTER_H;
+        if (Math.random() < dt * (14 + fire * 20)) this.fx.flame(pos.x, top, pos.z, 0.7 + fire * 0.6);
+        if (Math.random() < dt * 3) this.fx.smoke(pos.x, top + 0.6, pos.z);
+      }
+    });
+    // 地上的東西
+    const floorNow = new Map(S.f.map(([i, v]) => [i, decodeItem(v)]));
+    for (const [i, m] of [...this.floorMeshes]) if (!floorNow.has(i) || m.key !== itemKey(floorNow.get(i))) { this.scene.remove(m.mesh); this.floorMeshes.delete(i); }
+    for (const [i, it] of floorNow) if (!this.floorMeshes.has(i)) { const m = buildItem(it); m.scale.setScalar(ITEM_SCALE); const p = this.cellPos(i); m.position.set(p.x, 0.01, p.z); this.scene.add(m); this.floorMeshes.set(i, { mesh: m, key: itemKey(it) }); }
+    // 飛行中的東西（拋物線）
+    while (this.flyMeshes.length > S.y.length) this.scene.remove(this.flyMeshes.pop().mesh);
+    S.y.forEach((f, j) => {
+      const key = f[3];
+      if (!this.flyMeshes[j] || this.flyMeshes[j].key !== key) { if (this.flyMeshes[j]) this.scene.remove(this.flyMeshes[j].mesh); const m = buildItem(decodeItem(key)); m.scale.setScalar(ITEM_SCALE); this.scene.add(m); this.flyMeshes[j] = { mesh: m, key }; }
+      const m = this.flyMeshes[j].mesh; m.position.set(f[0], 0.7 + f[2] * 1.4, f[1]); m.rotation.y += dt * 12; m.rotation.x = Math.sin(this.t * 10) * 0.3;
+    });
+    // 遊行
+    if (this.parade) {
+      const on = S.pr === 1, warn = S.pr === 2;
+      for (const w of this.paradeWarn) w.material.opacity = warn ? 0.35 + Math.sin(this.t * 14) * 0.25 : on ? 0.12 : 0;
+      if (on && !this.parade.g.visible) { this.parade.g.visible = true; this.parade.x = -4; }
+      if (this.parade.g.visible) {
+        this.parade.x += dt * 2.6;
+        this.parade.floats.forEach((f, i) => { f.position.set(this.parade.x - i * 1.3, Math.abs(Math.sin(this.t * 5 + i)) * 0.12, this.parade.row + 0.5); f.rotation.z = Math.sin(this.t * 3 + i) * 0.1; });
+        if (!on && this.parade.x - 6 * 1.3 > this.W + 2) this.parade.g.visible = false;
+        if (on && this.parade.x - 6 * 1.3 > this.W + 1) this.parade.x = -1; // 遊行還沒結束：隊伍接著來
+      }
+    }
+    // 招牌面向鏡頭（只轉水平）
+    if (k.boards) for (const b of k.boards) { const wp = b.parent.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.copy(wp.invert()); }
+    // 燈籠晃
+    if (k.lamps) k.lamps.forEach((l, i) => { l.rotation.z = Math.sin(this.t * 1.6 + i) * 0.06; });
+    // 目標格子的亮框
+    if (this.highlights) S.p.forEach((p, i) => {
+      const h = this.highlights[i]; if (!h) return;
+      if (!localSlots.includes(i)) { h.material.opacity = 0; return; }
+      const tc = this.targetCell(p, S);
+      if (!tc) { h.material.opacity = 0; return; }
+      h.position.set(tc.x + 0.5, tc.h + 0.012, tc.y + 0.5);
+      h.material.color.set(['#ff7a6b', '#4fb3ff', '#5ccf8e', '#ffc94d'][i % 4]);
+      h.material.opacity = 0.32 + Math.sin(this.t * 6) * 0.08;
+    });
+    this.fx.update(dt, this.camera);
+    this.placeCamera(dt);
+    this.renderer.render(this.scene, this.camera);
+    this.drawCalls = this.renderer.info.render.calls; this.tris = this.renderer.info.render.triangles;
+  }
+
+  stackPlates(group, n, dirty) {
+    const key = (dirty ? 'd' : 'c') + n;
+    if (group.userData.key === key) return;
+    group.userData.key = key;
+    group.clear();
+    for (let i = 0; i < Math.min(n, 6); i++) { const m = buildItem({ k: 'plate', c: [], dirty, n: 1 }); m.position.y = i * 0.065; m.rotation.y = i * 0.7; group.add(m); }
+  }
+
+  // 跟規則一樣的「面前格子」（畫亮框用）
+  targetCell(p, S) {
+    const map = this.level.map, W = this.W;
+    const [x, y, , , face] = p;
+    const fx = Math.cos(face), fy = Math.sin(face);
+    const solid = (ch) => ch && ch !== '.' && ch !== '=' && ch !== ' ' && ch !== '|';
+    const floorHas = (cx, cy) => S.f.some(([i]) => i === cy * W + cx);
+    const at = (dx, dy) => { const cx = Math.floor(x + dx), cy = Math.floor(y + dy); return { cx, cy, ch: map[cy] && map[cy][cx] }; };
+    const a = at(fx * 0.78, fy * 0.78);
+    if (solid(a.ch)) return { x: a.cx, y: a.cy, h: a.ch === 'O' ? 1.2 : a.ch === 'T' ? 0.9 : COUNTER_H };
+    if (a.ch && floorHas(a.cx, a.cy)) return { x: a.cx, y: a.cy, h: 0 };
+    for (const ang of [0.6, -0.6]) {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const b = at((fx * ca - fy * sa) * 0.78, (fx * sa + fy * ca) * 0.78);
+      if (solid(b.ch)) return { x: b.cx, y: b.cy, h: b.ch === 'O' ? 1.2 : b.ch === 'T' ? 0.9 : COUNTER_H };
+    }
+    return null;
+  }
+
+  // 事件 → 特效、鏡頭
+  playEvents(events, S) {
+    for (const e of events) {
+      const cpos = e.x !== undefined ? { x: e.x + 0.5, z: e.y + 0.5 } : null;
+      const pl = e.p !== undefined && S.p[e.p] ? { x: S.p[e.p][0], z: S.p[e.p][1] } : null;
+      switch (e.t) {
+        case 'knead': this.fx.flour(cpos.x, COUNTER_H + 0.2, cpos.z); break;
+        case 'kneaded': this.fx.puff(cpos.x, COUNTER_H + 0.2, cpos.z, { n: 10, power: 1.2 }); break;
+        case 'wash': this.fx.bubbles(cpos.x, COUNTER_H + 0.2, cpos.z); break;
+        case 'washed': this.fx.sparkle(cpos.x, COUNTER_H + 0.4, cpos.z, '#bfe9ff', 6); break;
+        case 'baked': this.fx.sparkle(cpos.x, 1.3, cpos.z, '#ffd84d', 6); break;
+        case 'burnt': this.shake.kick(4); break;
+        case 'fire': this.shake.kick(8); this.fx.puff(cpos.x, 1.0, cpos.z, { color: '#ff8a3d', n: 8, power: 1.3 }); break;
+        case 'sand': this.fx.sand(cpos.x, 1.1, cpos.z); break;
+        case 'fireOut': this.fx.puff(cpos.x, 1.0, cpos.z, { color: '#f1d9a6', n: 12, power: 1.4 }); break;
+        case 'served': this.fx.sparkle(cpos.x, 1.3, cpos.z, '#ffd84d', 12); break;
+        case 'bump': if (pl) { this.fx.dizzy(this.chars[e.p].root, 0.7); this.fx.puff(pl.x, 0.5, pl.z, { color: '#ffffff', n: 6 }); this.shake.kick(5); } break;
+        case 'thud': if (pl) this.fx.dust(pl.x, pl.z, 1.4); break;
+        case 'dash': if (pl) this.fx.dust(pl.x, pl.z, 1.2); break;
+        case 'land': if (cpos) this.fx.dust(cpos.x, cpos.z, 0.8); break;
+        case 'catch': if (pl) this.fx.sparkle(pl.x, 1.0, pl.z, '#ffffff', 5); break;
+        case 'trash': this.fx.puff(cpos.x, 0.9, cpos.z, { color: '#cfe6c9', n: 6 }); break;
+      }
+    }
+  }
+}

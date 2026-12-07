@@ -1,0 +1,161 @@
+// 角色：有 3D 模型的用 3D（目前沙沙），還沒有的先用 2.5D 紙偶（原立繪整張，不分件）
+// 動作一律用彈簧／緩動：走路彈跳＋左右搖擺、轉身彈簧、衝刺拉長、被撞轉圈圈、揉麵上下壓、拿東西 Q 彈
+import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { toonifyGLB, toon, INK } from './toon.js';
+import { Spring } from './feel.js';
+
+export const ROSTER = [
+  { id: 'sasa', name: '沙沙', model: 'models/sasa.glb.txt', art: 'art/sasa.webp', color: '#f08a7e' },
+  { id: 'mimi', name: '米米', art: 'art/mimi.webp', color: '#f2b84b' },
+  { id: 'guadi', name: '呱滴', art: 'art/guadi.webp', color: '#6cc08b' },
+  { id: 'shaishai', name: '曬曬', art: 'art/shaishai.webp', color: '#e9a25f' },
+  { id: 'hulu', name: '呼嚕', art: 'art/hulu.webp', color: '#7d6b5d' },
+  { id: 'gaga', name: '嘎嘎', art: 'art/gaga.webp', color: '#4f8fd6' },
+  { id: 'shishi', name: '石石', art: 'art/shishi.webp', color: '#c8a26b' },
+];
+export const PLAYER_COLORS = ['#ff7a6b', '#4fb3ff', '#5ccf8e', '#ffc94d'];
+const HEIGHT = 1.3;
+
+// 試玩頁不能放 .glb，所以模型存成 base64 文字檔（.glb.txt），讀進來再解回二進位
+async function loadModel(loader, url) {
+  const txt = await (await fetch(url)).text();
+  const bin = Uint8Array.from(atob(txt.trim()), (c) => c.charCodeAt(0));
+  return loader.parseAsync(bin.buffer, '');
+}
+const cache = { glb: new Map(), tex: new Map() };
+export async function preloadChars(ids, onProgress) {
+  const loader = new GLTFLoader();
+  const tl = new THREE.TextureLoader();
+  let done = 0; const all = [];
+  for (const id of ids) {
+    const r = ROSTER.find((x) => x.id === id); if (!r) continue;
+    if (r.model && !cache.glb.has(id)) all.push(loadModel(loader, r.model).then((g) => cache.glb.set(id, g.scene)).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
+    if (!cache.tex.has(id)) all.push(tl.loadAsync(r.art).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.tex.set(id, t); }).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
+  }
+  await Promise.all(all);
+}
+export const charTexture = (id) => cache.tex.get(id);
+export const has3D = (id) => cache.glb.has(id);
+
+// 鬍鬚：細細的深色線（沙沙的 3D 模型減面後鬍鬚會不見，在這裡補畫）
+function addWhiskers(model) {
+  const eyes = [];
+  model.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.material.color.getHex() !== 0xffffff && o.material.color.getHex() !== INK.getHex()) { const b = new THREE.Box3().setFromObject(o); if (b.max.x - b.min.x > 0.3) eyes.push(b.getCenter(new THREE.Vector3())); } });
+  if (eyes.length < 2) return;
+  eyes.sort((a, b) => a.x - b.x);
+  const L = eyes[0], R = eyes[eyes.length - 1];
+  const cx = (L.x + R.x) / 2, y = (L.y + R.y) / 2 - 0.5, z = Math.max(L.z, R.z) + 0.05;
+  const mat = new THREE.MeshBasicMaterial({ color: INK });
+  const g = new THREE.CylinderGeometry(0.022, 0.012, 1.0, 5);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const w = new THREE.Mesh(g, mat);
+    const ang = (i - 1) * 0.22;
+    w.position.set(cx + s * (0.9 + 0.45), y + 0.02 - i * 0.07 + Math.sin(ang) * 0.4 * 0, z - 0.25);
+    w.rotation.z = Math.PI / 2 + s * ang * -1;
+    w.rotation.y = -s * 0.35;
+    model.add(w);
+  }
+}
+
+export class Character {
+  constructor(id, slot) {
+    this.id = id; this.slot = slot;
+    this.root = new THREE.Group();     // 位置（腳底）
+    this.yawG = new THREE.Group();     // 轉向
+    this.body = new THREE.Group();     // 壓扁拉長、搖擺
+    this.root.add(this.yawG); this.yawG.add(this.body);
+    this.yaw = new Spring(0, 260, 22);
+    this.squash = new Spring(1, 420, 14);
+    this.tilt = new Spring(0, 200, 16);
+    this.lean = new Spring(0, 220, 18);
+    this.spin = 0; this.walkPhase = 0; this.heldMesh = null; this.heldKey = '';
+    this.holdPop = new Spring(1, 500, 13);
+    const r = ROSTER.find((x) => x.id === id);
+    this.is3D = has3D(id);
+    if (this.is3D) {
+      const m = cache.glb.get(id).clone(true);
+      toonifyGLB(m, 0.9);
+      addWhiskers(m);
+      const box = new THREE.Box3().setFromObject(m);
+      const s = HEIGHT / (box.max.y - box.min.y);
+      m.scale.setScalar(s); m.position.y = -box.min.y * s;
+      this.body.add(m);
+      this.handY = 0.5; this.handZ = 0.42;
+    } else {
+      // 紙偶：原立繪整張，永遠面向鏡頭，左右翻面表示方向
+      const tex = cache.tex.get(id);
+      const asp = tex ? tex.image.width / tex.image.height : 0.8;
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide });
+      const h = HEIGHT * 1.12;
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(h * asp, h), mat);
+      plane.position.y = h / 2;
+      plane.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.35 });
+      plane.castShadow = true;
+      this.paper = plane; this.paperFlip = new Spring(1, 300, 20);
+      this.body.add(plane);
+      this.handY = 0.46; this.handZ = 0.25;
+    }
+    // 腳下的玩家色圈
+    const ringMat = new THREE.MeshBasicMaterial({ color: PLAYER_COLORS[slot % 4], transparent: true, opacity: 0.9, depthWrite: false });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.45, 32), ringMat); this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012;
+    const arrow = new THREE.Mesh(new THREE.CircleGeometry(0.09, 3), ringMat); arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.013, 0.5); arrow.rotation.z = Math.PI / 2;
+    this.arrowG = new THREE.Group(); this.arrowG.add(arrow);
+    this.root.add(this.ring, this.arrowG);
+    this.hand = new THREE.Group(); this.hand.position.set(0, this.handY, this.handZ); this.body.add(this.hand);
+    this.name = r ? r.name : id;
+  }
+
+  setHeld(mesh, key) {
+    if (key === this.heldKey) return;
+    if (this.heldMesh) this.hand.remove(this.heldMesh);
+    this.heldMesh = mesh; this.heldKey = key;
+    if (mesh) { this.hand.add(mesh); this.holdPop.value = 0.4; this.holdPop.kick(6); }
+    this.squash.value = key ? 0.86 : 1.08; // 拿起／放下時身體一縮一彈
+  }
+
+  // p：快照裡的玩家 [x, y, vx, vy, face, held, act, stun, dash]；camYaw：鏡頭水平角
+  update(p, dt, t, camYaw) {
+    const [x, y, vx, vy, face, , act, stun, dash] = p;
+    this.root.position.set(x, 0, y);
+    const sp = Math.hypot(vx, vy);
+    // 轉向：取最短的角度差
+    const target = Math.atan2(Math.cos(face), Math.sin(face));
+    let d = target - this.yaw.target; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw.target += d;
+    this.yaw.step(dt);
+    this.arrowG.rotation.y = this.yaw.value;
+    // 走路：彈跳＋左右搖擺（不是線性：abs(sin) 會在落地時有個頓點）
+    if (sp > 0.3) this.walkPhase += dt * (6 + sp * 1.6);
+    const moving = Math.min(1, sp / 3);
+    const bounce = Math.abs(Math.sin(this.walkPhase)) * 0.09 * moving;
+    this.tilt.target = Math.sin(this.walkPhase) * 0.12 * moving;
+    this.lean.target = Math.min(0.22, sp * 0.035) + (dash ? 0.25 : 0);
+    // 動作
+    let workBob = 0;
+    if (act === 'k') workBob = Math.abs(Math.sin(t * 16)) * 0.08;        // 揉麵：上下壓
+    if (act === 'w') this.tilt.target = Math.sin(t * 18) * 0.12;          // 洗盤子：左右搓
+    if (act === 's') this.tilt.target = Math.sin(t * 24) * 0.18;          // 撒沙
+    if (dash) this.squash.target = 1.12; else this.squash.target = 1 - workBob;
+    if (stun > 0) this.spin += dt * 18; else this.spin *= Math.pow(0.001, dt);
+    this.squash.step(dt); this.tilt.step(dt); this.lean.step(dt); this.holdPop.step(dt);
+    const sq = this.squash.value;
+    this.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+    this.body.position.y = bounce;
+    if (this.is3D) {
+      this.yawG.rotation.y = this.yaw.value + this.spin;
+      this.body.rotation.set(this.lean.value, 0, this.tilt.value);
+    } else {
+      // 紙偶：整張面向鏡頭；往左走就翻面（彈簧翻轉，像紙片轉身）
+      this.yawG.rotation.y = camYaw + this.spin;
+      const fx = Math.cos(face);
+      if (Math.abs(fx) > 0.25) this.paperFlip.target = fx < 0 ? 1 : -1;
+      this.paperFlip.step(dt);
+      this.paper.scale.x = this.paperFlip.value;
+      this.body.rotation.set(0, 0, this.tilt.value * 0.8);
+      // 拿著的東西：放在面向那一側的前面
+      this.hand.position.set(Math.cos(face) * 0.28, this.handY, 0.25 + Math.max(0, Math.sin(face)) * 0.05);
+    }
+    this.hand.scale.setScalar(this.holdPop.value);
+    this.ring.material.opacity = 0.75 + Math.sin(t * 4) * 0.15;
+  }
+}

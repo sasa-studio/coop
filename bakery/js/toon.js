@@ -1,0 +1,127 @@
+// 沙沙 3D 風格的共用材質：卡通三階光影＋螢幕空間固定粗細的深色外框
+// 目標：看起來像貼紙插畫「立起來」——粗深色外框、平塗色塊、只有兩三階明暗，不要寫實反光。
+import * as THREE from 'three';
+
+// 外框顏色＝角色圖的線條色（深咖啡灰，不是純黑）
+export const INK = new THREE.Color('#3b2f2f');
+
+// 三階明暗：亮面、半調、暗面。暗面不壓太黑，保持貼紙的明亮感。
+let gradient = null;
+function gradientMap() {
+  if (gradient) return gradient;
+  const data = new Uint8Array([150, 150, 150, 255, 214, 214, 214, 255, 255, 255, 255, 255]);
+  gradient = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+  gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
+  gradient.needsUpdate = true;
+  return gradient;
+}
+
+// 輪廓光（質感關鍵）：邊緣一圈柔和的暖白光，像任天堂公仔被環境光包住，物體從背景浮出來
+export const RIM = { color: new THREE.Color('#fff4e0'), strength: { value: 0.32 } };
+function addRim(m, k) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRimColor = { value: RIM.color };
+    sh.uniforms.uRimK = { value: k };
+    sh.uniforms.uRimStrength = RIM.strength;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform vec3 uRimColor; uniform float uRimK; uniform float uRimStrength;\nvoid main() {')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        float rimF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+        float rimA = smoothstep(0.58, 0.82, rimF) * uRimK * uRimStrength;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimColor, rimA);`);
+  };
+  m.customProgramCacheKey = () => 'rim' + k;
+}
+
+const toonCache = new Map();
+export function toon(color, extra = {}, rim = 0.6) {
+  // 同色同設定的材質共用（只有顏色、貼圖兩種設定時）
+  const keys = Object.keys(extra);
+  const cacheable = keys.every((k) => k === 'map');
+  const ck = cacheable ? `${color}|${rim}|${extra.map ? extra.map.uuid : ''}` : null;
+  if (ck && toonCache.has(ck)) return toonCache.get(ck);
+  const m = new THREE.MeshToonMaterial({ color: new THREE.Color(color), gradientMap: gradientMap(), ...extra });
+  if (rim > 0) addRim(m, rim);
+  if (ck) toonCache.set(ck, m);
+  return m;
+}
+
+// 外框：把背面往法線方向推出去，推的距離用「螢幕像素」算，遠近粗細都一樣（跟 2D 線稿一致）
+const outlineUniforms = {
+  uRes: { value: new THREE.Vector2(1280, 720) },
+  uWidth: { value: 3.2 },
+};
+export function setOutlineResolution(w, h, dpr) {
+  outlineUniforms.uRes.value.set(w * dpr, h * dpr);
+  outlineUniforms.uWidth.value = 3.4 * dpr;
+}
+
+const outlineCache = new Map();
+export function outlineMaterial(scale = 1, color = INK) {
+  const key = scale + ':' + color.getHexString();
+  if (outlineCache.has(key)) return outlineCache.get(key);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...outlineUniforms, uScale: { value: scale }, uColor: { value: color } },
+    side: THREE.BackSide,
+    vertexShader: /* glsl */`
+      uniform vec2 uRes; uniform float uWidth; uniform float uScale;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal);
+        vec4 clip = projectionMatrix * mv;
+        vec2 dir = (projectionMatrix * vec4(n, 0.0)).xy;
+        float len = length(dir);
+        if (len > 1e-5) dir /= len;
+        clip.xy += dir * uWidth * uScale * clip.w * 2.0 / uRes;
+        gl_Position = clip;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uColor;
+      void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+  });
+  outlineCache.set(key, m);
+  return m;
+}
+
+// 幫一個 mesh 加外框（同幾何、背面、推出去）
+export function addOutline(mesh, scale = 1) {
+  const o = new THREE.Mesh(mesh.geometry, outlineMaterial(scale));
+  o.name = 'outline';
+  o.castShadow = false; o.receiveShadow = false;
+  o.raycast = () => {};
+  mesh.add(o);
+  return mesh;
+}
+
+// 方便：建一個卡通 mesh，預設有外框與陰影
+export function part(geometry, color, { outline = 1, cast = true, receive = true, mat = null } = {}) {
+  const m = new THREE.Mesh(geometry, mat || toon(color));
+  m.castShadow = cast; m.receiveShadow = receive;
+  if (outline) addOutline(m, outline);
+  return m;
+}
+
+// 卡通化後的 AI 角色 GLB（tools/blender/export_game_glb.py 匯出）：本體貼圖＋眼睛
+// 外框不用 Blender 的外框殼（AI 網格的細毛會從殼裡戳出黑點），改用本體（已 voxel remesh 成乾淨單層）在螢幕空間推背面
+export function toonifyGLB(root, outline = 1) {
+  const bodies = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = (o.material && o.material.name) || '';
+    if (name.startsWith('ink')) { o.visible = false; return; }
+    if (name.startsWith('eye')) {
+      const c = o.material.color ? o.material.color.clone() : new THREE.Color('#221818');
+      o.material = new THREE.MeshBasicMaterial({ color: c });
+      o.castShadow = false;
+    } else {
+      const map = o.material.map || null;
+      if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+      o.material = toon('#ffffff', { map }, 0.7);
+      o.castShadow = true;
+      bodies.push(o);
+    }
+    o.receiveShadow = false; // 角色不接收陰影（貼紙感）
+  });
+  if (outline) for (const b of bodies) addOutline(b, outline);
+  return root;
+}

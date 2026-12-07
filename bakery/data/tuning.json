@@ -1,0 +1,14 @@
+{
+  "_說明": "沙沙麵包坊的數值。秒數都是遊戲秒；速度單位是格／秒。改動超過 2 倍要在 PR 逐條列出。",
+  "move": { "speed": 4.6, "accel": 46, "decel": 38, "radius": 0.32 },
+  "dash": { "speed": 12.5, "time": 0.16, "cooldown": 0.55, "bumpSpeed": 7.5, "bumpStun": 0.35 },
+  "throw": { "speed": 10, "range": 4.6, "catchRadius": 0.55 },
+  "knead": { "time": 2.2 },
+  "wash": { "time": 1.6 },
+  "oven": { "bake": 7.0, "warn": 4.5, "ignite": 3.5 },
+  "fire": { "spreadEvery": 4.5, "extinguish": 1.1 },
+  "plates": { "returnDelay": 6.0 },
+  "orders": { "max": 4, "firstAt": 2.0, "tipFast": 0.66, "tipMid": 0.33, "expirePenalty": 10, "comboMax": 4 },
+  "playerScale": { "1": 1.25, "2": 1.0, "3": 0.8, "4": 0.68 },
+  "parade": { "warn": 2.5 }
+}

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>沙沙麵包坊</title>
+<meta name="claude:search" content="3D 卡通風的多人合作料理遊戲：沙沙和朋友們在麵包店廚房裡揉麵團、顧烤箱、撒沙滅火、丟食材給隊友、裝盤出餐，趕在訂單時間內完成。本機 1 到 4 人或用四字房號線上一起玩，共三關（開店第一天、隔著櫃檯、燈節夜市）。類似手忙腳亂的派對料理遊戲。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<!-- 載入中 -->
+<section id="scr-load" class="screen">
+  <div class="load-card"><b>沙沙麵包坊</b><div class="bar"><i id="load-bar"></i></div><span id="load-msg">烤箱預熱中…</span></div>
+</section>
+
+<!-- 標題 -->
+<section id="scr-title" class="screen hidden">
+  <div class="title-wrap">
+    <h1 class="logo"><span>沙沙</span><span class="sub">麵包坊</span></h1>
+    <p class="tag">大家一起烤麵包，手忙腳亂也沒關係</p>
+    <div class="menu">
+      <button class="btn primary big" id="btn-local">本機一起玩</button>
+      <button class="btn" id="btn-host">開房間（線上）</button>
+      <div class="join-row"><input id="in-code" maxlength="4" placeholder="房號" autocomplete="off" spellcheck="false"><button class="btn" id="btn-join">加入</button></div>
+    </div>
+    <p class="note" id="title-note">鍵盤兩人、手把最多四人、手機觸控都可以玩</p>
+  </div>
+</section>
+
+<!-- 大廳：加入、選角色、選關 -->
+<section id="scr-lobby" class="screen hidden">
+  <div class="lobby">
+    <header class="lobby-head">
+      <button class="icon-btn" id="btn-lobby-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h2 id="lobby-title">準備開店</h2>
+      <div class="room-code hidden" id="room-code"><span>房號</span><b id="room-code-txt">----</b></div>
+    </header>
+    <div class="slots" id="slots"></div>
+    <p class="hint" id="lobby-hint"></p>
+    <div class="levels" id="levels"></div>
+    <div class="lobby-foot"><button class="btn primary big" id="btn-start">開工！</button></div>
+  </div>
+</section>
+
+<!-- 遊戲中 -->
+<div id="rotate-hint">手機橫過來玩，廚房看得更清楚</div>
+<div id="hud" class="hidden">
+  <div class="orders" id="orders"></div>
+  <div class="clock"><div class="time" id="hud-time">2:30</div><div class="coins"><i></i><b id="hud-score">0</b><span id="hud-combo"></span></div></div>
+  <div id="marks"></div>
+  <button class="icon-btn pause-btn" id="btn-pause" aria-label="暫停"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+  <div class="solo-tag hidden" id="solo-tag"><b>Tab</b> 換廚師</div>
+  <div id="banner" class="banner hidden"></div>
+</div>
+
+<!-- 手機觸控 -->
+<div id="touch" class="hidden">
+  <div class="stick"><div class="knob"></div></div>
+  <div class="tbtns">
+    <button data-b="4" class="tb dash">衝</button>
+    <button data-b="2" class="tb act">動作</button>
+    <button data-b="1" class="tb grab">拿放</button>
+  </div>
+  <button class="tb swap hidden" id="touch-swap">換人</button>
+</div>
+
+<!-- 暫停 -->
+<section id="scr-pause" class="screen dim hidden">
+  <div class="card">
+    <h2>休息一下</h2>
+    <button class="btn primary" id="btn-resume">繼續</button>
+    <button class="btn" id="btn-restart">重來這關</button>
+    <button class="btn" id="btn-quit">回大廳</button>
+    <div class="row"><button class="btn small" id="btn-mute">聲音：開</button><button class="btn small" id="btn-guide">提示箭頭：開</button></div>
+    <p class="note keys" id="pause-keys"></p>
+  </div>
+</section>
+
+<!-- 結算 -->
+<section id="scr-result" class="screen dim hidden">
+  <div class="card result">
+    <h2 id="res-title">打烊囉</h2>
+    <div class="stars" id="res-stars"><i></i><i></i><i></i></div>
+    <div class="res-score"><span>營業額</span><b id="res-score">0</b></div>
+    <div class="res-row"><span>出餐 <b id="res-served">0</b></span><span>錯過 <b id="res-failed">0</b></span><span id="res-best"></span></div>
+    <p class="res-quip" id="res-quip"></p>
+    <div class="row"><button class="btn" id="btn-again">再一次</button><button class="btn primary" id="btn-next">下一關</button><button class="btn small" id="btn-lobby">大廳</button></div>
+  </div>
+</section>
+
+<section id="scr-msg" class="screen dim hidden"><div class="card"><h2 id="msg-title"></h2><p id="msg-text"></p><button class="btn" id="btn-msg">好</button></div></section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

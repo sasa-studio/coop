@@ -8,3 +8,6 @@
 
 這個 repo 只放發布用的檔案；正本在私人 repo `sasa-game` 的 `coop-web/`，改版時從那邊同步過來。
 `vendor/peerjs.min.js` 是 PeerJS 1.5.4（MIT 授權，見 `vendor/peerjs.LICENSE`）。
+
+## 沙沙麵包坊（bakery/）
+3D 多人合作料理，網址 https://sasa-studio.github.io/coop/bakery/ 。本機 1–4 人或 4 碼房號連線（PeerJS，主機算規則、客人送按鍵收快照；TURN 共用 `js/net_config.js`）。正本在 `sasa-game` 的 `bakery-web/`，改版從那邊複製過來。
