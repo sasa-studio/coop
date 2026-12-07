@@ -28,7 +28,7 @@ setupTouch(input, $('touch'));
 
 // ---------- 存檔 ----------
 const SAVE = 'sasa-bakery-save-v1';
-let save = { best: {}, chars: {}, plays: {}, guide: true };
+let save = { best: {}, chars: {}, plays: {}, guide: true, hi: {} };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(SAVE)) }; } catch { /* 沒存檔 */ }
 const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* 不能存 */ } };
 
@@ -203,6 +203,7 @@ function renderLobby() {
     const h = document.createElement('h3'); const sm = document.createElement('small'); sm.textContent = lv.id; h.append(sm, document.createTextNode(lv.name));
     const st = document.createElement('div'); st.className = 'st'; st.innerHTML = [0, 1, 2].map((k) => `<span class="${k < best ? '' : 'off'}">★</span>`).join('');
     const p = document.createElement('p'); p.textContent = lv.intro;
+    if ((save.hi || {})[lv.id]) { const hi = document.createElement('small'); hi.className = 'hi'; hi.textContent = `最高 ${save.hi[lv.id]}`; st.appendChild(hi); }
     b.append(h, st, p);
     b.onclick = () => { G.levelIndex = i; sfx.play('ui'); if (G.net && G.net.role === 'host') sendLobby(); renderLobby(); };
     lvEl.appendChild(b);
@@ -221,7 +222,7 @@ function lobbyInput() {
   if (G.net && G.net.role === 'guest') return;
   if (input.pressed.includes('Digit1')) { G.levelIndex = 0; renderLobby(); }
   if (input.pressed.includes('Digit2')) { G.levelIndex = 1; renderLobby(); }
-  if (input.pressed.includes('Digit3')) { G.levelIndex = 2; renderLobby(); }
+  for (let k = 2; k < Math.min(9, LEVELS.length); k++) if (input.pressed.includes('Digit' + (k + 1))) { G.levelIndex = k; renderLobby(); }
   if (input.pressed.includes('Enter') && allSlots().length) startGame();
   if ([...input.padPressed.values()].some((m) => m & 16) && allSlots().length) startGame();
 }
@@ -298,8 +299,7 @@ function beginPlay(lv, chars, asGuest) {
   // 新手指引：每關前兩次自動開（暫停選單可關）
   G.guide = null;
   if (G.sim && save.guide !== false && ((save.plays || {})[lv.id] || 0) < 2) {
-    const locals = G.solo ? [0, 1] : G.playSlots.map((s, i) => (s.owner === ME ? i : -1)).filter((i) => i >= 0);
-    G.guide = new Guide(G.sim, locals);
+    G.guide = new Guide(G.sim, guideTargets());
   }
   G.countdown = 2.6; G.acc = 0; G.snapT = 0; G.pendingEvents = []; G.lastSnapK = -1;
   if (asGuest) G.net.guest.snaps = []; G.viewSp = [];
@@ -428,6 +428,8 @@ function playFrame(dt, now) {
       if (G.snapT >= 1 / 12 || G.sim.over) {
         G.snapT = 0;
         const out = { ...S, e: G.pendingEvents.filter((e) => e.t !== 'knead' && e.t !== 'wash' && e.t !== 'sand').slice(-24) };
+        // 客人的新手提示也由房主算好一起送（客人那邊沒有規則可以算）
+        if (G.guide && G.countdown <= 0) out.g = [...G.guide.tips].filter(([i]) => G.playSlots[i] && G.playSlots[i].owner !== ME).map(([i, t]) => [i, t.x, t.y, t.key === 'act' ? 1 : 0, t.text, t.icon || '']);
         G.pendingEvents = [];
         G.net.host.snap(out);
       }
@@ -599,20 +601,13 @@ $('btn-pause').onclick = () => togglePause();
 $('btn-resume').onclick = () => togglePause();
 $('btn-restart').onclick = () => { $('scr-pause').classList.add('hidden'); startGame(); };
 $('btn-quit').onclick = () => { $('scr-pause').classList.add('hidden'); goLobby(G.net ? G.net.role : null); };
-$('btn-mute').onclick = () => { sfx.setMuted(!sfx.muted); $('btn-mute').textContent = '聲音：' + (sfx.muted ? '關' : '開');
-$('btn-guide').onclick = () => {
-  save.guide = save.guide === false; persist();
-  $('btn-guide').textContent = '提示箭頭：' + (save.guide ? '開' : '關');
-  if (!save.guide) G.guide = null;
-  else if (G.sim && G.mode === 'play') G.guide = new Guide(G.sim, G.solo ? [0, 1] : G.playSlots.map((s, i) => (s.owner === ME ? i : -1)).filter((i) => i >= 0));
-};
-$('btn-guide').textContent = '提示箭頭：' + (save.guide === false ? '關' : '開'); };
+$('btn-mute').onclick = () => { sfx.setMuted(!sfx.muted); $('btn-mute').textContent = '聲音：' + (sfx.muted ? '關' : '開'); };
 $('btn-mute').textContent = '聲音：' + (sfx.muted ? '關' : '開');
 $('btn-guide').onclick = () => {
   save.guide = save.guide === false; persist();
   $('btn-guide').textContent = '提示箭頭：' + (save.guide ? '開' : '關');
   if (!save.guide) G.guide = null;
-  else if (G.sim && G.mode === 'play') G.guide = new Guide(G.sim, G.solo ? [0, 1] : G.playSlots.map((s, i) => (s.owner === ME ? i : -1)).filter((i) => i >= 0));
+  else if (G.sim && G.mode === 'play') G.guide = new Guide(G.sim, guideTargets());
 };
 $('btn-guide').textContent = '提示箭頭：' + (save.guide === false ? '關' : '開');
 
@@ -623,8 +618,18 @@ const QUIPS = [
   [3, '沙沙說：今天的麵包坊，滿分。'],
 ];
 // 新手指引：目標上方跳動箭頭＋玩家頭上「按鍵＋圖示＋兩三個字」小卡
+// 要算提示的玩家：一人玩兩位廚師都算；線上房主連客人的也一起算，放進快照傳過去
+function guideTargets() {
+  if (G.solo) return [0, 1];
+  return G.playSlots.map((s, i) => (s.owner === ME || (G.net && G.net.role === 'host') ? i : -1)).filter((i) => i >= 0);
+}
 function updateGuide(S, dt) {
-  const tips = G.guide && G.mode === 'play' && G.countdown <= 0 && !G.paused ? G.guide.update(dt) : null;
+  const guest = G.net && G.net.role === 'guest';
+  let tips = null;
+  if (guest) { if (Array.isArray(S.g) && G.mode === 'play') tips = new Map(S.g.filter((g) => G.guestSlots.includes(g[0])).map((g) => [g[0], { x: g[1], y: g[2], key: g[3] ? 'act' : 'grab', text: String(g[4]).slice(0, 12), icon: String(g[5] || '') }])); }
+  else if (G.guide && G.mode === 'play' && G.countdown <= 0 && !G.paused) {
+    tips = new Map([...G.guide.update(dt)].filter(([i]) => G.solo || (G.playSlots[i] && G.playSlots[i].owner === ME)));
+  }
   const want = new Set();
   G.guideEls = G.guideEls || new Map();
   if (tips) for (const [i, tip] of tips) {
@@ -636,11 +641,12 @@ function updateGuide(S, dt) {
       a = document.createElement('div'); a.className = 'mk guide-arrow'; a.style.setProperty('--c', PLAYER_COLORS[i]); a.innerHTML = '<i></i>'; $('marks').appendChild(a); G.guideEls.set('ga' + i, a);
       card = document.createElement('div'); card.className = 'mk guide-card'; card.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(card); G.guideEls.set('gc' + i, card);
     }
-    const slot = G.solo ? G.playSlots[0] : G.playSlots[i];
+    const slot = guest ? G.slots[G.guestSlots.indexOf(i)] : G.solo ? G.playSlots[0] : G.playSlots[i];
     const keys = keyNames(slot && slot.ctrl);
     const key = tip.key ? `<kbd>${keys[tip.key]}</kbd>` : '';
-    const icon = tip.icon && G.icons[tip.icon] ? `<img src="${G.icons[tip.icon]}" alt="">` : '';
-    const html = key + icon + `<span>${tip.text}</span>`;
+    const icon = tip.icon && Object.hasOwn(G.icons, tip.icon) ? `<img src="${G.icons[tip.icon]}" alt="">` : '';
+    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 線上客人的提示文字來自房主，一律跳脫
+    const html = key + icon + `<span>${esc(tip.text)}</span>`;
     if (card.dataset.h !== html) { card.innerHTML = html; card.dataset.h = html; card.classList.remove('gpop'); void card.offsetWidth; card.classList.add('gpop'); }
     const pa = world.project(tip.x + 0.5, 1.75, tip.y + 0.5);
     a.style.left = pa.x + 'px'; a.style.top = pa.y + 'px';
@@ -659,13 +665,14 @@ function endLevel(S) {
   const st = lv.stars; const stars = S.s >= st[2] ? 3 : S.s >= st[1] ? 2 : S.s >= st[0] ? 1 : 0;
   const prev = save.best[lv.id] || 0;
   if (stars > prev) save.best[lv.id] = stars;
+  save.hi = save.hi || {}; const prevHi = save.hi[lv.id] || 0; if (S.s > prevHi) save.hi[lv.id] = S.s; // 最高分（速通玩家要看）
   save.plays = save.plays || {}; save.plays[lv.id] = (save.plays[lv.id] || 0) + 1; persist();
   sfx.play('timeUp'); sfx.music(true, 0.12);
   banner('打烊！', 1.1);
   setTimeout(() => {
     $('scr-result').classList.remove('hidden');
     $('res-score').textContent = '0'; $('res-served').textContent = S.sv; $('res-failed').textContent = S.fl;
-    $('res-best').textContent = stars > prev && prev > 0 ? '新紀錄！' : `目標 ${st[0]}／${st[1]}／${st[2]}`;
+    $('res-best').textContent = S.s > prevHi && prevHi > 0 ? `新紀錄！（之前 ${prevHi}）` : prevHi > 0 ? `最高 ${Math.max(prevHi, S.s)}　目標 ${st[0]}／${st[1]}／${st[2]}` : `目標 ${st[0]}／${st[1]}／${st[2]}`;
     $('res-quip').textContent = QUIPS[stars][1];
     const starEls = [...$('res-stars').children]; starEls.forEach((e) => { e.classList.remove('on'); e.style.transform = 'scale(.6)'; });
     $('btn-next').classList.toggle('hidden', G.levelIndex >= LEVELS.length - 1 || (G.net && G.net.role === 'guest'));

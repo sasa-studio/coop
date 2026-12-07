@@ -224,7 +224,12 @@ export class Bots {
         this.releaseClaims(p);
         st.goal = p.held ? this.destFor(p, p.held) : this.pickJob(p);
         st.holdT = 0; st.near = 0;
-        if (!st.goal) return packInput(0, 0, 0);
+        if (!st.goal) {
+          // 沒事做：有人靠很近（多半是要借過）就往反方向讓開，不要擋路
+          const o = s.players.find((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 1.1);
+          if (o) { const dx = p.x - o.x, dy = p.y - o.y, l = Math.hypot(dx, dy) || 1; return packInput(dx / l, dy / l, 0); }
+          return packInput(0, 0, 0);
+        }
       }
       const g = st.goal, c = g.c;
       // 目標站台已經不適合了（例如揉麵台被人放東西）→ 重想
