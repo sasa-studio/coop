@@ -7,7 +7,7 @@ import { toonifyGLB, toon, INK } from './toon.js';
 import { Spring } from './feel.js';
 
 export const ROSTER = [
-  { id: 'sasa', name: '沙沙', dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.7696 }, art: 'art/sasa.webp', color: '#f08a7e' },
+  { id: 'sasa', name: '沙沙', dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.8356 }, art: 'art/sasa.webp', color: '#f08a7e' },
   { id: 'mimi', name: '米米', art: 'art/mimi.webp', color: '#f2b84b' },
   { id: 'guadi', name: '呱滴', art: 'art/guadi.webp', color: '#6cc08b' },
   { id: 'shaishai', name: '曬曬', art: 'art/shaishai.webp', color: '#e9a25f' },
