@@ -66,6 +66,7 @@ export class Sfx {
       case 'land': this.tone(240, t, 0.07, { type: 'sine', slide: 0.6, vol: 0.12 }); break;
       case 'dash': this.hiss(t, 0.16, { freq: 1200, sweep: 2.5, vol: 0.1 }); break;
       case 'bump': this.tone(180 * pp, t, 0.1, { type: 'square', slide: 0.6, vol: 0.12, q: 1200 }); this.tone(520, t + 0.05, 0.3, { type: 'sine', slide: 0.5, vol: 0.1 }); break;
+      case 'belt': this.tone(330, t, 0.04, { type: 'triangle', slide: 1.2, vol: 0.05 }); this.hiss(t, 0.04, { freq: 2000, q: 2, vol: 0.025 }); break;
       case 'thud': this.tone(110, t, 0.08, { type: 'sine', vol: 0.12 }); break;
       case 'nope': this.tone(196, t, 0.08, { type: 'triangle', vol: 0.1 }); this.tone(165, t + 0.08, 0.1, { type: 'triangle', vol: 0.1 }); break;
       case 'served': [72, 76, 79, 84].forEach((n, i) => this.tone(midi(n), t + i * 0.05, 0.26, { type: 'triangle', vol: 0.15 })); if (arg.tip > 0) this.tone(midi(91 + Math.min(4, arg.combo || 1)), t + 0.24, 0.45, { type: 'sine', vol: 0.11 }); break;

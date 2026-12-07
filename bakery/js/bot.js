@@ -3,7 +3,10 @@
 import { BakerySim, packInput, BTN, DT } from './sim.js';
 import { ITEMS, RECIPES, CRATE_ITEM } from './rules.js';
 
-const BASE = { roll: 'roll', bean_bun: 'bean_bun', pineapple_bun: 'pineapple_bun', berry_roll: 'roll' };
+const BASE = { roll: 'roll', bean_bun: 'bean_bun', pineapple_bun: 'pineapple_bun', berry_roll: 'roll', pineapple_butter: 'pineapple_bun' };
+const EXTRA_CRATE = { berry: 'S', cream: 'Y' };
+// 盤子上的東西是不是這個配方的一部分（還沒齊也算）
+const partOf = (c, r) => { const need = [...RECIPES[r].parts]; for (const x of c) { const i = need.indexOf(x); if (i < 0) return false; need.splice(i, 1); } return true; };
 const RAW_OF = { roll: 'dough', bean_bun: 'dough_bean', pineapple_bun: 'dough_crust' };
 const FILL = { bean_bun: 'R', pineapple_bun: 'C' };
 
@@ -45,6 +48,18 @@ export class Bots {
     }
     return out;
   }
+  // 輸送帶的盡頭：一路往前走到最後一格輸送帶；再前面若是檯子就算那格
+  beltEnd(c) {
+    const s = this.sim; let cur = c, guard = 0;
+    while (guard++ < 64) {
+      const n = s.cell(cur.x + cur.dir[0], cur.y + cur.dir[1]);
+      if (n && n.type === 'belt') { cur = n; continue; }
+      if (n && (n.type === 'counter' || n.type === 'knead')) return n;
+      return cur;
+    }
+    return cur;
+  }
+  beltStopped(c) { const n = this.sim.cell(c.x + c.dir[0], c.y + c.dir[1]); return !(n && (n.type === 'counter' || n.type === 'knead' || n.type === 'belt') && !n.item && n.fire <= 0); }
   canReach(p, c) { return this.reachRegions(c).has(this.regionOf(Math.floor(p.x), Math.floor(p.y))); }
 
   // 找路：從玩家格子到「站台旁邊的空地」的下一步
@@ -109,19 +124,30 @@ export class Bots {
       if (!target) return null;
       const myR = this.regionOf(Math.floor(p.x), Math.floor(p.y));
       const tr = this.reachRegions(target);
-      return freeCounter((c) => { const r = this.reachRegions(c); return r.has(myR) && [...tr].some((x) => r.has(x)) && c.type === 'counter'; });
+      const shared = freeCounter((c) => { const r = this.reachRegions(c); return r.has(myR) && [...tr].some((x) => r.has(x)) && c.type === 'counter'; });
+      if (shared) return shared;
+      // 沒有兩邊都碰得到的檯子：找一條「起點在我這邊、終點在對面」的輸送帶
+      const belts = s.cells.filter((c) => c.type === 'belt' && !c.item && c.fire <= 0 && this.reachRegions(c).has(myR) && [...tr].some((x) => this.reachRegions(this.beltEnd(c)).has(x)));
+      return this.nearest(p, belts);
     };
     const anyOf = (list) => list.find(Boolean);
     const route = (list) => { const n = this.nearest(p, list); if (n) return { c: n }; const far = list[0]; const h = handoff(far); return h ? { c: h } : null; };
     const need = this.demand(), have = this.pipeline();
+    // 送進烤箱；這邊的烤箱全滿（常常是焦掉沒人拿）就先把麵團放旁邊，空出手去清烤箱
+    const toOven = () => {
+      const r = route(s.cells.filter((c) => c.type === 'oven' && !c.oven && c.fire <= 0));
+      if (r) return r;
+      if (!this.nearest(p, this.cellsOf('oven'))) { const h = handoff(this.cellsOf('oven')[0]); return h ? { c: h } : null; }
+      const fc = freeCounter((c) => c.type === 'counter'); return fc ? { c: fc } : null;
+    };
     if (it.k === 'bucket') { const fire = this.nearest(p, s.cells.filter((c) => c.fire > 0)); if (fire) return { c: fire, act: 'hold' }; return route(s.cells.filter((c) => c.type === 'counter' && !c.item)); }
     if (it.k === 'flour') return route(s.cells.filter((c) => c.type === 'knead' && !c.item && c.fire <= 0));
     if (it.k === 'dough') {
       // 先補缺最多的有餡麵包
-      for (const r of ['bean_bun', 'pineapple_bun']) if (need[r] > have[r] && s.level.recipes[r]) return route(this.cellsOf('crate', FILL[r]));
-      return route(s.cells.filter((c) => c.type === 'oven' && !c.oven && c.fire <= 0));
+      for (const r of ['bean_bun', 'pineapple_bun']) if (need[r] > have[r] && s.level.recipes[r]) { const g = route(this.cellsOf('crate', FILL[r])); if (g) return g; }
+      return toOven();
     }
-    if (ITEMS[it.k].raw) return route(s.cells.filter((c) => c.type === 'oven' && !c.oven && c.fire <= 0));
+    if (ITEMS[it.k].raw) return toOven();
     if (it.k === 'burnt') return route(this.cellsOf('trash'));
     if (it.k === 'plate') {
       if (it.dirty) return route(this.cellsOf('sink'));
@@ -129,10 +155,11 @@ export class Bots {
       const done = recipes.find((r) => RECIPES[r].parts.length === it.c.length && [...RECIPES[r].parts].sort().join() === [...it.c].sort().join());
       if (done) return route(this.cellsOf('serve'));
       if (it.c.length) {
-        // 草莓奶油：缺什麼去拿什麼
-        if (it.c.includes('roll') && recipes.includes('berry_roll') && s.level.recipes.berry_roll) {
-          if (!it.c.includes('berry')) return route(this.cellsOf('crate', 'S'));
-          if (!it.c.includes('cream')) return route(this.cellsOf('crate', 'Y'));
+        // 有加料的配方（草莓奶油餐包、菠蘿油）：缺什麼去拿什麼
+        for (const r of recipes) {
+          if (!s.level.recipes[r] || !partOf(it.c, r)) continue;
+          const miss = RECIPES[r].parts.filter((x) => EXTRA_CRATE[x] && !it.c.includes(x));
+          if (miss.length && it.c.some((x) => !EXTRA_CRATE[x])) return route(this.cellsOf('crate', EXTRA_CRATE[miss[0]]));
         }
         // 沒人點（還）：先放在出餐口附近的檯子等
         if (it.c.length >= 1) { const sv = this.cellsOf('serve')[0]; const spot = this.nearest(p, s.cells.filter((c) => c.type === 'counter' && !c.item).sort((a, b) => Math.abs(a.x - sv.x) + Math.abs(a.y - sv.y) - Math.abs(b.x - sv.x) - Math.abs(b.y - sv.y)).slice(0, 3)); if (spot) return { c: spot }; }
@@ -183,13 +210,13 @@ export class Bots {
       if (pl) return pl.item ? claim(pl) : { c: pl };
     }
     // 檯面／地上放著的東西（不是麵粉、不是沙桶）→ 撿起來送
-    const lying = s.cells.filter((c) => (c.type === 'counter' || c.type === 'knead') && c.item && c.item.k !== 'bucket' && c.item.k !== 'flour' && free(c) && (c.item.k !== 'plate' || c.item.c.length || c.item.dirty));
+    const lying = s.cells.filter((c) => (c.type === 'counter' || c.type === 'knead' || (c.type === 'belt' && this.beltStopped(c))) && c.item && c.item.k !== 'bucket' && c.item.k !== 'flour' && free(c) && (c.item.k !== 'plate' || c.item.c.length || c.item.dirty));
     for (const c of lying) {
       if (!this.canReach(p, c)) continue;
       const k = c.item.k;
       if (['roll', 'bean_bun', 'pineapple_bun'].includes(k)) continue; // 等拿盤子的人來
       if (k === 'plate' && !c.item.dirty && c.item.c.length) {
-        const ok = s.orders.some((o) => RECIPES[o.r].parts.every((x) => c.item.c.includes(x)) || (o.r === 'berry_roll' && c.item.c.includes('roll')));
+        const ok = s.orders.some((o) => partOf(c.item.c, o.r));
         if (ok) return claim(c);
         continue;
       }

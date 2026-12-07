@@ -1,6 +1,6 @@
 // 沙沙麵包坊：遊戲規則（固定 60 格／秒，不碰畫面、不碰網路；主機跑這份，連線的人看快照）
 // 座標：格子 x 往右、y 往下；格子 (i,j) 的中心是 (i+0.5, j+0.5)。
-import { ITEMS, RECIPES, TILE, CRATE_ITEM, HOLDS_ITEM, FLAMMABLE, combine, plateCanHold, plateMatches } from './rules.js';
+import { ITEMS, RECIPES, TILE, CRATE_ITEM, HOLDS_ITEM, FLAMMABLE, BELT_DIR, combine, plateCanHold, plateMatches } from './rules.js';
 
 export const DT = 1 / 60;
 export const BTN = { GRAB: 1, ACT: 2, DASH: 4 };
@@ -45,6 +45,7 @@ export class BakerySim {
       const c = { x, y, ch, type, item: null, prog: 0, fire: 0, fireT: 0, plates: 0, dirty: 0, clean: 0, oven: null, ovenT: 0, flash: 0 };
       if (ch === 'b') c.item = mkItem('bucket');
       if (type === 'plates') c.plates = level.plates;
+      if (type === 'belt') { c.dir = BELT_DIR[ch]; c.beltT = 0; }
       this.cells.push(c);
     }
     this.floorItems = new Map(); // 地上的東西：格子 index → item
@@ -428,12 +429,31 @@ export class BakerySim {
         }
       }
     }
+    this.updateBelts();
     for (const pd of [...this.pending]) {
       pd.t -= DT;
       if (pd.t > 0) continue;
       this.pending.splice(this.pending.indexOf(pd), 1);
       if (pd.dirty) { const u = this.cells.find((c) => c.type === 'return'); if (u) { u.dirty++; this.emit('plateBack', { x: u.x, y: u.y, dirty: 1 }); continue; } }
       const pc = this.cells.find((c) => c.type === 'plates'); if (pc) { pc.plates++; this.emit('plateBack', { x: pc.x, y: pc.y }); }
+    }
+  }
+
+  // 輸送帶：東西每 belt.step 秒往前一格；前面有東西或到了盡頭就停著等人拿（沙桶不上輸送帶也照送）
+  updateBelts() {
+    const step = (this.T.belt && this.T.belt.step) || 1.0;
+    const moved = new Set();
+    for (const c of this.cells) {
+      if (c.type !== 'belt') continue;
+      if (!c.item || c.fire > 0 || moved.has(c)) { c.beltT = 0; continue; }
+      const n = this.cell(c.x + c.dir[0], c.y + c.dir[1]);
+      const open = n && HOLDS_ITEM.has(n.type) && !n.item && n.fire <= 0;
+      if (!open) { c.beltT = 0; continue; }
+      c.beltT += DT;
+      if (c.beltT >= step) {
+        n.item = c.item; c.item = null; c.beltT = 0; n.beltT = 0; n.prog = 0; moved.add(n);
+        this.emit('belt', { x: n.x, y: n.y });
+      }
     }
   }
 

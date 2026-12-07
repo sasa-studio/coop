@@ -1,11 +1,11 @@
 // 3D 世界：場景、鏡頭、燈光；每幀依「快照」擺角色、食材、烤箱、火……（主機與連線端共用）
 import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
-import { buildKitchen, COUNTER_H, THEMES } from './kitchen.js';
+import { buildKitchen, COUNTER_H, THEMES, beltTexture } from './kitchen.js';
 import { buildItem, itemKey } from './items.js';
 import { Character } from './chars.js';
 import { Fx } from './fx.js';
-import { Spring } from './feel.js';
+import { Spring, Ease } from './feel.js';
 import { decodeItem } from './sim.js';
 
 export const ITEM_SCALE = 1.35;
@@ -141,6 +141,8 @@ export class World {
   update(S, dt, localSlots = []) {
     this.t += dt;
     const k = this.kitchen;
+    // 輸送帶帶面：一格一格往前（每步前半段緩動推進、後半段停住），跟東西的節奏一樣
+    { const step = this.beltStep || 0.9, ph = this.t / step, f = ph - Math.floor(ph); beltTexture().offset.y = -(Math.floor(ph) + Ease.inOutCubic(f / 0.5)); }
     const camYaw = 0;
     Character.camera = this.camera;
     // 角色
@@ -163,7 +165,7 @@ export class World {
       const cs = cellState.get(i);
       const it = cs ? decodeItem(cs[1]) : null;
       const pos = this.cellPos(i);
-      if (st.type === 'counter' || st.type === 'knead') {
+      if (st.type === 'counter' || st.type === 'knead' || st.type === 'belt') {
         const key = itemKey(it);
         const cur = this.itemMeshes.get(i);
         if ((cur ? cur.key : '') !== key) {
@@ -171,11 +173,22 @@ export class World {
           if (it) {
             const m = new THREE.Group(); const inner = buildItem(it); inner.scale.setScalar(ITEM_SCALE); m.add(inner); m.position.set(pos.x, COUNTER_H, pos.z); this.scene.add(m);
             const sp = new Spring(0.5, 520, 14); sp.target = 1; sp.kick(5);
-            this.itemMeshes.set(i, { mesh: m, key, sp });
+            // 輸送帶送來的：從上一格滑過來（緩動），不要原地冒出來
+            const from = this.beltFrom && this.beltFrom.get(i);
+            let slide = null;
+            if (from && this.t - from.t < 0.25) { slide = { x0: from.x, z0: from.z, x1: pos.x, z1: pos.z, t: 0 }; m.position.set(from.x, COUNTER_H, from.z); sp.value = 1; sp.velocity = 0; }
+            this.itemMeshes.set(i, { mesh: m, key, sp, slide });
           } else this.itemMeshes.delete(i);
         }
         const im = this.itemMeshes.get(i);
-        if (im) { im.sp.step(dt); im.mesh.scale.set(im.sp.value, 2 - im.sp.value, im.sp.value); }
+        if (im) {
+          im.sp.step(dt); im.mesh.scale.set(im.sp.value, 2 - im.sp.value, im.sp.value);
+          if (im.slide) {
+            const sl = im.slide; sl.t += dt / 0.32; const e = Ease.inOutCubic(sl.t);
+            im.mesh.position.set(sl.x0 + (sl.x1 - sl.x0) * e, COUNTER_H + Math.sin(Math.min(1, sl.t) * Math.PI) * 0.06, sl.z0 + (sl.z1 - sl.z0) * e);
+            if (sl.t >= 1) im.slide = null;
+          }
+        }
         if (st.type === 'knead' && st.parts.pin) {
           const prog = cs ? cs[2] : 0;
           st.parts.pin.position.z = 0.28 - (prog > 0 ? Math.abs(Math.sin(this.t * 10)) * 0.4 : 0);
@@ -299,6 +312,12 @@ export class World {
         case 'dash': if (pl) this.fx.dust(pl.x, pl.z, 1.2); break;
         case 'land': if (cpos) this.fx.dust(cpos.x, cpos.z, 0.8); break;
         case 'catch': if (pl) this.fx.sparkle(pl.x, 1.0, pl.z, '#ffffff', 5); break;
+        case 'belt': {
+          // 從哪一格來：找指向這格的輸送帶鄰格
+          const d = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] }; (this.beltFrom ||= new Map());
+          let src = null;
+          for (const [ch, [dx, dy]] of Object.entries(d)) { const ux = e.x - dx, uy = e.y - dy; const row = this.level.map[uy]; if (row && row[ux] === ch) src = { x: ux + 0.5, z: uy + 0.5 }; }
+          if (src) this.beltFrom.set(e.y * this.W + e.x, { ...src, t: this.t }); break; }
         case 'trash': this.fx.puff(cpos.x, 0.9, cpos.z, { color: '#cfe6c9', n: 6 }); break;
       }
     }

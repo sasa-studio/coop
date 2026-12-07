@@ -35,6 +35,7 @@ export const RECIPES = {
   bean_bun: { name: '紅豆麵包', parts: ['bean_bun'], base: 28, patience: 80 },
   pineapple_bun: { name: '菠蘿麵包', parts: ['pineapple_bun'], base: 28, patience: 80 },
   berry_roll: { name: '草莓奶油餐包', parts: ['roll', 'berry', 'cream'], base: 40, patience: 95 },
+  pineapple_butter: { name: '菠蘿油', parts: ['pineapple_bun', 'cream'], base: 36, patience: 90 },
 };
 
 // 盤子上的東西是不是某個配方的「一部分」（還沒做完也算），才能放上去
@@ -56,9 +57,12 @@ export const TILE = {
   '.': 'floor', '=': 'parade', ' ': 'void', '|': 'wall', '#': 'counter', 'b': 'counter',
   F: 'crate', R: 'crate', C: 'crate', S: 'crate', Y: 'crate',
   K: 'knead', O: 'oven', P: 'plates', W: 'sink', D: 'serve', T: 'trash', U: 'return',
+  '>': 'belt', '<': 'belt', '^': 'belt', 'v': 'belt',
 };
+// 輸送帶方向（地圖字元 → 每一步往哪格）
+export const BELT_DIR = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
 export const CRATE_ITEM = { F: 'flour', R: 'bean', C: 'crust', S: 'berry', Y: 'cream' };
 // 可以放東西在上面的檯面
-export const HOLDS_ITEM = new Set(['counter', 'knead']);
+export const HOLDS_ITEM = new Set(['counter', 'knead', 'belt']);
 // 會著火的（火會沿著它們蔓延）
-export const FLAMMABLE = new Set(['counter', 'knead', 'oven', 'crate', 'plates', 'trash']);
+export const FLAMMABLE = new Set(['counter', 'knead', 'oven', 'crate', 'plates', 'trash', 'belt']);

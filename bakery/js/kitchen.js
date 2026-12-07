@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { toon, addOutline, part } from './toon.js';
 import { buildItem } from './items.js';
-import { CRATE_ITEM } from './rules.js';
+import { CRATE_ITEM, TILE, BELT_DIR } from './rules.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 
 export const COUNTER_H = 0.92;
@@ -30,6 +30,18 @@ function woodTexture() {
   for (let i = 0; i < 9; i++) { const y = 6 + i * 14 + (i % 3) * 2; g.beginPath(); g.moveTo(8 + (i * 23) % 40, y); g.bezierCurveTo(50, y - 3, 80, y + 3, 120 - (i * 17) % 30, y); g.stroke(); }
   woodTex = new THREE.CanvasTexture(cv); woodTex.colorSpace = THREE.SRGBColorSpace; woodTex.anisotropy = 8;
   return woodTex;
+}
+// 輸送帶表面：深色橡膠＋奶油色箭頭（往貼圖上方＝往前）。所有輸送帶共用一張，world 每格推 offset
+let beltTex = null;
+export function beltTexture() {
+  if (beltTex) return beltTex;
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const g = cv.getContext('2d');
+  g.fillStyle = '#6d5a55'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = 0; y < 64; y += 8) g.fillRect(0, y, 64, 2);
+  g.strokeStyle = '#f6dfb4'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(18, 44); g.lineTo(32, 26); g.lineTo(46, 44); g.stroke();
+  beltTex = new THREE.CanvasTexture(cv); beltTex.colorSpace = THREE.SRGBColorSpace; beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping; beltTex.anisotropy = 8;
+  return beltTex;
 }
 function counterBody(color = '#fbf4e8', top = '#e8bd85') {
   const g = new THREE.Group();
@@ -101,6 +113,17 @@ function buildStation(c, th) {
   const slotY = COUNTER_H;
   switch (c.type) {
     case 'counter': root.add(counterBody()); break;
+    case 'belt': {
+      // 輸送帶：櫃體＋兩側滾筒＋會一格一格前進的帶面（本地 -z ＝前進方向）
+      root.add(counterBody('#fbf4e8', '#b98d6a'));
+      const band = new THREE.Mesh(G('beltTop', () => new THREE.PlaneGeometry(0.8, 1.0)), toon('#ffffff', { map: beltTexture() }, 0));
+      band.rotation.x = -Math.PI / 2; band.position.y = COUNTER_H + 0.004; band.receiveShadow = true; root.add(band);
+      for (const sx of [-1, 1]) {
+        const rail = part(G('beltRail', () => new RoundedBoxGeometry(0.1, 0.1, 1.02, 2, 0.04)), '#e9c48f', { outline: 0.6 });
+        rail.position.set(sx * 0.45, COUNTER_H + 0.03, 0); root.add(rail);
+      }
+      break;
+    }
     case 'wall': {
       const w = part(G('pillar', () => new RoundedBoxGeometry(0.9, 2.2, 0.9, 3, 0.12)), th.wallTrim, { outline: 1 }); w.position.y = 1.1; root.add(w);
       break;
@@ -248,7 +271,7 @@ export function buildKitchen(scene, lv) {
   const stations = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = lv.map[y][x];
-    const type = ({ '.': 'floor', '=': 'parade', ' ': 'void', '|': 'wall', '#': 'counter', b: 'counter', F: 'crate', R: 'crate', C: 'crate', S: 'crate', Y: 'crate', K: 'knead', O: 'oven', P: 'plates', W: 'sink', D: 'serve', T: 'trash', U: 'return' })[ch] || 'floor';
+    const type = TILE[ch] || 'floor';
     if (type === 'floor' || type === 'void') { stations.push(null); continue; }
     if (type === 'parade') {
       // 夜市大街：石板＋警示條
@@ -262,6 +285,7 @@ export function buildKitchen(scene, lv) {
     // 站台面朝廚房裡面（招牌、窗口朝向有地板的一邊）
     const open = [[0, 1, 0], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2], [0, -1, Math.PI]].find(([dx, dy]) => { const r = lv.map[y + dy]; const c2 = r && r[x + dx]; return c2 === '.' || c2 === '='; });
     if (open) s.root.rotation.y = open[2];
+    if (type === 'belt') { const [dx, dy] = BELT_DIR[ch]; s.root.rotation.y = Math.atan2(-dx, -dy); }
     s.type = type; s.x = x; s.y = y;
     root.add(s.root); stations.push(s);
   }

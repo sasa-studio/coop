@@ -10,5 +10,6 @@
   "plates": { "returnDelay": 6.0 },
   "orders": { "max": 4, "firstAt": 2.0, "tipFast": 0.66, "tipMid": 0.33, "expirePenalty": 10, "comboMax": 4 },
   "playerScale": { "1": 1.25, "2": 1.0, "3": 0.8, "4": 0.68 },
-  "parade": { "warn": 2.5 }
+  "parade": { "warn": 2.5 },
+  "belt": { "step": 0.9 }
 }

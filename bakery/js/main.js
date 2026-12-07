@@ -20,6 +20,7 @@ try { world = new World($('view')); } catch (e) {
   const l = $('scr-load'); if (l) l.innerHTML = '<div style="max-width:420px;margin:30vh auto;text-align:center;font-size:18px;line-height:1.6">這個瀏覽器現在開不了 3D 畫面。<br>請換 Chrome、Edge 或 Safari 新版，或打開瀏覽器設定裡的「硬體加速」。</div>';
   throw e;
 }
+world.beltStep = (TUNING.belt && TUNING.belt.step) || 0.9;
 const input = new Input();
 const sfx = new Sfx();
 const ME = myId();
@@ -466,6 +467,7 @@ function handleEvents(events, S) {
       case 'throw': sfx.play('throw', e); break;
       case 'catch': sfx.play('catch', e); break;
       case 'land': sfx.play('land'); break;
+      case 'belt': sfx.play('belt'); break;
       case 'dash': sfx.play('dash', e); break;
       case 'bump': sfx.play('bump', e); if (e.by !== undefined) say(e.p, ['哎唷。', '不要推啦。', '欸！', '撞到了啦。'][(e.p + (e.by | 0)) % 4]); break;
       case 'thud': sfx.play('thud'); break;
@@ -500,7 +502,7 @@ function ticketEl(o) {
   const img = document.createElement('img'); img.className = 'dish'; img.src = G.icons['dish_' + o[1]]; img.alt = R.name; d.appendChild(img);
   const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = R.name; d.appendChild(nm);
   // 做法提示：要用到的材料
-  const need = { roll: ['flour'], bean_bun: ['flour', 'bean'], pineapple_bun: ['flour', 'crust'], berry_roll: ['roll', 'berry', 'cream'] }[o[1]] || [];
+  const need = { roll: ['flour'], bean_bun: ['flour', 'bean'], pineapple_bun: ['flour', 'crust'], berry_roll: ['roll', 'berry', 'cream'], pineapple_butter: ['pineapple_bun', 'cream'] }[o[1]] || [];
   const parts = document.createElement('div'); parts.className = 'parts';
   for (const k of need) { const im = document.createElement('img'); im.src = G.icons[k]; im.alt = ITEMS[k].name; parts.appendChild(im); }
   d.appendChild(parts);

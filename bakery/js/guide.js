@@ -31,6 +31,7 @@ function describe(sim, p, g) {
     return { key: 'grab', text: '撿起來', icon: null };
   }
   if (c.type === 'knead') return { key: 'grab', text: '放上揉麵台', icon: held };
+  if (c.type === 'belt') return { key: 'grab', text: '放上輸送帶', icon: held };
   if (c.type === 'oven') {
     if (held === 'plate') return { key: 'grab', text: g.waitBaked && !(c.ovenT >= sim.T.oven.bake) ? '等烤好裝盤' : '裝盤', icon: c.oven ? c.oven.k : 'plate' };
     return { key: 'grab', text: '送進烤箱', icon: held };

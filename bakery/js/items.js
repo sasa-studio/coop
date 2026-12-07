@@ -159,6 +159,13 @@ export function buildItem(it) {
     }
     const g = BUILD.plate();
     const n = it.c.length;
+    // 菠蘿油：一大片冰奶油夾在菠蘿麵包中間（不是擺旁邊）
+    if (n === 2 && it.c.includes('pineapple_bun') && it.c.includes('cream')) {
+      const b = BUILD.pineapple_bun(); b.position.y = 0.05; g.add(b);
+      const butter = mesh(G('butterSlab', () => new RoundedBoxGeometry(0.6, 0.08, 0.3, 2, 0.03)), '#ffe08a', 0.7);
+      butter.position.set(0.02, 0.21, 0.04); butter.rotation.set(0.1, 0.35, -0.08); g.add(butter);
+      return g;
+    }
     // 主角（麵包）放中間，草莓、奶油放旁邊
     const order = [...it.c].sort((a, b) => (a === 'roll' ? -1 : b === 'roll' ? 1 : 0));
     order.forEach((k, i) => {
