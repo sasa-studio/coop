@@ -350,14 +350,15 @@ function localInputs() {
 
 // ---------- 每幀 ----------
 function frame(now) {
+  G.lastRaf = performance.now();
   step(now);
   requestAnimationFrame(frame);
 }
-// 房主切到別的分頁時瀏覽器會停掉畫面更新，大家會跟著卡住：改用背景執行緒的計時器繼續算（不受分頁節流）
+// 房主切到別的分頁（或視窗被遮住）時瀏覽器會停掉或放慢畫面更新，大家會跟著卡住：改用背景執行緒的計時器繼續算（不受分頁節流）
 let bgTicker = null;
 try {
   bgTicker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
-  bgTicker.onmessage = () => { if (document.hidden && G.net && G.net.role === 'host') step(performance.now()); };
+  bgTicker.onmessage = () => { const t = performance.now(); if (G.net && G.net.role === 'host' && t - (G.lastRaf || 0) > 120) step(t); }; // 畫面更新停了或變很慢（分頁在背景）才接手
 } catch { /* 不支援就算了 */ }
 function step(now) {
   const dt = Math.min(0.05, (now - G.last) / 1000); G.last = now;
