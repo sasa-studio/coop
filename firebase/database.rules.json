@@ -1,0 +1,28 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "survive": {
+      "lb": {
+        "$stage": {
+          ".read": "$stage.matches(/^[a-z0-9_]{1,24}$/)",
+          ".indexOn": ["sc"],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && newData.exists()",
+            ".validate": "newData.hasChildren(['n', 't', 'k', 'c', 'ch', 'lv', 'co', 'sc', 'at'])",
+            "n": { ".validate": "newData.isString() && newData.val().length <= 16" },
+            "t": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600" },
+            "k": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
+            "c": { ".validate": "newData.isBoolean()" },
+            "ch": { ".validate": "newData.isString() && newData.val().length <= 16" },
+            "lv": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
+            "co": { ".validate": "newData.isBoolean()" },
+            "sc": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 2000000000" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}

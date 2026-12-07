@@ -11,3 +11,14 @@
 
 ## 沙沙麵包坊（bakery/）
 3D 多人合作料理，網址 https://sasa-studio.github.io/coop/bakery/ 。本機 1–4 人或 4 碼房號連線（PeerJS，主機算規則、客人送按鍵收快照；TURN 共用 `js/net_config.js`）。正本在 `sasa-game` 的 `bakery-web/`，改版從那邊複製過來。
+
+## 沙沙生存（survive/）
+類倖存者動作遊戲，網址 https://sasa-studio.github.io/coop/survive/ 。單人；線上合作 2～4 人用 4 碼房號（或邀請連結 `#room=房號`），連線方式跟麵包坊同一套（PeerJS＋`js/net_config.js` 的 TURN）。正本在 `sasa-game` 的 `web/survive/`，圖在專案檔案區，改版從那邊複製過來。
+
+## 沙沙好朋友格鬥（fight/，試玩版）
+網址 https://sasa-studio.github.io/coop/fight/ 。對電腦或線上 1 對 1（4 碼房號、鎖步同步，連線同一套）。正本在 `sasa-game` 的 `fight-web/`，art/ 由 `tools/copy_art.py` 產生後複製過來。
+
+## 共用設定（所有遊戲同一套，不用登入）
+- `js/net_config.js`：TURN 中繼（Metered 免費方案）。
+- `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。
+- `firebase/database.rules.json`：資料庫規則的正本。改規則時到 Firebase 主控台 →「Realtime Database」→「規則」貼上後發布；新遊戲在 `rules` 底下加自己的路徑（例如 `<遊戲>/lb/<關卡>/<匿名 id>`），預設全部不能讀寫。
