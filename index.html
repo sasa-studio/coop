@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>沙沙與呼嚕：一起搬金沙（試玩版）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- 標題：兩人各按自己的跳鍵加入 -->
+<section id="screen-title" class="screen">
+  <div class="title-wrap">
+    <h1 class="logo"><span>沙沙</span><span class="and">與</span><span>呼嚕</span></h1>
+    <p class="subtitle">一起搬金沙</p>
+    <p id="online-bar" class="online-bar hidden"></p>
+    <div class="join-row">
+      <button id="join-0" class="join"><img id="title-sasa" alt="沙沙"><b>1P 沙沙</b><span class="keys"><kbd>A</kbd><kbd>D</kbd>走 <kbd>W</kbd>跳 <kbd>S</kbd>翻滾</span><span class="state">按 W 加入</span></button>
+      <button id="join-1" class="join big"><img id="title-hulu" alt="呼嚕"><b>2P 呼嚕</b><span class="keys"><kbd>←</kbd><kbd>→</kbd>走 <kbd>↑</kbd>跳 <kbd>↓</kbd>抱／丟</span><span class="state">按 ↑ 加入</span></button>
+    </div>
+    <div id="level-grid"></div>
+    <div class="row start-row"><button id="btn-start" class="btn primary big">開始</button><button id="btn-online" class="btn">🌐 連線玩</button></div>
+    <p class="note">手把也可以：插兩支就是兩個人　·　一個人玩時按 Tab 換角色　·　Esc 暫停</p>
+  </div>
+</section>
+
+<!-- 連線：開房間／輸入房號 -->
+<section id="screen-online" class="screen dim hidden">
+  <div class="card online">
+    <h2>連線玩</h2>
+    <div id="online-pick" class="online-pick">
+      <div class="opt">
+        <button id="btn-host" class="btn primary">開房間</button>
+        <p class="note">你當沙沙（1P），把房號告訴朋友</p>
+      </div>
+      <div class="opt">
+        <div class="code-in"><input id="code-input" maxlength="4" placeholder="房號" autocomplete="off" spellcheck="false"><button id="btn-join" class="btn">加入</button></div>
+        <p class="note">朋友開好房間後，輸入他給你的 4 碼房號</p>
+      </div>
+    </div>
+    <div id="online-wait" class="online-wait hidden">
+      <p class="note" id="code-label">房號</p>
+      <div id="code-show" class="code-show">----</div>
+      <p id="online-status" class="online-status">等朋友加入…</p>
+    </div>
+    <button id="btn-online-cancel" class="btn small">返回</button>
+  </div>
+</section>
+
+<!-- 遊戲中（畫面上的按鈕） -->
+<div id="hud-dom" class="hidden">
+  <button id="btn-pause" class="icon-btn" aria-label="暫停"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+  <div id="solo-tag" class="tag hidden">一個人玩：<b>Tab</b> 換角色</div>
+  <div id="net-tag" class="net-tag hidden"></div>
+  <!-- 手機觸控按鈕：左邊走、右邊跳和特技 -->
+  <div id="touch-pad" class="touch-pad hidden">
+    <div class="tp-left"><button class="tp" data-bit="1" aria-label="往左"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button><button class="tp" data-bit="2" aria-label="往右"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+    <div class="tp-right"><button class="tp act" data-bit="8" id="tp-act">翻滾</button><button class="tp jump" data-bit="4">跳</button></div>
+  </div>
+  <button id="tp-swap" class="tp-swap hidden">換角色</button>
+</div>
+
+<!-- 暫停 -->
+<section id="screen-pause" class="screen dim hidden">
+  <div class="card">
+    <h2>休息一下</h2>
+    <button id="btn-resume" class="btn primary">繼續（Esc）</button>
+    <button id="btn-regroup" class="btn">一起回燈柱（G）</button>
+    <button id="btn-restart" class="btn">重來這關（R）</button>
+    <button id="btn-levels" class="btn">選關</button>
+    <button id="btn-leave" class="btn hidden">離開連線</button>
+    <p id="net-note" class="note hidden">連線中遊戲不會暫停，朋友還在玩喔</p>
+    <div class="row"><button id="btn-mute" class="btn small">聲音：開</button><button id="btn-shake" class="btn small">畫面震動：開</button></div>
+  </div>
+</section>
+
+<!-- 過關 -->
+<section id="screen-clear" class="screen dim hidden">
+  <div class="card clear">
+    <h2 class="pop" id="clear-title">過關！</h2>
+    <div class="stats">
+      <div><span id="clear-l1">金沙</span><b id="clear-gold">0</b></div>
+      <div><span id="clear-l2">金沙瓶</span><p id="clear-bottles" class="bottles"></p></div>
+      <div><span id="clear-l3">時間</span><b id="clear-time">0:00</b></div>
+    </div>
+    <p id="clear-award" class="award hidden"></p>
+    <div class="row"><button id="btn-retry" class="btn">再玩一次</button><button id="btn-next" class="btn primary">下一關</button></div>
+    <p class="note">Enter／跳鍵＝下一關</p>
+  </div>
+</section>
+
+<canvas id="wipe"></canvas>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

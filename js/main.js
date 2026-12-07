@@ -1,0 +1,517 @@
+// 沙沙與呼嚕：一起搬金沙（網頁試玩版）主程式：畫面流程、固定 60 格規則、輸入、存檔。
+import { CoopSim, DT, expandInputs } from './sim.js';
+import { TUNING, LEVELS, VISUALS } from './data.js';
+import { Renderer } from './render.js';
+import { Input } from './input.js';
+import { Sfx } from './audio.js';
+import { HeadTransition } from './transition.js';
+import { pressBounce, Spring } from './feel.js';
+import { NetSession, CMD, newCode, cleanCode, pickTransport } from './net.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('game'), input = new Input(), sfx = new Sfx();
+const transition = new HeadTransition($('wipe'));
+// 卡關 25 秒後，夥伴頭上冒出的提示（每關一句，講「誰做什麼」，不直接講答案的每一步）
+const HINTS = {   // 文案：GPT 席位審稿（#28）改寫；第二句是卡更久才出現的「更具體」提示
+  '1-1': [{ p: 0, text: '高高的地方交給我。' }, { p: 1, text: '沙沙跳得比我高，瓶子讓她拿。' }],
+  '1-2': [{ p: 1, text: '沙沙，踩我頭上，再跳一次。' }, { p: 0, text: '呼嚕站到高台下，我踩他的頭再跳。' }],
+  '1-3': [{ p: 0, text: '呼嚕踩住，我去對面幫你。' }, { p: 1, text: '重踏板我來踩，輕的交給沙沙。' }],
+  '1-4': [{ p: 1, text: '我按 ↓ 抱你，再按 ↓ 丟高高。' }, { p: 0, text: '站到呼嚕面前，讓他抱起我往上丟。' }],
+  '1-5': [{ p: 0, text: '先跳，再按 S，我去開橋。' }, { p: 1, text: '助跑跳起來，在半空中再按 S。' }],
+  '1-6': [{ p: 1, text: '你篩沙拿瓶子，我來封瓶出貨。' }, { p: 0, text: '我爬閣樓拿瓶子，細沙倒進瓶子交給呼嚕。' }],
+  '1-7': [{ p: 0, text: '粉紅沙染好就拿，別放到結塊。' }, { p: 1, text: '染缸的條子變紅，就快結塊了。' }],
+  '1-8': [{ p: 0, text: '呼嚕，把箱子推過來，我們踩著上去吧。' }, { p: 0, text: '讓箱子幫忙踩踏板，我們就能一起過去了。' }],
+  '1-9': [{ p: 1, text: '下面好像有東西，我跳一下試試。' }, { p: 0, text: '矮矮的洞我鑽得進去，開關交給我。' }],
+  '1-10': [{ p: 0, text: '你踩踏板，我搭升降台上去。' }, { p: 1, text: '沙沙，幫我踩住上面的踏板，換我上去囉。' }],
+  '1-11': [{ p: 0, text: '最後一關了，學過的都用上吧！' }, { p: 1, text: '箱子推到高台邊，我就上得去。' }],
+};
+// 區段提示（GPT 席位審稿 12/7）：卡在關卡後半段時，第二句改成這一段專用的提示（兩人中點 x 在範圍內）
+const ZONE_HINTS = {
+  '1-8': [{ x: [40, 47], p: 1, text: '這個踏板比較重，讓箱子來幫忙吧。' }],
+  '1-9': [{ x: [41, 51], p: 0, text: '呼嚕，過這座橋不用跳，我們走過去就好。' }],
+  '1-10': [{ x: [23, 32], p: 0, text: '這個踏板要呼嚕踩，我搭上去按開關。' }, { x: [37, 50], p: 1, text: '先過去的人，記得幫另一個人踩踏板喔。' }],
+  '1-11': [{ x: [12, 18], p: 1, text: '站到我頭上，再跳一次拿瓶子。' }, { x: [19, 33], p: 1, text: '重踏板我來踩，你過門踩另一個。' },
+    { x: [34, 46], p: 0, text: '我跳起來再翻滾，過去開橋給你。' }, { x: [47, 72], p: 0, text: '一個踩踏板一個搭，上去的人再幫忙踩上面的。' }],
+};
+// 提示出現的秒數 [第一句, 第二句]；新機制的關卡早一點給（GPT 席位審稿建議的起始值，等真人試玩再調）
+const HINT_TIME = { '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
+
+// ---------- 存檔 ----------
+const SAVE_KEY = 'sasa-coop-save-v1';
+let save = { best: {} };
+try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || save; } catch { /* 沒存檔 */ }
+const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* 不能存 */ } };
+const unlocked = (i) => (NET.on && NET.role === 'guest' && NET.connected ? i < NET.hostN : i === 0 || !!save.best[LEVELS[i - 1].id]);
+
+// ---------- 圖片 ----------
+async function loadArt() {
+  const names = new Set();
+  for (const rig of Object.values(VISUALS.rigs)) { rig.parts.forEach((p) => names.add(p.img)); Object.values(rig.faces || {}).forEach((n) => names.add(n)); }
+  const art = {};
+  await Promise.all([...names].map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { art[n] = im; res(); }; im.onerror = res; im.src = `art/${n}.webp`; })));
+  return art;
+}
+
+const G = {
+  mode: 'title', solo: false, active: 0, joined: [false, false], levelIndex: 0,
+  sim: null, renderer: null, acc: 0, last: 0, clearT: 0, idleT: 0, hint: null, startTick: 0, paused: false,
+};
+
+function startLevel(i) {
+  G.levelIndex = i;
+  const lv = LEVELS[i];
+  G.sim = new CoopSim(lv, TUNING);
+  G.renderer.setLevel(G.sim, lv);
+  G.replay = G.demo ? expandInputs(lv.solution || []) : null;
+  G.mode = 'play'; G.clearT = 0; G.idleT = 0; G.falls = 0; G.hint = null; G.acc = 0; input.consumeTaps(); G.active = 0;
+  show('screen-title', false); show('screen-clear', false); show('screen-pause', false); show('hud-dom', true);
+  $('solo-tag').classList.toggle('hidden', !G.solo);
+  updateTouch();
+  sfx.duck(false); sfx.setTempo(1);
+}
+
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+// 手機：碰到螢幕就開觸控按鈕。特技鍵的字跟著目前操作的角色（沙沙＝翻滾、呼嚕＝抱／丟）
+let touchOn = false;
+function updateTouch() {
+  const playing = touchOn && G.mode !== 'title' && !!G.sim;
+  show('touch-pad', playing);
+  show('tp-swap', playing && G.solo && !NET.session);
+  const who = NET.session ? NET.me : G.solo ? G.active : 0;
+  $('tp-act').textContent = who ? '抱／丟' : '翻滾';
+}
+
+// ---------- 標題畫面 ----------
+function buildTitle() {
+  const grid = $('level-grid'); grid.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button');
+    const best = save.best[lv.id];
+    b.className = 'lv' + (unlocked(i) ? '' : ' locked') + (i === G.levelIndex ? ' current' : '');
+    b.innerHTML = `<b>${lv.id}</b><span class="lv-name">${lv.title}</span><span class="bt${lv.shop ? ' stars' : ''}">${[0, 1, 2].map((k) => `<i class="${best && best.bottles > k ? 'on' : ''}"></i>`).join('')}</span>`;
+    b.disabled = !unlocked(i);
+    b.onclick = () => { sfx.unlock(); sfx.play('ui'); G.levelIndex = i; buildTitle(); netSel(); };
+    pressBounce(b);
+    grid.appendChild(b);
+  });
+  updateJoin();
+}
+function updateJoin() {
+  $('screen-title').classList.toggle('online', !!(NET.on && NET.connected));
+  if (NET.on && NET.connected) {
+    for (let i = 0; i < 2; i++) { const card = $('join-' + i); card.classList.add('on'); card.querySelector('.state').textContent = i === NET.me ? '你' : '朋友（連線）'; }
+    const host = NET.role === 'host';
+    $('btn-start').textContent = host ? '一起出發' : '等房主開始…'; $('btn-start').disabled = !host;
+    $('btn-online').textContent = '離開連線';
+    const bar = $('online-bar'); bar.classList.remove('hidden');
+    bar.textContent = `已連線！房號 ${NET.code}　你是 ${NET.me ? '呼嚕（2P）' : '沙沙（1P）'}${host ? '　由你選關' : '　房主選關'}`;
+    if (!host) document.querySelectorAll('#level-grid .lv').forEach((b) => { b.disabled = true; b.classList.add('guest'); });
+    return;
+  }
+  $('btn-start').disabled = false; $('btn-online').textContent = '🌐 連線玩';
+  for (let i = 0; i < 2; i++) {
+    const card = $('join-' + i);
+    card.classList.toggle('on', G.joined[i]);
+    card.querySelector('.state').textContent = G.joined[i] ? '準備好了' : touchOn ? '點我加入' : i === 0 ? '按 W 加入' : '按 ↑ 加入';
+  }
+  const both = G.joined[0] && G.joined[1];
+  $('btn-start').textContent = both ? '一起出發' : G.joined[0] || G.joined[1] ? '一個人玩（Tab 換角色）' : '開始';
+}
+const joinPop = [new Spring(1, 500, 14), new Spring(1, 500, 14)];
+function join(i) {
+  if (G.joined[i]) return;
+  sfx.unlock(); G.joined[i] = true; sfx.play('join', { p: i });
+  joinPop[i].value = 1.25; joinPop[i].kick(4);
+  updateJoin();
+}
+function begin() {
+  sfx.unlock(); sfx.play('ui');
+  G.solo = !(G.joined[0] && G.joined[1]);
+  const i = G.levelIndex;
+  transition.go(() => startLevel(i), (n) => sfx.play(n));
+}
+
+// ---------- 過關 ----------
+function onClear() {
+  const lv = LEVELS[G.levelIndex], s = G.sim, secs = (s.tick - G.startTick) / 60;
+  const prev = save.best[lv.id];
+  save.best[lv.id] = { bottles: Math.max(prev ? prev.bottles : 0, s.bottleCount), gold: Math.max(prev ? prev.gold : 0, s.goldCount) };
+  persist();
+  // 小舖關：出貨瓶數／星星／分數；一般關：金沙／金沙瓶／時間
+  const shop = !!s.shop;
+  $('clear-title').textContent = shop ? '打烊囉！' : '過關！';
+  $('clear-l1').textContent = shop ? '出貨' : '金沙';
+  $('clear-l2').textContent = shop ? '星星' : '金沙瓶';
+  $('clear-l3').textContent = shop ? '分數' : '時間';
+  $('clear-bottles').classList.toggle('stars', shop);
+  $('clear-gold').textContent = shop ? `${s.served} 瓶` : `${s.goldCount} / ${s.golds.length}`;
+  $('clear-time').textContent = shop ? String(s.score) : `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
+  const bt = $('clear-bottles'); bt.innerHTML = '';
+  for (let k = 0; k < 3; k++) { const e = document.createElement('i'); bt.appendChild(e); if (k < s.bottleCount) setTimeout(() => { e.classList.add('on'); sfx.play('star', { i: k }); }, 500 + k * 260); }
+  // 掉坑王（好笑的頒獎）：誰掉最多次；一次都沒掉就誇默契
+  const fb = G.renderer.fallCount || [0, 0], aw = $('clear-award');
+  aw.classList.toggle('hidden', shop);
+  if (!shop) {
+    const n = Math.max(fb[0], fb[1]);
+    aw.textContent = n === 0 ? '🤝 一次都沒掉坑，默契滿分！' : fb[0] === fb[1] ? `🏆 掉坑王：兩個一樣多 ×${n}` : `🏆 本關掉坑王：${fb[0] > fb[1] ? '沙沙' : '呼嚕'} ×${n}`;
+  }
+  $('btn-next').textContent = G.levelIndex + 1 < LEVELS.length ? '下一關' : '回標題';
+  $('btn-next').disabled = !!(NET.session && NET.role !== 'host');
+  if (NET.session && NET.role !== 'host') $('btn-next').textContent = '等房主…';
+  document.querySelector('#screen-clear .note').textContent = NET.session && NET.role !== 'host' ? '房主按「下一關」就會一起進下一關' : 'Enter／跳鍵＝下一關';
+  show('screen-clear', true);
+  sfx.duck(true);
+}
+function next() {
+  if (NET.session) {
+    if (NET.role !== 'host') return;
+    sfx.play('ui');
+    const n = G.levelIndex + 1;
+    if (n < LEVELS.length) netStart(n); else { netSend({ t: 'lobby' }); transition.go(() => toTitle(), (x) => sfx.play(x)); }
+    return;
+  }
+  sfx.play('ui');
+  const n = G.levelIndex + 1;
+  if (n < LEVELS.length) transition.go(() => startLevel(n), (x) => sfx.play(x));
+  else transition.go(() => toTitle(), (x) => sfx.play(x));
+}
+function toTitle() {
+  setTimeout(updateTouch, 0);
+  NET.session = null; show('net-tag', false); show('btn-leave', false); show('net-note', false); $('btn-levels').classList.remove('hidden');
+  G.mode = 'title'; show('screen-clear', false); show('screen-pause', false); show('hud-dom', false); show('screen-title', true);
+  sfx.duck(false); buildTitle();
+}
+
+// ---------- 暫停 ----------
+// 卡住的保險：兩人一起回到都走過的最近燈柱（燈柱後面的木箱、坑上的裂磚復原）
+function regroup() {
+  if (NET.session) { NET.cmd = CMD.REGROUP; netMenu(false); return; }
+  show('screen-pause', false);
+  transition.go(() => {
+    G.sim.regroup();
+    for (const e of G.sim.events) G.renderer.onEvent(e);
+    G.sim.events.length = 0;
+    G.renderer.bakeTerrain();
+    G.mode = 'play'; G.idleT = 0; G.hint = null; G.falls = 0; G.acc = 0; input.consumeTaps();
+  }, (x) => sfx.play(x));
+}
+
+function pause(on) {
+  if (NET.session) { netMenu(on); return; }
+  $('btn-resume').textContent = '繼續（Esc）';
+  if (on) $('btn-regroup').classList.toggle('hidden', !!(G.sim && G.sim.shop));
+  if (G.mode !== 'play' && G.mode !== 'pause') return;
+  G.mode = on ? 'pause' : 'play'; show('screen-pause', on); sfx.play('ui');
+}
+
+
+// ---------- 連線 ----------
+// 房主＝沙沙（1P）、加入的人＝呼嚕（2P）。房主選關；開始時房主送「start」，對方回「ready」才一起開始。
+// 遊戲中兩邊只互傳按鍵（js/net.js 的 NetSession 負責倒帶重算），「一起回燈柱」也當成按鍵送，兩邊在同一格執行。
+const NET = { on: false, role: null, me: 0, code: '', tr: null, gid: '', peerG: null, connected: false, ep: 0, startedEp: -1,
+  timers: [], session: null, lastRecv: 0, menu: false, cmd: 0, hostN: 1, stallT: 0 };
+const qsAll = new URLSearchParams(location.search);
+function netTimer(fn, ms) { const id = setInterval(fn, ms); NET.timers.push(id); return id; }
+function netClearTimers() { NET.timers.forEach(clearInterval); NET.timers = []; }
+function netSend(m) {
+  if (!NET.tr) return;
+  if (NET.role === 'host') m.h = 1; else m.g = NET.gid;
+  try { NET.tr.send(m); } catch (e) { /* 掉了就掉了 */ }
+}
+function onlineStatus(text) { $('online-status').textContent = text; }
+function openOnline() {
+  sfx.unlock(); sfx.play('ui');
+  show('online-pick', true); show('online-wait', false); show('screen-online', true);
+  $('code-input').value = '';
+}
+async function openTransport(code, role) {
+  const tr = await pickTransport(qsAll);
+  await tr.open(code, role);
+  tr.onmessage = onNet;
+  return tr;
+}
+async function hostRoom() {
+  sfx.play('ui');
+  NET.on = true; NET.role = 'host'; NET.me = 0; NET.connected = false; NET.peerG = null;
+  show('online-pick', false); show('online-wait', true); $('code-show').textContent = '····'; onlineStatus('開房間中…');
+  for (let tries = 0; tries < 3; tries++) {
+    NET.code = newCode();
+    try { NET.tr = await openTransport(NET.code, 'host'); break; } catch (e) { NET.tr = null; }
+  }
+  if (!NET.on) return;
+  if (!NET.tr) { onlineStatus('開房間失敗，網路好像不通，等一下再試'); NET.on = false; return; }
+  $('code-show').textContent = NET.code; onlineStatus('把房號告訴朋友，等他加入…');
+  NET.lastRecv = performance.now();
+}
+async function joinRoom() {
+  const code = cleanCode($('code-input').value);
+  if (code.length !== 4) { onlineStatus(''); $('code-input').focus(); $('code-input').classList.add('shake'); return; }
+  sfx.play('ui');
+  NET.on = true; NET.role = 'guest'; NET.me = 1; NET.code = code; NET.connected = false;
+  NET.gid = Math.random().toString(36).slice(2, 10);
+  show('online-pick', false); show('online-wait', true); $('code-label').textContent = '加入房號'; $('code-show').textContent = code; onlineStatus('連線中…');
+  try { NET.tr = await openTransport(code, 'guest'); } catch (e) { NET.tr = null; }
+  if (!NET.on) return;
+  if (!NET.tr) { onlineStatus('連不上，網路好像不通，等一下再試'); NET.on = false; return; }
+  const t0 = performance.now();
+  const id = netTimer(() => {
+    if (NET.connected) { clearInterval(id); return; }
+    if (performance.now() - t0 > 12000) { clearInterval(id); onlineStatus(`找不到房號 ${code}，確認一下再試一次`); closeTransport(); NET.on = false; setTimeout(() => { if (!NET.on) { show('online-pick', true); show('online-wait', false); } }, 2200); return; }
+    netSend({ t: 'hello' });
+  }, 500);
+  netSend({ t: 'hello' });
+}
+function closeTransport() { netClearTimers(); try { NET.tr && NET.tr.close(); } catch (e) { /* 無妨 */ } NET.tr = null; }
+function leaveOnline(msg) {
+  if (!NET.on) return;
+  if (NET.connected) netSend({ t: 'bye' });
+  closeTransport();
+  const wasPlaying = !!NET.session;
+  Object.assign(NET, { on: false, role: null, connected: false, session: null, menu: false, peerG: null, startedEp: -1 });
+  show('screen-online', false); show('net-tag', false); show('btn-leave', false); show('net-note', false); $('btn-levels').classList.remove('hidden'); $('btn-start').disabled = false; $('screen-title').classList.remove('online');
+  for (let i = 0; i < 2; i++) G.joined[i] = false;
+  const bar = $('online-bar');
+  if (msg) { bar.textContent = msg; bar.classList.remove('hidden'); setTimeout(() => { if (!NET.on) bar.classList.add('hidden'); }, 5000); } else bar.classList.add('hidden');
+  if (wasPlaying || G.mode !== 'title') { show('screen-pause', false); show('screen-clear', false); if (transition.busy) toTitle(); else transition.go(() => toTitle(), (x) => sfx.play(x)); }
+  else buildTitle();
+}
+function onConnected() {
+  NET.connected = true; NET.lastRecv = performance.now();
+  sfx.play('join', { p: 1 - NET.me });
+  show('screen-online', false);
+  G.joined = [true, true];
+  // 待在選關畫面時互相打招呼，知道對方還在
+  netTimer(() => { if (!NET.session) netSend({ t: 'ping' }); }, 1000);
+  buildTitle();
+}
+function netSel() { if (NET.on && NET.connected && NET.role === 'host') netSend({ t: 'sel', i: G.levelIndex }); }
+function unlockedCount() { let n = 1; while (n < LEVELS.length && unlocked(n)) n++; return n; }
+// 房主：開始某一關（對方回 ready 才開始）
+function netStart(i) {
+  NET.ep++; const ep = NET.ep; G.levelIndex = i;
+  const send = () => { if (NET.ep === ep && NET.startedEp !== ep) netSend({ t: 'start', ep, i }); };
+  const id = netTimer(() => { if (NET.startedEp === ep || NET.ep !== ep) clearInterval(id); else send(); }, 300);
+  send();
+  show('screen-clear', false); show('screen-pause', false); NET.menu = false;
+}
+function startOnline(i) {
+  startLevel(i);
+  G.solo = false; $('solo-tag').classList.add('hidden'); updateTouch();
+  NET.menu = false; NET.cmd = 0; NET.stallT = 0;
+  const ep = NET.ep;   // 這一局的編號固定下來：舊的一局還在送的訊息不會混進新的一局
+  NET.session = new NetSession({ me: NET.me, sim: G.sim, send: (m) => { m.ep = ep; netSend(m); } });
+  NET.session.ep = ep;
+  show('net-tag', true); show('btn-leave', true); show('net-note', true); $('btn-levels').classList.toggle('hidden', NET.role !== 'host');
+}
+function goOnline(i) {
+  if (transition.busy) startOnline(i); else transition.go(() => startOnline(i), (x) => sfx.play(x));
+}
+function netMenu(on) {
+  NET.menu = on; show('screen-pause', on); sfx.play('ui');
+  if (on) { $('btn-regroup').classList.toggle('hidden', !!G.sim.shop); $('btn-resume').textContent = '回到遊戲（Esc）'; }
+}
+function onNet(m) {
+  if (!NET.on || !m || typeof m !== 'object') return;
+  if (NET.role === 'host') {
+    if (m.h) return;                                    // 別的房主（不該發生）
+    if (m.t === 'hello') {
+      if (!NET.peerG || NET.peerG === m.g) {
+        const first = !NET.peerG; NET.peerG = m.g;
+        netSend({ t: 'welcome', to: m.g, i: G.levelIndex, n: unlockedCount() });
+        if (first) onConnected();
+      } else netSend({ t: 'full', to: m.g });
+      return;
+    }
+    if (m.g !== NET.peerG) return;
+    NET.lastRecv = performance.now();
+    if (m.t === 'ready' && m.ep === NET.ep && NET.startedEp !== m.ep) { NET.startedEp = m.ep; goOnline(G.levelIndex); }
+    else if (m.t === 'ask' && NET.session) { if (m.what === 'restart') netStart(G.levelIndex); }
+    else if (m.t === 'in' && NET.session && m.ep === NET.session.ep) NET.session.onMessage(m);
+    else if (m.t === 'bye') leaveOnline('朋友離開了');
+    return;
+  }
+  // 加入的人：只聽房主的
+  if (!m.h) return;
+  if (m.t === 'welcome' && m.to === NET.gid) { G.levelIndex = m.i; NET.hostN = m.n; if (!NET.connected) onConnected(); return; }
+  if (m.t === 'full' && m.to === NET.gid) { onlineStatus('這個房間已經有兩個人了'); return; }
+  if (!NET.connected) return;
+  NET.lastRecv = performance.now();
+  if (m.t === 'sel') { G.levelIndex = m.i; if (G.mode === 'title') buildTitle(); }
+  else if (m.t === 'start') {
+    netSend({ t: 'ready', ep: m.ep });
+    if (NET.startedEp !== m.ep) { NET.startedEp = m.ep; NET.ep = m.ep; G.levelIndex = m.i; show('screen-clear', false); show('screen-pause', false); goOnline(m.i); }
+  } else if (m.t === 'in' && NET.session && m.ep === NET.session.ep) NET.session.onMessage(m);
+  else if (m.t === 'lobby') { if (G.mode !== 'title') transition.go(() => toTitle(), (x) => sfx.play(x)); }
+  else if (m.t === 'bye') leaveOnline('房主離開了');
+}
+// 一般關卡事件 → 畫面＋音效（本機和連線共用）
+function dispatchEvents(events) {
+  for (const e of events) {
+    G.renderer.onEvent(e);
+    if (e.type === 'strain' && e.t % 12) continue;
+    if (e.type === 'push' && e.t % 10) continue;
+    sfx.play(e.type, e);
+    if (e.type === 'fall') G.falls++;
+    if (['gold', 'bottle', 'switch', 'gateOpen', 'checkpoint', 'plateDown', 'crack', 'throw', 'grab', 'serve', 'fill', 'sealed', 'liftEnd'].includes(e.type)) { G.idleT = 0; G.hint = null; G.falls = 0; }
+  }
+}
+// 連線中的一幀
+function netFrame(dt) {
+  const s = NET.session;
+  G.acc += dt;
+  let n = 0;
+  while (G.acc >= DT && n < 5) { G.acc -= DT; n++; }
+  if (n === 5) G.acc = 0;
+  if (n > 0 && s.remoteCur > s.cur + 6) n++;      // 落後對方太多（例如切到別的分頁回來）就多算一格追上
+  const before = s.rollFrom !== Infinity ? G.sim.tiles.join('') : null;
+  const out = s.advance(n, () => {
+    const b = (NET.menu || G.mode !== 'play' ? 0 : input.bits(true, NET.me)[NET.me]) | NET.cmd;
+    NET.cmd = 0; input.consumeTaps();
+    return b;
+  }, () => G.renderer.bakeTerrain());
+  if (out.rolled && before !== null && before !== G.sim.tiles.join('')) G.renderer.bakeTerrain();
+  dispatchEvents(out.events);
+  NET.stallT = out.stalled ? NET.stallT + dt : 0;
+  // 狀態小牌子
+  const silent = performance.now() - NET.lastRecv, tag = $('net-tag');
+  let text = `🌐 房號 ${NET.code}`, warn = false;
+  if (s.desync >= 0) { text = '⚠ 兩邊畫面不同步了，請房主重來這關'; warn = true; }
+  else if (silent > 2500) { text = '對方連線不穩…'; warn = true; }
+  else if (NET.stallT > 0.4) { text = '等待對方…'; warn = true; }
+  if (tag.textContent !== text) tag.textContent = text;
+  tag.classList.toggle('warn', warn);
+  return out;
+}
+
+// ---------- 主迴圈 ----------
+function frame(now) {
+  const dt = Math.min(0.05, (now - G.last) / 1000 || 0); G.last = now;
+  input.poll();
+  if (NET.on && NET.connected && performance.now() - NET.lastRecv > 10000) leaveOnline('連線中斷了');
+  if (G.mode === 'title' && NET.on) {
+    // 連線的選關畫面：房主用左右選關、Enter 開始；加入的人等房主
+    if (NET.connected && NET.role === 'host' && $('screen-online').classList.contains('hidden')) {
+      if (input.any('Enter')) netStart(G.levelIndex);
+      const dl = input.any('KeyA', 'ArrowLeft') ? -1 : input.any('KeyD', 'ArrowRight') ? 1 : 0;
+      if (dl) { const n = G.levelIndex + dl; if (n >= 0 && n < LEVELS.length && unlocked(n)) { G.levelIndex = n; sfx.play('ui'); buildTitle(); netSel(); } }
+    }
+  } else if (G.mode === 'title') {
+    if (input.joinPressed(0)) join(0);
+    if (input.joinPressed(1)) join(1);
+    if ((G.joined[0] || G.joined[1]) && input.any('Enter')) begin();
+    // 選關：A／D 或 ←／→
+    const dl = input.any('KeyA', 'ArrowLeft') ? -1 : input.any('KeyD', 'ArrowRight') ? 1 : 0;
+    if (dl) { const n = G.levelIndex + dl; if (n >= 0 && n < LEVELS.length && unlocked(n)) { G.levelIndex = n; sfx.play('ui'); buildTitle(); } }
+    joinPop.forEach((s, i) => { s.step(dt); $('join-' + i).style.transform = `scale(${s.value.toFixed(3)})`; });
+  } else if (G.mode === 'play' && NET.session) {
+    if (!transition.busy) {
+      if (input.pause()) netMenu(!NET.menu);
+      else if (NET.menu && input.any('KeyG') && !G.sim.shop) regroup();
+      netFrame(dt);
+      G.idleT += dt;
+    }
+    if (NET.session.clearConfirmed()) { G.clearT += dt; if (G.clearT > 0.9) { G.mode = 'clear'; NET.menu = false; show('screen-pause', false); onClear(); } }
+  } else if (G.mode === 'play' && !transition.busy) {
+    if (input.pause()) pause(true);
+    if (G.solo && (input.swap() || G.swapReq)) { G.swapReq = false; G.active = 1 - G.active; updateTouch(); sfx.play('swap', { p: G.active }); G.renderer.fx[G.active].sq.value = 1.25; G.renderer.fx[G.active].sq.kick(3); }
+    G.acc += dt;
+    let n = 0;
+    while (G.acc >= DT && n < 5) {
+      const [a, b] = G.replay ? (G.replay[G.sim.tick] || [0, 0]) : input.bits(G.solo, G.active);
+      G.sim.step(a, b);
+      input.consumeTaps();
+      dispatchEvents(G.sim.events);
+      G.acc -= DT; n++;
+    }
+    if (n === 5) G.acc = 0;
+    G.idleT += dt;
+    // 提示：卡住不動 25 秒（各關可在 HINT_TIME 調）、或一直掉坑（3 次）就出現；有進展（拿到東西、開機關）就收起來
+    // 階段式：卡 25 秒（或掉 3 次）先給方向，卡到 50 秒再給更具體的做法
+    {
+      const id = LEVELS[G.levelIndex].id, list = HINTS[id] || [], [t1, t2] = HINT_TIME[id] || [25, 50];
+      const stage = G.idleT > t2 ? 1 : (G.idleT > t1 || G.falls >= 3) ? 0 : -1;
+      if (stage >= 0 && list.length) {
+        let h = list[Math.min(stage, list.length - 1)];
+        const mx = (G.sim.players[0].x + G.sim.players[1].x) / 2;
+        const z = (ZONE_HINTS[id] || []).find((q) => mx >= q.x[0] && mx <= q.x[1]);
+        if (z && (stage === 1 || G.falls >= 3)) h = z;
+        if (G.hint !== h) G.hint = h;
+      }
+    }
+    // 小舖最後 10 秒：音樂加快
+    if (G.sim.shop) sfx.setTempo(G.sim.timeLeft > 0 && G.sim.timeLeft <= 600 ? 1.25 : 1);
+    if (G.sim.cleared) { G.clearT += dt; if (G.clearT > 0.9 && G.mode === 'play') { G.mode = 'clear'; onClear(); } }
+  } else if (G.mode === 'pause') {
+    if (input.pause() || input.any('Enter')) pause(false);
+    else if (input.any('KeyR')) { show('screen-pause', false); transition.go(() => startLevel(G.levelIndex), (x) => sfx.play(x)); }
+    else if (input.any('KeyG') && !G.sim.shop) regroup();
+  } else if (G.mode === 'clear') {
+    if (input.confirm()) next();
+    if (NET.session) netFrame(dt); else G.acc = 0;
+  }
+  if (G.sim && G.mode !== 'title') {
+    G.renderer.draw(G.mode === 'pause' ? 0 : dt, { solo: G.solo, active: G.active, hint: G.hint, you: NET.session ? NET.me : -1 });
+    // clear 狀態也讓規則繼續跑（角色歡呼）；連線時由 netFrame 跑
+    if (G.mode === 'clear' && !NET.session) { G.sim.step(0, 0); }
+  }
+  input.endFrame();
+  requestAnimationFrame(frame);
+}
+
+// ---------- 啟動 ----------
+(async () => {
+  const art = await loadArt();
+  G.renderer = new Renderer(canvas, art, VISUALS);
+  addEventListener('resize', () => G.renderer.resize());
+  // 標題畫面的頭像
+  if (art.sasa_head_win) $('title-sasa').src = art.sasa_head_win.src;
+  if (art.hulu_head_win) $('title-hulu').src = art.hulu_head_win.src;
+  for (const id of ['btn-start', 'btn-next', 'btn-retry', 'btn-resume', 'btn-regroup', 'btn-restart', 'btn-levels', 'btn-mute', 'join-0', 'join-1']) pressBounce($(id));
+  $('btn-start').onclick = () => { if (NET.on) { if (NET.connected && NET.role === 'host') netStart(G.levelIndex); return; } if (!G.joined[0] && !G.joined[1]) { G.joined[0] = true; } begin(); };
+  $('btn-online').onclick = () => { if (NET.on) leaveOnline(); else openOnline(); };
+  $('btn-host').onclick = () => hostRoom();
+  $('btn-join').onclick = () => joinRoom();
+  $('code-input').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') joinRoom(); });
+  $('code-input').addEventListener('input', () => { const v = cleanCode($('code-input').value); if (v !== $('code-input').value) $('code-input').value = v; });
+  $('btn-online-cancel').onclick = () => { sfx.play('ui'); if (NET.on) leaveOnline(); show('screen-online', false); };
+  $('btn-leave').onclick = () => leaveOnline();
+  for (const id of ['btn-online', 'btn-host', 'btn-join', 'btn-online-cancel', 'btn-leave']) pressBounce($(id));
+  $('join-0').onclick = () => join(0);
+  $('join-1').onclick = () => join(1);
+  $('btn-next').onclick = next;
+  $('btn-retry').onclick = () => { sfx.play('ui'); if (NET.session) { if (NET.role === 'host') netStart(G.levelIndex); else netSend({ t: 'ask', what: 'restart' }); return; } transition.go(() => startLevel(G.levelIndex), (x) => sfx.play(x)); };
+  $('btn-resume').onclick = () => pause(false);
+  window.addEventListener('beforeunload', () => { if (NET.on && NET.connected) netSend({ t: 'bye' }); });
+  $('btn-regroup').onclick = () => regroup();
+  $('btn-restart').onclick = () => { show('screen-pause', false); if (NET.session) { NET.menu = false; if (NET.role === 'host') netStart(G.levelIndex); else netSend({ t: 'ask', what: 'restart' }); return; } transition.go(() => startLevel(G.levelIndex), (x) => sfx.play(x)); };
+  $('btn-levels').onclick = () => { if (NET.session) { if (NET.role !== 'host') return; netSend({ t: 'lobby' }); show('screen-pause', false); NET.menu = false; } transition.go(() => toTitle(), (x) => sfx.play(x)); };
+  $('btn-pause').onclick = () => pause(true);
+  const muteBtn = $('btn-mute');
+  const syncMute = () => { muteBtn.textContent = sfx.muted ? '聲音：關' : '聲音：開'; };
+  muteBtn.onclick = () => { sfx.unlock(); sfx.setMuted(!sfx.muted); syncMute(); };
+  syncMute();
+  const shakeBtn = $('btn-shake');
+  shakeBtn.onclick = () => { G.renderer.reduceShake = !G.renderer.reduceShake; shakeBtn.textContent = G.renderer.reduceShake ? '畫面震動：關' : '畫面震動：開'; sfx.play('ui'); };
+  pressBounce(shakeBtn);
+  addEventListener('pointerdown', () => sfx.unlock(), { once: true });
+  // 手機：第一次碰螢幕就切成觸控模式
+  input.bindTouch($('touch-pad'));
+  const enableTouch = () => { if (touchOn) return; touchOn = true; document.body.classList.add('touch'); updateTouch(); if (G.mode === 'title') updateJoin(); };
+  addEventListener('touchstart', enableTouch, { passive: true });
+  if (matchMedia('(pointer: coarse)').matches) enableTouch();
+  $('tp-swap').addEventListener('pointerdown', (e) => { e.preventDefault(); G.swapReq = true; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') pause(true); });
+  // 嵌在別的頁面（iframe）裡時，鍵盤要先拿到焦點：點畫面任何地方就取焦點；按鈕按完立刻放掉焦點，免得空白鍵又按到按鈕
+  addEventListener('pointerdown', () => { try { window.focus(); } catch (e) { /* 無妨 */ } });
+  document.addEventListener('click', (e) => { if (e.target instanceof HTMLButtonElement) e.target.blur(); });
+  // 視窗失去焦點（點到外面）就自動暫停，回來時玩家看得到暫停畫面，不會角色自己亂跑
+  addEventListener('blur', () => { if (G.mode === 'play') pause(true); });
+  buildTitle();
+  // 給自動測試用：?level=1-3 直接進關卡，&solo=1 單人
+  const qs = new URLSearchParams(location.search);
+  G.demo = qs.get('replay') === '1';
+  if (qs.get('level')) { const i = LEVELS.findIndex((l) => l.id === qs.get('level')); if (i >= 0) { G.solo = qs.get('solo') === '1'; startLevel(i); } }
+  window.__coop = G; window.__net = NET; window.__input = input; window.__LEVELS = LEVELS;
+  requestAnimationFrame((t) => { G.last = t; requestAnimationFrame(frame); });
+})();
