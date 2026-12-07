@@ -1,4 +1,5 @@
-// 角色：有 3D 模型的用 3D（目前沙沙），還沒有的先用 2.5D 紙偶（原立繪整張，不分件）
+// 角色：有定案 3D 模型的用「預先拍好的 3D」（定案模型從遊戲鏡頭俯角拍 16 個方向，跟定案版同一套材質與外框）；
+// 還沒有的先用 2.5D 紙偶（原立繪整張，不分件）
 // 動作一律用彈簧／緩動：走路彈跳＋左右搖擺、轉身彈簧、衝刺拉長、被撞轉圈圈、揉麵上下壓、拿東西 Q 彈
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
@@ -6,7 +7,7 @@ import { toonifyGLB, toon, INK } from './toon.js';
 import { Spring } from './feel.js';
 
 export const ROSTER = [
-  { id: 'sasa', name: '沙沙', model: 'models/sasa.glb.txt', art: 'art/sasa.webp', color: '#f08a7e' },
+  { id: 'sasa', name: '沙沙', dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.7696 }, art: 'art/sasa.webp', color: '#f08a7e' },
   { id: 'mimi', name: '米米', art: 'art/mimi.webp', color: '#f2b84b' },
   { id: 'guadi', name: '呱滴', art: 'art/guadi.webp', color: '#6cc08b' },
   { id: 'shaishai', name: '曬曬', art: 'art/shaishai.webp', color: '#e9a25f' },
@@ -23,7 +24,7 @@ async function loadModel(loader, url) {
   const bin = Uint8Array.from(atob(txt.trim()), (c) => c.charCodeAt(0));
   return loader.parseAsync(bin.buffer, '');
 }
-const cache = { glb: new Map(), tex: new Map() };
+const cache = { glb: new Map(), tex: new Map(), dirs: new Map() };
 export async function preloadChars(ids, onProgress) {
   const loader = new GLTFLoader();
   const tl = new THREE.TextureLoader();
@@ -31,12 +32,13 @@ export async function preloadChars(ids, onProgress) {
   for (const id of ids) {
     const r = ROSTER.find((x) => x.id === id); if (!r) continue;
     if (r.model && !cache.glb.has(id)) all.push(loadModel(loader, r.model).then((g) => cache.glb.set(id, g.scene)).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
+    if (r.dirs && !cache.dirs.has(id)) all.push(tl.loadAsync(r.dirs.src).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.dirs.set(id, t); }).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
     if (!cache.tex.has(id)) all.push(tl.loadAsync(r.art).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.tex.set(id, t); }).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
   }
   await Promise.all(all);
 }
 export const charTexture = (id) => cache.tex.get(id);
-export const has3D = (id) => cache.glb.has(id);
+export const has3D = (id) => cache.glb.has(id) || cache.dirs.has(id);
 
 // 鬍鬚：細細的深色線（沙沙的 3D 模型減面後鬍鬚會不見，在這裡補畫）
 function addWhiskers(model) {
@@ -72,8 +74,21 @@ export class Character {
     this.spin = 0; this.walkPhase = 0; this.heldMesh = null; this.heldKey = '';
     this.holdPop = new Spring(1, 500, 13);
     const r = ROSTER.find((x) => x.id === id);
-    this.is3D = has3D(id);
-    if (this.is3D) {
+    this.is3D = cache.glb.has(id) && !cache.dirs.has(id);
+    if (cache.dirs.has(id)) {
+      // 預先拍好的 3D：16 個方向的圖集，永遠正對鏡頭，依角色朝向換格
+      const D = r.dirs; this.dirs = D;
+      const tex = cache.dirs.get(id).clone(); tex.needsUpdate = true;
+      tex.repeat.set(1 / D.cols, 1 / Math.ceil(D.n / D.cols));
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+      const geo = new THREE.PlaneGeometry(D.size, D.size); geo.translate(0, D.size * (D.anchor - 0.5), 0); // 腳底對齊原點
+      const sp = new THREE.Mesh(geo, mat);
+      sp.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.4 });
+      sp.castShadow = true;
+      this.sprite = sp; this.spriteTex = tex; this.frame = -1;
+      this.body.add(sp);
+      this.handY = 0.5; this.handZ = 0.3;
+    } else if (this.is3D) {
       const m = cache.glb.get(id).clone(true);
       toonifyGLB(m, 0.9);
       addWhiskers(m);
@@ -141,7 +156,26 @@ export class Character {
     const sq = this.squash.value;
     this.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     this.body.position.y = bounce;
-    if (this.is3D) {
+    if (this.sprite) {
+      // 換格：鏡頭固定從 +z 方向看，朝向鏡頭＝第 0 格，逆時針每格 22.5 度
+      const D = this.dirs, a = this.yaw.value + this.spin;
+      const idx = ((Math.round(-a / (Math.PI * 2 / D.n)) % D.n) + D.n) % D.n;
+      if (idx !== this.frame) {
+        this.frame = idx;
+        const rows = Math.ceil(D.n / D.cols);
+        this.spriteTex.offset.set((idx % D.cols) / D.cols, 1 - (Math.floor(idx / D.cols) + 1) / rows);
+      }
+      this.yawG.rotation.y = 0;
+      this.body.rotation.set(0, 0, this.tilt.value * 0.6);
+      // 直立面向鏡頭（不往後倒，才不會插進後面的櫃檯）；鏡頭從上往下看會把直立的板子壓扁，所以高度補回 1/cos(俯角)
+      if (Character.camera) {
+        const dir = Character.camera.getWorldDirection(new THREE.Vector3());
+        const pitch = Math.asin(Math.min(0.95, -dir.y));
+        this.sprite.rotation.set(0, Math.atan2(-dir.x, -dir.z), 0);
+        this.sprite.scale.set(1, 1 / Math.cos(pitch), 1);
+      }
+      this.hand.position.set(Math.cos(face) * 0.3, this.handY, Math.sin(face) * 0.3 + 0.05);
+    } else if (this.is3D) {
       this.yawG.rotation.y = this.yaw.value + this.spin;
       this.body.rotation.set(this.lean.value, 0, this.tilt.value);
     } else {

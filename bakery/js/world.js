@@ -142,6 +142,7 @@ export class World {
     this.t += dt;
     const k = this.kitchen;
     const camYaw = 0;
+    Character.camera = this.camera;
     // 角色
     S.p.forEach((p, i) => {
       const c = this.chars[i]; if (!c) return;
