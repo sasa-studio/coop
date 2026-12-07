@@ -350,6 +350,16 @@ function localInputs() {
 
 // ---------- 每幀 ----------
 function frame(now) {
+  step(now);
+  requestAnimationFrame(frame);
+}
+// 房主切到別的分頁時瀏覽器會停掉畫面更新，大家會跟著卡住：改用背景執行緒的計時器繼續算（不受分頁節流）
+let bgTicker = null;
+try {
+  bgTicker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
+  bgTicker.onmessage = () => { if (document.hidden && G.net && G.net.role === 'host') step(performance.now()); };
+} catch { /* 不支援就算了 */ }
+function step(now) {
   const dt = Math.min(0.05, (now - G.last) / 1000); G.last = now;
   input.poll();
   if (G.mode === 'title') {
@@ -366,7 +376,6 @@ function frame(now) {
     playFrame(dt, now);
   }
   input.endFrame();
-  requestAnimationFrame(frame);
 }
 
 function playFrame(dt, now) {
