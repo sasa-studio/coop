@@ -11,3 +11,14 @@
 
 ## 沙沙麵包坊（bakery/）
 3D 多人合作料理，網址 https://sasa-studio.github.io/coop/bakery/ 。本機 1–4 人或 4 碼房號連線（PeerJS，主機算規則、客人送按鍵收快照；TURN 共用 `js/net_config.js`）。正本在 `sasa-game` 的 `bakery-web/`，改版從那邊複製過來。
+
+## 三款小遊戲（match3/、slg/、action/）
+跟麵包坊同一套連線（`js/sasa_net.js`，內嵌在各遊戲的 index.html 裡）：PeerJS 點對點＋共用 `js/net_config.js` 的 TURN 中繼。
+同一個房號的人連成一組，第一個進來的當主機（中繼＋驗證寫入權限），主機離開會自動重選。預設進「公開大廳」，點遊戲裡的「已連線」小牌子可開 4 碼私人房、複製邀請網址（`?room=XXXX`）。
+排行榜／好友／聊天等資料由在線的人互相同步並存在各自瀏覽器，沒有中央伺服器；在 Claude 試玩頁打開時仍走 Claude 的 db／room／user。
+
+- 沙沙的微光菇森：消消樂 https://sasa-studio.github.io/coop/match3/
+- 星燼紀元：前哨 https://sasa-studio.github.io/coop/slg/
+- 氣象站守護隊 https://sasa-studio.github.io/coop/action/
+
+正本在 Claude 專案檔 `games/`；共用連線層改 `games/shared/sasa_net.js` 後跑 `games/shared/sync.py` 內嵌，再複製過來。
