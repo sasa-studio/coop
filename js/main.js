@@ -24,6 +24,11 @@ const HINTS = {   // 文案：GPT 席位審稿（#28）改寫；第二句是卡�
   '1-9': [{ p: 1, text: '下面好像有東西，我跳一下試試。' }, { p: 0, text: '矮矮的洞我鑽得進去，開關交給我。' }],
   '1-10': [{ p: 0, text: '你踩踏板，我搭升降台上去。' }, { p: 1, text: '沙沙，幫我踩住上面的踏板，換我上去囉。' }],
   '1-11': [{ p: 0, text: '最後一關了，學過的都用上吧！' }, { p: 1, text: '箱子推到高台邊，我就上得去。' }],
+  // 第二世界（2P 米米）
+  '2-1': [{ p: 1, text: '軟軟的沙交給我，按 ↓ 就挖開囉。' }, { p: 1, text: '沙沙站在岩台下，我踩你的頭爬上去。' }],
+  '2-2': [{ p: 1, text: '我在滾輪裡跑，門就會開，快衝！' }, { p: 0, text: '我過去踩踏板，米米就能從滾輪出來了。' }],
+  '2-3': [{ p: 0, text: '坑太寬了，我跳起來再翻滾。' }, { p: 1, text: '我跑滾輪送你上去，你在上面踩踏板幫我開門。' }],
+  '2-4': [{ p: 1, text: '挖、跑、踩頭，學過的都用上吧！' }, { p: 0, text: '米米跑滾輪時，我衝過去踩踏板撐住門和橋。' }],
 };
 // 區段提示（GPT 席位審稿 12/7）：卡在關卡後半段時，第二句改成這一段專用的提示（兩人中點 x 在範圍內）
 const ZONE_HINTS = {
@@ -32,16 +37,26 @@ const ZONE_HINTS = {
   '1-10': [{ x: [23, 32], p: 0, text: '這個踏板要呼嚕踩，我搭上去按開關。' }, { x: [37, 50], p: 1, text: '先過去的人，記得幫另一個人踩踏板喔。' }],
   '1-11': [{ x: [12, 18], p: 1, text: '站到我頭上，再跳一次拿瓶子。' }, { x: [19, 33], p: 1, text: '重踏板我來踩，你過門踩另一個。' },
     { x: [34, 46], p: 0, text: '我跳起來再翻滾，過去開橋給你。' }, { x: [47, 72], p: 0, text: '一個踩踏板一個搭，上去的人再幫忙踩上面的。' }],
+  '2-1': [{ x: [16, 26], p: 1, text: '站在軟沙上按 ↓，我往下挖拿瓶子。' }, { x: [27, 36], p: 1, text: '沙沙站到岩台邊，我跳到你頭上。' }],
+  '2-2': [{ x: [22, 40], p: 0, text: '米米跑滾輪放橋，我過去踩對面的踏板。' }, { x: [41, 60], p: 1, text: '我跑滾輪讓升降台上去，沙沙去碰開關。' }],
+  '2-3': [{ x: [20, 36], p: 0, text: '我搭升降台上去，在上面踩踏板幫米米開門。' }, { x: [37, 50], p: 1, text: '沙堆裡有東西，我挖進去看看。' }],
+  '2-4': [{ x: [9, 20], p: 1, text: '沙沙站到岩台邊，我踩你頭上去挖瓶子。' }, { x: [21, 45], p: 0, text: '米米跑滾輪，我一口氣衝過門和橋。' }, { x: [46, 72], p: 1, text: '高架上的瓶子給沙沙，地底的我來挖。' }],
 };
 // 提示出現的秒數 [第一句, 第二句]；新機制的關卡早一點給（GPT 席位審稿建議的起始值，等真人試玩再調）
-const HINT_TIME = { '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
+const HINT_TIME = { '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
 
 // ---------- 存檔 ----------
 const SAVE_KEY = 'sasa-coop-save-v1';
 let save = { best: {} };
 try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || save; } catch { /* 沒存檔 */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* 不能存 */ } };
-const unlocked = (i) => (NET.on && NET.role === 'guest' && NET.connected ? i < NET.hostN : i === 0 || !!save.best[LEVELS[i - 1].id]);
+// 每個世界的第一關：玩過 1-1 就開（新世界不用先破完上一個世界，試玩比較快看到）
+const unlocked = (i) => (NET.on && NET.role === 'guest' && NET.connected ? i < NET.hostN : i === 0 || !!save.best[LEVELS[i - 1].id] || (/-1$/.test(LEVELS[i].id) && !!save.best['1-1']));
+// 世界：關卡編號的第一個數字。第二世界起 2P 換朋友（關卡的 partner）
+const worldOf = (lv) => Number(String(lv.id).split('-')[0]);
+const PARTNER = { hulu: { name: '呼嚕', act: '抱／丟', face: 'hulu_head_win' }, mimi: { name: '米米', act: '挖', face: 'mimi_head_win' } };
+const partnerOf = (lv) => PARTNER[(lv && lv.partner) || 'hulu'] || PARTNER.hulu;
+const WORLDS = { 1: '第一世界　沙丘鎮郊外', 2: '第二世界　米米的穀倉田' };
 
 // ---------- 圖片 ----------
 async function loadArt() {
@@ -79,13 +94,25 @@ function updateTouch() {
   show('touch-pad', playing);
   show('tp-swap', playing && G.solo && !NET.session);
   const who = NET.session ? NET.me : G.solo ? G.active : 0;
-  $('tp-act').textContent = who ? '抱／丟' : '翻滾';
+  $('tp-act').textContent = who ? partnerOf(LEVELS[G.levelIndex]).act : '翻滾';
 }
 
 // ---------- 標題畫面 ----------
 function buildTitle() {
   const grid = $('level-grid'); grid.innerHTML = '';
+  // 世界分頁：只列出目前這個世界的關卡（關卡變多也不會擠）
+  const wNow = worldOf(LEVELS[G.levelIndex]), tabs = $('world-tabs'); tabs.innerHTML = '';
+  for (const w of [...new Set(LEVELS.map(worldOf))]) {
+    const first = LEVELS.findIndex((lv) => worldOf(lv) === w), t = document.createElement('button');
+    t.className = 'wt' + (w === wNow ? ' on' : '') + (unlocked(first) ? '' : ' locked');
+    t.innerHTML = `<img alt="">${WORLDS[w] || '第' + w + '世界'}`;
+    const face = G.renderer && G.renderer.art[partnerOf(LEVELS[first]).face]; if (face) t.querySelector('img').src = face.src; else t.querySelector('img').remove();
+    t.disabled = !unlocked(first) || (NET.on && NET.connected && NET.role !== 'host');
+    t.onclick = () => { sfx.unlock(); sfx.play('ui'); if (worldOf(LEVELS[G.levelIndex]) !== w) G.levelIndex = first; buildTitle(); netSel(); };
+    tabs.appendChild(t);
+  }
   LEVELS.forEach((lv, i) => {
+    if (worldOf(lv) !== wNow) return;
     const b = document.createElement('button');
     const best = save.best[lv.id];
     b.className = 'lv' + (unlocked(i) ? '' : ' locked') + (i === G.levelIndex ? ' current' : '');
@@ -95,6 +122,11 @@ function buildTitle() {
     pressBounce(b);
     grid.appendChild(b);
   });
+  // 2P 加入卡跟著這個世界的夥伴換（呼嚕／米米）
+  const pt = partnerOf(LEVELS[G.levelIndex]), card = $('join-1');
+  card.querySelector('b').textContent = '2P ' + pt.name;
+  card.querySelector('.keys').innerHTML = `<kbd>←</kbd><kbd>→</kbd>走 <kbd>↑</kbd>跳 <kbd>↓</kbd>${pt.act}`;
+  const face = G.renderer && G.renderer.art[pt.face]; if (face) $('title-hulu').src = face.src;
   updateJoin();
 }
 function updateJoin() {
@@ -105,7 +137,7 @@ function updateJoin() {
     $('btn-start').textContent = host ? '一起出發' : '等房主開始…'; $('btn-start').disabled = !host;
     $('btn-online').textContent = '離開連線';
     const bar = $('online-bar'); bar.classList.remove('hidden');
-    bar.textContent = `已連線！房號 ${NET.code}　你是 ${NET.me ? '呼嚕（2P）' : '沙沙（1P）'}${host ? '　由你選關' : '　房主選關'}`;
+    bar.textContent = `已連線！房號 ${NET.code}　你是 ${NET.me ? partnerOf(LEVELS[G.levelIndex]).name + '（2P）' : '沙沙（1P）'}${host ? '　由你選關' : '　房主選關'}`;
     if (!host) document.querySelectorAll('#level-grid .lv').forEach((b) => { b.disabled = true; b.classList.add('guest'); });
     return;
   }
@@ -154,7 +186,7 @@ function onClear() {
   aw.classList.toggle('hidden', shop);
   if (!shop) {
     const n = Math.max(fb[0], fb[1]);
-    aw.textContent = n === 0 ? '🤝 一次都沒掉坑，默契滿分！' : fb[0] === fb[1] ? `🏆 掉坑王：兩個一樣多 ×${n}` : `🏆 本關掉坑王：${fb[0] > fb[1] ? '沙沙' : '呼嚕'} ×${n}`;
+    aw.textContent = n === 0 ? '🤝 一次都沒掉坑，默契滿分！' : fb[0] === fb[1] ? `🏆 掉坑王：兩個一樣多 ×${n}` : `🏆 本關掉坑王：${fb[0] > fb[1] ? '沙沙' : partnerOf(LEVELS[G.levelIndex]).name} ×${n}`;
   }
   $('btn-next').textContent = G.levelIndex + 1 < LEVELS.length ? '下一關' : '回標題';
   $('btn-next').disabled = !!(NET.session && NET.role !== 'host');

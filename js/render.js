@@ -46,6 +46,7 @@ export class Renderer {
     this.liftK = sim.lifts.map(() => new Spring(1, 420, 14));
     this.plateK = sim.plates.map(() => new Spring(0, 600, 22));
     this.switchK = sim.switches.map(() => new Spring(0, 200, 10));
+    this.wheelA = sim.wheels.map(() => 0); this.wheelV = sim.wheels.map(() => 0);
     this.flagK = sim.flags.map(() => new Spring(0, 140, 9));
     this.doorK = [new Spring(0, 300, 16), new Spring(0, 300, 16)];
     this.bottleT = sim.bottles.map(() => 0);
@@ -125,11 +126,66 @@ export class Renderer {
     for (let r = 0; r < sim.rows; r++) for (let c = 0; c < sim.cols; c++) {
       const t = sim.tileAt(c, r), x = pad + c * P, y = r * P;
       if (t === 'x') this.drawCrackTile(o, x, y, P, c);
+      else if (t === 's') this.drawSoftTile(o, x, y, P, c, r);
       else if (t === '-') this.drawPlank(o, x, y, P, !this.isPlank(c - 1, r), !this.isPlank(c + 1, r));
     }
     this.terrain = out; this.terrainPad = pad;
   }
   isPlank(c, r) { return this.sim.tileAt(c, r) === '-'; }
+
+  // 軟沙：鬆鬆的淺色沙包，表面有爪痕，一看就知道「挖得動」，跟硬的岩地不一樣
+  drawSoftTile(o, x, y, P, c, r) {
+    const R = rng(c * 31 + r * 7);
+    o.save();
+    o.fillStyle = '#f7e1ad'; o.strokeStyle = INK; o.lineWidth = P * 0.06; o.lineJoin = 'round';
+    o.beginPath();
+    // 鼓鼓的邊（不是直角方塊）
+    const k = P * 0.05;
+    o.moveTo(x + P * 0.08, y + P * 0.12);
+    o.quadraticCurveTo(x + P * 0.5, y - k, x + P * 0.92, y + P * 0.12);
+    o.quadraticCurveTo(x + P + k, y + P * 0.5, x + P * 0.92, y + P * 0.9);
+    o.quadraticCurveTo(x + P * 0.5, y + P + k, x + P * 0.08, y + P * 0.9);
+    o.quadraticCurveTo(x - k, y + P * 0.5, x + P * 0.08, y + P * 0.12);
+    o.closePath(); o.fill(); o.stroke();
+    o.fillStyle = '#e8c27e';
+    for (let i = 0; i < 5; i++) { o.beginPath(); o.arc(x + P * (0.2 + R() * 0.6), y + P * (0.25 + R() * 0.55), P * (0.035 + R() * 0.03), 0, 7); o.fill(); }
+    // 三道爪痕
+    o.strokeStyle = 'rgba(122,82,46,.55)'; o.lineWidth = P * 0.05; o.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { const sx = x + P * (0.36 + i * 0.12); o.beginPath(); o.moveTo(sx, y + P * 0.34); o.lineTo(sx - P * 0.06, y + P * 0.6); o.stroke(); }
+    o.restore();
+  }
+
+  // 滾輪：米米在裡面跑就轉，旁邊的燈條顯示還剩多少電
+  drawWheels(c, dt) {
+    const sim = this.sim;
+    sim.wheels.forEach((w, k) => {
+      const runner = sim.players.find((p) => p.spin && p.wheel === k);
+      this.wheelV[k] += ((runner ? 9 * runner.face : 0) - this.wheelV[k]) * Math.min(1, dt * (runner ? 6 : 1.5));
+      this.wheelA[k] += this.wheelV[k] * dt;
+      const [cx, cy, , , S] = this.rectS(w.x + 1, w.y + 0.05, 0, 0), R = S * 0.98, col = CH_COLOR[w.ch] || YELLOW;
+      c.save(); c.lineJoin = 'round';
+      // 支架
+      c.strokeStyle = INK; c.fillStyle = WOOD_D; c.lineWidth = S * 0.07;
+      c.beginPath(); c.moveTo(cx - R * 0.75, cy + R * 0.95); c.lineTo(cx, cy); c.lineTo(cx + R * 0.75, cy + R * 0.95); c.stroke();
+      c.beginPath(); c.roundRect(cx - R * 0.95, cy + R * 0.88, R * 1.9, S * 0.14, S * 0.06); c.fill(); c.stroke();
+      // 輪框＋輻條（會轉）
+      c.translate(cx, cy);
+      c.strokeStyle = INK; c.lineWidth = S * 0.16; c.beginPath(); c.arc(0, 0, R, 0, 7); c.stroke();
+      c.strokeStyle = '#f2cf86'; c.lineWidth = S * 0.08; c.stroke();
+      c.rotate(this.wheelA[k]);
+      c.strokeStyle = 'rgba(58,42,30,.55)'; c.lineWidth = S * 0.045;
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; c.beginPath(); c.moveTo(Math.cos(a) * R * 0.2, Math.sin(a) * R * 0.2); c.lineTo(Math.cos(a) * R * 0.92, Math.sin(a) * R * 0.92); c.stroke(); }
+      c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = S * 0.05; c.beginPath(); c.arc(0, 0, S * 0.16, 0, 7); c.fill(); c.stroke();
+      c.restore();
+      // 電量燈條（頻道顏色）：滿＝跑夠了，慢慢掉完機關就關
+      const fill = w.charge / this.sim.T.wheelMax, bx = cx + R + S * 0.25, by = cy - R * 0.6, bh = R * 1.5, bw = S * 0.26;
+      c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = S * 0.05;
+      c.beginPath(); c.roundRect(bx, by, bw, bh, bw / 2); c.fill(); c.stroke();
+      if (fill > 0) { c.fillStyle = col; c.beginPath(); c.roundRect(bx + S * 0.04, by + bh - (bh - S * 0.08) * fill - S * 0.04, bw - S * 0.08, (bh - S * 0.08) * fill, bw / 2); c.fill(); }
+      if (w.on) { c.fillStyle = col; c.globalAlpha = 0.35 + 0.25 * Math.sin(this.time * 10); c.beginPath(); c.arc(bx + bw / 2, by - S * 0.22, S * 0.16, 0, 7); c.fill(); c.globalAlpha = 1; }
+      c.fillStyle = w.on ? col : '#d8c8b0'; c.beginPath(); c.arc(bx + bw / 2, by - S * 0.22, S * 0.11, 0, 7); c.fill(); c.stroke();
+    });
+  }
 
   drawCrackTile(o, x, y, P, c) {
     o.save();
@@ -161,6 +217,8 @@ export class Renderer {
       for (let x = 0; x <= 2400; x += 20) d.lineTo(x, base - amp * (Math.sin(x * f * Math.PI * 2 / (f * 2400) * 2) * 0.6 + Math.sin(x * f * 3) * 0.4));
       d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
     }
+    this.theme = /^2-/.test(String(seed)) ? 'farm' : 'town';
+    if (this.theme === 'farm') { this.bakeFarm(R, mk, dunes); return; }
     // 中：沙丘鎮的房子與鐘樓
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -187,6 +245,66 @@ export class Renderer {
         const u = j / 7, lx = x0 + (x1 - x0) * u, ly = y0 + 70 * 2 * u * (1 - u) + 10;
         n.fillStyle = j % 2 ? '#ff8a73' : YELLOW; n.beginPath(); n.ellipse(lx, ly + 14, 15, 18, 0, 0, 7); n.fill(); n.stroke();
         n.fillStyle = INK; n.fillRect(lx - 7, ly - 6, 14, 6); n.fillRect(lx - 5, ly + 31, 10, 5);
+      }
+    }
+    this.bg = { dunes, town, near, clouds: Array.from({ length: 7 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 6 + R() * 10, k: i })) };
+  }
+
+  // 第二世界：米米家的穀倉田（傍晚暖色）。中景＝麥田、穀倉、筒倉、大風車；近景＝三角彩旗
+  bakeFarm(R, mk, dunes) {
+    const [town, t] = mk(3300, 420);
+    t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
+    // 麥田：兩層起伏
+    for (const [col, base, amp] of [['#f6d27e', 330, 26], ['#eec061', 372, 18]]) {
+      t.fillStyle = col; t.beginPath(); t.moveTo(0, 420);
+      for (let x = 0; x <= 3300; x += 30) t.lineTo(x, base - amp * Math.sin(x * 0.004 + base));
+      t.lineTo(3300, 420); t.closePath(); t.fill(); t.stroke();
+    }
+    let x = 60;
+    while (x < 3200) {
+      const kind = R();
+      if (kind < 0.35) {   // 紅穀倉
+        const w = 150 + R() * 40, h = 120 + R() * 30, y = 360 - h;
+        t.fillStyle = '#e98a7a'; t.beginPath(); t.roundRect(x, y, w, h + 20, 10); t.fill(); t.stroke();
+        t.fillStyle = '#f6e2c3'; t.beginPath(); t.moveTo(x - 14, y + 8); t.lineTo(x + w / 2, y - 60); t.lineTo(x + w + 14, y + 8); t.closePath(); t.fill(); t.stroke();
+        t.fillStyle = CREAM; t.beginPath(); t.roundRect(x + w / 2 - 30, y + h - 54, 60, 74, [10, 10, 0, 0]); t.fill(); t.stroke();
+        t.beginPath(); t.moveTo(x + w / 2 - 30, y + h - 54); t.lineTo(x + w / 2 + 30, y + h + 20); t.moveTo(x + w / 2 + 30, y + h - 54); t.lineTo(x + w / 2 - 30, y + h + 20); t.stroke();
+        t.fillStyle = '#ffe7a3'; t.beginPath(); t.arc(x + w / 2, y - 14, 14, 0, 7); t.fill(); t.stroke();
+        x += w + 60 + R() * 60;
+      } else if (kind < 0.6) {   // 筒倉
+        const w = 70, h = 170 + R() * 40, y = 360 - h;
+        t.fillStyle = '#b3d4ea'; t.beginPath(); t.roundRect(x, y, w, h + 20, [35, 35, 6, 6]); t.fill(); t.stroke();
+        for (let k = 1; k < 4; k++) { t.beginPath(); t.moveTo(x, y + h * k / 4 + 10); t.lineTo(x + w, y + h * k / 4 + 10); t.stroke(); }
+        x += w + 50 + R() * 50;
+      } else if (kind < 0.75) {   // 風車
+        const cx = x + 50, cy = 180;
+        t.fillStyle = CREAM; t.beginPath(); t.moveTo(cx - 34, 360); t.lineTo(cx - 18, cy); t.lineTo(cx + 18, cy); t.lineTo(cx + 34, 360); t.closePath(); t.fill(); t.stroke();
+        t.fillStyle = '#f2bcc6';
+        for (let k = 0; k < 4; k++) { t.save(); t.translate(cx, cy); t.rotate(k * Math.PI / 2 + 0.3); t.beginPath(); t.roundRect(-10, -96, 20, 86, 8); t.fill(); t.stroke(); t.restore(); }
+        t.fillStyle = YELLOW; t.beginPath(); t.arc(cx, cy, 12, 0, 7); t.fill(); t.stroke();
+        x += 150 + R() * 60;
+      } else {   // 向日葵一叢
+        for (let k = 0; k < 3; k++) {
+          const fx = x + k * 34, fy = 290 - R() * 40;
+          t.strokeStyle = '#7fae6a'; t.lineWidth = 5; t.beginPath(); t.moveTo(fx, 380); t.lineTo(fx, fy); t.stroke();
+          t.strokeStyle = INK_BG; t.lineWidth = 3;
+          t.fillStyle = YELLOW; for (let a = 0; a < 8; a++) { t.beginPath(); t.ellipse(fx + Math.cos(a * 0.785) * 14, fy + Math.sin(a * 0.785) * 14, 9, 6, a * 0.785, 0, 7); t.fill(); t.stroke(); }
+          t.fillStyle = '#a8703f'; t.beginPath(); t.arc(fx, fy, 10, 0, 7); t.fill(); t.stroke();
+        }
+        x += 160 + R() * 40;
+      }
+    }
+    // 近：三角彩旗
+    const [near, n] = mk(1800, 300);
+    const flagCols = ['#ff8a73', YELLOW, '#9ed7b5', '#b3d4ea', '#f2bcc6'];
+    for (let k = 0; k < 4; k++) {
+      const x0 = k * 450 + 40, x1 = x0 + 380, y0 = 50;
+      n.strokeStyle = INK; n.lineWidth = 4;
+      n.beginPath(); n.moveTo(x0, y0); n.quadraticCurveTo((x0 + x1) / 2, y0 + 60, x1, y0); n.stroke();
+      for (let j = 1; j < 9; j++) {
+        const u = j / 9, lx = x0 + (x1 - x0) * u, ly = y0 + 60 * 2 * u * (1 - u) + 2;
+        n.fillStyle = flagCols[(j + k) % flagCols.length]; n.lineWidth = 3;
+        n.beginPath(); n.moveTo(lx - 14, ly); n.lineTo(lx + 14, ly); n.lineTo(lx, ly + 30); n.closePath(); n.fill(); n.stroke();
       }
     }
     this.bg = { dunes, town, near, clouds: Array.from({ length: 7 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 6 + R() * 10, k: i })) };
@@ -243,6 +361,9 @@ export class Renderer {
       case 'respawn': sim.players.forEach((q, i) => { this.fx[i].sq.value = 0.4; this.fx[i].sq.kick(5); this.sparkle(q.x, q.y - q.h / 2, 8, '#ffffff'); }); break;
       case 'checkpoint': { const i = sim.flags.findIndex((q) => q.x === e.x && q.y === e.y); if (i >= 0) { this.flagK[i].target = 1; this.flagK[i].kick(6); } this.sparkle(e.x + 0.5, e.y - 1.2, 10, YELLOW); break; }
       case 'crack': this.bakeTerrain(); this.debris(e.x + 0.5, e.y + 0.5); this.shake = Math.max(this.shake, 10); break;
+      case 'dig': f.poseT = 0.22; f.pose = 'dig'; f.sq.value = 0.82; f.sq.kick(3); break;
+      case 'dug': this.bakeTerrain(); this.dust(e.x + 0.5, e.y + 0.9, 10, 1.1); this.sandBurst(e.x + 0.5, e.y + 0.5); this.shake = Math.max(this.shake, 3); break;
+      case 'wheelOn': { const k = sim.wheels.findIndex((q) => q.x === e.x && q.y === e.y); if (k >= 0) this.sparkle(e.x + 1, e.y - 0.6, 8, CH_COLOR[sim.wheels[k].ch] || YELLOW); break; }
       case 'regrow': this.bakeTerrain(); this.sparkle(e.x + 0.5, e.y + 0.5, 6, '#ffe9a8'); break;
       case 'crateBack': this.sparkle(e.x, e.y - 0.5, 10, '#ffffff'); break;
       case 'clear': this.sparkle(sim.door.x + 1, sim.door.y + 1, 30, YELLOW); break;
@@ -251,6 +372,7 @@ export class Renderer {
 
   dust(x, y, n, s) { for (let i = 0; i < n; i++) { const a = Math.PI + Math.random() * Math.PI; this.parts.push({ k: 'dust', x, y: y - 0.05, vx: Math.cos(a) * (1 + Math.random() * 2.5) * s, vy: Math.sin(a) * 1.5 * s - 0.4, r: (0.09 + Math.random() * 0.1) * Math.min(1.5, s + 0.3), t: 0, dur: 0.35 + Math.random() * 0.3 }); } }
   sparkle(x, y, n, col) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4; this.parts.push({ k: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, r: 0.1 + Math.random() * 0.1, t: 0, dur: 0.45 + Math.random() * 0.3, col }); } }
+  sandBurst(x, y) { for (let i = 0; i < 10; i++) this.parts.push({ k: 'dust', x: x + (Math.random() - 0.5) * 0.7, y: y + (Math.random() - 0.5) * 0.7, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 4, r: 0.1 + Math.random() * 0.1, t: 0, dur: 0.5 + Math.random() * 0.3 }); }
   star(x, y) { this.parts.push({ k: 'spark', x, y, vx: 0, vy: -1, r: 0.22, t: 0, dur: 0.4, col: YELLOW }); }
   debris(x, y) { for (let i = 0; i < 6; i++) this.parts.push({ k: 'rock', x: x + (Math.random() - 0.5) * 0.6, y, vx: (Math.random() - 0.5) * 6, vy: -4 - Math.random() * 5, r: 0.14 + Math.random() * 0.1, t: 0, dur: 1, rot: Math.random() * 6 }); }
   textPop(x, y, txt, big = false) { this.texts.push({ x, y, txt, t: 0, dur: big ? 1.1 : 0.7, big }); }
@@ -301,6 +423,7 @@ export class Renderer {
     this.drawGates(c, dt);
     this.drawPlates(c, dt);
     this.drawSwitches(c, dt);
+    this.drawWheels(c, dt);
     this.drawPickups(c, dt);
     if (this.shopV) this.shopV.drawStations(c, dt);
     for (const k2 of sim.crates) this.drawCrate(c, k2);
@@ -316,7 +439,8 @@ export class Renderer {
 
   drawBackground(c, dt) {
     const g = c.createLinearGradient(0, 0, 0, VH);
-    g.addColorStop(0, '#9fdcf2'); g.addColorStop(0.62, '#fdf0d2'); g.addColorStop(1, '#ffe4b8');
+    if (this.theme === 'farm') { g.addColorStop(0, '#ffc9a3'); g.addColorStop(0.55, '#fde6c4'); g.addColorStop(1, '#ffe0ae'); }
+    else { g.addColorStop(0, '#9fdcf2'); g.addColorStop(0.62, '#fdf0d2'); g.addColorStop(1, '#ffe4b8'); }
     c.fillStyle = g; c.fillRect(0, 0, VW, VH);
     const cx = this.cam.x.value, cy = this.cam.y.value;
     // 太陽
@@ -634,8 +758,9 @@ export class Renderer {
     f.sq.step(dt); f.tilt.step(dt); f.tilt.target = 0; f.poseT -= dt; f.bubbleWob.step(dt); f.laughT = Math.max(0, f.laughT - dt);
     f.flip.target = p.face; f.flip.step(dt);
     if (p.state === 'gone') return;
-    const moving = p.grounded && Math.abs(p.vx) > 0.5;
-    if (moving) f.walk += dt * (7 + Math.abs(p.vx) * 1.4); else f.walk = 0;
+    const moving = p.grounded && (Math.abs(p.vx) > 0.5 || p.spin);
+    // 在滾輪裡原地跑：腳步比平常快
+    if (moving) f.walk += dt * (p.spin ? 22 : 7 + Math.abs(p.vx) * 1.4); else f.walk = 0;
     // 姿勢
     let pose = 'idle';
     const q = sim.players[1 - i];
@@ -645,7 +770,8 @@ export class Renderer {
     else if (p.carrying) pose = f.poseT > 0 && f.pose === 'throw' ? 'throw' : 'carry';
     else if (f.poseT > 0 && f.pose === 'throw') pose = 'throw';
     else if (p.roll > 0) pose = 'roll';
-    else if (f.poseT > 0 && (f.pose === 'strain' || f.pose === 'push')) pose = f.pose;
+    else if (f.poseT > 0 && (f.pose === 'strain' || f.pose === 'push' || f.pose === 'dig')) pose = f.pose;
+    else if (p.spin) pose = 'run';
     else if (!p.grounded) pose = p.vy < 0 ? 'up' : 'down';
     else if (moving) pose = 'run';
     else if (sim.inDoor(p)) pose = 'wait';
@@ -714,7 +840,7 @@ export class Renderer {
     for (let r = Math.floor(p.y - 0.01); r < sim.rows; r++) {
       if (r < 0) continue;
       const t = sim.tileAt(c, r);
-      if ((t === '#' || t === 'x' || t === '-') && r >= p.y - 0.01) return r;
+      if ((t === '#' || t === 'x' || t === '-' || t === 's') && r >= p.y - 0.01) return r;
     }
     return null;
   }
@@ -738,6 +864,7 @@ export class Renderer {
     if (pose === 'carried') { set('arm_l', 140 + Math.sin(t * 6) * 10); set('arm_r', -140 - Math.sin(t * 6) * 10); set('foot_l', 15, 0.02); set('foot_r', -15, 0.02); set('tail', Math.sin(t * 8) * 18); }
     if (pose === 'roll') { set('arm_l', 60); set('arm_r', -60); set('tail', -30); }
     if (pose === 'strain' || pose === 'push') { set('arm_l', 95 + Math.sin(t * 30) * 5); set('arm_r', 85); set('head', 8); }
+    if (pose === 'dig') { const d = Math.sin(t * 40) * 25; set('arm_l', 70 + d); set('arm_r', 70 - d); set('head', 10); }
     if (pose === 'bubble') { set('arm_l', 120 + Math.sin(t * 5) * 20); set('arm_r', -120 - Math.sin(t * 5) * 20); }
     if (pose === 'wait') { set('arm_r', -150 + Math.sin(t * 8) * 25); }
     if (pose === 'win') { const wv = Math.sin(t * 7 + i) * 14; set('arm_l', 150 + wv); set('arm_r', -150 + wv); set('head', Math.sin(t * 3.5) * 6); set('tail', Math.sin(t * 5) * 16); }
@@ -747,7 +874,7 @@ export class Renderer {
   faceFor(pose) {
     if (pose === 'win' || pose === 'carried' || pose === 'wait') return 'win';
     if (pose === 'bubble' || pose === 'down' && false) return 'hurt';
-    if (pose === 'strain' || pose === 'push' || pose === 'throw' || pose === 'roll') return 'attack';
+    if (pose === 'strain' || pose === 'push' || pose === 'throw' || pose === 'roll' || pose === 'dig') return 'attack';
     return null;
   }
 
@@ -876,6 +1003,12 @@ const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   move: [['1P 沙沙', '[A]', '[D]', '走', '[W]', '跳'], ['2P 呼嚕', '[←]', '[→]', '走', '[↑]', '跳']],
   high: [['沙沙跳得比較高'], ['燈籠門要一起進喔']],
   stack: [['跳到呼嚕頭上'], ['沙沙再跳一次']],
+  // 第二世界（2P 米米）
+  dig: [['米米面向軟沙按', '[↓]'], ['軟沙一挖就開']],
+  digdown: [['站在軟沙上按', '[↓]'], ['米米往下挖']],
+  boost: [['米米跳到沙沙頭上'], ['再跳一次就上得去']],
+  wheel: [['米米進滾輪按住', '[→]', '跑'], ['跳一下就出來']],
+  roll: [['沙沙跳起來再按', '[S]'], ['空中翻滾飛更遠']],
   heavy: [['重踏板：呼嚕踩'], ['輕踏板：兩人都能踩']],
   throw: [['呼嚕', '[↓]', '抱起沙沙'], ['再按', '[↓]', '丟高高']],
   roll: [['沙沙', '[S]', '翻滾'], ['跳起來再按', '[S]', '飛更遠']],

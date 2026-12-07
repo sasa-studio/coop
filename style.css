@@ -171,3 +171,10 @@ body.touch .join .keys, body.touch #screen-title .title-wrap > .note { display: 
 /* 螢幕太小放不下時可以上下滑 */
 .screen { overflow-y: auto; place-items: safe center; }
 body.touch .screen, body.touch .screen * { touch-action: pan-y; }
+
+/* 世界分頁（12/7 第二世界）：頭像＋世界名，選中的那頁亮起來 */
+#world-tabs { display: flex; gap: 10px; justify-content: center; margin: 0 0 10px; flex-wrap: wrap; }
+#world-tabs .wt { display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 6px; border: 4px solid var(--line); border-radius: 999px; background: #fff7e6; font: 900 16px/1 var(--font); color: var(--text); cursor: pointer; transition: transform .18s cubic-bezier(.34, 1.7, .5, 1); }
+#world-tabs .wt img { width: 34px; height: 34px; object-fit: contain; }
+#world-tabs .wt.on { background: #ffd66b; transform: scale(1.06); }
+#world-tabs .wt.locked { opacity: .45; cursor: default; }

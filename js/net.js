@@ -23,10 +23,15 @@ export function snapshotSim(sim) {
 }
 export function restoreSim(sim, snap) {
   for (const k of Object.keys(snap)) {
-    if (k === 'players') sim.players = snap.players.map((p, i) => Object.assign(structuredCloneSafe(p), { d: sim.T.players[i] }));
+    if (k === 'players') sim.players = snap.players.map((p, i) => Object.assign(structuredCloneSafe(p), { d: playerDef(sim, i) }));
     else sim[k] = structuredCloneSafe(snap[k]);
   }
   sim.events = [];
+}
+// 這關第 i 位的角色數值（第二世界起 2P 換朋友，例如米米）
+function playerDef(sim, i) {
+  if (i === 1 && sim.lv && sim.lv.partner) for (const q of sim.T.partners || []) if (q.id === sim.lv.partner) return q;
+  return sim.T.players[i];
 }
 const structuredCloneSafe = (v) => (v === null || typeof v !== 'object' ? v : typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v)));
 
