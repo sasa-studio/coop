@@ -29,6 +29,8 @@ export class Renderer {
     const r = Math.min(innerWidth / VW, innerHeight / VH), dpr = Math.min(2, devicePixelRatio || 1);
     this.cv.style.width = VW * r + 'px'; this.cv.style.height = VH * r + 'px';
     this.cv.width = Math.round(VW * r * dpr); this.cv.height = Math.round(VH * r * dpr); this.px = r * dpr;
+    // 畫面縮得很小（手機）時，字要放大才看得清楚：顯示寬 900px 以下等比放大，最多 1.9 倍
+    this.ts = Math.max(1, Math.min(1.9, 900 / (VW * r)));
   }
 
   // ---------- 換關：預先畫好地形與背景 ----------
@@ -594,6 +596,8 @@ export class Renderer {
 
   // 教學木牌：鍵位圖示直接畫在場景裡
   drawSigns(c) {
+    // 小舖關有工作站名牌和箭頭指示，看板就不放了（畫面太擠、字太小）
+    if (this.sim.shop) return;
     for (const s of this.level.signs || []) {
       const [x, y, , , S] = this.rectS(s.x + 0.5, s.y + 1, 0, 0);
       const lines = SIGN_TEXT[s.text] || [[s.text]];
@@ -791,7 +795,7 @@ export class Renderer {
     for (const t of this.texts) {
       const k = t.t / t.dur, [x, y] = this.toScreen(t.x, t.y - Ease.outCubic(k) * 0.8), sc = Ease.outBack(Math.min(1, k * 4));
       c.save(); c.translate(x, y); c.scale(sc, sc); c.globalAlpha = 1 - Ease.inCubic(Math.max(0, (k - 0.6) / 0.4));
-      outlined(c, t.txt, 0, 0, t.big ? 34 : 24, t.big ? YELLOW : PAPER, 'center');
+      outlined(c, t.txt, 0, 0, (t.big ? 34 : 26) * (this.ts || 1), t.big ? YELLOW : PAPER, 'center');
       c.restore();
     }
   }

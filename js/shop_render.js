@@ -281,12 +281,25 @@ export class ShopView {
   drawGuides(c, dt) {
     const sim = this.sim, r = this.r;
     const NAMES = { pile: '沙堆', sieve: '篩子', dye: '染色缸', shelf: '空瓶', table: '裝瓶桌', press: '壓蓋機', counter: '出貨', bin: '垃圾桶' };
+    // 名牌由左到右排；跟鄰居擠不下時（手機直拿畫面窄）把那塊縮到剛好放得下
+    const tags = [];
     for (const s of sim.stations) {
-      const [x, y, , , S] = r.rectS(s.x + 0.5, s.y + 1.42, 0, 0);
       const t = NAMES[s.type]; if (!t || s.type === 'counter') continue;
-      c.font = `900 ${Math.round(S * 0.36)}px ${FONT}`; const w = c.measureText(t).width + S * 0.36, h = S * 0.5;
-      c.fillStyle = 'rgba(255,250,240,.92)'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fill(); c.stroke();
-      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y + 1);
+      const ts = r.ts || 1, [x, y, , , S0] = r.rectS(s.x + 0.5, s.y + 1.2, 0, 0);
+      tags.push({ t, x, y, S: S0 * ts });
+    }
+    tags.sort((a, b) => a.x - b.x);
+    tags.forEach((g) => {
+      // 只跟同一高度的名牌比（閣樓的「空瓶」在上面，不算鄰居）
+      let room = 1e9;
+      for (const o of tags) if (o !== g && Math.abs(o.y - g.y) < g.S * 0.66) room = Math.min(room, Math.abs(o.x - g.x) - 4);
+      c.font = `900 ${Math.round(g.S * 0.5)}px ${FONT}`; const w0 = c.measureText(g.t).width + g.S * 0.4;
+      if (w0 > room) g.S *= Math.max(0.6, room / w0);
+    });
+    for (const { t, x, y, S } of tags) {
+      c.font = `900 ${Math.round(S * 0.5)}px ${FONT}`; const w = c.measureText(t).width + S * 0.4, h = S * 0.66;
+      c.fillStyle = 'rgba(255,250,240,.92)'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y, w, h, h / 2); c.fill(); c.stroke();
+      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y + h / 2 + 1);
     }
     // 發呆計時：手上東西變了就算有在動
     sim.players.forEach((p, i) => { if (p.item !== this.lastItem[i]) { this.lastItem[i] = p.item; this.idle[i] = 0; } else this.idle[i] += dt; });
@@ -297,17 +310,19 @@ export class ShopView {
       if (!q || K.value < 0.03) return;
       const s = sim.stations[q.k], same = g[1 - i] && g[1 - i].k === q.k;
       const bob = Math.sin(r.time * 5 + i * 1.3) * 0.12;
-      const [x, y, , , S] = r.rectS(s.x + 0.5 + (same ? (i ? 0.7 : -0.7) : 0), s.y - 1.15 - bob, 0, 0);
+      const [x, y, , , S0] = r.rectS(s.x + 0.5 + (same ? (i ? 0.9 : -0.9) : 0), s.y - 1.15 - bob, 0, 0), S = S0 * (r.ts || 1);
       const col = i ? MINT : YELLOW, k = Math.max(0, K.value);
       c.save(); c.translate(x, y); c.scale(k, k);
       // 箭頭
       c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round';
       c.beginPath(); c.moveTo(-S * 0.28, -S * 0.1); c.lineTo(S * 0.28, -S * 0.1); c.lineTo(S * 0.28, S * 0.12); c.lineTo(S * 0.45, S * 0.12); c.lineTo(0, S * 0.55); c.lineTo(-S * 0.45, S * 0.12); c.lineTo(-S * 0.28, S * 0.12); c.closePath(); c.fill(); c.stroke();
       // 標籤：1P／2P＋要做的事
-      const txt = `${i ? '2P' : '1P'} ${q.verb}`; c.font = `900 ${Math.round(S * 0.4)}px ${FONT}`;
-      const w = c.measureText(txt).width + S * 0.5, h = S * 0.62;
-      c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2, -S * 0.2 - h, w, h, h / 2); c.fill(); c.stroke();
-      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 0, -S * 0.2 - h / 2 + 1);
+      const txt = `${i ? '2P' : '1P'} ${q.verb}`; c.font = `900 ${Math.round(S * 0.56)}px ${FONT}`;
+      const w = c.measureText(txt).width + S * 0.56, h = S * 0.8;
+      // 標籤別超出畫面左右邊（箭頭留在原位）
+      const kk = Math.max(k, 0.01), half = w / 2 + 6, dx = Math.max(half - x / kk, Math.min((VW - x) / kk - half, 0));
+      c.fillStyle = col; c.beginPath(); c.roundRect(dx - w / 2, -S * 0.2 - h, w, h, h / 2); c.fill(); c.stroke();
+      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, dx, -S * 0.2 - h / 2 + 1);
       c.restore();
     });
   }
@@ -355,7 +370,7 @@ export class ShopView {
       if (k > 0.5) { c.fillStyle = YELLOW; c.beginPath(); c.arc(36, -36, 11, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; c.font = `900 13px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 36, -35); }
       c.restore();
     }
-    if (sim.orders.length && sim.timeLeft > 0) outlined(c, '客人要：', 30, 22, 22, PAPER, 'left');
+    if (sim.orders.length && sim.timeLeft > 0) outlined(c, '客人要：', 30, 24, 26 * Math.min(1.4, r.ts || 1), PAPER, 'left');
     // 右上：倒數＋分數＋三顆星門檻
     const secs = Math.ceil(sim.timeLeft / 60);
     if (secs !== this.lastSec) { if (secs <= 10 && this.lastSec > 0) { this.clock.value = 1.3; this.clock.kick(4); } this.lastSec = secs; }
