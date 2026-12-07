@@ -233,10 +233,26 @@ export class PeerTransport {
     const [host, port] = h.split(':');
     return { host, port: +port || 443, path: '/', secure: location.protocol === 'https:' && host !== 'localhost' };
   }
+  // 中繼（TURN）：兩邊直接連不上時（行動網路、公司網路）改從中繼轉送。設定在 js/net_config.js（公開網站用的前端 key）
+  static async iceServers() {
+    let cfg = null;
+    try { cfg = (await import('./net_config.js')).NET_CONFIG; } catch (e) { return null; }
+    if (cfg && Array.isArray(cfg.iceServers) && cfg.iceServers.length) return cfg.iceServers;   // 固定帳密（Metered 後台建的 credential）
+    if (!cfg || !cfg.meteredApp || !cfg.meteredKey) return null;
+    try {
+      const r = await fetch(`https://${cfg.meteredApp}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(cfg.meteredKey)}`);
+      const list = await r.json();
+      if (Array.isArray(list) && list.length) return list;
+    } catch (e) { /* 拿不到就只用直連 */ }
+    return null;
+  }
   async open(code, role) {
     if (!(await PeerTransport.load())) throw new Error('連線元件載入失敗');
     const id = 'sasa-coop-' + code.toLowerCase();
-    this.peer = role === 'host' ? new window.Peer(id, PeerTransport.opts()) : new window.Peer(PeerTransport.opts());
+    const opts = PeerTransport.opts(), ice = await PeerTransport.iceServers();
+    if (ice) opts.config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...ice] };
+    this.relay = !!ice;
+    this.peer = role === 'host' ? new window.Peer(id, opts) : new window.Peer(opts);
     await new Promise((res, rej) => { this.peer.on('open', res); this.peer.on('error', (e) => rej(e)); });
     const hook = (c) => { this.conn = c; c.on('data', (d) => this.onmessage && this.onmessage(d)); };
     if (role === 'host') this.peer.on('connection', (c) => { if (!this.conn || !this.conn.open) hook(c); });

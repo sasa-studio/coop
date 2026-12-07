@@ -257,7 +257,7 @@ async function joinRoom() {
   const t0 = performance.now();
   const id = netTimer(() => {
     if (NET.connected) { clearInterval(id); return; }
-    if (performance.now() - t0 > 12000) { clearInterval(id); onlineStatus(`找不到房號 ${code}，確認一下再試一次`); closeTransport(); NET.on = false; setTimeout(() => { if (!NET.on) { show('online-pick', true); show('online-wait', false); } }, 2200); return; }
+    if (performance.now() - t0 > 20000) { clearInterval(id); onlineStatus(`連不上房號 ${code}：確認房號對不對，或換 Wi‑Fi 再試一次`); closeTransport(); NET.on = false; setTimeout(() => { if (!NET.on) { show('online-pick', true); show('online-wait', false); } }, 2200); return; }
     netSend({ t: 'hello' });
   }, 500);
   netSend({ t: 'hello' });
