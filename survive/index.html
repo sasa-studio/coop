@@ -3304,15 +3304,15 @@ function botThink() {
 // =====================================================================
 // 主迴圈與初始化
 // =====================================================================
-let lastTs = 0, lastRaf = 0;
-function frame(ts) {
+let lastTs = 0;
+function frame() {
   requestAnimationFrame(frame);
-  lastRaf = performance.now();
-  step(ts);
+  step(performance.now()); // 跟背景計時器用同一個時鐘
 }
 // 線上合作的房主切到別的分頁或視窗被遮住時，畫面更新會停；改由背景計時器接手，隊友那邊才不會卡住
 const bgTicker = (() => { try { return new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 30);'], { type: 'text/javascript' }))); } catch (e) { return null; } })();
-if (bgTicker) bgTicker.onmessage = () => { const t = performance.now(); if (Net.co && Net.co.host && (document.hidden || t - lastRaf > 500)) step(t); };
+// 條件看「上次往下跑是多久前」，不看畫面更新：被遮住的分頁畫面更新可能一秒只剩 1 次，只看那個會少掉一半時間
+if (bgTicker) bgTicker.onmessage = () => { const t = performance.now(); if (Net.co && Net.co.host && t - lastTs > 50) step(t); };
 function step(ts) {
   let dt = (ts - lastTs) / 1000; lastTs = ts; if (!(dt > 0)) dt = 1 / 60; dt = Math.min(dt, 0.1);
   const t0 = performance.now();

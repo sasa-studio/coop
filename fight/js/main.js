@@ -133,8 +133,8 @@ function start(watch) {
 
 // ---------- 主迴圈：固定步長 ----------
 let last = performance.now(), acc = 0, endShown = false;
-function frame(now) {
-  lastRaf = performance.now();
+function frame() {
+  const now = performance.now(); // 跟背景計時器用同一個時鐘
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G && NET) netFrame(dt);
   else if (G) {
@@ -178,8 +178,8 @@ function netFrame(dt) {
 }
 // 背景分頁：畫面更新停了也要繼續交換按鍵、往下跑，對手才不會卡住
 const bgTicker = (() => { try { return new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 60);'], { type: 'text/javascript' }))); } catch { return null; } })();
-let lastRaf = 0;
-if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G && NET && (document.hidden || now - lastRaf > 400)) { const d = Math.min(0.05, (now - last) / 1000); last = now; netFrame(d); } };
+// 條件看「上次往下跑是多久前」：被遮住的分頁畫面更新可能一秒只剩 1 次
+if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G && NET && now - last > 40) { const d = Math.min(0.05, (now - last) / 1000); last = now; netFrame(d); } };
 // 選角時背景放一場電腦對打
 let demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), 3), demoAi = [makeAi('hard'), makeAi('hard')];
 function drawIdle(dt) {
