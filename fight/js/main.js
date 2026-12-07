@@ -119,7 +119,8 @@ $('#net-go').onclick = joinRoom;
 $('#net-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
 $('#net-cancel').onclick = () => { leaveNet(); showOnline(false); };
 // 邀請連結 #room=房號
-{ const m = /[#&]room=([A-Za-z0-9]{4})/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname + location.search); showOnline(true); $('#net-in').value = m[1].toUpperCase(); setTimeout(joinRoom, 0); } }
+function roomFromHash() { const m = /[#&]room=([A-Za-z0-9]{4})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (NET || G) return; showOnline(true); $('#net-in').value = m[1].toUpperCase(); setTimeout(joinRoom, 0); }
+roomFromHash(); addEventListener('hashchange', roomFromHash); // 頁面已經開著、只貼上新連結時也要能進
 $('#net-copy').onclick = () => { if (!NET) return; const link = location.origin + location.pathname + '#room=' + NET.code; try { navigator.clipboard.writeText(link).then(() => netMsg('已複製邀請連結，貼給朋友就好。'), () => netMsg(link)); } catch { netMsg(link); } };
 
 function start(watch) {
