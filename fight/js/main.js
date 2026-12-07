@@ -68,9 +68,9 @@ function hookWire(w) {
   w.onclose = netLost;
   w.onmsg = (m) => {
     if (!NET || !m || typeof m !== 'object') return;
-    if (m.t === 'in' || m.t === 'h') { NET.ls.onRemote(m); return; }
-    if (m.t === 'hi' && NET.side === 0 && typeof m.pick === 'string' && data.fighters[m.pick]) { NET.oppPick = m.pick; if (!G) netStart(); }
-    else if (m.t === 'start' && NET.side === 1 && Array.isArray(m.picks) && m.picks.every((p) => data.fighters[p])) beginNet(m.picks, m.seed | 0, m.g | 0);
+    if (m.t === 'in' || m.t === 'h' || m.t === 'p' || m.t === 'P') { NET.ls.onRemote(m); return; }
+    if (m.t === 'hi' && NET.side === 0 && typeof m.pick === 'string' && data.fighters[m.pick]) { if (!NET.oppPick) { NET.oppPick = m.pick; netMsg('朋友進來了，量一下網路…'); setTimeout(() => { if (NET && !G) netStart(); }, 1600); } }
+    else if (m.t === 'start' && NET.side === 1 && Array.isArray(m.picks) && m.picks.every((p) => data.fighters[p])) beginNet(m.picks, m.seed | 0, m.g | 0, m.d | 0);
     else if (m.t === 'bye') netLost('close');
   };
 }
@@ -99,11 +99,12 @@ function netStart() {
   if (!NET || NET.side !== 0 || !NET.oppPick) return;
   const picks = [pick, NET.oppPick], seed = ((Math.random() * 0xffff) | 0) || 1;
   NET.gid = (NET.gid | 0) + 1;
-  NET.wire.send({ t: 'start', picks, seed, g: NET.gid });
-  beginNet(picks, seed, NET.gid);
+  const delay = NET.ls.suggestDelay();
+  NET.wire.send({ t: 'start', picks, seed, g: NET.gid, d: delay });
+  beginNet(picks, seed, NET.gid, delay);
 }
-function beginNet(picks, seed, gid) {
-  NET.ls.reset(gid); NET.picks = picks;
+function beginNet(picks, seed, gid, delay) {
+  NET.ls.reset(gid, delay); NET.picks = picks;
   G = createMatch(data, picks, seed); ais = [null, null]; auto = false; acc = 0;
   renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
   showOnline(false); $('#select').classList.add('hidden'); $('#end').classList.add('hidden');
@@ -135,6 +136,7 @@ function start(watch) {
 let last = performance.now(), acc = 0, endShown = false;
 function frame() {
   const now = performance.now(); // 跟背景計時器用同一個時鐘
+  if (NET && NET.wire.open) NET.ls.ping(now);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G && NET) netFrame(dt);
   else if (G) {
@@ -179,7 +181,7 @@ function netFrame(dt) {
 // 背景分頁：畫面更新停了也要繼續交換按鍵、往下跑，對手才不會卡住
 const bgTicker = (() => { try { return new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 60);'], { type: 'text/javascript' }))); } catch { return null; } })();
 // 條件看「上次往下跑是多久前」：被遮住的分頁畫面更新可能一秒只剩 1 次
-if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G && NET && now - last > 40) { const d = Math.min(0.05, (now - last) / 1000); last = now; netFrame(d); } };
+if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G && NET && now - last > 25) { const d = Math.min(0.05, (now - last) / 1000); last = now; netFrame(d); } };
 // 選角時背景放一場電腦對打
 let demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), 3), demoAi = [makeAi('hard'), makeAi('hard')];
 function drawIdle(dt) {

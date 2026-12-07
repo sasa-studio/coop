@@ -9,7 +9,7 @@ import { emptyInput } from './engine.js';
 const CODE_CHARS = 'ACDEFHJKMNPRTWXY3479'; // 去掉容易看錯的字（同麵包坊）
 export const makeCode = () => { let s = ''; for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; };
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-export const DELAY = 8;          // 約 67 毫秒
+export const DELAY = 8;          // 預設約 67 毫秒；開打時房主依實測來回時間調整（6～20 格）
 const SEND_BACK = 24;            // 每則訊息附最近 24 格（掉封包也補得回來）
 const BUTTONS = ['attack', 'skill1', 'skill2', 'ult', 'jump'];
 
@@ -69,26 +69,32 @@ export async function openWire(code, role) {
 export class Lockstep {
   constructor(wire, side) {
     this.w = wire; this.side = side; this.inputs = [new Map(), new Map()]; this.tick = 0; this.sentTo = -1; this.stallT = 0;
-    this.hashes = new Map(); this.desync = false; this.lastRecv = performance.now();
+    this.hashes = new Map(); this.desync = false; this.lastRecv = performance.now(); this.delay = DELAY; this.rtt = 0; this.pingT = 0;
   }
-  reset(gid) { this.gid = gid | 0; this.inputs = [new Map(), new Map()]; this.tick = 0; this.sentTo = -1; this.hashes.clear(); this.desync = false; this.stallT = 0; }
+  reset(gid, delay) { this.gid = gid | 0; this.delay = Math.max(4, Math.min(24, delay | 0 || DELAY)); this.inputs = [new Map(), new Map()]; this.tick = 0; this.sentTo = -1; this.hashes.clear(); this.desync = false; this.stallT = 0; }
   // 每格呼叫：把本機按鍵登記到 tick+DELAY
-  pushLocal(input) { const t = this.tick + DELAY; const n = packInput(input); this.inputs[this.side].set(t, n); this.sentTo = t; return n; }
+  pushLocal(input) { const t = this.tick + this.delay; const n = packInput(input); this.inputs[this.side].set(t, n); this.sentTo = t; return n; }
   flush() {
     const mine = this.inputs[this.side], v = []; const from = Math.max(0, this.sentTo - SEND_BACK + 1);
     for (let t = from; t <= this.sentTo; t++) v.push(mine.has(t) ? mine.get(t) : 0);
     this.w.send({ t: 'in', g: this.gid, f: from, v });
   }
+  // 量來回時間：每 0.5 秒送一次 ping，對方原樣回 pong（大廳等待時也在量）
+  ping(now) { if (now - this.pingT > 500) { this.pingT = now; this.w.send({ t: 'p', s: now }); } }
+  // 建議的輸入延遲：單程時間＋兩格畫面的餘裕
+  suggestDelay() { if (!this.rtt) return DELAY; return Math.max(6, Math.min(20, Math.ceil((this.rtt / 2 + 34) / (1000 / 120)))); }
   onRemote(m) {
     this.lastRecv = performance.now();
+    if (m.t === 'p') { this.w.send({ t: 'P', s: m.s }); return; }
+    if (m.t === 'P') { const r = performance.now() - (+m.s || 0); if (r > 0 && r < 5000) this.rtt = this.rtt ? this.rtt * 0.7 + r * 0.3 : r; return; }
     if ((m.g | 0) !== this.gid) return; // 上一場還在路上的訊息
     if (m.t === 'in' && Array.isArray(m.v) && Number.isInteger(m.f)) { const r = this.inputs[1 - this.side]; m.v.forEach((n, k) => { if (!r.has(m.f + k)) r.set(m.f + k, n | 0); }); }
     else if (m.t === 'h' && Number.isInteger(m.k)) { const mine = this.hashes.get(m.k); if (mine !== undefined && mine !== m.h) this.desync = true; else this.hashes.set('r' + m.k, m.h); }
   }
   // 這一格兩邊的按鍵都到了嗎（開場前 DELAY 格沒人按鍵，直接算空的）
-  ready() { const t = this.tick; return t < DELAY || (this.inputs[0].has(t) && this.inputs[1].has(t)); }
+  ready() { const t = this.tick; return t < this.delay || (this.inputs[0].has(t) && this.inputs[1].has(t)); }
   take() {
-    const t = this.tick; const a = t < DELAY ? 0 : this.inputs[0].get(t), b = t < DELAY ? 0 : this.inputs[1].get(t);
+    const t = this.tick; const a = t < this.delay ? 0 : this.inputs[0].get(t), b = t < this.delay ? 0 : this.inputs[1].get(t);
     this.inputs[0].delete(t - 200); this.inputs[1].delete(t - 200);
     this.tick++; return [unpackInput(a), unpackInput(b)];
   }
