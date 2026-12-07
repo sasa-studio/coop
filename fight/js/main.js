@@ -1,0 +1,195 @@
+// 進入點：選角 → 對戰 → 結算
+import { createMatch, step, STEP } from './engine.js';
+import { makeAi, aiInput } from './ai.js';
+import { Renderer } from './render.js';
+import { Input } from './input.js';
+import { Sfx } from './audio.js';
+import { pressBounce } from './feel.js';
+import { openWire, Lockstep, makeCode, cleanCode } from './net.js';
+
+const $ = (s) => document.querySelector(s);
+const qs = new URLSearchParams(location.search);
+
+async function loadImages(names) {
+  const out = {};
+  await Promise.all(names.map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { out[n] = im; res(); }; im.onerror = () => res(); im.src = `art/${n}.webp`; })));
+  return out;
+}
+
+const data = await (await fetch('data/fighters.json')).json();
+const artNames = [...new Set(Object.values(data.fighters).flatMap((f) => Object.entries(f.art).filter(([k]) => k !== 'footY').map(([, v]) => v)))];
+const visuals = await (await fetch('data/visuals.json')).json();
+for (const [k, r] of Object.entries(visuals.rigs)) if (!k.startsWith('_')) { for (const p of r.parts) artNames.push(p.img); artNames.push(...Object.values(r.faces || {})); }
+for (const [k, st] of Object.entries(visuals.stages)) if (!k.startsWith('_')) artNames.push(st.image);
+const art = await loadImages(artNames);
+const renderer = new Renderer($('#cv'), art, visuals);
+const input = new Input($('#touch'));
+const sfx = new Sfx();
+addEventListener('resize', () => renderer.resize());
+
+let G = null, ais = [null, null], auto = false;
+let pick = qs.get('p') || 'sasa', diff = qs.get('diff') || 'normal';
+
+// ---------- 選角畫面 ----------
+function buildSelect() {
+  const box = $('#cards'); box.innerHTML = '';
+  for (const [id, f] of Object.entries(data.fighters)) {
+    const b = document.createElement('button'); b.className = 'card' + (id === pick ? ' on' : ''); b.dataset.id = id;
+    b.innerHTML = `<img src="art/${f.art.idle}.webp" alt=""><b>${f.name}</b><small>${f.species}・${f.role}</small><span class="moves">${['attack', 'skill1', 'skill2', 'ult'].map((k) => f.moves[k].name).join('　')}</span>`;
+    b.onclick = () => { pick = id; sfx.unlock(); sfx.play({ type: 'jump' }); buildSelect(); };
+    box.appendChild(b); pressBounce(b);
+  }
+  for (const d of document.querySelectorAll('[data-diff]')) { d.classList.toggle('on', d.dataset.diff === diff); d.onclick = () => { diff = d.dataset.diff; buildSelect(); }; }
+}
+for (const el of document.querySelectorAll('.btn')) pressBounce(el);
+$('#go').onclick = () => start(false);
+$('#watch').onclick = () => start(true);
+$('#again').onclick = () => { if (NET) { if (NET.side === 0) netStart(); return; } start(auto); };
+$('#back').onclick = () => { leaveNet(); $('#end').classList.add('hidden'); $('#select').classList.remove('hidden'); G = null; document.body.classList.remove('playing'); };
+
+// ---------- 線上對戰（4 碼房號，不用登入） ----------
+let NET = null; // { wire, side, ls, code, picks, oppPick }
+const netMsg = (t) => { $('#net-msg').textContent = t; };
+function showOnline(on) { $('#online').classList.toggle('hidden', !on); $('#select').classList.toggle('hidden', on); }
+function leaveNet(silent) {
+  if (!NET) return; const n = NET; NET = null;
+  try { n.wire.send({ t: 'bye' }); } catch { /* 已斷 */ }
+  setTimeout(() => n.wire.close(), 300);
+  $('#net-badge').classList.add('hidden');
+  if (!silent) netMsg('');
+}
+function netLost(why) {
+  if (!NET) return; NET = null; $('#net-badge').classList.add('hidden');
+  G = null; document.body.classList.remove('playing'); $('#end').classList.add('hidden');
+  showOnline(true); $('#net-room').classList.add('hidden'); $('#net-join').classList.remove('hidden');
+  netMsg(why === 'peer-unavailable' ? '找不到這個房間，請確認房號。' : '跟對手的連線斷了，可以重新開房間。');
+}
+function hookWire(w) {
+  w.onclose = netLost;
+  w.onmsg = (m) => {
+    if (!NET || !m || typeof m !== 'object') return;
+    if (m.t === 'in' || m.t === 'h') { NET.ls.onRemote(m); return; }
+    if (m.t === 'hi' && NET.side === 0 && typeof m.pick === 'string' && data.fighters[m.pick]) { NET.oppPick = m.pick; if (!G) netStart(); }
+    else if (m.t === 'start' && NET.side === 1 && Array.isArray(m.picks) && m.picks.every((p) => data.fighters[p])) beginNet(m.picks, m.seed | 0, m.g | 0);
+    else if (m.t === 'bye') netLost('close');
+  };
+}
+async function hostRoom() {
+  sfx.unlock(); netMsg('開房間中…'); $('#net-host').disabled = true;
+  for (let i = 0; i < 3 && !NET; i++) {
+    const code = makeCode();
+    try { const w = await openWire(code, 'host'); NET = { wire: w, side: 0, ls: new Lockstep(w, 0), code }; hookWire(w); }
+    catch (e) { if (!(e && e.type === 'unavailable-id')) break; }
+  }
+  $('#net-host').disabled = false;
+  if (!NET) { netMsg('開不了房間，請檢查網路再試一次。'); return; }
+  $('#net-code').textContent = NET.code; $('#net-join').classList.add('hidden'); $('#net-room').classList.remove('hidden');
+  netMsg('把房號告訴朋友，朋友在「線上對戰」輸入房號就會自動開打。你用的是「' + data.fighters[pick].name + '」。');
+}
+async function joinRoom() {
+  sfx.unlock(); const code = cleanCode($('#net-in').value);
+  if (code.length !== 4) { netMsg('房號是 4 個字。'); return; }
+  netMsg('連線到房間 ' + code + '…'); $('#net-go').disabled = true;
+  try { const w = await openWire(code, 'guest'); NET = { wire: w, side: 1, ls: new Lockstep(w, 1), code }; hookWire(w); w.send({ t: 'hi', pick }); }
+  catch { netMsg('連不上，請檢查網路再試一次。'); }
+  $('#net-go').disabled = false;
+  if (NET) setTimeout(() => { if (NET && NET.side === 1 && !G) netMsg('還在等房主回應…如果一直沒開始，請確認房號，或請朋友重開房間。'); }, 12000);
+}
+function netStart() {
+  if (!NET || NET.side !== 0 || !NET.oppPick) return;
+  const picks = [pick, NET.oppPick], seed = ((Math.random() * 0xffff) | 0) || 1;
+  NET.gid = (NET.gid | 0) + 1;
+  NET.wire.send({ t: 'start', picks, seed, g: NET.gid });
+  beginNet(picks, seed, NET.gid);
+}
+function beginNet(picks, seed, gid) {
+  NET.ls.reset(gid); NET.picks = picks;
+  G = createMatch(data, picks, seed); ais = [null, null]; auto = false; acc = 0;
+  renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
+  showOnline(false); $('#select').classList.add('hidden'); $('#end').classList.add('hidden');
+  $('#again').textContent = NET.side === 0 ? '再打一場' : '等房主開下一場';
+  $('#net-badge').textContent = '線上對戰・你是' + (NET.side === 0 ? '左邊' : '右邊') + '的' + data.fighters[picks[NET.side]].name;
+  $('#net-badge').classList.remove('hidden');
+  document.body.classList.add('playing');
+}
+$('#online-btn').onclick = () => { sfx.unlock(); showOnline(true); $('#net-room').classList.add('hidden'); $('#net-join').classList.remove('hidden'); netMsg(''); };
+$('#net-host').onclick = hostRoom;
+$('#net-go').onclick = joinRoom;
+$('#net-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+$('#net-cancel').onclick = () => { leaveNet(); showOnline(false); };
+// 邀請連結 #room=房號
+{ const m = /[#&]room=([A-Za-z0-9]{4})/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname + location.search); showOnline(true); $('#net-in').value = m[1].toUpperCase(); setTimeout(joinRoom, 0); } }
+$('#net-copy').onclick = () => { if (!NET) return; const link = location.origin + location.pathname + '#room=' + NET.code; try { navigator.clipboard.writeText(link).then(() => netMsg('已複製邀請連結，貼給朋友就好。'), () => netMsg(link)); } catch { netMsg(link); } };
+
+function start(watch) {
+  sfx.unlock(); auto = watch; $('#again').textContent = '再打一場';
+  const ids = Object.keys(data.fighters); const cpu = qs.get('cpu') || ids.find((i) => i !== pick) || pick;
+  G = createMatch(data, [pick, cpu], (Date.now() & 0xffff) || 1);
+  ais = [auto ? makeAi(diff) : null, makeAi(diff)];
+  renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
+  $('#select').classList.add('hidden'); $('#end').classList.add('hidden');
+  document.body.classList.toggle('playing', true);
+}
+
+// ---------- 主迴圈：固定步長 ----------
+let last = performance.now(), acc = 0, endShown = false;
+function frame(now) {
+  lastRaf = performance.now();
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G && NET) netFrame(dt);
+  else if (G) {
+    acc += dt;
+    while (acc >= STEP) {
+      G.fighters[0].input = ais[0] ? aiInput(G, G.fighters[0], ais[0], STEP) : input.read();
+      G.fighters[1].input = aiInput(G, G.fighters[1], ais[1], STEP);
+      step(G); acc -= STEP;
+      for (const e of G.events) { renderer.onEvent(G, e); sfx.play(e); }
+      G.events.length = 0;
+    }
+    renderer.draw(G, dt);
+    if (G.state === 'matchEnd' && !endShown) { endShown = true; setTimeout(() => $('#end').classList.remove('hidden'), 1200); }
+    if (G.state !== 'matchEnd') endShown = false;
+  } else drawIdle(dt);
+  requestAnimationFrame(frame);
+}
+// 線上：兩邊的按鍵都到了才往下跑一格；沒到就等（畫面照畫）
+function netFrame(dt) {
+  const ls = NET.ls;
+  acc = Math.min(acc + dt, STEP * 24);
+  let n = 0;
+  while (acc >= STEP && n < 24) {
+    if (!ls.ready()) break;
+    ls.pushLocal(input.read());
+    const [a, b] = ls.take();
+    G.fighters[0].input = a; G.fighters[1].input = b;
+    step(G); acc -= STEP; n++;
+    ls.check(G);
+    for (const e of G.events) { renderer.onEvent(G, e); sfx.play(e); }
+    G.events.length = 0;
+  }
+  ls.flush();
+  const waiting = performance.now() - ls.lastRecv;
+  $('#net-badge').classList.toggle('warn', waiting > 1500 || ls.desync);
+  if (ls.desync && !NET.warned) { NET.warned = true; console.warn('連線對戰：兩邊狀態不一致'); }
+  if (waiting > 15000) { netLost('close'); return; }
+  renderer.draw(G, dt);
+  if (G.state === 'matchEnd' && !endShown) { endShown = true; setTimeout(() => $('#end').classList.remove('hidden'), 1200); }
+  if (G.state !== 'matchEnd') endShown = false;
+}
+// 背景分頁：畫面更新停了也要繼續交換按鍵、往下跑，對手才不會卡住
+const bgTicker = (() => { try { return new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 60);'], { type: 'text/javascript' }))); } catch { return null; } })();
+let lastRaf = 0;
+if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G && NET && (document.hidden || now - lastRaf > 400)) { const d = Math.min(0.05, (now - last) / 1000); last = now; netFrame(d); } };
+// 選角時背景放一場電腦對打
+let demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), 3), demoAi = [makeAi('hard'), makeAi('hard')];
+function drawIdle(dt) {
+  acc += dt;
+  while (acc >= STEP) { for (const f of demo.fighters) f.input = aiInput(demo, f, demoAi[f.side], STEP); step(demo); acc -= STEP; for (const e of demo.events) renderer.onEvent(demo, e); demo.events.length = 0; }
+  if (demo.state === 'matchEnd') { demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), (Math.random() * 1e6) | 0); renderer.fx.clear(); renderer.banners = []; }
+  renderer.draw(demo, dt);
+}
+
+buildSelect();
+if (qs.has('auto')) start(true); else if (qs.has('play')) start(false);
+requestAnimationFrame(frame);
+window.__sasaFight = { get G() { return G; }, start, get net() { return NET; } };

@@ -1,0 +1,62 @@
+{
+  "說明": "沙沙好朋友格鬥的角色數值。時間單位秒、距離單位是場地像素（場地寬 1200、深 360）。數值改動超過 2 倍要在 PR 逐條列出。",
+  "version": 2,
+  "rules": {
+    "roundTime": 60,
+    "roundsToWin": 2,
+    "gravity": 2600,
+    "energyPerHitDealt": 7,
+    "energyPerHitTaken": 5,
+    "fallKoDepth": 420,
+    "edgeHoldSpeed": 420,
+    "edgeSnap": 24,
+    "recoverDepth": 200,
+    "imbalancePerDamage": 1.0,
+    "imbalanceKnockback": 1.0,
+    "imbalanceMax": 300,
+    "hitstopBase": 0.045,
+    "hitstopPerKnockback": 0.00006,
+    "hitstopMax": 0.12,
+    "hitstopSmash": 0.22,
+    "smashKnockback": 900,
+    "inputBuffer": 0.15
+  },
+  "fighters": {
+    "sasa": {
+      "name": "沙沙",
+      "species": "絨鼠",
+      "role": "平衡型",
+      "scale": 1.0,
+      "weight": 0.9,
+      "speed": 300,
+      "jump": 900,
+      "airJumps": 1,
+      "radius": 34,
+      "art": { "idle": "sasa_idle", "attack": "sasa_attack", "hurt": "sasa_hurt", "win": "sasa_win", "footY": 0.985 },
+      "moves": {
+        "attack": { "name": "尾巴甩", "kind": "melee", "startup": 0.08, "active": 0.1, "recovery": 0.16, "reach": 70, "hitRadius": 46, "damage": 6, "knockback": 300, "lift": 280 },
+        "skill1": { "name": "滾沙球", "kind": "projectile", "cooldown": 1.6, "startup": 0.14, "active": 0.05, "recovery": 0.2, "projSpeed": 720, "projRadius": 20, "range": 640, "damage": 8, "knockback": 360, "lift": 300 },
+        "skill2": { "name": "沙浴煙幕", "kind": "smoke", "cooldown": 5, "startup": 0.05, "active": 0.05, "recovery": 0.05, "invuln": 0.7, "speedBoost": 1.45, "boostTime": 1.6 },
+        "ult": { "name": "沙浴大旋風", "kind": "spin", "startup": 0.25, "active": 1.4, "recovery": 0.3, "radius": 120, "tick": 0.2, "damage": 4, "knockback": 70, "lift": 120, "finisherDamage": 10, "finisherKnockback": 640, "moveFactor": 0.6 }
+      }
+    },
+    "hulu": {
+      "name": "呼嚕",
+      "species": "台灣黑熊",
+      "role": "重量型",
+      "scale": 1.32,
+      "weight": 1.5,
+      "speed": 220,
+      "jump": 780,
+      "airJumps": 1,
+      "radius": 46,
+      "art": { "idle": "hulu_idle", "attack": "hulu_attack", "hurt": "hulu_hurt", "win": "hulu_win", "footY": 0.985 },
+      "moves": {
+        "attack": { "name": "熊掌拍", "kind": "melee", "armor": 7, "startup": 0.2, "active": 0.1, "recovery": 0.24, "reach": 88, "hitRadius": 56, "damage": 9, "knockback": 400, "lift": 320 },
+        "skill1": { "name": "拍地震波", "kind": "wave", "cooldown": 3, "startup": 0.3, "active": 0.55, "recovery": 0.3, "radius": 300, "thickness": 60, "jumpClear": 36, "damage": 10, "knockback": 420, "lift": 380 },
+        "skill2": { "name": "熊抱摔", "kind": "grab", "cooldown": 4, "startup": 0.12, "active": 0.14, "recovery": 0.35, "reach": 64, "hitRadius": 44, "hold": 0.4, "damage": 12, "knockback": 700, "lift": 620 },
+        "ult": { "name": "天降大麵包", "kind": "drop", "startup": 0.3, "active": 0.05, "recovery": 0.4, "delay": 0.9, "radius": 130, "damage": 22, "knockback": 820, "lift": 700 }
+      }
+    }
+  }
+}

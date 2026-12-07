@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>沙沙好朋友格鬥（灰盒試玩）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<section id="select" class="overlay">
+  <div class="panel">
+    <h1><span>沙沙</span><span>好朋友格鬥</span></h1>
+    <p class="sub">灰盒試玩 v0.1・先試手感，美術是暫用的貼圖</p>
+    <div id="cards"></div>
+    <div class="row">
+      <span class="lbl">電腦難度</span>
+      <button class="chip" data-diff="easy">簡單</button>
+      <button class="chip" data-diff="normal">普通</button>
+      <button class="chip" data-diff="hard">困難</button>
+    </div>
+    <div class="row">
+      <button id="go" class="btn primary">開打</button>
+      <button id="watch" class="btn">看電腦對打</button>
+      <button id="online-btn" class="btn">線上對戰</button>
+    </div>
+    <p class="keys">移動 WASD／方向鍵　攻擊 J　技能 K、L　跳 空白鍵（空中可再跳一次）　大絕 U（能量滿）<br>手把：左搖桿移動、A 跳、X 攻擊、Y／B 技能、RB 大絕。挨打會累積失衡值（越高飛越遠），把對手打出左右邊緣就贏一回合，先贏兩回合；時間到比失衡值，低的贏。</p>
+  </div>
+</section>
+
+<section id="online" class="overlay hidden">
+  <div class="panel small online">
+    <h2>線上對戰</h2>
+    <p class="sub">不用登入。兩個人各用自己的手機或電腦打開這個網址。先在選角畫面選好角色再來。</p>
+    <div id="net-join">
+      <div class="row"><button id="net-host" class="btn primary">開一個房間</button></div>
+      <div class="row"><input id="net-in" maxlength="4" placeholder="房號" autocomplete="off" autocapitalize="characters"><button id="net-go" class="btn">加入</button></div>
+    </div>
+    <div id="net-room" class="hidden">
+      <div class="code" id="net-code"></div>
+      <div class="row"><button id="net-copy" class="btn">複製邀請連結</button></div>
+    </div>
+    <p id="net-msg" class="msg"></p>
+    <div class="row"><button id="net-cancel" class="btn">返回</button></div>
+  </div>
+</section>
+<div id="net-badge" class="hidden"></div>
+
+<section id="end" class="overlay hidden">
+  <div class="panel small">
+    <div class="row"><button id="again" class="btn primary">再打一場</button><button id="back" class="btn">換角色</button></div>
+  </div>
+</section>
+
+<div id="touch">
+  <div class="joy"><div class="knob"></div></div>
+  <div class="pads">
+    <button data-b="ult" class="pad ult">大絕</button>
+    <button data-b="skill2" class="pad">技2</button>
+    <button data-b="skill1" class="pad">技1</button>
+    <button data-b="jump" class="pad">跳</button>
+    <button data-b="attack" class="pad big">攻擊</button>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

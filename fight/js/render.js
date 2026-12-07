@@ -1,0 +1,374 @@
+// 畫面：貼紙紙偶放在 3/4 俯視的場地上。所有動作用彈簧或緩動，不用線性。
+import { Ease, Spring } from './feel.js';
+import { W, D } from './engine.js';
+
+export const VW = 1280, VH = 720;
+const INK = '#3b2a22', SAND = '#f3dcae', SAND_D = '#e2c48c', CREAM = '#fff8ea';
+const FLOOR_Y = 340, DEPTH = 0.78, BASE_H = 150;   // 角色身高 150px × 體型
+
+export class Renderer {
+  constructor(canvas, art, visuals = {}) {
+    this.cv = canvas; this.cx = canvas.getContext('2d'); this.art = art;
+    this.rigs = visuals.rigs || {}; this.stage = (visuals.stages || {}).sandbath || null;
+    this.cam = { x: new Spring(W / 2, 40, 12), zoom: new Spring(0.96, 40, 12) };
+    this.shake = 0; this.parts = []; this.sparks = []; this.banners = []; this.time = 0;
+    this.fx = new Map();       // 每位角色的 Q 彈狀態
+    this.imbShow = [new Spring(0, 30, 11), new Spring(0, 30, 11)];   // 失衡條的白色殘影：慢一點的彈簧跟上
+    this.imbPop = [new Spring(1, 520, 14), new Spring(1, 520, 14)];  // 失衡數字被打時彈一下
+    this.hitSide = -1;   // 頓幀中抖動的是誰
+    this.resize();
+  }
+  resize() {
+    const r = Math.min(innerWidth / VW, innerHeight / VH), dpr = Math.min(2, devicePixelRatio || 1);
+    this.cv.style.width = VW * r + 'px'; this.cv.style.height = VH * r + 'px';
+    this.cv.width = Math.round(VW * r * dpr); this.cv.height = Math.round(VH * r * dpr); this.px = r * dpr;
+  }
+  fxOf(f) {
+    let s = this.fx.get(f.side);
+    if (!s) { s = { sq: new Spring(1, 420, 13), tilt: new Spring(0, 260, 14), flip: new Spring(f.face, 300, 20), lunge: new Spring(0, 300, 18), walk: 0, flash: 0, pose: 'idle', poseT: 0 }; this.fx.set(f.side, s); }
+    return s;
+  }
+  // 世界座標 → 螢幕
+  proj(x, y, z) {
+    const zoom = this.cam.zoom.value, cx = this.cam.x.value, mid = D * DEPTH / 2;
+    return { x: VW / 2 + (x - cx) * zoom, y: FLOOR_Y + mid + (y * DEPTH - mid - z) * zoom, s: zoom };
+  }
+
+  // 引擎事件 → 特效、Q 彈
+  onEvent(G, e) {
+    const f = e.side !== undefined ? G.fighters[e.side] : null;
+    switch (e.type) {
+      case 'hit': {
+        const s = this.fxOf(f); s.sq.value = e.big ? 0.62 : 0.78; s.sq.kick(e.big ? -3 : -1.5); s.tilt.kick(-e.dir * (e.big ? 9 : 5)); s.flash = Math.max(0.12, e.hitstop || 0);
+        this.shake = Math.max(this.shake, e.smash ? 22 : e.big ? 14 : 6); this.hitSide = e.side;
+        this.imbPop[e.side].value = e.smash ? 1.7 : e.big ? 1.45 : 1.25; this.imbPop[e.side].kick(e.smash ? 6 : 3);
+        if (e.smash) { this.banner('重擊！', '#ff5f6d', 0.7, 'small'); this.cam.zoom.kick(1.2); }
+        this.spark(e.x, e.y, e.z, e.big);
+        const a = G.fighters[e.by]; const sa = this.fxOf(a); sa.lunge.kick(a.face * 900);
+        break;
+      }
+      case 'jump': { const s = this.fxOf(f); s.sq.value = 1.28; s.sq.kick(2); this.dust(f.x, f.y, 0, 6, e.air ? 0.6 : 1); if (e.recover) { this.floatText(f, '救回來！'); this.spark(f.x, f.y, f.z, false); } break; }
+      case 'land': { const s = this.fxOf(f); s.sq.value = e.hard ? 0.6 : 0.74; s.sq.kick(-1); this.dust(f.x, f.y, 0, e.hard ? 12 : 7, 1); if (e.hard) this.shake = Math.max(this.shake, 5); break; }
+      case 'move': { const s = this.fxOf(f); s.pose = 'attack'; s.poseT = 0.45; s.sq.value = 0.86; s.sq.kick(2.2); s.lunge.kick(f.face * 500); break; }
+      case 'smoke': for (let i = 0; i < 22; i++) this.puff(f.x + (Math.random() - 0.5) * 120, f.y + (Math.random() - 0.5) * 60, Math.random() * 80, 26 + Math.random() * 24, 0.9 + Math.random() * 0.5); break;
+      case 'wave': this.shake = Math.max(this.shake, 9); this.dust(e.x, e.y, 0, 14, 1.4); break;
+      case 'drop': this.shake = Math.max(this.shake, 18); this.dust(e.x, e.y, 0, 26, 2); this.spark(e.x, e.y, 30, true); break;
+      case 'ult': this.banner(e.name, '#ffd34d', 1.1, 'small'); this.cam.zoom.kick(0.6); break;
+      case 'dodge': this.floatText(f, '閃過！'); break;
+      case 'jumpedOver': this.floatText(f, '跳過了！'); break;
+      case 'teeter': this.floatText(f, '差點掉下去'); break;
+      case 'grab': { const s = this.fxOf(f); s.sq.value = 0.8; s.sq.kick(-1); break; }
+      case 'fight': this.banner('開打！', '#ff7a59', 0.9); break;
+      case 'round': break;
+      case 'ko': this.banner(e.kind === 'ringout' ? '出場！' : 'KO', '#ff5f6d', 1.6); this.shake = 20; break;
+      case 'timeUp': this.banner('時間到', '#7ac7ff', 1.4); break;
+      case 'matchEnd': this.banner(G.fighters[e.side].def.name + ' 獲勝', '#ffd34d', 99, 'win'); break;
+    }
+  }
+  spark(x, y, z, big) { this.sparks.push({ x, y, z, t: 0, dur: big ? 0.34 : 0.24, big, rot: Math.random() * 6 }); }
+  dust(x, y, z, n, sc) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2; this.parts.push({ k: 'dust', x, y, z: z + 4, vx: Math.cos(a) * (90 + Math.random() * 120) * sc, vy: Math.sin(a) * 50 * sc, vz: 40 + Math.random() * 90, r: (8 + Math.random() * 10) * Math.min(1.6, sc), t: 0, dur: 0.45 + Math.random() * 0.3 }); } }
+  puff(x, y, z, r, dur) { this.parts.push({ k: 'dust', x, y, z, vx: (Math.random() - 0.5) * 60, vy: 0, vz: 20, r, t: 0, dur }); }
+  floatText(f, txt) { this.parts.push({ k: 'text', x: f.x, y: f.y, z: f.z + BASE_H * f.def.scale + 20, vx: 0, vy: 0, vz: 60, txt, t: 0, dur: 0.9 }); }
+  banner(txt, color, dur, kind = 'big') { this.banners.push({ txt, color, t: 0, dur, kind }); }
+
+  draw(G, dt) {
+    this.time += dt;
+    const c = this.cx; c.setTransform(this.px, 0, 0, this.px, 0, 0);
+    // 鏡頭：跟著兩人中點，距離遠就拉遠一點
+    const [a, b] = G.fighters; const mid = (a.x + b.x) / 2, gap = Math.abs(a.x - b.x);
+    this.cam.x.target = W / 2 + (mid - W / 2) * 0.12; this.cam.zoom.target = gap < 260 ? 1.0 : 0.96;   // 兩側邊緣要一直看得到，才知道快被推下去
+    this.cam.x.step(dt); this.cam.zoom.step(dt);
+    this.shake *= Math.pow(0.0008, dt);
+    const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
+    c.save(); c.translate(sx, sy);
+    this.drawStage(c);
+    // 依深度排序：後面的先畫
+    const items = [];
+    for (const f of G.fighters) items.push({ y: f.y, draw: () => this.drawFighter(c, G, f, dt) });
+    for (const p of G.projs) items.push({ y: p.y, draw: () => this.drawSandball(c, p) });
+    for (const d of G.drops) items.push({ y: d.y, draw: () => this.drawBread(c, d) });
+    for (const f of G.fighters) this.drawShadow(c, f);
+    for (const w of G.waves) this.drawWave(c, w);
+    for (const d of G.drops) this.drawDropMark(c, d);
+    items.sort((p, q) => p.y - q.y).forEach((i) => i.draw());
+    this.drawParts(c, dt); this.drawSparks(c, dt);
+    c.restore();
+    this.drawHud(c, G, dt); this.drawBanners(c, dt);
+  }
+
+  drawStage(c) {
+    const st = this.stage, bg = st && this.art[st.image];
+    if (bg) return this.drawStageArt(c, st, bg);
+    // 背景：沙浴屋的暖色牆（灰盒，沒有背景圖時用）
+    const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#ffe9c9'); g.addColorStop(1, '#f7c99a');
+    c.fillStyle = g; c.fillRect(-40, -40, VW + 80, VH + 80);
+    const l = this.proj(0, 0, 0), r = this.proj(W, 0, 0), lf = this.proj(0, D, 0), rf = this.proj(W, D, 0);
+    // 後牆木板
+    c.fillStyle = '#e9b98a'; c.fillRect(l.x - 400, l.y - 240 * l.s, r.x - l.x + 800, 240 * l.s);
+    c.strokeStyle = 'rgba(59,42,34,.18)'; c.lineWidth = 3;
+    for (let x = -200; x <= W + 200; x += 80) { const p = this.proj(x, 0, 0); c.beginPath(); c.moveTo(p.x, p.y - 240 * p.s); c.lineTo(p.x, p.y); c.stroke(); }
+    // 平台側面
+    const th = 46 * l.s;
+    c.fillStyle = SAND_D; c.beginPath(); c.moveTo(lf.x, lf.y); c.lineTo(rf.x, rf.y); c.lineTo(rf.x, rf.y + th); c.lineTo(lf.x, lf.y + th); c.closePath(); c.fill();
+    c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
+    // 沙地
+    c.fillStyle = SAND; c.beginPath(); c.moveTo(l.x, l.y); c.lineTo(r.x, r.y); c.lineTo(rf.x, rf.y); c.lineTo(lf.x, lf.y); c.closePath(); c.fill();
+    c.save(); c.clip();
+    c.fillStyle = 'rgba(226,196,140,.55)';
+    for (let i = 0; i < 70; i++) { const x = (i * 197) % W, y = (i * 83) % D; const p = this.proj(x, y, 0); c.beginPath(); c.ellipse(p.x, p.y, 14 * p.s, 4 * p.s, 0, 0, 7); c.fill(); }
+    c.restore();
+    c.lineWidth = 5; c.strokeStyle = INK; c.beginPath(); c.moveTo(l.x, l.y); c.lineTo(r.x, r.y); c.lineTo(rf.x, rf.y); c.lineTo(lf.x, lf.y); c.closePath(); c.stroke();
+    // 邊緣警示：左右沒有欄杆
+    c.setLineDash([14, 12]); c.strokeStyle = 'rgba(255,95,109,.55)'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(l.x, l.y); c.lineTo(lf.x, lf.y); c.moveTo(r.x, r.y); c.lineTo(rf.x, rf.y); c.stroke(); c.setLineDash([]);
+  }
+
+  // 有 Gemini 背景圖：圖當牆與地板，沙台用同色系程式畫（要跟引擎的場地大小一致）
+  drawStageArt(c, st, bg) {
+    const K = st.colors, zoom = this.cam.zoom.value;
+    const sc = Math.max(VW / bg.width, VH / bg.height) * st.cover * zoom;
+    const ctr = this.proj(W / 2, D / 2, 0), par = st.parallax;
+    const ax = VW / 2 + (ctr.x - VW / 2) * par, ay = ctr.y;
+    const bw = bg.width * sc, bh = bg.height * sc, m = 24;   // m＝留給畫面震動的邊
+    const x0 = Math.min(-m, Math.max(VW + m - bw, ax - bw * st.anchor[0])), y0 = Math.min(-m, Math.max(VH + m - bh, ay - bh * st.anchor[1]));
+    c.drawImage(bg, x0, y0, bw, bh);
+    const l = this.proj(0, 0, 0), r = this.proj(W, 0, 0), lf = this.proj(0, D, 0), rf = this.proj(W, D, 0);
+    const rim = st.rimWidth * l.s, th = st.sideHeight * l.s, rad = st.cornerRadius * l.s;
+    const rr = (x0, y0, x1, y1, k) => { c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, k); };
+    // 地上的影子、側面木板、木框、沙
+    c.fillStyle = 'rgba(95,48,30,.18)'; rr(lf.x - rim + 10, l.y - rim + 18, rf.x + rim + 10, rf.y + rim + th + 18, rad + rim); c.fill();
+    c.fillStyle = K.woodSide; rr(lf.x - rim, l.y - rim + th, rf.x + rim, rf.y + rim + th, rad + rim); c.fill();
+    c.lineWidth = 5; c.strokeStyle = K.ink; c.stroke();
+    c.fillStyle = K.woodSide; c.fillRect(lf.x - rim + 2.5, (l.y + lf.y) / 2, rf.x - lf.x + rim * 2 - 5, (lf.y - l.y) / 2 + rim + th - rad);
+    c.fillStyle = K.rim; rr(lf.x - rim, l.y - rim, rf.x + rim, rf.y + rim, rad + rim); c.fill(); c.stroke();
+    c.fillStyle = K.sand; rr(l.x, l.y, r.x, rf.y, rad); c.fill();
+    c.save(); c.clip();
+    c.fillStyle = K.sandDot;
+    for (let i = 0; i < 90; i++) { const x = (i * 197) % W, y = (i * 83) % D; const p = this.proj(x, y, 0); c.beginPath(); c.ellipse(p.x, p.y, 10 * p.s, 3 * p.s, 0, 0, 7); c.fill(); }
+    c.restore();
+    c.lineWidth = 4; c.strokeStyle = K.ink; rr(l.x, l.y, r.x, rf.y, rad); c.stroke();
+    // 左右兩端沒有欄杆：淡紅虛線提醒
+    c.setLineDash([12, 12]); c.strokeStyle = 'rgba(255,95,109,.5)'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(l.x + 6, l.y + rad); c.lineTo(lf.x + 6, lf.y - rad); c.moveTo(r.x - 6, r.y + rad); c.lineTo(rf.x - 6, rf.y - rad); c.stroke(); c.setLineDash([]);
+  }
+
+  drawShadow(c, f) {
+    if (f.falling || (f.x < 0 || f.x > W)) return;
+    const p = this.proj(f.x, f.y, 0), k = Math.max(0.35, 1 - f.z / 500);
+    c.fillStyle = 'rgba(59,42,34,.22)'; c.beginPath(); c.ellipse(p.x, p.y, f.r * 1.3 * k * p.s, f.r * 0.42 * k * p.s, 0, 0, 7); c.fill();
+  }
+
+  drawFighter(c, G, f, dt) {
+    const s = this.fxOf(f);
+    s.sq.step(dt); s.tilt.step(dt); s.lunge.step(dt); s.lunge.target = 0;
+    s.flip.target = f.face; s.flip.step(dt); s.flash -= dt; s.poseT -= dt;
+    const moving = !f.air && Math.hypot(f.vx, f.vy) > 40;
+    if (moving) s.walk += dt * (6 + Math.hypot(f.vx, f.vy) / 40); else s.walk = 0;
+    // 姿勢
+    let pose = 'idle';
+    if (G.state === 'matchEnd' && G.matchWinner === f.side) pose = 'win';
+    else if (G.state === 'roundEnd' && G.roundWinner === f.side) pose = 'win';
+    else if (f.ko || f.stun > 0 || f.grabbedBy) pose = 'hurt';
+    else if (f.act || s.poseT > 0) pose = 'attack';
+    const img = this.art[f.def.art[pose]] || this.art[f.def.art.idle];
+    const hop = moving ? Math.abs(Math.sin(s.walk)) * 10 : 0;
+    const breathe = !moving && !f.air ? Math.sin(this.time * 3.2 + f.side) * 0.018 : 0;
+    const jit = G.hitstop > 0 && f.side === this.hitSide ? (Math.random() - 0.5) * Math.min(14, 4 + G.hitstop * 60) : 0;   // 頓幀中被打的人原地抖
+    const p = this.proj(f.x + s.lunge.value * 0.02 + jit, f.y, f.z + hop);
+    const h = BASE_H * f.def.scale * p.s, w = img ? h * img.width / img.height : h;
+    const sy = s.sq.value + breathe, sxs = 1 / Math.sqrt(Math.max(0.35, sy));
+    let rot = s.tilt.value * Math.PI / 180 + (moving ? Math.sin(s.walk) * 0.05 : 0);
+    if (f.ko && f.koKind === 'dizzy') rot += Math.sin(this.time * 9) * 0.12;
+    c.save(); c.translate(p.x, p.y); c.rotate(rot);
+    c.scale(sxs * s.flip.value, sy);
+    // 煙幕中半透明
+    c.globalAlpha = f.smokeT > 0 ? 0.35 : f.falling ? Math.max(0, 1 + f.z / 420) : 1;
+    const rig = this.rigReady(f.id);
+    if (rig) this.drawRig(c, rig, f, s, pose, moving, h, dt);
+    else if (img) { c.drawImage(img, -w / 2, -h * f.def.art.footY, w, h); if (s.flash > 0) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, s.flash / 0.12) * 0.55; c.drawImage(img, -w / 2, -h * f.def.art.footY, w, h); } }
+    else { c.fillStyle = '#ccc'; c.fillRect(-w / 2, -h, w, h); }
+    c.restore();
+    // 頭暈星星
+    if (f.ko && f.koKind === 'dizzy') for (let i = 0; i < 3; i++) { const a = this.time * 4 + i * 2.1; this.star(c, p.x + Math.cos(a) * 34 * p.s, p.y - h - 6 + Math.sin(a) * 10, 9, '#ffd34d'); }
+    // 大絕：沙浴大旋風
+    if (f.act && f.act.move.kind === 'spin' && f.act.phase === 'active') this.drawSpin(c, f, p);
+  }
+
+  // ---------- 紙偶：零件各自用彈簧追目標角度，動作才會 Q 彈 ----------
+  rigReady(id) {
+    const rig = this.rigs[id];
+    if (!rig || !rig.parts) return null;
+    return rig.parts.every((p) => this.art[p.img]) ? rig : null;
+  }
+  rigPose(f, s, pose, moving) {
+    // 回傳每個零件的目標：r＝額外角度（度，順時針為正），y＝上下位移（身高比例，負＝往上）
+    const t = this.time, wk = s.walk, T = {};
+    const set = (k, r, y = 0) => { T[k] = { r, y }; };
+    set('head', Math.sin(t * 2.2 + f.side) * 3); set('body', 0);
+    set('tail', Math.sin(t * 2.6 + f.side) * 7);
+    set('arm_l', Math.sin(t * 3.2) * 4); set('arm_r', -Math.sin(t * 3.2) * 4);
+    set('foot_l', 0); set('foot_r', 0);
+    if (moving) {
+      const sw = Math.sin(wk);
+      set('foot_l', 0, -Math.max(0, sw) * 0.05); set('foot_r', 0, -Math.max(0, -sw) * 0.05);
+      set('arm_l', sw * 28); set('arm_r', sw * 28);
+      set('tail', Math.sin(wk * 2) * 12); set('head', sw * 4);
+    }
+    if (f.air) { set('foot_l', -10, -0.035); set('foot_r', 10, -0.035); set('arm_l', 70); set('arm_r', -70); set('tail', -18); }
+    const kind = f.act ? f.act.move.kind : null, ph = f.act ? f.act.phase : null;
+    if (pose === 'attack') {
+      if (kind === 'melee' || (!kind && s.poseT > 0)) {   // 尾巴甩：先往後蓄力再甩過來
+        const wind = ph === 'startup';
+        set('tail', wind ? -40 : 95); set('arm_l', 55); set('arm_r', 35); set('head', wind ? 6 : -6);
+      } else if (kind === 'projectile') { set('arm_l', 80); set('arm_r', 80); set('head', -5); }
+      else if (kind === 'spin') { set('arm_l', 95); set('arm_r', -95); set('tail', Math.sin(t * 30) * 30); }
+      else if (kind === 'wave') { const up = ph === 'startup'; set('arm_l', up ? 150 : 20, 0); set('arm_r', up ? -150 : -20); set('head', up ? -6 : 8); }   // 拍地：先舉高再拍下
+      else if (kind === 'grab') { set('arm_l', 75); set('arm_r', -75); set('head', 5); }
+      else if (kind === 'drop') { set('arm_l', 165); set('arm_r', -165); set('head', -8); }
+      else if (kind === 'smoke') { set('arm_l', 120); set('arm_r', -120); set('head', Math.sin(t * 20) * 6); }
+    }
+    if (pose === 'hurt') { set('head', -14 + Math.sin(t * 14) * 4); set('arm_l', 115); set('arm_r', -115); set('tail', -22); }
+    if (pose === 'win') { const wv = Math.sin(t * 7) * 14; set('arm_l', 150 + wv); set('arm_r', -150 + wv); set('head', Math.sin(t * 3.5) * 6); set('tail', Math.sin(t * 5) * 16, 0); }
+    return T;
+  }
+  drawRig(c, rig, f, s, pose, moving, h, dt) {
+    if (!s.bones) { s.bones = {}; for (const p of rig.parts) s.bones[p.part] = { r: new Spring(0, 300, 15), y: new Spring(0, 420, 20) }; }
+    const T = this.rigPose(f, s, pose, moving);
+    for (const p of rig.parts) { const b = s.bones[p.part], g = T[p.part] || { r: 0, y: 0 }; b.r.target = g.r; b.y.target = g.y; b.r.step(dt); b.y.step(dt); }
+    c.save();
+    if (rig.mirror) c.scale(-1, 1);
+    const pass = () => {
+      for (const p of rig.parts) {
+        const b = s.bones[p.part], face = p.part === 'head' && rig.faces ? this.art[rig.faces[pose]] : null;
+        const img = face || this.art[p.img], pw = p.w * h, ph = face ? pw * img.height / img.width : p.h * h;
+        c.save(); c.translate(p.x * h, (p.y + b.y.value) * h); c.rotate((p.rot + b.r.value) * Math.PI / 180);
+        c.drawImage(img, -p.pivot[0] * pw, -p.pivot[1] * ph, pw, ph); c.restore();
+      }
+    };
+    pass();
+    if (s.flash > 0) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, s.flash / 0.12) * 0.55; pass(); }
+    c.restore();
+  }
+  drawSpin(c, f, p) {
+    const R = f.act.move.radius * p.s;
+    c.save(); c.translate(p.x, p.y - 40 * p.s); c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const a0 = this.time * 11 + i * 1.26; c.lineWidth = 7; c.strokeStyle = INK;
+      c.beginPath(); c.ellipse(0, 0, R * (0.6 + i * 0.09), R * 0.32, 0, a0, a0 + 1.1); c.stroke();
+      c.lineWidth = 4; c.strokeStyle = SAND; c.stroke();
+    }
+    c.restore();
+  }
+  drawSandball(c, pr) {
+    const p = this.proj(pr.x, pr.y, pr.z), r = pr.r * p.s;
+    const g = this.proj(pr.x, pr.y, 0); c.fillStyle = 'rgba(59,42,34,.2)'; c.beginPath(); c.ellipse(g.x, g.y, r, r * 0.35, 0, 0, 7); c.fill();
+    c.save(); c.translate(p.x, p.y); c.rotate(pr.spin);
+    c.fillStyle = '#ecd29c'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#c9a46a'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(Math.cos(i * 1.3) * r * 0.5, Math.sin(i * 2.1) * r * 0.5, r * 0.12, 0, 7); c.fill(); }
+    c.restore();
+  }
+  drawWave(c, w) {
+    const m = w.move, k = Math.min(1, w.t / m.active), R = m.radius * Ease.outCubic(k), p = this.proj(w.x, w.y, 0);
+    c.save(); c.globalAlpha = 1 - Ease.inCubic(k);
+    c.lineWidth = 12 * p.s; c.strokeStyle = INK; c.beginPath(); c.ellipse(p.x, p.y, R * p.s, R * p.s * DEPTH / 1.3, 0, 0, 7); c.stroke();
+    c.lineWidth = 7 * p.s; c.strokeStyle = SAND_D; c.stroke();
+    c.restore();
+  }
+  drawDropMark(c, d) {
+    if (d.done) return;
+    const k = Math.min(1, d.t / d.move.delay), p = this.proj(d.x, d.y, 0), R = d.move.radius * p.s * Ease.outBack(k);
+    c.save(); c.globalAlpha = 0.5 + 0.3 * Math.sin(d.t * 20);
+    c.fillStyle = 'rgba(255,95,109,.25)'; c.strokeStyle = '#ff5f6d'; c.lineWidth = 4; c.setLineDash([10, 8]);
+    c.beginPath(); c.ellipse(p.x, p.y, R, R * DEPTH / 1.3, 0, 0, 7); c.fill(); c.stroke(); c.restore();
+  }
+  drawBread(c, d) {
+    // 大麵包從天而降（灰盒：程式畫的吐司，第二階段換 GPT 道具貼紙）
+    const k = Math.min(1, d.t / d.move.delay); const fallZ = d.done ? 0 : 900 * (1 - Ease.inCubic(k));
+    const after = d.done ? d.t - d.move.delay : 0, sq = d.done ? 1 - 0.35 * Math.exp(-after * 9) * Math.cos(after * 30) : 1;
+    const p = this.proj(d.x, d.y, fallZ), w = 200 * p.s, h = 150 * p.s;
+    c.save(); c.translate(p.x, p.y); c.scale(1 / Math.sqrt(sq), sq); c.globalAlpha = d.done ? Math.max(0, 1 - Math.max(0, after - 0.35) / 0.25) : 1;
+    c.lineWidth = 6; c.strokeStyle = INK; c.fillStyle = '#e8a85a';
+    c.beginPath(); c.moveTo(-w / 2, 0); c.lineTo(-w / 2, -h * 0.62); c.bezierCurveTo(-w * 0.62, -h * 1.05, -w * 0.1, -h * 1.1, 0, -h * 0.92); c.bezierCurveTo(w * 0.1, -h * 1.1, w * 0.62, -h * 1.05, w / 2, -h * 0.62); c.lineTo(w / 2, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fff1cf'; c.beginPath(); c.roundRect(-w * 0.38, -h * 0.72, w * 0.76, h * 0.62, 14 * p.s); c.fill();
+    c.fillStyle = INK; c.beginPath(); c.arc(-w * 0.12, -h * 0.45, 5 * p.s, 0, 7); c.arc(w * 0.12, -h * 0.45, 5 * p.s, 0, 7); c.fill();
+    c.restore();
+  }
+  star(c, x, y, r, col) {
+    c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.48 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+  }
+  drawSparks(c, dt) {
+    for (const s of this.sparks) {
+      s.t += dt; const k = s.t / s.dur, p = this.proj(s.x, s.y, s.z), R = (s.big ? 70 : 44) * p.s * Ease.outBack(Math.min(1, k * 1.6));
+      c.save(); c.globalAlpha = 1 - Ease.inCubic(k); c.translate(p.x, p.y); c.rotate(s.rot);
+      c.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, rr = i % 2 ? R * 0.45 : R; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      c.closePath(); c.fillStyle = '#fff3a8'; c.fill(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, R * 0.3, 0, 7); c.fill();
+      c.restore();
+    }
+    this.sparks = this.sparks.filter((s) => s.t < s.dur);
+  }
+  drawParts(c, dt) {
+    for (const q of this.parts) {
+      q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); q.vx *= Math.pow(0.05, dt); q.vz -= 120 * dt;
+      const k = q.t / q.dur, p = this.proj(q.x, q.y, q.z);
+      c.save(); c.globalAlpha = 1 - Ease.inCubic(k);
+      if (q.k === 'dust') { const r = q.r * p.s * (0.6 + Ease.outCubic(k) * 0.6); c.fillStyle = CREAM; c.strokeStyle = 'rgba(59,42,34,.55)'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill(); c.stroke(); }
+      else if (q.k === 'text') { const sc = Ease.outBack(Math.min(1, k * 4)); c.translate(p.x, p.y); c.scale(sc, sc); this.label(c, q.txt, 0, 0, 24, '#fff', INK); }
+      c.restore();
+    }
+    this.parts = this.parts.filter((q) => q.t < q.dur);
+  }
+  label(c, txt, x, y, size, fill, stroke, align = 'center') {
+    c.font = `900 ${size}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`; c.textAlign = align; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = size * 0.28; c.strokeStyle = stroke; c.strokeText(txt, x, y); c.fillStyle = fill; c.fillText(txt, x, y);
+  }
+
+  drawHud(c, G, dt) {
+    G.fighters.forEach((f, i) => {
+      const left = i === 0, x0 = left ? 36 : VW - 36, dir = left ? 1 : -1, bw = 420;
+      // 失衡值：0% 白 → 50% 黃 → 100% 橘 → 150% 以上紅；條滿＝200%（之後還會繼續加，數字照算）
+      const imb = f.imb, ratio = Math.min(1, imb / 200), ghost = this.imbShow[i];
+      ghost.target = ratio; if (ghost.value > ratio) { ghost.value = ratio; ghost.velocity = 0; } ghost.step(dt);
+      const pop = this.imbPop[i]; pop.target = 1; pop.step(dt);
+      const col = imb < 50 ? '#9be08a' : imb < 100 ? '#ffd34d' : imb < 150 ? '#ff9a4d' : '#ff5f6d';
+      // 頭像
+      const img = this.art[f.def.art.idle]; const pr = 46, px = x0 + dir * pr, py = 58;
+      c.save(); c.beginPath(); c.arc(px, py, pr, 0, 7); c.fillStyle = CREAM; c.fill(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); c.clip();
+      if (img) { const h = pr * 3.2, w = h * img.width / img.height; c.drawImage(img, px - w / 2, py - pr * 0.85, w, h); }
+      c.restore();
+      // 失衡條（越滿越危險）
+      const bx = left ? x0 + pr * 2 + 14 : x0 - pr * 2 - 14 - bw, by = 34;
+      c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.roundRect(bx, by, bw, 30, 15); c.fill(); c.stroke();
+      const fillW = (w, colr) => { if (w <= 0) return; c.fillStyle = colr; c.beginPath(); if (left) c.roundRect(bx + 4, by + 4, Math.max(22, (bw - 8) * w), 22, 11); else c.roundRect(bx + 4 + (bw - 8) * (1 - w), by + 4, Math.max(22, (bw - 8) * w), 22, 11); c.fill(); };
+      fillW(ratio, '#fff3c4'); fillW(Math.min(ratio, ghost.value), col);
+      // 大數字：被打會彈一下；150% 以上會微微晃，提醒快飛出去了
+      const wob = imb >= 150 ? Math.sin(this.time * 18) * 0.06 : 0;
+      c.save(); c.translate(px, py + 62); c.rotate(wob); c.scale(pop.value, pop.value);
+      this.label(c, Math.floor(imb) + '%', 0, 0, 34, col, INK); c.restore();
+      this.label(c, f.def.name, left ? bx + 8 : bx + bw - 8, by + 50, 22, '#fff', INK, left ? 'left' : 'right');
+      // 大絕能量
+      const ew = 220, ex = left ? bx + 90 : bx + bw - 90 - ew, ey = by + 40;
+      c.fillStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.roundRect(ex, ey, ew, 16, 8); c.fill(); c.stroke();
+      const full = f.energy >= 100; c.fillStyle = full ? `hsl(${(this.time * 240) % 360},90%,62%)` : '#7ac7ff';
+      c.beginPath(); if (left) c.roundRect(ex + 3, ey + 3, (ew - 6) * f.energy / 100, 10, 5); else c.roundRect(ex + 3 + (ew - 6) * (1 - f.energy / 100), ey + 3, (ew - 6) * f.energy / 100, 10, 5); c.fill();
+      if (full) this.label(c, '大絕 OK', left ? ex + ew + 10 : ex - 10, ey + 8, 16, '#ffd34d', INK, left ? 'left' : 'right');
+      // 勝場
+      for (let k = 0; k < G.rules.roundsToWin; k++) { const cx0 = left ? bx + bw - 14 - k * 26 : bx + 14 + k * 26; c.beginPath(); c.arc(cx0, by + 50, 9, 0, 7); c.fillStyle = G.wins[i] > k ? '#ffd34d' : '#fff'; c.fill(); c.lineWidth = 3; c.stroke(); }
+    });
+    // 時間
+    c.fillStyle = CREAM; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.roundRect(VW / 2 - 46, 22, 92, 66, 20); c.fill(); c.stroke();
+    this.label(c, String(Math.ceil(G.roundT)), VW / 2, 56, 38, G.roundT < 10 ? '#ff5f6d' : '#fff', INK);
+    if (G.state === 'intro') this.label(c, `第 ${G.round} 回合`, VW / 2, 250, 64 * Ease.outBack(Math.min(1, (1.2 - G.stateT) * 3)), '#fff', INK);
+  }
+  drawBanners(c, dt) {
+    for (const b of this.banners) {
+      b.t += dt; const kin = Math.min(1, b.t / 0.35), out = Math.max(0, (b.t - b.dur + 0.25) / 0.25);
+      const sc = Ease.outBack(kin) * (1 - Ease.inBack(Math.min(1, out)) * 0.9);
+      c.save(); c.translate(VW / 2, b.kind === 'small' ? 170 : 300); c.scale(sc, sc); c.rotate(-0.04);
+      this.label(c, b.txt, 0, 0, b.kind === 'small' ? 46 : b.kind === 'win' ? 84 : 110, b.color, INK);
+      c.restore();
+    }
+    this.banners = this.banners.filter((b) => b.t < b.dur);
+  }
+}
