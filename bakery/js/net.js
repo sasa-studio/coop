@@ -61,6 +61,9 @@ export class PeerTransport {
     const id = 'sasa-bakery-' + code.toLowerCase();
     const ice = await PeerTransport.iceServers();
     const opts = ice ? { config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...ice] } } : {};
+    // 測試用：?peerhost=localhost:9000 改用自己架的 PeerJS 伺服器（tools/peertest.mjs）
+    const ph = new URLSearchParams(location.search).get('peerhost');
+    if (ph) { const [host, port] = ph.split(':'); Object.assign(opts, { host, port: +port || 443, path: '/', secure: false }); }
     t.peer = role === 'host' ? new window.Peer(id, opts) : new window.Peer(opts);
     await new Promise((res, rej) => {
       const to = setTimeout(() => rej(new Error('timeout')), 15000);
