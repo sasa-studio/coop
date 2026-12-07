@@ -156,3 +156,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 .guide-card img { width: 34px; height: 34px; }
 @media (max-width: 700px) { .guide-card { font-size: 15px; } .guide-card img { width: 26px; height: 26px; } }
 .lv .st .hi { margin-left: 8px; font-size: 13px; color: #8a6a4a; }
+
+/* 開場故事：倒數時在畫面下方淡入，約 4 秒後淡出 */
+#story { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); max-width: min(680px, 90vw); text-align: center; font-size: clamp(16px, 2.2vw, 22px); line-height: 1.5; color: var(--line); background: rgba(255, 250, 240, .92); border: 3px solid var(--line); border-radius: 18px; padding: 10px 20px; opacity: 0; pointer-events: none; z-index: 20; }
+#story.show { animation: story-in 4.6s cubic-bezier(.33,1,.68,1) forwards; }
+@keyframes story-in { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); } 12%, 80% { opacity: 1; transform: translateX(-50%) translateY(0); } 100% { opacity: 0; transform: translateX(-50%) translateY(0); } }
+.lv em.story { display: block; font-style: normal; font-size: 13px; color: #8a6a4a; margin-top: 4px; }
+/* 關卡多了：卡片只放名字＋星星，說明統一放在下面（選哪關就顯示哪關） */
+.levels { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.lv { padding: 10px 12px; }
+.lv h3 { font-size: 19px; } .lv h3 small { display: block; margin: 0; font-size: 13px; }
+.lv p, .lv em.story { display: none; }
+.lv-desc { margin: 0; font-size: 15px; line-height: 1.55; background: #fff; border: 3px dashed #d8c3a5; border-radius: 16px; padding: 10px 14px; }

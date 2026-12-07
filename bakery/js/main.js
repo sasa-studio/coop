@@ -205,9 +205,11 @@ function renderLobby() {
     const p = document.createElement('p'); p.textContent = lv.intro;
     if ((save.hi || {})[lv.id]) { const hi = document.createElement('small'); hi.className = 'hi'; hi.textContent = `最高 ${save.hi[lv.id]}`; st.appendChild(hi); }
     b.append(h, st, p);
+    if (lv.story) { const em = document.createElement('em'); em.className = 'story'; em.textContent = lv.story; b.append(em); }
     b.onclick = () => { G.levelIndex = i; sfx.play('ui'); if (G.net && G.net.role === 'host') sendLobby(); renderLobby(); };
     lvEl.appendChild(b);
   });
+  { const lv = LEVELS[G.levelIndex]; $('lv-desc').textContent = lv ? `${lv.intro}${lv.story ? '　' + lv.story : ''}` : ''; $('lv-desc').classList.toggle('hidden', G.net && G.net.role === 'guest'); }
   $('btn-start').disabled = n === 0;
 }
 $('btn-lobby-back').onclick = () => { sfx.play('ui'); G.slots = []; G.remoteSlots = []; G.lobbyFromHost = null; goTitle(); };
@@ -313,6 +315,8 @@ function beginPlay(lv, chars, asGuest) {
   $('orders').innerHTML = ''; G.tickets = new Map(); G.bubbles.forEach((b) => b.el.remove()); G.bubbles = []; G.pops.forEach((p) => p.el.remove()); G.pops = [];
   $('marks').innerHTML = ''; G.markEls = new Map(); G.guideEls = new Map();
   banner('準備…', 1.4);
+  // 開場一句故事（字少、停久一點，讓人看得完）
+  const sto = $('story'); if (sto) { sto.textContent = lv.story || ''; sto.classList.remove('show'); void sto.offsetWidth; if (lv.story) sto.classList.add('show'); }
   setTimeout(() => { if (G.mode === 'play') banner('開工！', 0.9); }, 1500);
   sfx.music(true); sfx.tempo = 1;
 }
