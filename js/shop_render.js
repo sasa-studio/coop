@@ -5,7 +5,7 @@ import { Ease, Spring } from './feel.js';
 const INK = '#3a2a1e', PAPER = '#fffaf0', YELLOW = '#ffd66b', PINK = '#f7a8b8', MINT = '#9ad8b4', WOOD = '#d9a066', WOOD_D = '#b97a3e';
 const SAND = '#efcf98', SAND_TOP = '#fbe5b6', SAND_D = '#ddb779', GLASS = 'rgba(222,241,255,.96)', RED = '#f08a7a', LUMP = '#8b7465';
 const KEY = ['S', '↓'];
-const BIG = 1.22;          // 工作站比一格大一點，店裡看起來才飽滿   // 1P／2P 的動作鍵（跟標題畫面一致）
+const BIG = 1.4;           // 工作站比一格大一點，店裡看起來才飽滿   // 1P／2P 的動作鍵（跟標題畫面一致）
 
 export class ShopView {
   constructor(r, sim, ui) {
@@ -17,6 +17,51 @@ export class ShopView {
     this.tickets = new Map();   // 訂單 id → { x, k（進場）, out（離場）, kind, ok }
     this.score = new Spring(1, 500, 14); this.shownScore = 0;
     this.clock = new Spring(1, 500, 14); this.lastSec = -1;
+    // 動態指示：前兩瓶出貨前一直出現，之後誰發呆 7 秒才出現
+    this.idle = [0, 0]; this.lastItem = ['', ''];
+    this.guideK = [new Spring(0, 260, 14), new Spring(0, 260, 14)];
+  }
+
+  // 下一步該去哪個工作站、做什麼（只看規則狀態，給新手的建議路線）
+  guides() {
+    const sim = this.sim, st = sim.stations, find = (t) => st.findIndex((q) => q.type === t);
+    const iPile = find('pile'), iSieve = find('sieve'), iDye = find('dye'), iShelf = find('shelf'), iTable = find('table'), iPress = find('press'), iCounter = find('counter'), iBin = find('bin');
+    const wantPink = sim.orders.some((o) => o.kind === 'p'), wantWhite = sim.orders.some((o) => o.kind === 'w');
+    const held = sim.players.map((p) => p.item);
+    const anyone = (it) => held.includes(it);
+    const taken = new Set(), out = [null, null];
+    // 手上有東西的先決定，空手的再分工（同一件事不派給兩個人）
+    const order = [0, 1].sort((a, b) => (held[b] ? 1 : 0) - (held[a] ? 1 : 0));
+    for (const i of order) {
+      const p = sim.players[i], h = p.item, T = (k, verb) => (k >= 0 ? { k, verb } : null);
+      let g = null;
+      if (h === 'raw') g = T(iSieve, '放進篩子');
+      else if (h === 'fine') g = iDye >= 0 && wantPink && st[iDye].item === '' && !(wantWhite && st[iTable].item === 'bottle') ? T(iDye, '倒進染缸') : T(iTable, st[iTable].item === 'bottle' ? '倒進瓶子' : '放桌上');
+      else if (h === 'pink') g = T(iTable, st[iTable].item === 'bottle' ? '倒進瓶子' : '放桌上');
+      else if (h === 'bottle') g = T(iTable, st[iTable].item === 'fine' || st[iTable].item === 'pink' ? '裝沙' : '放桌上');
+      else if (h === 'wb' || h === 'pb') g = T(iPress, '放上去');
+      else if (h === 'ws' || h === 'ps') g = T(iCounter, '出貨！');
+      else if (h === 'lump') g = T(iBin, '丟掉');
+      else {
+        const cand = [];
+        const pi = st[iPress];
+        if (pi && (pi.item === 'wb' || pi.item === 'pb') && p.d.heavy) cand.push(['press', T(iPress, '按住壓')]);
+        if (pi && (pi.item === 'ws' || pi.item === 'ps')) cand.push(['pressTake', T(iPress, '拿瓶子')]);
+        const tb = st[iTable];
+        if (tb && (tb.item === 'wb' || tb.item === 'pb') && !(pi && pi.item !== '')) cand.push(['tableTake', T(iTable, '拿去壓')]);
+        if (iDye >= 0 && st[iDye].item === 'pink') cand.push(['dyeTake', T(iDye, '快拿！')]);
+        if (iDye >= 0 && st[iDye].item === 'lump') cand.push(['dyeLump', T(iDye, '拿去丟')]);
+        if (st[iSieve].item === 'fine') cand.push(['sieveTake', T(iSieve, '拿細沙')]);
+        if (st[iSieve].item === 'raw') cand.push(['sieve', T(iSieve, '按住篩')]);
+        const bottleSomewhere = anyone('bottle') || ['bottle', 'wb', 'pb'].includes(tb && tb.item);
+        if (!p.d.heavy && !bottleSomewhere) cand.push(['shelf', T(iShelf, '拿空瓶')]);
+        if (st[iSieve].item === '' && !anyone('raw') && !anyone('fine')) cand.push(['pile', T(iPile, '挖沙')]);
+        const pick = cand.find(([key]) => !taken.has(key));
+        if (pick) { taken.add(pick[0]); g = pick[1]; }
+      }
+      out[i] = g;
+    }
+    return out;
   }
 
   // ---------- 事件 ----------
@@ -232,6 +277,41 @@ export class ShopView {
   }
 
   // 手上拿的東西：畫在頭頂（拿起來時彈一下）
+  // 工作站名牌（地上）＋下一步箭頭（工作站上方）
+  drawGuides(c, dt) {
+    const sim = this.sim, r = this.r;
+    const NAMES = { pile: '沙堆', sieve: '篩子', dye: '染色缸', shelf: '空瓶', table: '裝瓶桌', press: '壓蓋機', counter: '出貨', bin: '垃圾桶' };
+    for (const s of sim.stations) {
+      const [x, y, , , S] = r.rectS(s.x + 0.5, s.y + 1.42, 0, 0);
+      const t = NAMES[s.type]; if (!t || s.type === 'counter') continue;
+      c.font = `900 ${Math.round(S * 0.36)}px ${FONT}`; const w = c.measureText(t).width + S * 0.36, h = S * 0.5;
+      c.fillStyle = 'rgba(255,250,240,.92)'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fill(); c.stroke();
+      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y + 1);
+    }
+    // 發呆計時：手上東西變了就算有在動
+    sim.players.forEach((p, i) => { if (p.item !== this.lastItem[i]) { this.lastItem[i] = p.item; this.idle[i] = 0; } else this.idle[i] += dt; });
+    if (sim.timeLeft <= 0) return;
+    const g = this.guides(), early = sim.served < 2;
+    g.forEach((q, i) => {
+      const K = this.guideK[i]; K.target = q && (early || this.idle[i] > 7) ? 1 : 0; K.step(dt);
+      if (!q || K.value < 0.03) return;
+      const s = sim.stations[q.k], same = g[1 - i] && g[1 - i].k === q.k;
+      const bob = Math.sin(r.time * 5 + i * 1.3) * 0.12;
+      const [x, y, , , S] = r.rectS(s.x + 0.5 + (same ? (i ? 0.7 : -0.7) : 0), s.y - 1.15 - bob, 0, 0);
+      const col = i ? MINT : YELLOW, k = Math.max(0, K.value);
+      c.save(); c.translate(x, y); c.scale(k, k);
+      // 箭頭
+      c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-S * 0.28, -S * 0.1); c.lineTo(S * 0.28, -S * 0.1); c.lineTo(S * 0.28, S * 0.12); c.lineTo(S * 0.45, S * 0.12); c.lineTo(0, S * 0.55); c.lineTo(-S * 0.45, S * 0.12); c.lineTo(-S * 0.28, S * 0.12); c.closePath(); c.fill(); c.stroke();
+      // 標籤：1P／2P＋要做的事
+      const txt = `${i ? '2P' : '1P'} ${q.verb}`; c.font = `900 ${Math.round(S * 0.4)}px ${FONT}`;
+      const w = c.measureText(txt).width + S * 0.5, h = S * 0.62;
+      c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2, -S * 0.2 - h, w, h, h / 2); c.fill(); c.stroke();
+      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 0, -S * 0.2 - h / 2 + 1);
+      c.restore();
+    });
+  }
+
   drawHeld(c, dt) {
     const sim = this.sim, r = this.r;
     sim.players.forEach((p, i) => {
@@ -262,7 +342,7 @@ export class ShopView {
       t.x.step(dt); t.k.step(dt);
       const k = t.left / t.full, gone = t.out > 0 ? Ease.inBack(Math.min(1, t.out / 0.45)) : 0;
       const shake = k < 0.25 && !t.out ? Math.sin(r.time * 30) * 2 : 0;
-      c.save(); c.translate(t.x.value + 50 + shake, 70 - gone * (t.ok ? 140 : -40)); c.scale(Math.max(0, t.k.value), Math.max(0, t.k.value));
+      c.save(); c.translate(t.x.value * 1.25 + 62 + shake, 96 - gone * (t.ok ? 160 : -40)); c.scale(Math.max(0, t.k.value) * 1.25, Math.max(0, t.k.value) * 1.25);
       c.globalAlpha = 1 - (t.ok ? 0 : gone);
       c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 5;
       c.beginPath(); c.roundRect(-48, -48, 96, 104, 18); c.fill(); c.stroke();
@@ -275,6 +355,7 @@ export class ShopView {
       if (k > 0.5) { c.fillStyle = YELLOW; c.beginPath(); c.arc(36, -36, 11, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; c.font = `900 13px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 36, -35); }
       c.restore();
     }
+    if (sim.orders.length && sim.timeLeft > 0) outlined(c, '客人要：', 30, 22, 22, PAPER, 'left');
     // 右上：倒數＋分數＋三顆星門檻
     const secs = Math.ceil(sim.timeLeft / 60);
     if (secs !== this.lastSec) { if (secs <= 10 && this.lastSec > 0) { this.clock.value = 1.3; this.clock.kick(4); } this.lastSec = secs; }

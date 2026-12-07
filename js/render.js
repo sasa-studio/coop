@@ -305,7 +305,7 @@ export class Renderer {
     // 被抱的人最後畫（在呼嚕前面）
     const order = sim.players[0].carried ? [1, 0] : [0, 1];
     for (const i of order) this.drawPlayer(c, i, dt, ui);
-    if (this.shopV) this.shopV.drawHeld(c, dt);
+    if (this.shopV) { this.shopV.drawHeld(c, dt); this.shopV.drawGuides(c, dt); }
     this.drawDoor(c, dt, true);
     this.drawParts(c, dt);
     this.drawTexts(c, dt);
