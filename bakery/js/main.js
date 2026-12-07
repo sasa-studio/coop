@@ -358,7 +358,7 @@ function frame(now) {
 let bgTicker = null;
 try {
   bgTicker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
-  bgTicker.onmessage = () => { const t = performance.now(); if (G.net && G.net.role === 'host' && t - (G.lastRaf || 0) > 120) step(t); }; // 畫面更新停了或變很慢（分頁在背景）才接手
+  bgTicker.onmessage = () => { const t = performance.now(); if (G.net && G.net.role === 'host' && (document.hidden || t - (G.lastRaf || 0) > 500)) step(t); }; // 畫面更新停了（分頁在背景、視窗被遮住）才接手；只是慢的裝置不接手，免得更慢
 } catch { /* 不支援就算了 */ }
 function step(now) {
   const dt = Math.min(0.05, (now - G.last) / 1000); G.last = now;
