@@ -42,6 +42,17 @@ const ZONE_HINTS = {
   '2-3': [{ x: [20, 36], p: 0, text: '我搭升降台上去，在上面踩踏板幫米米開門。' }, { x: [37, 50], p: 1, text: '沙堆裡有東西，我挖進去看看。' }],
   '2-4': [{ x: [9, 20], p: 1, text: '沙沙站到岩台邊，我踩你頭上去挖瓶子。' }, { x: [21, 45], p: 0, text: '米米跑滾輪，我一口氣衝過門和橋。' }, { x: [46, 72], p: 1, text: '高架上的瓶子給沙沙，地底的我來挖。' }],
 };
+// 看進度的提示（#28 顧問）：卡在某個機關前 12 秒、或連續掉 2 次就先講這一句；機關解開條件就不成立、提示自動收掉
+const P0 = (s) => s.players[0], P1 = (s) => s.players[1];
+const STATE_HINTS = {
+  '1-2': [{ when: (s) => P0(s).y < 9.5 && !s.switches[0].on, p: 1, text: '上面的開關，幫我按一下。' }],
+  '1-3': [{ when: (s) => P0(s).x > 24.6 && P1(s).x < 24 && P0(s).x < 38, p: 1, text: '踩住那邊，換我過去了。' },
+    { when: (s) => P1(s).x > 25 && P1(s).x < 38 && P0(s).x < 38, p: 0, text: '這次換我幫你開門。' }],
+  '1-4': [{ when: (s) => !s.switches[0].on, p: 0, text: '站到熊掌那邊，讓呼嚕丟我。' }],
+  '1-5': [{ when: (s) => !s.switches[0].on, p: 0, text: '跳到空中，再按 S 喔。' },
+    { when: (s) => s.switches[0].on && !s.switches[1].on && !s.plates[0].down, p: 0, text: '呼嚕，幫我踩住踏板。' }],
+};
+const STATE_HINT_T = 12;
 // 提示出現的秒數 [第一句, 第二句]；新機制的關卡早一點給（GPT 席位審稿建議的起始值，等真人試玩再調）
 const HINT_TIME = { '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
 
@@ -458,18 +469,23 @@ function frame(now) {
     }
     if (n === 5) G.acc = 0;
     G.idleT += dt;
-    // 提示：卡住不動 25 秒（各關可在 HINT_TIME 調）、或一直掉坑（3 次）就出現；有進展（拿到東西、開機關）就收起來
+    // 提示：卡住不動 25 秒（各關可在 HINT_TIME 調）、或一直掉坑（2 次，#28 顧問）就出現；有進展（拿到東西、開機關）就收起來
     // 階段式：卡 25 秒（或掉 3 次）先給方向，卡到 50 秒再給更具體的做法
     {
       const id = LEVELS[G.levelIndex].id, list = HINTS[id] || [], [t1, t2] = HINT_TIME[id] || [25, 50];
-      const stage = G.idleT > t2 ? 1 : (G.idleT > t1 || G.falls >= 3) ? 0 : -1;
-      if (stage >= 0 && list.length) {
+      const stage = G.idleT > t2 ? 1 : (G.idleT > t1 || G.falls >= 2) ? 0 : -1;
+      // 先到燈籠門的人：「我在這裡等你。」（門已經亮、另一個還沒到）
+      const sim = G.sim, inA = sim.inDoor && sim.inDoor(sim.players[0]), inB = sim.inDoor && sim.inDoor(sim.players[1]);
+      const st = (STATE_HINTS[id] || []).find((q) => q.when(sim));
+      if (!sim.shop && sim.doorReady() && inA !== inB) { const who = inA ? 0 : 1; if (!G.hint || G.hint.wait !== who) G.hint = { p: who, text: '我在這裡等你。', wait: who }; }
+      else if (st && stage < 1 && (G.idleT > STATE_HINT_T || G.falls >= 2)) { if (G.hint !== st) G.hint = st; }
+      else if (stage >= 0 && list.length) {
         let h = list[Math.min(stage, list.length - 1)];
         const mx = (G.sim.players[0].x + G.sim.players[1].x) / 2;
         const z = (ZONE_HINTS[id] || []).find((q) => mx >= q.x[0] && mx <= q.x[1]);
-        if (z && (stage === 1 || G.falls >= 3)) h = z;
+        if (z && (stage === 1 || G.falls >= 2)) h = z;
         if (G.hint !== h) G.hint = h;
-      }
+      } else if (G.hint && (G.hint.wait !== undefined || (st !== G.hint && (STATE_HINTS[id] || []).includes(G.hint)))) G.hint = null;
     }
     // 小舖最後 10 秒：音樂加快
     if (G.sim.shop) sfx.setTempo(G.sim.timeLeft > 0 && G.sim.timeLeft <= 600 ? 1.25 : 1);
