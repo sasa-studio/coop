@@ -78,6 +78,10 @@
   "tile_roof": {
    "file": "tile_roof.webp",
    "size": 768
+  },
+  "tile_coast": {
+   "file": "tile_coast.webp",
+   "size": 768
   }
  }
 }

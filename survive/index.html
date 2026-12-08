@@ -192,7 +192,7 @@ const CFG = {
     sasa: { tint: '#DCE4F0', name: '沙沙', species: '絨鼠', weapon: 'acorn', cost: 0, hp: 100, speed: 1.0, might: 1.0, armor: 0, regen: 0, cd: 1.0, area: 1.0, r: 15,
       desc: '圓滾滾的隊長。怕熱、愛乾淨、最愛沙浴，是個夜貓子。', trait: 'startle', traitName: '驚嚇跳', hates: ['trail'] },
     mimi: { tint: '#FFE3C8', name: '米米', species: '倉鼠', weapon: 'seed', cost: 60, hp: 90, speed: 1.05, might: 0.95, armor: 0, regen: 0, cd: 0.95, area: 1.0, r: 13,
-      desc: '愛囤貨、什麼都捨不得丟。臉頰口袋超能裝，撿東西又快又遠。', trait: 'hoard', traitName: '頰囊囤貨' },
+      desc: '愛囤貨、什麼都捨不得丟。臉頰口袋超能裝，撿東西又快又遠。', trait: 'hoard', traitName: '頰囊囤貨', hates: ['coast'] },
     guadi: { tint: '#D8F2C9', name: '呱滴', species: '樹蛙', weapon: 'puddle', cost: 80, hp: 80, speed: 1.15, might: 1.0, armor: 0, regen: 0.2, cd: 1.0, area: 1.15, r: 11,
       desc: '水滴形狀的小不點，下雨天最有精神，會唱雨之歌。', trait: 'rainsong', traitName: '雨之歌', loves: ['trail'] },
     shaishai: { tint: '#FFF0B0', name: '曬曬', species: '守宮', weapon: 'sunbeam', cost: 120, hp: 90, speed: 1.05, might: 1.18, armor: 0, regen: 0, cd: 1.0, area: 1.0, r: 14,
@@ -202,7 +202,7 @@ const CFG = {
     hulu: { tint: '#E8DCD0', name: '呼嚕', species: '台灣黑熊', weapon: 'slam', cost: 200, hp: 150, speed: 0.88, might: 1.05, armor: 2, regen: 0.3, cd: 1.05, area: 1.1, r: 19,
       desc: '隊上最大隻，胸口有白色 V 字。愛打盹，越冷越有精神。', trait: 'nap', traitName: '打盹回血', loves: ['roof'] },
     gaga: { tint: '#D3E3FF', name: '嘎嘎', species: '台灣藍鵲', weapon: 'thunder', cost: 250, hp: 85, speed: 1.08, might: 1.0, armor: 0, regen: 0, cd: 0.88, area: 1.0, r: 14,
-      desc: '嗓門超大的廣播員，雷聲和颱風都嚇不倒他。', trait: 'shout', traitName: '大嗓門' },
+      desc: '嗓門超大的廣播員，雷聲和颱風都嚇不倒他。', trait: 'shout', traitName: '大嗓門', loves: ['coast'] },
   },
   charOrder: ['sasa', 'mimi', 'guadi', 'shaishai', 'shishi', 'hulu', 'gaga'],
   // 角色特性卡（每角色專屬，3 級）
@@ -330,8 +330,11 @@ const CFG = {
       mod: '濃霧細雨：視野變小；水系武器 +25%；呱滴加速、沙沙減速', bg: '#4A5F5C', bg2: '#54706A', fog: true, rain: true, elemBuff: { water: 0.25 }, extraMix: { slime: 2, fog: 1 } },
     roof: { name: '氣象站屋頂', sub: '強風與雷暴', instrument: '風速計', hpMul: 1.5, dmgMul: 1.2, unlockCost: 300,
       mod: '強風雷暴：陣風吹動你、落雷警示區；雷系武器 +25%；曬曬變慢、呼嚕變強', bg: '#59627A', bg2: '#646E88', wind: true, storm: true, elemBuff: { thunder: 0.25 }, extraMix: { swirl: 2, hail: 1 } },
+    // 第 4 關：颱風前夕的海岸。大浪＝一整排浪花警示，打上岸會推人、也會把怪物沖走
+    coast: { name: '東北角海岸', sub: '颱風前夕的大浪', instrument: '潮位計', hpMul: 1.8, dmgMul: 1.3, unlockCost: 450,
+      mod: '大浪：一排浪花警示後打上岸，會推人也會沖走怪物；水系武器 +25%；嘎嘎變強、米米變慢', bg: '#3E6A78', bg2: '#4A7A88', tide: true, elemBuff: { water: 0.25 }, extraMix: { cloud: 2, hail: 1, slime: 1 } },
   },
-  stageOrder: ['forest', 'trail', 'roof'],
+  stageOrder: ['forest', 'trail', 'roof', 'coast'],
   // ---------- 永久升級 ----------
   meta: [
     { id: 'might', name: '力量訓練', desc: '傷害 +5%', max: 5, cost: [30, 60, 100, 150, 220] },
@@ -1680,6 +1683,14 @@ function updateZones(dt) {
     if (h.t >= h.delay) {
       if (h.dmg) for (const Q of run.players) if (!Q.gone && !Q.down && Math.hypot(Q.x - h.x, Q.y - h.y) < h.r + Q.r * 0.6) hurtPlayer(h.dmg, Q);
       if (h.k === 'storm') { const list = query(h.x, h.y, h.r, tmpArr); for (const e of list) hurtEnemy(e, 40 * run.st.hpMul, 'storm', 0); run.fx.push({ k: 'bolt', pts: [{ x: h.x + rand(-30, 30), y: h.y - 400 }, { x: h.x, y: h.y }], t: 0, life: 0.3, seed: Math.random() * 99, big: true }); G.flash = Math.max(G.flash, 0.25); Snd.play('thunder'); addShake(5); }
+      if (h.k === 'wave') {
+        // 浪打上岸：推開玩家與怪物（沿浪的方向），濺水花
+        const ca = h.ca ?? 1, sa = h.sa ?? 0;
+        for (const Q of run.players) if (!Q.gone && !Q.down && Math.hypot(Q.x - h.x, Q.y - h.y) < h.r + 40) { Q.waveT = 0.35; Q.waveVx = ca * 600; Q.waveVy = sa * 600; }
+        const list = query(h.x, h.y, h.r + 10, tmpArr); for (const e of list) { if (e.boss) continue; hurtEnemy(e, 8 * run.st.hpMul, 'wave', 260, ca, sa); }
+        for (let j = 0; j < 7; j++) spawnPart(h.x, h.y, ca * rand(40, 160) + rand(-60, 60), sa * rand(40, 160) - rand(40, 140), 0.5, 4, j % 2 ? '#FFFFFF' : '#BFE8F5');
+        Snd.play('hit'); addShake(2);
+      }
       if (h.k === 'hail') { for (let j = 0; j < 6; j++) spawnPart(h.x, h.y, rand(-120, 120), rand(-160, -40), 0.4, 4, '#E8F6FC'); Snd.play('hit'); }
       H.splice(i, 1);
     }
@@ -1774,6 +1785,20 @@ function updateWeather(dt) {
     if (w.next <= 0 && w.t <= 0) { w.t = 3.2; w.ang = rand(0, TAU); w.next = rand(9, 14); toast('一陣強風吹來！'); }
     if (w.t > 0) { w.t -= dt; const f = Math.min(1, w.t, 3.2 - w.t) * 65; w.x = Math.cos(w.ang) * f; w.y = Math.sin(w.ang) * f; for (const Q of run.players) if (!Q.down && !Q.gone && Q.dashT <= 0) { Q.x += w.x * dt; Q.y += w.y * dt; } } else { w.x = w.y = 0; }
   }
+  if (run.st.tide) {
+    // 被浪推：速度依 (剩餘時間)² 遞減（ease-out），總共推約 70 單位，不是瞬移
+    for (const Q of run.players) if (Q.waveT > 0) { const k = Q.waveT / 0.35; Q.x += Q.waveVx * k * k * dt; Q.y += Q.waveVy * k * k * dt; Q.waveT -= dt; }
+    // 大浪：在玩家附近畫一整排浪花警示（垂直於浪的方向），1.6 秒後打上來
+    if (run.tideNext === undefined) run.tideNext = 20; // 第一波等開場說明與對話結束
+    run.tideNext -= dt;
+    if (run.tideNext <= 0) {
+      run.tideNext = rand(8, 12) * (run.time > 300 ? 0.8 : 1) / coopMul(0.2);
+      const p = randAlive(), ang = rand(0, TAU), ca = Math.cos(ang), sa = Math.sin(ang), n = run.time > 300 ? 9 : 7, gap = 74;
+      const off = rand(-60, 60);
+      for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * gap; run.hazards.push({ k: 'wave', x: p.x + ca * off - sa * k, y: p.y + sa * off + ca * k, r: 46, t: -Math.abs(i - (n - 1) / 2) * 0.06, delay: 1.6, dmg: 10, vis: true, ca, sa }); }
+      toast('大浪要打上來了！'); Snd.play('warn');
+    }
+  }
   if (run.st.storm) {
     run.stormNext -= dt;
     if (run.stormNext <= 0) { run.stormNext = rand(4, 7) * (run.time > 300 ? 0.75 : 1) / coopMul(0.2); const n = run.time > 300 ? 3 : 2; const p = randAlive(); for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(0, 200); run.hazards.push({ k: 'storm', x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 58, t: -i * 0.3, delay: 1.3, dmg: 14, vis: true }); } }
@@ -1845,6 +1870,13 @@ function getChunk(stage, cx, cy) {
     }
     if (rnd() < 0.5) { c.strokeStyle = '#2F3445'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); const y = R(20, 230); c.moveTo(0, y); c.bezierCurveTo(80, y + R(-40, 40), 170, y + R(-40, 40), CHUNK, y); c.stroke(); }
     for (let k = 0; k < 2; k++) if (rnd() < 0.5) ell(c, R(30, 220), R(30, 220), R(14, 30), R(6, 12), 0, 'rgba(160,190,220,.22)');
+  } else if (stage === 'coast') {
+    // 東北角海岸（沒有地面圖時的程式繪圖）：濕礁岩、潮池、貝殼、白色浪花線
+    for (let k = 0; k < 5; k++) { const rx = R(20, 46); ell(c, R(rx + 2, 254 - rx), R(rx + 2, 254 - rx), rx, rx * R(0.5, 0.75), R(-0.4, 0.4), st.bg2); }
+    for (let k = 0; k < 3; k++) { const x = R(30, 226), y = R(30, 226), rx = R(14, 26); ell(c, x, y, rx, rx * 0.6, R(0, 3), '#5E7F86', 2.5); ell(c, x - rx * 0.25, y - rx * 0.15, rx * 0.35, rx * 0.12, 0, 'rgba(255,255,255,.22)'); }
+    for (let k = 0; k < 2; k++) if (rnd() < 0.7) { const x = R(30, 226), y = R(30, 226); ell(c, x, y, R(20, 34), R(10, 16), 0, 'rgba(120,205,235,.45)', 2); }
+    for (let k = 0; k < 3; k++) { const x = R(14, 242), y = R(14, 242); c.save(); c.translate(x, y); c.rotate(R(-0.6, 0.6)); ell(c, 0, 0, 6, 5, 0, rnd() < 0.5 ? '#F4C7B8' : '#F3E6CF', 1.8); c.strokeStyle = 'rgba(90,60,50,.5)'; c.lineWidth = 1.2; for (let i = -2; i <= 2; i += 2) { c.beginPath(); c.moveTo(0, 4); c.lineTo(i * 1.6, -3); c.stroke(); } c.restore(); }
+    if (rnd() < 0.6) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); const y = R(30, 226); c.moveTo(0, y); c.bezierCurveTo(70, y - 10, 150, y + 12, CHUNK, y); c.stroke(); }
   } else {
     for (let k = 0; k < 6; k++) { const rx = R(18, 44); ell(c, R(rx + 2, 254 - rx), R(rx + 2, 254 - rx), rx, rx * R(0.5, 0.8), R(-0.3, 0.3), st.bg2); }
     c.strokeStyle = stage === 'forest' ? '#2A4840' : '#3E524F'; c.lineWidth = 2; c.lineCap = 'round';
@@ -1988,10 +2020,16 @@ function drawSandAura(c, w, p) {
 }
 function drawHazard(c, h) {
   const f = clamp(h.t / h.delay, 0, 1); if (h.t < 0) return;
-  const col = h.k === 'storm' ? '247,211,84' : h.k === 'hail' ? '200,235,250' : '217,83,79';
+  const col = h.k === 'storm' ? '247,211,84' : h.k === 'hail' ? '200,235,250' : h.k === 'wave' ? '120,205,235' : '217,83,79';
   c.fillStyle = `rgba(${col},${0.12 + f * 0.25})`; c.beginPath(); c.arc(h.x, h.y, h.r, 0, TAU); c.fill();
   c.strokeStyle = `rgba(${col},.9)`; c.lineWidth = 3; c.setLineDash([8, 6]); c.stroke(); c.setLineDash([]);
   c.fillStyle = `rgba(${col},.45)`; c.beginPath(); c.arc(h.x, h.y, h.r * f, 0, TAU); c.fill();
+  if (h.k === 'wave' && f > 0.3) {
+    // 浪頭：白色浪花沿推進方向捲上來
+    const ca = h.ca ?? 1, sa = h.sa ?? 0, k = Ease.outBack ? Ease.outBack((f - 0.3) / 0.7) : (f - 0.3) / 0.7;
+    c.save(); c.translate(h.x - ca * h.r * (1 - k), h.y - sa * h.r * (1 - k)); c.rotate(Math.atan2(sa, ca));
+    c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, h.r * 0.55 * k, -1.2, 1.2); c.stroke(); c.restore();
+  }
   if (h.k === 'hail' && f > 0.5) { const y = h.y - (1 - f) * 300; c.save(); c.translate(h.x, y); drawEnemyShape(c, 'hail', 9, 0); c.restore(); }
 }
 function drawPickup(c, o, t) {
@@ -2280,7 +2318,7 @@ function drawMenuBG(c, dt) {
 // =====================================================================
 const APP_TAG = 'wga1';
 const ETYPES = ['slime', 'heat', 'cloud', 'hail', 'swirl', 'fog', 'thief'];
-const PKINDS = ['acorn', 'boom', 'shard', 'seed'], BKINDS = ['bolt', 'acorn', 'wind', 'hailB'], UKINDS = ['acorn', 'heal', 'magnet', 'bomb', 'chest'], ZKINDS = ['puddle', 'storm', 'wind'], HKINDS = ['storm', 'hail', 'leap'];
+const PKINDS = ['acorn', 'boom', 'shard', 'seed'], BKINDS = ['bolt', 'acorn', 'wind', 'hailB'], UKINDS = ['acorn', 'heal', 'magnet', 'bomb', 'chest'], ZKINDS = ['puddle', 'storm', 'wind'], HKINDS = ['storm', 'hail', 'leap', 'wave'];
 const numv = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : (d || 0);
 const strv = (v, max) => (typeof v === 'string' && v.length <= (max || 64)) ? v : '';
 const CODE_CHARS = 'ACDEFHJKMNPRTWXY3479'; // 去掉容易看錯的字（同麵包坊）
@@ -2936,9 +2974,10 @@ function paintStage(cv, stage) {
   const c = cv.getContext('2d'); c.scale(dpr, dpr);
   const ch = getChunk(stage, 3, 5), ch2 = getChunk(stage, 4, 5);
   c.drawImage(ch.cv, 0, 0, 256, 256 * 1, 0, -40, 256 * 0.95, 256 * 0.95); c.drawImage(ch2.cv, 0, 0, 256, 256, 243, -40, 243, 243);
-  const types = { forest: ['slime', 'heat'], trail: ['fog', 'slime'], roof: ['swirl', 'hail'] }[stage];
+  const types = { forest: ['slime', 'heat'], trail: ['fog', 'slime'], roof: ['swirl', 'hail'], coast: ['cloud', 'slime'] }[stage] || ['slime', 'heat'];
   types.forEach((tp, i) => { const s = getSprite(tp); c.drawImage(s.cv, w * (0.62 + i * 0.2) - s.half, h * 0.5 - s.half, s.half * 2, s.half * 2); });
   if (stage === 'trail') { const g = c.createRadialGradient(w * 0.3, h * 0.55, 20, w * 0.3, h * 0.55, w * 0.6); g.addColorStop(0, 'rgba(225,232,238,0)'); g.addColorStop(1, 'rgba(225,232,238,.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+  if (stage === 'coast') { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.lineCap = 'round'; for (let i = 0; i < 3; i++) { const y = h * (0.25 + i * 0.28); c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(w * 0.3, y - 8, w * 0.6, y + 8, w, y - 2); c.stroke(); } }
   if (stage === 'roof') { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(i * 37 % w, i * 23 % h); c.lineTo(i * 37 % w + 30, i * 23 % h + 8); c.stroke(); } }
   c.save(); c.translate(w * 0.28, h * 0.55); CHAR_DRAW[UI.sel.char || 'sasa'](c, 18, { t: 0.2 }); c.restore();
 }
@@ -3223,7 +3262,7 @@ function showResults() {
   if (G.state !== 'results' || !run) return;
   const v = run.won, l = (v ? LINES.win : LINES.lose).find(x => x[0] === run.char) || (v ? LINES.win : LINES.lose)[0], r = run.reward;
   const dmg = Object.keys(run.dmgBy).filter(k => run.dmgBy[k] > 0).sort((a, b) => run.dmgBy[b] - run.dmgBy[a]).map(k => {
-    const nm = CFG.weapons[k] ? (getW(k) && getW(k).evo ? CFG.weapons[k].evoName : CFG.weapons[k].name) : k === 'trait' ? run.ch.traitName : '落雷';
+    const nm = CFG.weapons[k] ? (getW(k) && getW(k).evo ? CFG.weapons[k].evoName : CFG.weapons[k].name) : k === 'trait' ? run.ch.traitName : k === 'wave' ? '大浪' : '落雷';
     return `<tr><td>${CFG.weapons[k] ? portrait(k, 22) : ''} ${nm}</td><td>${Math.round(run.dmgBy[k]).toLocaleString()}</td></tr>`;
   }).join('');
   const ach = run.newAch.map(id => CFG.achievements.find(a => a.id === id).name).join('、');
