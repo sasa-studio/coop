@@ -418,6 +418,7 @@ export class Renderer {
     this.drawDoor(c, dt, false);
     const S = this.cam.s.value, [ox, oy] = this.toScreen(0, 0), k = S / TERRAIN_PX;
     c.drawImage(this.terrain, ox - this.terrainPad * k, oy, this.terrain.width * k, this.terrain.height * k);
+    this.drawMarks(c);
     this.drawBridges(c, dt);
     this.drawLifts(c, dt);
     this.drawGates(c, dt);
@@ -576,12 +577,19 @@ export class Renderer {
       c.lineWidth = S * 0.07; c.strokeStyle = INK;
       c.fillStyle = WOOD_D; c.beginPath(); c.roundRect(x - S * 0.06, y - S * 0.5, S * 0.12, S * 0.5, S * 0.04); c.fill(); c.stroke();
       // 沙漏開關：碰到就翻過來、發光
+      // 要踏板撐著的開關：踏板沒人踩時開關變灰，頭上顯示要哪個踏板（#28 顧問）
+      const locked = !s.on && s.need && !(this.sim.channels || {})[s.need];
       c.save(); c.translate(x, y - S * 0.72); c.rotate(k.value * Math.PI / 180);
+      if (locked) c.globalAlpha = 0.45;
       if (s.on) { c.fillStyle = 'rgba(255,214,107,.35)'; c.beginPath(); c.arc(0, 0, S * (0.5 + 0.05 * Math.sin(this.time * 5)), 0, 7); c.fill(); }
       c.fillStyle = PAPER; c.beginPath(); c.moveTo(-S * 0.22, -S * 0.3); c.lineTo(S * 0.22, -S * 0.3); c.lineTo(0, 0); c.lineTo(S * 0.22, S * 0.3); c.lineTo(-S * 0.22, S * 0.3); c.lineTo(0, 0); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = CH_COLOR[s.ch] || YELLOW; c.beginPath(); c.moveTo(-S * 0.13, S * 0.24); c.lineTo(S * 0.13, S * 0.24); c.lineTo(0, S * 0.08); c.closePath(); c.fill();
       c.restore();
-      if (!s.on) { const b = Math.sin(this.time * 4) * 0.5 + 0.5; this.emblem(c, s.ch, x, y - S * (1.2 + b * 0.1), S * 0.09); }
+      if (!s.on) {
+        const b = Math.sin(this.time * 4) * 0.5 + 0.5;
+        if (s.need) { this.emblem(c, s.need, x, y - S * (1.2 + b * 0.1), S * 0.11); if (locked) this.pawPrint(c, x, y - S * 1.62, S * 0.5); }
+        else this.emblem(c, s.ch, x, y - S * (1.2 + b * 0.1), S * 0.09);
+      }
     });
   }
 
@@ -716,6 +724,41 @@ export class Renderer {
     c.lineWidth = S * 0.07; c.strokeStyle = INK; c.fillStyle = WOOD;
     c.beginPath(); c.roundRect(x + S * 0.03, y + S * 0.03, w - S * 0.06, h - S * 0.06, S * 0.12); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(x + S * 0.2, y + S * 0.2); c.lineTo(x + w - S * 0.2, y + h - S * 0.2); c.moveTo(x + w - S * 0.2, y + S * 0.2); c.lineTo(x + S * 0.2, y + h - S * 0.2); c.stroke();
+  }
+
+  // 熊掌印（呼嚕站的位置／只有呼嚕踩得動）
+  pawPrint(c, x, y, size, color = INK) {
+    c.fillStyle = color;
+    c.beginPath(); c.ellipse(x, y + size * 0.08, size * 0.22, size * 0.15, 0, 0, 7); c.fill();
+    for (let j = -1; j <= 1; j++) { c.beginPath(); c.arc(x + j * size * 0.2, y - size * 0.14 - (j === 0 ? size * 0.04 : 0), size * 0.075, 0, 7); c.fill(); }
+  }
+  // 地上的引導記號（#28 顧問）：paw＝呼嚕站這裡、throw＝站這裡往上丟、secret＝左邊有秘密房間
+  drawMarks(c) {
+    const pulse = Math.sin(this.time * 3) * 0.5 + 0.5;
+    for (const m of this.level.marks || []) {
+      const [x, y, , , S] = this.rectS(m.x + 0.5, m.y + 1, 0, 0);
+      c.save();
+      if (m.kind === 'paw' || m.kind === 'throw') {
+        c.globalAlpha = 0.55 + pulse * 0.25;
+        c.fillStyle = 'rgba(255,214,107,.55)'; c.beginPath(); c.ellipse(x, y - S * 0.04, S * 0.62, S * 0.14, 0, 0, 7); c.fill();
+        c.save(); c.translate(x, y - S * 0.06); c.scale(1, 0.45); this.pawPrint(c, 0, 0, S * 0.9, WOOD_D); c.restore();
+        if (m.kind === 'throw') { // 往上的虛線箭頭
+          c.strokeStyle = WOOD_D; c.lineWidth = S * 0.09; c.lineCap = 'round'; c.setLineDash([S * 0.18, S * 0.16]);
+          const top = y - S * (2.6 + pulse * 0.2);
+          c.beginPath(); c.moveTo(x, y - S * 0.5); c.lineTo(x, top); c.stroke(); c.setLineDash([]);
+          c.beginPath(); c.moveTo(x - S * 0.28, top + S * 0.3); c.lineTo(x, top); c.lineTo(x + S * 0.28, top + S * 0.3); c.stroke();
+        }
+      } else if (m.kind === 'secret') { // 往左的小箭頭＋金沙瓶剪影
+        c.globalAlpha = 0.7 + pulse * 0.3;
+        const ax = x - pulse * S * 0.15, ay = y - S * 0.55;
+        c.fillStyle = YELLOW; c.strokeStyle = INK; c.lineWidth = S * 0.06; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(ax - S * 0.45, ay); c.lineTo(ax - S * 0.05, ay - S * 0.3); c.lineTo(ax - S * 0.05, ay - S * 0.12); c.lineTo(ax + S * 0.4, ay - S * 0.12);
+        c.lineTo(ax + S * 0.4, ay + S * 0.12); c.lineTo(ax - S * 0.05, ay + S * 0.12); c.lineTo(ax - S * 0.05, ay + S * 0.3); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = PAPER; c.beginPath(); c.roundRect(ax - S * 0.1, ay - S * 0.95, S * 0.3, S * 0.4, S * 0.08); c.fill(); c.stroke();
+        c.fillStyle = YELLOW; c.fillRect(ax - S * 0.05, ay - S * 0.75, S * 0.2, S * 0.15);
+      }
+      c.restore();
+    }
   }
 
   // 教學木牌：鍵位圖示直接畫在場景裡
@@ -1000,7 +1043,9 @@ export class Renderer {
 
 const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
 const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
-  move: [['1P 沙沙', '[A]', '[D]', '走', '[W]', '跳'], ['2P 呼嚕', '[←]', '[→]', '走', '[↑]', '跳']],
+  move: [['沙沙', '[A]', '[D]', '走', '[W]', '跳'], ['呼嚕', '[←]', '[→]', '走', '[↑]', '跳']],
+  together: [['一起進門'], ['才算過關喔']],
+  holdroll: [['呼嚕踩住踏板'], ['沙沙飛過去開橋']],
   high: [['沙沙跳得比較高'], ['燈籠門要一起進喔']],
   stack: [['跳到呼嚕頭上'], ['沙沙再跳一次']],
   // 第二世界（2P 米米）

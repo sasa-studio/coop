@@ -45,7 +45,7 @@ export class CoopSim {
       else if (o.type === 'gate') this.gates.push({ x: o.x, y: o.y, h: o.h || 3, ch: o.ch, open: false });
       else if (o.type === 'bridge') this.bridges.push({ x: o.x, y: o.y, w: o.w || 3, ch: o.ch, on: false });
       else if (o.type === 'lift') this.lifts.push({ x: o.x, y: o.y, w: o.w || 3, rise: o.rise || 3, ch: o.ch, t: 0, top: o.y });
-      else if (o.type === 'switch') this.switches.push({ x: o.x, y: o.y, ch: o.ch, on: false });
+      else if (o.type === 'switch') this.switches.push({ x: o.x, y: o.y, ch: o.ch, need: o.need || '', on: false });
       else if (o.type === 'wheel') this.wheels.push({ x: o.x, y: o.y, ch: o.ch, charge: 0, on: false });
       else if (o.type === 'flag') this.flags.push({ x: o.x, y: o.y });
       else if (o.type === 'door') this.door = { x: o.x, y: o.y };
@@ -458,7 +458,8 @@ export class CoopSim {
       if (down) ch[pl.ch] = true;
     }
     for (const s of this.switches) {
-      if (!s.on) {
+      // need：要另一個頻道（例如呼嚕踩住的重踏板）開著，這個開關才碰得動（#28 顧問：讓呼嚕參與跨坑）
+      if (!s.on && (!s.need || ch[s.need])) {
         for (const p of this.players) {
           if (p.state === 'play' && p.x + p.w / 2 > s.x + 0.15 && p.x - p.w / 2 < s.x + 0.85 && p.y - p.h < s.y + 1 && p.y > s.y + 0.1) {
             s.on = true; this.emit('switch', { x: s.x, y: s.y });
