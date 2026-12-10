@@ -22,3 +22,10 @@
 - `js/net_config.js`：TURN 中繼（Metered 免費方案）。
 - `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。
 - `firebase/database.rules.json`：資料庫規則的正本。改規則時到 Firebase 主控台 →「Realtime Database」→「規則」貼上後發布；新遊戲在 `rules` 底下加自己的路徑（例如 `<遊戲>/lb/<關卡>/<匿名 id>`），預設全部不能讀寫。
+
+## 消消樂、前哨（match3/、slg/）
+跟麵包坊、沙沙生存同一套：即時連線用 PeerJS＋`js/net_config.js` 的 TURN；排行榜、好友、送禮、聊天、世界首領等存 `js/cloud_config.js` 的 Firebase（匿名身分，不用登入），資料在 `sasanet/<遊戲>/<集合>/<匿名 id>/`，規則見 `firebase/database.rules.json` 的 `sasanet` 區塊（只能寫自己的格子）。
+共用連線層 `js/sasa_net.js` 內嵌在兩款遊戲的 index.html 裡：同一個房號的人連成一組（預設「公開大廳」），點遊戲裡的「已連線」小牌子可開 4 碼私人房、複製邀請網址 `?room=XXXX`。Firebase 規則沒發布或連不上時，自動改成在線玩家互相同步。在 Claude 試玩頁打開時仍走 Claude 的 db／room／user。
+- 沙沙的微光菇森：消消樂 https://sasa-studio.github.io/coop/match3/
+- 星燼紀元：前哨 https://sasa-studio.github.io/coop/slg/
+（氣象站守護隊的公開版就是 `survive/`。）正本在 Claude 專案檔 `games/`；改 `games/shared/sasa_net.js` 後跑 `games/shared/sync.py` 內嵌，再複製過來。

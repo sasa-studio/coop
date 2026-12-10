@@ -1,0 +1,3306 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>沙沙的微光菇森：消消樂</title>
+<style>
+:root{
+  --plum:#4B3A4E; --cream:#F6F3EC; --body:#B4BCCF; --shade:#97A1B8; --pink:#F2C2C0; --blush:#F4A7A3; --eye:#2E2433;
+  --acorn:#C8935A; --lime:#A8D5A2; --lemon:#F2D16B; --russet:#C8805A; --char:#3E3A44; --blue:#4F7FC1; --red:#D9534F;
+  --night:#2E4756; --night2:#3B5A69; --moss:#7DB27A; --paper:#FBF7EE;
+  --cs:44px;
+  --font:"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC","WenQuanYi Zen Hei","Noto Sans CJK TC",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);font-family:var(--font);color:var(--plum);
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font-family:inherit;color:inherit}
+#bgArt{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{position:fixed;inset:0;z-index:1;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.screen.on{display:flex}
+svg{display:block}
+
+/* ---------- buttons ---------- */
+.btn{min-height:48px;min-width:48px;padding:8px 20px;border:3px solid var(--plum);border-radius:999px;background:var(--lemon);
+  font-size:18px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 4px 0 var(--plum);position:relative;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--plum)}
+.btn.green{background:var(--lime)} .btn.blue{background:#9EC0E8} .btn.cream{background:var(--cream)} .btn.pink{background:var(--pink)}
+.btn.big{font-size:22px;min-height:60px;padding:10px 30px}
+.btn[disabled]{opacity:.45;cursor:default}
+.ibtn{width:48px;height:48px;border-radius:50%;border:3px solid var(--plum);background:var(--cream);box-shadow:0 3px 0 var(--plum);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex:0 0 auto}
+.ibtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--plum)}
+.ibtn svg{width:26px;height:26px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--cream);border:3px solid var(--plum);border-radius:999px;
+  padding:3px 12px 3px 5px;font-weight:900;font-size:17px;min-height:40px}
+.chip svg{width:28px;height:28px}
+.badge{position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;border-radius:12px;background:var(--red);color:#fff;
+  border:2px solid var(--plum);font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+/* ---------- home ---------- */
+#home .topbar,#map .topbar{display:flex;align-items:center;gap:8px;padding:10px 12px;flex:0 0 auto;z-index:2}
+.topbar .title{flex:1;font-weight:900;color:var(--cream);font-size:20px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.homeBody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 12px 14px;overflow-y:auto;overflow-x:hidden}
+.sceneBox{position:relative;width:100%;max-width:640px;border:4px solid var(--plum);border-radius:24px;overflow:hidden;background:#3B5A69;flex:0 0 auto}
+.sceneBox svg{width:100%;height:auto}
+.sceneBubble{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:86%;background:var(--cream);border:3px solid var(--plum);
+  border-radius:18px;padding:6px 14px;font-weight:900;font-size:15px;text-align:center;line-height:1.4}
+.homeBtns{display:flex;flex-direction:column;gap:12px;width:100%;max-width:420px;align-items:stretch}
+.homeBtns .row{display:flex;gap:10px}
+.homeBtns .row .btn{flex:1;padding:8px 10px;font-size:17px}
+.progressLine{color:var(--cream);font-weight:900;font-size:14px;opacity:.9;text-align:center}
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+  .homeBody{flex-direction:row;align-items:center;justify-content:center;gap:28px;padding:10px 28px 24px}
+  .sceneBox{max-width:none;width:min(780px,62vw)}
+  .homeBtns{width:320px}
+}
+
+/* ---------- map ---------- */
+.mapScroll{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch}
+.mapInner{position:relative;margin:0 auto;width:100%;max-width:520px}
+.mapInner svg.path{position:absolute;left:0;top:0;width:100%;pointer-events:none}
+.node{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:4px solid var(--plum);background:var(--cream);
+  font-weight:900;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 var(--plum);padding:0}
+.node.done{background:var(--lime)}
+.node.cur{background:var(--lemon);animation:bob 1.2s ease-in-out infinite}
+.node.lock{background:#8D97A8;color:#5C5568;cursor:default}
+.node .st{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);display:flex;gap:1px}
+.node .st svg{width:18px;height:18px}
+.chapter{position:absolute;left:50%;transform:translateX(-50%);background:var(--cream);border:3px solid var(--plum);border-radius:16px;
+  padding:6px 18px;font-weight:900;font-size:17px;white-space:nowrap;box-shadow:0 4px 0 var(--plum);text-align:center}
+.chapter small{display:block;font-size:12px;opacity:.75}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* ---------- game ---------- */
+#game{display:none;grid-template-areas:"hud" "board" "foot";grid-template-rows:auto 1fr auto;grid-template-columns:100%}
+#game.on{display:grid}
+.hud{grid-area:hud;display:flex;flex-direction:column;gap:6px;padding:8px 10px 2px}
+.hudRow{display:flex;gap:8px;align-items:center}
+.goals{flex:1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;background:var(--cream);border:3px solid var(--plum);border-radius:18px;padding:4px 6px;min-height:58px;align-items:center}
+.goal{display:flex;align-items:center;gap:3px;font-weight:900;font-size:17px;position:relative}
+.goal svg{width:36px;height:36px}
+.goal.done .num{color:#4E8A4A}
+.goal .ck{position:absolute;left:20px;top:18px;width:20px;height:20px}
+.moves{width:64px;height:64px;border-radius:50%;border:3px solid var(--plum);background:var(--lemon);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;flex:0 0 auto;line-height:1}
+.moves b{font-size:26px}
+.moves small{font-size:11px;font-weight:900}
+.moves.low{background:var(--blush);animation:pulse .8s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.scoreRow{display:flex;align-items:center;gap:8px;color:var(--cream);font-weight:900}
+.scoreRow .lvl{font-size:14px;white-space:nowrap}
+.sbar{flex:1;height:18px;border:3px solid var(--plum);border-radius:10px;background:var(--cream);position:relative}
+.sbar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--lime);border-radius:6px;width:0;transition:width .3s}
+.sbar .mk{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+.scoreRow .sc{min-width:64px;text-align:right;font-size:16px}
+.boardWrap{grid-area:board;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;min-width:0;padding:4px}
+.board{position:relative;border-radius:18px;touch-action:none}
+.boardFrame{position:absolute;inset:-8px;border:4px solid var(--plum);border-radius:22px;background:var(--paper);box-shadow:0 6px 0 var(--plum)}
+.cells,.tiles,.overs,.fx{position:absolute;inset:0}
+.tiles,.overs{overflow:hidden;border-radius:14px}
+.fx{pointer-events:none;overflow:visible}
+.cell{position:absolute;width:var(--cs);height:var(--cs)}
+.cell .bg{position:absolute;inset:1px;border-radius:22%;background:#EDE5F0}
+.cell.alt .bg{background:#E2D8EA}
+.cell svg{position:absolute;inset:0;width:100%;height:100%}
+.cell.sel .bg{background:var(--lemon)}
+.tile{position:absolute;left:0;top:0;width:var(--cs);height:var(--cs);will-change:transform;pointer-events:none}
+.tile .ti{width:100%;height:100%;transition:transform .15s}
+.tile .ti svg{width:100%;height:100%}
+.tile.sel .ti{transform:scale(1.13)}
+.tile.hint .ti{animation:wiggle .7s ease-in-out infinite}
+.tile.out .ti{animation:popout .22s ease-in forwards}
+.tile.pop .ti{animation:popin .28s ease-out}
+.tile.land .ti{animation:land .18s ease-out}
+@keyframes wiggle{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-10deg) scale(1.08)}75%{transform:rotate(10deg) scale(1.08)}}
+@keyframes popout{0%{transform:scale(1.15)}100%{transform:scale(0);opacity:0}}
+@keyframes popin{0%{transform:scale(0)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes land{0%{transform:scaleY(.86) translateY(6%)}100%{transform:none}}
+.ov{position:absolute;width:var(--cs);height:var(--cs);pointer-events:none}
+.ov svg{width:100%;height:100%}
+.ov.hit{animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.foot{grid-area:foot;display:flex;align-items:center;gap:8px;padding:4px 10px 12px}
+.sasaBox{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.sasaAv{width:64px;height:70px;flex:0 0 auto}
+.sasaAv.jump{animation:jump .5s ease-out}
+@keyframes jump{0%,100%{transform:translateY(0)}35%{transform:translateY(-26px)}60%{transform:translateY(0)}75%{transform:translateY(-6px)}}
+.bubble{background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:5px 10px;font-weight:900;font-size:14px;line-height:1.35;
+  position:relative;min-width:0}
+.boosters{display:flex;gap:8px;flex:0 0 auto}
+.bst{width:54px;height:54px;border-radius:16px;border:3px solid var(--plum);background:var(--cream);box-shadow:0 3px 0 var(--plum);position:relative;cursor:pointer;padding:3px}
+.bst svg{width:100%;height:100%}
+.bst .badge{background:var(--blue);top:-9px;right:-9px}
+.bst.active{background:var(--lemon);transform:translateY(-4px)}
+.bst.empty{opacity:.5}
+.boosterTip{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:var(--lemon);border:3px solid var(--plum);border-radius:14px;
+  padding:4px 12px;font-weight:900;font-size:14px;z-index:5;white-space:nowrap;display:none;pointer-events:none}
+.boosterTip.on{display:block}
+.side-title{display:none}
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+  #game{grid-template-areas:"foot board hud";grid-template-columns:minmax(220px,1fr) minmax(0,min(680px,calc(100vh - 20px),52vw)) minmax(240px,1fr);grid-template-rows:100%}
+  .hud{justify-content:center;padding:20px 24px 20px 8px;gap:14px;max-width:340px}
+  .hudRow{flex-wrap:wrap}
+  .hudRow .goals{order:3;flex-basis:100%}
+  .scoreRow{flex-wrap:wrap}
+  .foot{flex-direction:column;justify-content:center;padding:20px 8px 20px 24px;gap:18px;align-items:flex-end}
+  .sasaBox{flex-direction:column-reverse;flex:0 0 auto;align-items:center;max-width:260px}
+  .sasaAv{width:150px;height:164px}
+  .bubble{font-size:17px;padding:8px 14px}
+  .boosters{gap:12px}
+  .bst{width:64px;height:64px}
+  .side-title{display:block;color:var(--cream);font-weight:900;font-size:24px}
+}
+
+/* ---------- fx ---------- */
+.beam{position:absolute;background:var(--cream);border:3px solid var(--plum);border-radius:999px;animation:beam .38s ease-out forwards}
+@keyframes beam{0%{opacity:1}100%{opacity:0}}
+.beam.h{animation-name:beamH}.beam.v{animation-name:beamV}
+@keyframes beamH{0%{transform:scaleX(.1);opacity:1}60%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1) scaleY(.2);opacity:0}}
+@keyframes beamV{0%{transform:scaleY(.1);opacity:1}60%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1) scaleX(.2);opacity:0}}
+.ring{position:absolute;border:5px solid var(--plum);border-radius:50%;animation:ring .42s ease-out forwards}
+@keyframes ring{0%{transform:scale(.2);opacity:1}100%{transform:scale(1);opacity:0}}
+.pt{position:absolute;width:10px;height:10px;border-radius:50%;border:2px solid var(--plum);animation:fly .5s ease-out forwards}
+@keyframes fly{0%{transform:translate(0,0) scale(1)}100%{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+.floatTxt{position:absolute;font-weight:900;color:var(--cream);-webkit-text-stroke:1px var(--plum);font-size:18px;animation:up .8s ease-out forwards;white-space:nowrap;
+  text-shadow:0 2px 0 var(--plum)}
+@keyframes up{0%{transform:translate(-50%,0);opacity:1}100%{transform:translate(-50%,-40px);opacity:0}}
+.comboTxt{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-weight:900;font-size:40px;color:var(--lemon);
+  -webkit-text-stroke:2px var(--plum);text-shadow:0 4px 0 var(--plum);white-space:nowrap;animation:combo 1s ease-out forwards;z-index:4}
+@keyframes combo{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}20%{transform:translate(-50%,-50%) scale(1.15);opacity:1}35%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-80%) scale(1);opacity:0}}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--lemon);border:4px solid var(--plum);border-radius:20px;
+  padding:12px 26px;font-size:26px;font-weight:900;white-space:nowrap;box-shadow:0 5px 0 var(--plum);z-index:6;animation:popin .3s ease-out}
+
+/* ---------- modal ---------- */
+#modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(46,36,51,.62);padding:16px}
+#modal.on{display:flex}
+.card{background:var(--paper);border:4px solid var(--plum);border-radius:26px;box-shadow:0 7px 0 var(--plum);width:100%;max-width:400px;
+  max-height:calc(100% - 20px);overflow-y:auto;overflow-x:hidden;padding:18px 18px 20px;position:relative;animation:popin .25s ease-out;text-align:center}
+.card h2{margin:2px 0 10px;font-size:26px;font-weight:900;letter-spacing:2px}
+.card p{margin:6px 0;font-size:16px;line-height:1.55;font-weight:700}
+.card .btns{display:flex;flex-direction:column;gap:12px;margin-top:16px;align-items:stretch}
+.card .btns.row{flex-direction:row}
+.card .btns.row .btn{flex:1;padding:8px 6px}
+.card .x{position:absolute;right:10px;top:10px}
+.goalList{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.goalList .goal{background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:4px 10px 4px 4px}
+.goalList .goal svg{width:42px;height:42px}
+.bigStars{display:flex;justify-content:center;gap:6px;margin:4px 0 8px}
+.bigStars svg{width:64px;height:64px}
+.bigStars .s2{transform:translateY(-12px)}
+.bigStars .pop{animation:popin .4s ease-out both}
+.rewardRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.story{display:flex;gap:12px;align-items:flex-end;text-align:left}
+.story .por{width:110px;height:120px;flex:0 0 auto}
+.story .who{font-weight:900;font-size:15px;background:var(--lemon);border:3px solid var(--plum);border-radius:12px;padding:1px 10px;display:inline-block;margin-bottom:6px}
+.story .say{background:var(--cream);border:3px solid var(--plum);border-radius:18px;padding:10px 12px;font-size:17px;font-weight:700;line-height:1.5;min-height:70px}
+.taskList{display:flex;flex-direction:column;gap:10px;text-align:left;margin-top:6px}
+.task{display:flex;align-items:center;gap:10px;background:var(--cream);border:3px solid var(--plum);border-radius:18px;padding:8px 10px}
+.task .ic{width:48px;height:48px;flex:0 0 auto;border-radius:12px;background:#E2D8EA;border:2px solid var(--plum)}
+.task .nm{flex:1;font-weight:900;font-size:16px;line-height:1.3}
+.task .nm small{display:block;font-weight:700;font-size:12px;opacity:.75}
+.task.done{background:#DDEED9}
+.task.lockd{opacity:.55}
+.task .btn{min-height:44px;padding:4px 12px;font-size:15px}
+.tabs{display:flex;gap:8px;justify-content:center;margin:4px 0 8px}
+.tabs .btn{min-height:44px;font-size:15px;padding:4px 14px}
+.tabs .btn.on{background:var(--lime)}
+.toggle{display:flex;align-items:center;justify-content:space-between;background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:8px 12px;font-weight:900;font-size:17px;margin:8px 0}
+.shopRow{display:flex;align-items:center;gap:10px;background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:6px 10px;margin:8px 0;text-align:left}
+.shopRow svg{width:46px;height:46px;flex:0 0 auto}
+.shopRow .nm{flex:1;font-weight:900;font-size:15px;line-height:1.3}
+.shopRow .nm small{display:block;font-size:12px;font-weight:700;opacity:.75}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:8px 16px;
+  font-weight:900;z-index:30;box-shadow:0 4px 0 var(--plum);animation:popin .25s;max-width:90%;text-align:center}
+.sparkle{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--lemon);border:2px solid var(--plum);animation:fly .9s ease-out forwards;pointer-events:none}
+.newItem{animation:popin .6s ease-out}
+.netChip{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:900;border:2px solid var(--plum);border-radius:999px;padding:2px 10px;background:#CFC6D6;white-space:nowrap;flex:0 0 auto}
+.netChip::before{content:"";width:9px;height:9px;border-radius:50%;background:#8D97A8;border:1.5px solid var(--plum)}
+.netChip.online{background:var(--lime)}.netChip.online::before{background:#4E8A4A}
+.netChip.connecting{background:var(--lemon)}
+.onlineSlot{width:100%;max-width:640px}
+.onlineBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;color:var(--cream);font-weight:700;font-size:13px;text-align:center}
+.onlineBar .hl{opacity:.95}
+.av{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:3px solid var(--plum);font-weight:900;font-size:17px;color:var(--plum);flex:0 0 auto;position:relative}
+.av.sm{width:26px;height:26px;font-size:13px;border-width:2px}
+.av.on::after{content:"";position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border-radius:50%;background:#4E8A4A;border:2px solid var(--cream)}
+.av.more{background:var(--cream)}
+.btn.small{min-height:44px;font-size:14px;padding:4px 12px}
+.mapAv{position:absolute;display:flex;gap:2px;pointer-events:none;z-index:1}
+.lb{background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:6px 10px;margin:8px 0 0;text-align:left}
+.lbT{font-weight:900;font-size:15px;margin-bottom:4px}
+.lbE{font-size:13px;opacity:.75}
+.lbR{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:2px 0}
+.lbR.me{background:#F7E9B5;border-radius:10px}
+.lbR b{width:18px;text-align:center}
+.lbR .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbR svg{display:inline-block}
+.lbR .sc{font-weight:900;min-width:52px;text-align:right}
+.friendList{display:flex;flex-direction:column;gap:8px;text-align:left}
+.friend{display:flex;align-items:center;gap:8px;background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:6px 8px}
+.friend .nm{flex:1;min-width:0;font-weight:900;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.friend .nm small{display:block;font-weight:700;font-size:12px;opacity:.8;white-space:normal}
+.friend .nm small.onl{display:inline;color:#4E8A4A;margin-left:6px;opacity:1}
+.friend .btn.small{padding:4px 9px}
+.help{font-size:12px!important;opacity:.8}
+.sceneBox.visit{border-width:3px;border-radius:18px;margin:4px 0}
+</style>
+</head>
+<body>
+<svg id="bgArt" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="symDefs"></defs></svg>
+<div id="app">
+  <section id="home" class="screen"></section>
+  <section id="map" class="screen"></section>
+  <section id="game" class="screen"></section>
+</div>
+<div id="modal"></div>
+<script>/*SASANET-BEGIN*/
+/* SasaNet：沙沙工作室網頁遊戲的共用連線層（跟「沙沙麵包坊」同一套）
+ * - 在 Claude 試玩頁：直接用 window.claude（db／room／user 平台能力）。
+ * - 在一般網站（GitHub Pages）：PeerJS 點對點 + Metered 中繼（TURN，金鑰在 ../js/net_config.js，跟麵包坊共用）。
+ *   同一個房號的人連成一組：第一個進來的當主機（中繼＋驗證），其他人連主機；主機離開就自動重選。
+ *   預設進「公開大廳」，也可以換成 4 碼私人房號（網址 ?room=XXXX 可直接邀請）。
+ * - ?local：同一台電腦的分頁互連（BroadcastChannel，測試用）。
+ * 遊戲端只要把 window.claude 換成 await SasaNet.platform({...})，其餘呼叫（use('db'|'room'|'user')）不變。
+ */
+(function () {
+  'use strict';
+  if (window.SasaNet) return;
+  const CODE_CHARS = 'ACDEFHJKMNPRTWXY3479';
+  const LOBBY = 'LOBBY';
+  const MAX_CONNS = 24, DOC_MAX = 24000, COL_MAX = 500, PRES_EVERY = 3000, PRES_TTL = 11000;
+  const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
+  const now = () => Date.now();
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 空間不足就算了 */ } },
+  };
+  const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  function makeCode() { let s = ''; for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
+  const ownedBy = (docs, u) => { const o = {}; if (docs && typeof docs === 'object') for (const p in docs) if (docs[p] && docs[p].o === u) o[p] = docs[p]; return o; };
+  const okUid = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(v);
+
+  // ---------- 載入 PeerJS 與中繼設定（路徑跟麵包坊一樣：站台根目錄的 vendor/、js/） ----------
+  function loadScript(src) { return new Promise((res) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(!!window.Peer); s.onerror = () => res(false); document.head.appendChild(s); }); }
+  async function loadPeer() {
+    if (window.Peer) return true;
+    for (const src of ['../vendor/peerjs.min.js', 'vendor/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js']) if (await loadScript(src)) return true;
+    return false;
+  }
+  async function iceServers() {
+    for (const p of ['../js/net_config.js', './js/net_config.js']) {
+      try { const m = await import(new URL(p, location.href).href); const c = m && m.NET_CONFIG; if (c && Array.isArray(c.iceServers) && c.iceServers.length) return c.iceServers; } catch (e) { /* 沒有這個檔 */ }
+    }
+    return null;
+  }
+
+  // ---------- 傳輸：BroadcastChannel（?local）或 PeerJS 星狀 ----------
+  class LocalBus {
+    constructor(name, onMsg) { this.bc = new BroadcastChannel('sasanet-' + name); this.bc.onmessage = (e) => onMsg(e.data, null); this.isHost = false; this.mesh = true; }
+    send(m) { this.bc.postMessage(m); }
+    sendTo(_c, m) { this.bc.postMessage(m); }
+    relay() { /* 每個分頁都直接收得到 */ }
+    close() { try { this.bc.close(); } catch (e) { } }
+  }
+  class PeerBus {
+    // 先搶主機 id；被占走就當客人連過去
+    static async open(peerId, onMsg, onConn, onDrop) {
+      if (!(await loadPeer())) throw new Error('連線元件載入失敗');
+      const ice = await iceServers();
+      const opts = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }].concat(ice || []) } };
+      const ph = new URLSearchParams(location.search).get('peerhost'); // 測試用：自己架的 PeerJS 伺服器
+      if (ph) { const [host, port] = ph.split(':'); Object.assign(opts, { host, port: +port || 443, path: '/', secure: false }); }
+      const b = new PeerBus(); b.onMsg = onMsg; b.onConn = onConn; b.onDrop = onDrop; b.conns = new Set(); b.queue = [];
+      const tryOpen = (id) => new Promise((res, rej) => {
+        const p = id ? new window.Peer(id, opts) : new window.Peer(opts);
+        const to = setTimeout(() => { try { p.destroy(); } catch (e) { } rej(new Error('timeout')); }, 15000);
+        p.on('open', () => { clearTimeout(to); res(p); });
+        p.on('error', (e) => { clearTimeout(to); try { p.destroy(); } catch (x) { } rej(e); });
+      });
+      try { b.peer = await tryOpen(peerId); b.isHost = true; }
+      catch (e) { if (e && e.type !== 'unavailable-id') throw e; b.peer = await tryOpen(null); b.isHost = false; }
+      b.peer.on('disconnected', () => { try { b.peer.reconnect(); } catch (e) { } });
+      if (b.isHost) {
+        b.peer.on('connection', (c) => { if (b.conns.size >= MAX_CONNS) { c.on('open', () => c.close()); return; } b.hook(c); });
+        b.peer.on('error', () => { });
+      } else {
+        try { await new Promise((res, rej) => {
+          const c = b.peer.connect(peerId, { reliable: true, serialization: 'json' });
+          const to = setTimeout(() => rej(new Error('timeout')), 12000);
+          b.peer.on('error', (e) => { clearTimeout(to); rej(e); if (b.onDrop) b.onDrop(); });
+          c.on('open', () => { clearTimeout(to); res(); });
+          b.hook(c);
+        }); } catch (e) { b.onDrop = null; b.close(); throw e; }
+      }
+      return b;
+    }
+    hook(c) {
+      c.on('open', () => { this.conns.add(c); if (this.onConn) this.onConn(c); });
+      c.on('data', (d) => this.onMsg(d, c));
+      const gone = () => { if (!this.conns.has(c)) return; this.conns.delete(c); if (this.isHost) { if (this.onConn) this.onConn(c, true); } else if (this.onDrop) this.onDrop(); };
+      c.on('close', gone); c.on('error', gone);
+    }
+    send(m) { for (const c of this.conns) if (c.open) { try { c.send(m); } catch (e) { } } }
+    sendTo(c, m) { if (c && c.open) { try { c.send(m); } catch (e) { } } }
+    relay(m, except) { if (!this.isHost) return; for (const c of this.conns) if (c !== except && c.open) { try { c.send(m); } catch (e) { } } }
+    close() { try { this.peer.destroy(); } catch (e) { } }
+  }
+
+  // ---------- 一組房號：同步的文件庫＋頻道＋在線名單 ----------
+  class Group {
+    constructor(opts) {
+      this.game = opts.game; this.shared = opts.shared || []; this.uid = opts.uid; this.name = opts.name;
+      this.code = LOBBY; this.docs = {}; this.subs = new Set(); this.chans = {}; this.state = 'off'; this.listeners = new Set();
+      this.connUid = new Map(); this.connRx = new Map(); this.local = /[?&]local\b/.test(location.search);
+    }
+    key() { return 'sasanet:' + this.game + ':' + this.code + ':docs'; }
+    setState(s) { this.state = s; this.listeners.forEach((f) => { try { f(); } catch (e) { } }); }
+    async start(code) {
+      this.stop(true);
+      this.code = cleanCode(code) || LOBBY; this.docs = ls.get(this.key(), {}) || {}; this.notifyAll();
+      const ep = this.ep = (this.ep || 0) + 1;
+      this.setState('connecting');
+      const onMsg = (m, c) => { if (ep === this.ep) this.recv(m, c); };
+      try {
+        if (this.local) this.bus = new LocalBus(this.game + '-' + this.code, onMsg);
+        else this.bus = await PeerBus.open('sasa-' + this.game + '-' + this.code.toLowerCase(), onMsg,
+          (c, closed) => { if (ep !== this.ep) return; if (closed) this.dropConn(c); },
+          () => { if (ep === this.ep) this.retry(); });
+      } catch (e) { if (ep === this.ep) { this.setState('error'); this.retry(); } return; }
+      if (ep !== this.ep) { this.bus.close(); return; }
+      this.tries = 0; this.setState('on');
+      this.send({ k: 'hello', name: this.name, docs: this.mine() });
+      this.lastRx = now();
+      this.beat(); clearInterval(this.beatT); this.beatT = setInterval(() => { this.send({ k: 'ping' }); this.beat(); this.expire(); this.watch(); }, PRES_EVERY);
+    }
+    // 對方突然關掉分頁時 WebRTC 不一定會通知，所以靠心跳判斷：客人 10 秒沒收到主機任何訊息就重連（會重選主機）
+    watch() {
+      const b = this.bus; if (!b || b.mesh) return; const t = now();
+      if (!b.isHost) { if (t - (this.lastRx || 0) > 10000) { this.stop(true); this.retry(); } return; }
+      for (const c of [...b.conns]) if (t - (this.connRx.get(c) || t) > 12000) { b.conns.delete(c); this.connRx.delete(c); try { c.close(); } catch (e) { } this.dropConn(c); }
+    }
+    retry() {
+      if (this.retryT) return; this.setState('connecting');
+      const wait = Math.min(15000, 600 + Math.random() * 1800 + (this.tries = (this.tries || 0) + 1) * 1500);
+      this.retryT = setTimeout(() => { this.retryT = 0; this.start(this.code); }, wait);
+    }
+    stop(keep) { this.ep = (this.ep || 0) + 1; clearInterval(this.beatT); clearTimeout(this.retryT); this.retryT = 0; if (this.bus) { try { this.send({ k: 'bye' }); } catch (e) { } this.bus.close(); this.bus = null; } for (const ch in this.chans) this.chans[ch].peers = {}; this.firePeers(); if (!keep) this.setState('off'); }
+    mine() { const o = {}; for (const p in this.docs) if (this.docs[p].o === this.uid) o[p] = this.docs[p]; return o; }
+    send(m) { if (!this.bus) return; m.v = 1; m.from = this.uid; this.bus.send(m); }
+    // 主機：驗證、套用、轉送；客人／分頁：套用
+    recv(m, c) {
+      this.lastRx = now(); if (c) this.connRx.set(c, this.lastRx);
+      if (!m || typeof m !== 'object' || m.v !== 1 || !okUid(m.from) || m.from === this.uid) return;
+      const host = this.bus && this.bus.isHost;
+      if (host && c) { const bound = this.connUid.get(c); if (bound && bound !== m.from) return; if (!bound) this.connUid.set(c, m.from); }
+      switch (m.k) {
+        case 'hello':
+          if (typeof m.name === 'string') this.setName(m.from, m.name);
+          this.mergeDocs(m.docs, host || this.bus.mesh ? m.from : null);
+          if (host || this.bus.mesh) this.bus.sendTo(c, { v: 1, from: this.uid, k: 'state', docs: host ? this.docs : this.mine(), names: this.names() });
+          for (const ch in this.chans) { const me = this.chans[ch].me; if (me) this.bus.sendTo(c, { v: 1, from: this.uid, k: 'pres', ch, p: me, name: this.name }); }
+          if (host) this.bus.relay({ v: 1, from: m.from, k: 'state', docs: ownedBy(m.docs, m.from), names: { [m.from]: m.name } }, c);
+          if (host) for (const ch in this.chans) for (const u in this.chans[ch].peers) { const q = this.chans[ch].peers[u]; this.bus.sendTo(c, { v: 1, from: u, k: 'pres', ch, p: q.p, name: q.name }); }
+          break;
+        case 'state': if (host) return; this.mergeDocs(m.docs, null); if (m.names && typeof m.names === 'object') for (const u in m.names) this.setName(u, m.names[u]); break;
+        case 'set': if (!this.mergeDocs({ [m.path]: m.doc }, host || this.bus.mesh ? m.from : null)) return; break;
+        case 'emit': { const ch = this.chans[m.ch]; if (ch) ch.fire(m.topic, m.data, m.from); break; }
+        case 'pres': { if (typeof m.name === 'string') this.setName(m.from, m.name); const ch = this.chans[m.ch]; if (ch) ch.setPeer(m.from, m.p, m.name); break; }
+        case 'ping': return;
+        case 'bye': for (const ch in this.chans) this.chans[ch].setPeer(m.from, null); break;
+        default: return;
+      }
+      if (host && m.k !== 'hello' && m.k !== 'state') this.bus.relay(m, c);
+    }
+    dropConn(c) { const u = this.connUid.get(c); this.connUid.delete(c); if (u) { for (const ch in this.chans) this.chans[ch].setPeer(u, null); this.bus.relay({ v: 1, from: u, k: 'bye' }, c); } }
+    // 文件：{ d: 內容, t: 寫入時間, o: 擁有者 }；只能寫自己 id 底下的路徑（第二段＝自己）
+    owns(path, uid) { const s = String(path).split('/'); return s.length >= 2 && s.length <= 4 && this.shared.includes(s[0]) && s[1] === uid && s.every((x) => /^[A-Za-z0-9_:.@-]{1,128}$/.test(x)); }
+    mergeDocs(docs, mustOwner) {
+      if (!docs || typeof docs !== 'object') return false;
+      let n = 0, changed = false;
+      for (const path in docs) {
+        if (++n > 2000) break;
+        const e = docs[path]; if (!e || typeof e !== 'object' || typeof e.t !== 'number' || !okUid(e.o)) continue;
+        if (!this.owns(path, e.o)) continue;
+        if (mustOwner && e.o !== mustOwner) continue;
+        if (e.t > now() + 120000) continue;
+        if (JSON.stringify(e.d || null).length > DOC_MAX) continue;
+        const cur = this.docs[path];
+        if (cur && cur.t >= e.t) continue;
+        if (cur && cur.o === this.uid && e.o === this.uid && cur.t >= e.t) continue;
+        this.docs[path] = { d: e.d, t: e.t, o: e.o }; changed = true; this.dirty(path);
+      }
+      if (changed) this.trim();
+      return changed;
+    }
+    trim() {
+      const byCol = {};
+      for (const p in this.docs) { const c = p.split('/')[0]; (byCol[c] = byCol[c] || []).push(p); }
+      for (const c in byCol) if (byCol[c].length > COL_MAX) byCol[c].sort((a, b) => this.docs[a].t - this.docs[b].t).slice(0, byCol[c].length - COL_MAX).forEach((p) => { if (this.docs[p].o !== this.uid) delete this.docs[p]; });
+    }
+    write(path, data) {
+      const e = { d: clone(data), t: Math.max(now(), ((this.docs[path] || {}).t || 0) + 1), o: this.uid };
+      this.docs[path] = e; this.dirty(path); this.send({ k: 'set', path, doc: e });
+    }
+    dirty(path) { this.pend = this.pend || new Set(); this.pend.add(path); if (this.flushT) return; this.flushT = setTimeout(() => { this.flushT = 0; const ps = this.pend; this.pend = null; ls.set(this.key(), this.docs); for (const s of this.subs) if ([...ps].some((p) => s.match(p))) s.fire(); }, 60); }
+    notifyAll() { for (const s of this.subs) s.fire(); }
+    // 名字：每個人自己取的暱稱，跟著在線名單與文件傳
+    names() { return Object.assign({}, this._names || {}); }
+    setName(u, n) { if (!okUid(u)) return; n = String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); if (!n) return; this._names = this._names || {}; if (this._names[u] !== n) { this._names[u] = n; ls.set('sasanet:names', this._names); } }
+    chan(name) { return this.chans[name] || (this.chans[name] = new Chan(this, name)); }
+    beat() { for (const ch in this.chans) { const c = this.chans[ch]; if (c.me) this.send({ k: 'pres', ch, p: c.me, name: this.name }); } }
+    expire() { const t = now(); for (const ch in this.chans) { const c = this.chans[ch]; let ch2 = false; for (const u in c.peers) if (t - c.peers[u].at > PRES_TTL) { delete c.peers[u]; ch2 = true; } if (ch2) c.firePeers(); } }
+    firePeers() { for (const ch in this.chans) this.chans[ch].firePeers(); }
+    count() { const s = new Set(); for (const ch in this.chans) for (const u in this.chans[ch].peers) s.add(u); return s.size; }
+  }
+
+  // 頻道：跟 Claude room 的 join() 回傳物件同樣的用法（on／emit／presence／onPeers／leave）
+  class Chan {
+    constructor(g, name) { this.g = g; this.name = name; this.peers = {}; this.me = null; this.handlers = {}; this.peerCbs = new Set(); }
+    on(topic, cb) { (this.handlers[topic] = this.handlers[topic] || new Set()).add(cb); return () => this.handlers[topic].delete(cb); }
+    fire(topic, data, from) { const hs = this.handlers[topic]; if (!hs) return; for (const h of hs) { try { h(clone(data), { from, peer: from, userId: from }); } catch (e) { console.warn(e); } } }
+    emit(topic, data) { this.g.send({ k: 'emit', ch: this.name, topic: String(topic), data: clone(data) }); return Promise.resolve(); }
+    presence(p) { this.me = Object.assign({}, p || {}, { uid: this.g.uid }); this.g.send({ k: 'pres', ch: this.name, p: this.me, name: this.g.name }); this.firePeers(); return Promise.resolve(); }
+    onPeers(cb) { this.peerCbs.add(cb); setTimeout(() => cb(this.list()), 0); return () => this.peerCbs.delete(cb); }
+    setPeer(u, p, name) { if (!okUid(u)) return; if (p && typeof p === 'object') { this.peers[u] = { p, name, at: now() }; } else if (this.peers[u]) delete this.peers[u]; else return; this.firePeers(); }
+    list() { const out = []; if (this.me) out.push({ id: this.g.uid, userId: this.g.uid, kind: 'user', self: true, presence: clone(this.me) }); for (const u in this.peers) out.push({ id: u, userId: u, kind: 'user', presence: clone(this.peers[u].p) }); return out; }
+    firePeers() { clearTimeout(this.pt); this.pt = setTimeout(() => { const l = this.list(); for (const cb of this.peerCbs) { try { cb(l); } catch (e) { console.warn(e); } } }, 50); }
+    leave() { this.me = null; this.g.send({ k: 'pres', ch: this.name, p: null }); this.handlers = {}; this.peerCbs.clear(); delete this.g.chans[this.name]; }
+    connected() { return this.g.state === 'on'; }
+  }
+
+  // ---------- 仿 db 能力：collection／doc／where／get／onSnapshot／set ----------
+  function makeDb(g) {
+    const priv = (path) => 'sasanet:' + g.game + ':priv:' + path;
+    const isPriv = (path) => String(path).startsWith('data/');
+    const docSnap = (path, e) => ({ id: path.split('/').pop(), exists: !!e, ref: { id: path.split('/').pop(), path }, data: () => (e ? clone(e.d) : undefined) });
+    function docRef(path) {
+      path = String(path).replace(/^\/+|\/+$/g, '');
+      return {
+        id: path.split('/').pop(), path,
+        async get() { if (isPriv(path)) { const v = ls.get(priv(path), null); return docSnap(path, v ? { d: v } : null); } return docSnap(path, g.docs[path]); },
+        async set(data) {
+          if (isPriv(path)) { ls.set(priv(path), clone(data)); return; }
+          if (!g.owns(path, g.uid)) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
+          g.write(path, data);
+        },
+        onSnapshot(cb) { const s = { match: (p) => p === path, fire: () => { try { cb(docSnap(path, g.docs[path])); } catch (e) { console.warn(e); } } }; g.subs.add(s); setTimeout(() => s.fire(), 0); return () => g.subs.delete(s); },
+      };
+    }
+    function colRef(path, filters) {
+      path = String(path).replace(/^\/+|\/+$/g, ''); filters = filters || [];
+      const depth = path.split('/').length + 1;
+      const match = (p) => p.startsWith(path + '/') && p.split('/').length === depth;
+      const snap = () => {
+        const docs = [];
+        for (const p in g.docs) if (match(p)) { const e = g.docs[p]; if (filters.every(([f, v]) => e.d && e.d[f] === v)) docs.push(docSnap(p, e)); }
+        return { docs, size: docs.length, empty: !docs.length, forEach: (f) => docs.forEach(f) };
+      };
+      return {
+        path, id: path.split('/').pop(),
+        doc: (id) => docRef(path + '/' + id),
+        where: (f, op, v) => colRef(path, filters.concat(op === '==' ? [[f, v]] : [])),
+        async get() { return snap(); },
+        onSnapshot(cb) { const s = { match, fire: () => { try { cb(snap()); } catch (e) { console.warn(e); } } }; g.subs.add(s); setTimeout(() => s.fire(), 0); return () => g.subs.delete(s); },
+      };
+    }
+    return { collection: colRef, doc: docRef };
+  }
+
+  // ---------- 連線面板（只在一般網站出現）：點遊戲原本的「已連線」小牌子打開 ----------
+  function widget(g, opts) {
+    const chip = opts.chip;
+    const css = `.snw{position:fixed;left:50%;top:calc(56px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;font:14px/1.4 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#3b2f2a}
+.snw .pan{background:#fffaf0;border:2px solid #4b3a4e;border-radius:16px;padding:12px;width:min(290px,86vw);box-shadow:0 4px 0 #4b3a4e,0 10px 30px rgba(0,0,0,.35)}
+.snw .hd{display:flex;align-items:center;font-weight:800;font-size:15px}.snw .hd span{flex:1}.snw .x{flex:0 0 auto;width:30px;height:30px;padding:0;background:#eee}
+.snw b{display:block;margin:8px 0 3px;font-size:13px}.snw input{width:100%;box-sizing:border-box;font:inherit;padding:7px 9px;border:2px solid #c9b8a6;border-radius:9px;background:#fff;color:#3b2f2a}
+.snw .row{display:flex;gap:6px;margin-top:7px}.snw button{flex:1;font:inherit;font-weight:700;padding:7px;border-radius:11px;border:2px solid #4b3a4e;background:#ffe08a;cursor:pointer;color:#3b2f2a}
+.snw button.g{background:#f1ebe3}.snw .s{font-size:12px;opacity:.75;margin-top:7px}.snw .st i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb}
+.snw .st i.on{background:#3cb371}.snw .st i.connecting{background:#f2b632}.snw .st i.error{background:#e05a4f}
+${chip}{cursor:pointer;pointer-events:auto}${chip}::after{content:attr(data-snw);margin-left:4px;font-weight:700;opacity:.85}`;
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const el = document.createElement('div'); el.className = 'snw'; el.hidden = true; el.innerHTML = '<div class="pan"></div>';
+    const pan = el.firstChild;
+    const label = () => (g.code === LOBBY ? '公開大廳' : '房號 ' + g.code);
+    const status = () => { const n = g.count(); return g.state === 'on' ? (n ? n + ' 位朋友在線' : '等朋友加入') : g.state === 'connecting' ? '連線中…' : g.state === 'error' ? '連不上，重試中' : '離線'; };
+    const tag = () => { const n = g.count(); return '・' + (g.code === LOBBY ? '大廳' : g.code) + (n ? ' ' + n + '人' : '') + ' ▾'; };
+    const draw = () => {
+      document.querySelectorAll(chip).forEach((c) => { const t = tag(); if (c.getAttribute('data-snw') !== t) c.setAttribute('data-snw', t); c.title = '點這裡：換房號、邀請朋友'; });
+      const s = pan.querySelector('.st'); if (s) s.innerHTML = `<i class="${g.state}"></i>${label()}・${status()}`;
+    };
+    const panel = () => {
+      const link = location.origin + location.pathname + (g.code === LOBBY ? '' : '?room=' + g.code);
+      pan.innerHTML = `<div class="hd"><span>一起玩</span><button class="x g" id="snwX">✕</button></div><div class="st s" style="opacity:1"></div>
+<b>我的暱稱</b><input id="snwName" maxlength="16" value="${(g.name || '').replace(/[<>"&]/g, '')}">
+<b>換位置</b><div class="row"><button id="snwNew">開私人房</button><button class="g" id="snwLobby">回公開大廳</button></div>
+<div class="row"><input id="snwCode" maxlength="4" placeholder="輸入 4 碼房號" style="flex:2;text-transform:uppercase"><button id="snwJoin">加入</button></div>
+<div class="row"><button class="g" id="snwCopy">複製邀請網址</button></div><div class="s">把網址傳給朋友，打開就能一起玩，不用登入。公開大廳＝所有玩家在一起；私人房只有拿到房號的人。</div>`;
+      pan.querySelector('#snwX').onclick = () => { el.hidden = true; };
+      pan.querySelector('#snwName').onchange = (e) => { const v = e.target.value.replace(/[<>"&]/g, '').trim().slice(0, 16); if (v) { g.name = v; ls.set('sasanet:name', v); g.setName(g.uid, v); g.beat(); if (g.onRename) g.onRename(); } };
+      pan.querySelector('#snwNew').onclick = () => go(makeCode());
+      pan.querySelector('#snwLobby').onclick = () => go(LOBBY);
+      pan.querySelector('#snwJoin').onclick = () => { const c = cleanCode(pan.querySelector('#snwCode').value); if (c.length === 4) go(c); };
+      pan.querySelector('#snwCopy').onclick = async (e) => { try { await navigator.clipboard.writeText(link); e.target.textContent = '已複製！'; } catch (x) { prompt('複製這個網址給朋友：', link); } };
+      draw();
+    };
+    const go = (c) => { ls.set('sasanet:' + g.game + ':code', c); const u = new URL(location.href); if (c === LOBBY) u.searchParams.delete('room'); else u.searchParams.set('room', c); history.replaceState(null, '', u); g.start(c).then(() => { if (opts.onSwitch) opts.onSwitch(c); }); panel(); };
+    SasaNet.openPanel = () => { el.hidden = !el.hidden; if (!el.hidden) panel(); };
+    document.addEventListener('click', (e) => { const t = e.target && e.target.closest && e.target.closest(chip); if (!t) return; e.preventDefault(); e.stopPropagation(); SasaNet.openPanel(); }, true);
+    g.listeners.add(draw); setInterval(draw, 1000);
+    const mount = () => { document.body.appendChild(el); draw(); };
+    if (document.body) mount(); else addEventListener('DOMContentLoaded', mount);
+  }
+
+
+  // ---------- 雲端資料（跟沙沙生存同一個 Firebase 專案 sasa-games，匿名身分、REST，不用 SDK） ----------
+  // 資料位置：sasanet/<遊戲>/<集合>/<擁有者 id>/d（兩段路徑的文件）或 …/s/<其餘路徑用 ~ 連起來>（更深的文件）
+  // 內容存成 { j: JSON 字串, t: 伺服器時間 }，規則在 coop 的 firebase/database.rules.json（只能寫自己 id 底下）。
+  // 規則還沒發布（讀取被拒）或設定檔讀不到時，自動改用上面的點對點同步。
+  async function cloudCfg() {
+    const q = new URLSearchParams(location.search).get('cloudcfg'); // 測試用假伺服器
+    if (q) return { apiKey: 'test', databaseURL: q, authBase: q };
+    for (const p of ['../js/cloud_config.js', './js/cloud_config.js']) {
+      try { const m = await import(new URL(p, location.href).href); const c = m && m.CLOUD_CONFIG; if (c && c.apiKey && c.databaseURL) return c; } catch (e) { /* 沒有這個檔 */ }
+    }
+    return null;
+  }
+  class Cloud {
+    constructor(cfg, game) { this.cfg = cfg; this.game = game; this.base = cfg.databaseURL.replace(/\/$/, '') + '/sasanet/' + game + '/'; this.cache = {}; this.subs = new Set(); }
+    async auth() {
+      const key = encodeURIComponent(this.cfg.apiKey), A = this.cfg.authBase;
+      const set = (tok, uid, rt, exp) => { this.tok = tok; this.uid = uid; this.exp = now() + (+exp || 3600) * 1000; ls.set('sasanet:auth', { rt, uid }); };
+      const saved = ls.get('sasanet:auth', null);
+      if (saved && typeof saved.rt === 'string') {
+        const r = await fetch((A ? A + '/token' : 'https://securetoken.googleapis.com/v1/token') + '?key=' + key, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(saved.rt) }).catch(() => null);
+        if (r && r.ok) { const j = await r.json(); set(j.id_token, j.user_id, j.refresh_token, j.expires_in); return true; }
+      }
+      const r = await fetch((A ? A + '/signUp' : 'https://identitytoolkit.googleapis.com/v1/accounts:signUp') + '?key=' + key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' }).catch(() => null);
+      if (!r || !r.ok) return false;
+      const j = await r.json(); set(j.idToken, j.localId, j.refreshToken, j.expiresIn); return okUid(this.uid);
+    }
+    async token() { if (!this.tok || now() > this.exp - 60000) await this.auth(); return this.tok; }
+    // 路徑 → 雲端節點
+    node(path) { const s = String(path).split('/'); if (s.length === 2) return s[0] + '/' + s[1] + '/d'; return s[0] + '/' + s[1] + '/s/' + s.slice(2).map((x) => x.replace(/\./g, ',')).join('~'); }
+    async get(rel) { const r = await fetch(this.base + rel + '.json'); if (!r.ok) throw Object.assign(new Error('http ' + r.status), { status: r.status }); return r.json(); }
+    async put(path, data) {
+      const tk = await this.token(); if (!tk) throw new Error('no-auth');
+      const r = await fetch(this.base + this.node(path) + '.json?auth=' + encodeURIComponent(tk), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ j: JSON.stringify(data), t: { '.sv': 'timestamp' } }) });
+      if (!r.ok) throw Object.assign(new Error('http ' + r.status), { code: r.status === 401 ? 'permission-denied' : 'unavailable' });
+      this.cache[path] = { d: clone(data), t: now() }; this.fire(path);
+    }
+    static val(e) { if (!e || typeof e.j !== 'string' || e.j.length > 8000) return null; try { return { d: JSON.parse(e.j), t: +e.t || 0 }; } catch (x) { return null; } }
+    // 讀一個集合（兩段路徑＝players 這種；四段＝gifts/<id>/sent 這種）
+    async loadCol(path) {
+      const s = path.split('/'); const out = {};
+      if (s.length === 1) { const j = await this.get(s[0]); if (j && typeof j === 'object') for (const u in j) { const v = Cloud.val(j[u] && j[u].d); if (v && okUid(u)) out[s[0] + '/' + u] = v; } }
+      else if (s.length >= 3) {
+        const j = await this.get(s[0] + '/' + s[1] + '/s'); const pre = s.slice(2).join('~') + '~';
+        if (j && typeof j === 'object') for (const k in j) if (k.startsWith(pre) && !k.slice(pre.length).includes('~')) { const v = Cloud.val(j[k]); if (v) out[path + '/' + k.slice(pre.length).replace(/,/g, '.')] = v; }
+      }
+      for (const p in this.cache) if (p.startsWith(path + '/') && p.split('/').length === s.length + 1 && !out[p]) delete this.cache[p];
+      Object.assign(this.cache, out); this.fire(path + '/');
+    }
+    fire(p) { for (const x of this.subs) if (x.match(p.endsWith('/') ? p + 'x' : p)) x.fire(); }
+    makeDb() {
+      const me = this; const docSnap = (path, e) => ({ id: path.split('/').pop(), exists: !!e, ref: { id: path.split('/').pop(), path }, data: () => (e ? clone(e.d) : undefined) });
+      const isPriv = (p) => String(p).startsWith('data/'); const priv = (p) => 'sasanet:' + me.game + ':priv:' + p;
+      const docRef = (path) => ({
+        id: path.split('/').pop(), path,
+        async get() { if (isPriv(path)) { const v = ls.get(priv(path), null); return docSnap(path, v ? { d: v } : null); } try { const v = Cloud.val(await me.get(me.node(path))); if (v) me.cache[path] = v; return docSnap(path, v); } catch (e) { return docSnap(path, me.cache[path]); } },
+        async set(data) { if (isPriv(path)) { ls.set(priv(path), clone(data)); return; } return me.put(path, data); },
+      });
+      const colRef = (path, filters) => {
+        path = String(path).replace(/^\/+|\/+$/g, ''); filters = filters || []; const depth = path.split('/').length + 1;
+        const match = (p) => p.startsWith(path + '/') && p.split('/').length === depth;
+        const snap = () => { const docs = []; for (const p in me.cache) if (match(p)) { const e = me.cache[p]; if (filters.every(([f, v]) => e.d && e.d[f] === v)) docs.push(docSnap(p, e)); } return { docs, size: docs.length, empty: !docs.length, forEach: (f) => docs.forEach(f) }; };
+        return {
+          path, doc: (id) => docRef(path + '/' + id), where: (f, op, v) => colRef(path, filters.concat(op === '==' ? [[f, v]] : [])),
+          async get() { try { await me.loadCol(path); } catch (e) { } return snap(); },
+          onSnapshot(cb) {
+            const x = { match, fire: () => { try { cb(snap()); } catch (e) { console.warn(e); } } }; me.subs.add(x);
+            const every = /chat/.test(path) ? 6000 : 15000; let t = 0, dead = false;
+            const loop = async () => { if (dead) return; if (!document.hidden) { try { await me.loadCol(path); } catch (e) { } } t = setTimeout(loop, every); };
+            loop(); return () => { dead = true; clearTimeout(t); me.subs.delete(x); };
+          },
+        };
+      };
+      return { collection: colRef, doc: docRef };
+    }
+    // 暱稱放在 names/<id>，給別人顯示
+    async names(ids) { if (!this.nameAt || now() - this.nameAt > 30000) { this.nameAt = now(); try { await this.loadCol('names'); } catch (e) { } } const o = {}; for (const id of ids) { const e = this.cache['names/' + id]; o[id] = { id, name: e && e.d && typeof e.d.n === 'string' ? e.d.n.slice(0, 16) : '' }; } return o; }
+  }
+  async function openCloud(game, shared) {
+    const cfg = await cloudCfg(); if (!cfg) return null;
+    const c = new Cloud(cfg, game);
+    if (!(await Promise.race([c.auth().catch(() => false), new Promise((r) => setTimeout(() => r(false), 8000))]))) return null;
+    try { await c.get((shared[0] || 'names') + '/x'); } catch (e) { return null; } // 規則沒發布會被拒絕 → 改走點對點
+    return c;
+  }
+
+  // ---------- 對外介面 ----------
+  let group = null;
+  const SasaNet = {
+    LOBBY, makeCode, cleanCode,
+    inClaude() { return !!(window.claude && typeof window.claude.use === 'function'); },
+    // opts: { game:'match3', shared:['players','gifts'], corner:'br' }
+    async platform(opts) {
+      if (SasaNet.inClaude() && !/[?&](peer|local)\b/.test(location.search)) return window.claude;
+      if (!group) {
+        let uid = ls.get('sasanet:uid', null); if (!okUid(uid)) { uid = 'p' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 6); ls.set('sasanet:uid', uid); }
+        const local = /[?&]local\b/.test(location.search);
+        if (local) { uid = 't' + Math.random().toString(36).slice(2, 12); } // 測試分頁各自一個人
+        SasaNet.cloud = local ? null : await openCloud(opts.game, opts.shared || []);
+        if (SasaNet.cloud) uid = SasaNet.cloud.uid; // 有雲端就用匿名身分當 id，點對點也用同一個
+        let name = ls.get('sasanet:name', ''); if (!name) { name = '玩家' + (1000 + Math.floor(Math.random() * 9000)); ls.set('sasanet:name', name); }
+        group = new Group({ game: opts.game, shared: opts.shared || [], uid, name });
+        group._names = ls.get('sasanet:names', {}) || {}; group.setName(uid, name);
+        if (SasaNet.cloud) { const put = () => SasaNet.cloud.put('names/' + uid, { n: group.name }).catch(() => { }); put(); group.onRename = put; }
+        const q = cleanCode(new URLSearchParams(location.search).get('room'));
+        const code = q.length === 4 ? q : (ls.get('sasanet:' + opts.game + ':code', LOBBY) || LOBBY);
+        group.start(code);
+        if (opts.widget !== false) widget(group, opts);
+        SasaNet.group = group;
+      }
+      const g = group, cl = SasaNet.cloud, db = cl ? cl.makeDb() : makeDb(g), top = g.chan('');
+      const room = { join: (n) => g.chan(String(n || '')), on: top.on.bind(top), emit: top.emit.bind(top), presence: top.presence.bind(top), onPeers: top.onPeers.bind(top), leave() { }, connected: () => g.state === 'on' };
+      const user = { id: async () => g.uid, profiles: async (ids) => { const o = cl ? await cl.names(ids || []) : {}; const n = g.names(); for (const id of ids || []) if (!o[id] || !o[id].name) o[id] = { id, name: n[id] || '' }; return o; }, name: () => g.name };
+      return { use: async (cap) => (cap === 'db' ? db : cap === 'room' ? room : cap === 'user' ? user : null), sasanet: true };
+    },
+  };
+  window.SasaNet = SasaNet;
+})();
+/*SASANET-END*/</script>
+<script>
+{
+'use strict';
+/*ENGINE-START*/
+const Engine = (() => {
+  const R = 8, C = 8;
+  const DIRS4 = [[1,0],[-1,0],[0,1],[0,-1]];
+
+  function rand(st) {
+    st.rs = (st.rs + 0x6D2B79F5) >>> 0;
+    let t = st.rs;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function randInt(st, n) { return Math.floor(rand(st) * n); }
+
+  function inB(r, c) { return r >= 0 && r < R && c >= 0 && c < C; }
+  function movable(ce) { return !!(ce && !ce.hole && ce.crate === 0 && ce.t && ce.lock === 0); }
+  function mcol(st, r, c) {
+    if (!inB(r, c)) return -1;
+    const ce = st.cells[r][c];
+    if (ce.hole || ce.crate > 0 || !ce.t) return -1;
+    const t = ce.t;
+    if (t.k !== 'n' || t.sp === 'x') return -1;
+    return t.c;
+  }
+
+  function newTile(st, color, sp, kind) {
+    return { id: st.nid++, c: color, sp: sp || null, k: kind || 'n', born: true, from: 0 };
+  }
+
+  function goal(st, type, color) {
+    for (const g of st.goals) if (g.type === type && (type !== 'c' || g.color === color)) return g;
+    return null;
+  }
+  function addGoal(st, type, color, n) {
+    const g = goal(st, type, color);
+    if (g) g.got = Math.min(g.need, g.got + (n || 1));
+  }
+
+  function create(lv, seed) {
+    const st = {
+      lv, R, C, cells: [], colors: lv.colors || 5, moves: lv.moves, score: 0, goals: [],
+      rs: (seed >>> 0) || 1, nid: 1, cascade: 0, swap: null, acornTick: false, extraMoves: 0
+    };
+    let mossN = 0, crateN = 0, lockN = 0;
+    for (let r = 0; r < R; r++) {
+      const row = [];
+      const line = (lv.layout && lv.layout[r]) || '........';
+      for (let c = 0; c < C; c++) {
+        const ch = line[c] || '.';
+        const ce = { hole: false, moss: 0, crate: 0, lock: 0, t: null, preset: null };
+        switch (ch) {
+          case '#': ce.hole = true; break;
+          case 'm': ce.moss = 1; break;
+          case 'M': ce.moss = 2; break;
+          case 'c': ce.crate = 1; break;
+          case 'C': ce.crate = 2; break;
+          case 'v': ce.lock = 1; break;
+          case 'w': ce.lock = 1; ce.moss = 1; break;
+          case 'W': ce.lock = 1; ce.moss = 2; break;
+          case 'a': ce.preset = 'a'; break;
+        }
+        if (ce.moss) mossN++;
+        if (ce.crate) crateN++;
+        if (ce.lock) lockN++;
+        row.push(ce);
+      }
+      st.cells.push(row);
+    }
+    for (const g of lv.goals) {
+      const type = g[0];
+      if (type === 'c') st.goals.push({ type: 'c', color: g[1], need: g[2], got: 0 });
+      else if (type === 'moss') st.goals.push({ type, need: mossN, got: 0 });
+      else if (type === 'crate') st.goals.push({ type, need: crateN, got: 0 });
+      else if (type === 'lock') st.goals.push({ type, need: lockN, got: 0 });
+      else if (type === 'acorn') st.goals.push({ type, need: g[1], got: 0 });
+    }
+    fillInitial(st);
+    return st;
+  }
+
+  function fillInitial(st) {
+    for (let tries = 0; tries < 50; tries++) {
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        const ce = st.cells[r][c];
+        if (ce.hole || ce.crate) { ce.t = null; continue; }
+        if (ce.preset === 'a') { ce.t = newTile(st, -1, null, 'a'); continue; }
+        ce.t = null;
+        let col, guard = 0;
+        do {
+          col = randInt(st, st.colors);
+          guard++;
+        } while (guard < 30 && ((mcol(st, r, c - 1) === col && mcol(st, r, c - 2) === col) ||
+                                (mcol(st, r - 1, c) === col && mcol(st, r - 2, c) === col)));
+        ce.t = newTile(st, col);
+      }
+      if (findMoves(st).length >= 3 && findRuns(st).length === 0) return;
+    }
+    shuffle(st);
+  }
+
+  function clone(st) {
+    const n = Object.assign({}, st);
+    n.cells = st.cells.map(row => row.map(ce => {
+      const o = Object.assign({}, ce);
+      if (ce.t) o.t = Object.assign({}, ce.t);
+      return o;
+    }));
+    n.goals = st.goals.map(g => Object.assign({}, g));
+    n.swap = st.swap ? st.swap.map(p => p.slice()) : null;
+    return n;
+  }
+
+  // ---------- matching ----------
+  function findRuns(st) {
+    const runs = [];
+    for (let r = 0; r < R; r++) {
+      let c = 0;
+      while (c < C) {
+        const col = mcol(st, r, c);
+        if (col < 0) { c++; continue; }
+        let e = c + 1;
+        while (e < C && mcol(st, r, e) === col) e++;
+        if (e - c >= 3) { const cells = []; for (let k = c; k < e; k++) cells.push([r, k]); runs.push({ dir: 'h', cells, color: col }); }
+        c = e;
+      }
+    }
+    for (let c = 0; c < C; c++) {
+      let r = 0;
+      while (r < R) {
+        const col = mcol(st, r, c);
+        if (col < 0) { r++; continue; }
+        let e = r + 1;
+        while (e < R && mcol(st, e, c) === col) e++;
+        if (e - r >= 3) { const cells = []; for (let k = r; k < e; k++) cells.push([k, c]); runs.push({ dir: 'v', cells, color: col }); }
+        r = e;
+      }
+    }
+    return runs;
+  }
+
+  function findGroups(st) {
+    const runs = findRuns(st);
+    if (!runs.length) return [];
+    const parent = runs.map((_, i) => i);
+    const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    const owner = new Map();
+    runs.forEach((run, i) => run.cells.forEach(([r, c]) => {
+      const k = r * C + c;
+      if (owner.has(k)) parent[find(i)] = find(owner.get(k)); else owner.set(k, i);
+    }));
+    const gm = new Map();
+    runs.forEach((run, i) => { const p = find(i); if (!gm.has(p)) gm.set(p, []); gm.get(p).push(run); });
+    const groups = [];
+    for (const rs of gm.values()) {
+      const set = new Map();
+      rs.forEach(run => run.cells.forEach(([r, c]) => set.set(r * C + c, [r, c])));
+      const cells = [...set.values()];
+      let maxLen = 0, longest = rs[0];
+      rs.forEach(run => { if (run.cells.length > maxLen) { maxLen = run.cells.length; longest = run; } });
+      const hasH = rs.some(x => x.dir === 'h'), hasV = rs.some(x => x.dir === 'v');
+      let sp = null;
+      if (maxLen >= 5) sp = 'x';
+      else if (hasH && hasV) sp = 'b';
+      else if (maxLen === 4) sp = longest.dir === 'h' ? 'h' : 'v';
+      let at = null;
+      if (sp) {
+        if (st.swap) for (const p of st.swap) if (set.has(p[0] * C + p[1])) { at = p; break; }
+        if (!at && sp === 'b') {
+          const hk = new Set(); rs.filter(x => x.dir === 'h').forEach(x => x.cells.forEach(([r, c]) => hk.add(r * C + c)));
+          for (const x of rs) if (x.dir === 'v') for (const [r, c] of x.cells) if (hk.has(r * C + c)) { at = [r, c]; break; }
+        }
+        if (!at) at = longest.cells[Math.floor((longest.cells.length - 1) / 2)];
+      }
+      groups.push({ cells, color: rs[0].color, sp, at, size: cells.length });
+    }
+    return groups;
+  }
+
+  function newPhase(st) {
+    return { cleared: [], created: [], blasts: [], hits: [], gained: 0, cascade: st.cascade, groups: [] };
+  }
+
+  // ---------- clearing ----------
+  function hitCell(st, ph, r, c, effects, src) {
+    if (!inB(r, c)) return;
+    const ce = st.cells[r][c];
+    if (ce.hole) return;
+    if (ce.crate > 0) {
+      ce.crate--;
+      ph.hits.push({ r, c, type: 'crate', left: ce.crate });
+      ph.gained += 40;
+      if (ce.crate === 0) addGoal(st, 'crate');
+      return;
+    }
+    const t = ce.t;
+    if (!t) return;
+    if (t.k === 'a') return;
+    if (ce.lock > 0) {
+      ce.lock = 0;
+      addGoal(st, 'lock');
+      ph.hits.push({ r, c, type: 'lock', left: 0 });
+      ph.gained += 40;
+    }
+    ce.t = null;
+    ph.cleared.push({ id: t.id, r, c, color: t.c, sp: t.sp, src });
+    ph.gained += 30 * Math.max(1, st.cascade);
+    if (t.c >= 0) addGoal(st, 'c', t.c);
+    if (ce.moss > 0) {
+      ce.moss--;
+      ph.hits.push({ r, c, type: 'moss', left: ce.moss });
+      ph.gained += 40;
+      if (ce.moss === 0) addGoal(st, 'moss');
+    }
+    if (t.sp) effects.push({ sp: t.sp, r, c, color: t.c });
+  }
+
+  function mostCommonColor(st) {
+    const cnt = new Array(6).fill(0);
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const k = mcol(st, r, c); if (k >= 0) cnt[k]++; }
+    let best = 0;
+    for (let i = 1; i < 6; i++) if (cnt[i] > cnt[best]) best = i;
+    return best;
+  }
+
+  function runEffects(st, ph, effects) {
+    let guard = 0;
+    while (effects.length && guard++ < 400) {
+      const e = effects.shift();
+      const targets = [];
+      const { r, c } = e;
+      const blast = { type: e.sp, r, c };
+      if (e.sp === 'h') { for (let k = 0; k < C; k++) targets.push([r, k]); }
+      else if (e.sp === 'v') { for (let k = 0; k < R; k++) targets.push([k, c]); }
+      else if (e.sp === 'b') {
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (Math.abs(dr) + Math.abs(dc) <= 2) targets.push([r + dr, c + dc]);
+      } else if (e.sp === 'bb') {
+        for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) if (Math.abs(dr) + Math.abs(dc) <= 4) targets.push([r + dr, c + dc]);
+      } else if (e.sp === 'hv') {
+        for (let k = 0; k < C; k++) targets.push([r, k]);
+        for (let k = 0; k < R; k++) if (k !== r) targets.push([k, c]);
+      } else if (e.sp === 'lb') {
+        for (let d = -1; d <= 1; d++) {
+          for (let k = 0; k < C; k++) targets.push([r + d, k]);
+          for (let k = 0; k < R; k++) targets.push([k, c + d]);
+        }
+      } else if (e.sp === 'x') {
+        const col = e.target != null && e.target >= 0 ? e.target : mostCommonColor(st);
+        blast.color = col; blast.cells = [];
+        for (let rr = 0; rr < R; rr++) for (let cc = 0; cc < C; cc++) if (mcol(st, rr, cc) === col) { targets.push([rr, cc]); blast.cells.push([rr, cc]); }
+      } else if (e.sp === 'xl' || e.sp === 'xb') {
+        const col = e.target;
+        blast.color = col; blast.cells = [];
+        for (let rr = 0; rr < R; rr++) for (let cc = 0; cc < C; cc++) if (mcol(st, rr, cc) === col) {
+          const t = st.cells[rr][cc].t;
+          if (!t.sp) { t.sp = e.sp === 'xb' ? 'b' : (rand(st) < 0.5 ? 'h' : 'v'); }
+          targets.push([rr, cc]); blast.cells.push([rr, cc]);
+        }
+      } else if (e.sp === 'xx') {
+        for (let rr = 0; rr < R; rr++) for (let cc = 0; cc < C; cc++) targets.push([rr, cc]);
+      }
+      ph.blasts.push(blast);
+      const seen = new Set();
+      for (const [tr, tc] of targets) {
+        if (!inB(tr, tc)) continue;
+        const k = tr * C + tc;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        hitCell(st, ph, tr, tc, effects, 'blast');
+      }
+    }
+  }
+
+  function matchPhase(st) {
+    const groups = findGroups(st);
+    if (!groups.length) { st.swap = null; return null; }
+    st.cascade++;
+    const ph = newPhase(st);
+    ph.cascade = st.cascade;
+    const effects = [];
+    const crateAdj = new Map();
+    const creations = [];
+    for (const g of groups) {
+      ph.groups.push({ size: g.size, color: g.color, sp: g.sp, cells: g.cells });
+      if (g.sp) creations.push({ r: g.at[0], c: g.at[1], color: g.sp === 'x' ? -1 : g.color, sp: g.sp });
+      for (const [r, c] of g.cells) {
+        for (const [dr, dc] of DIRS4) {
+          const rr = r + dr, cc = c + dc;
+          if (inB(rr, cc) && st.cells[rr][cc].crate > 0) crateAdj.set(rr * C + cc, [rr, cc]);
+        }
+      }
+    }
+    for (const g of groups) for (const [r, c] of g.cells) hitCell(st, ph, r, c, effects, 'match');
+    for (const [r, c] of crateAdj.values()) hitCell(st, ph, r, c, effects, 'adj');
+    runEffects(st, ph, effects);
+    for (const cr of creations) {
+      const ce = st.cells[cr.r][cr.c];
+      if (ce.hole || ce.crate || ce.t) continue;
+      ce.t = newTile(st, cr.color, cr.sp);
+      ce.t.born = 'pop';
+      ph.created.push({ id: ce.t.id, r: cr.r, c: cr.c, sp: cr.sp });
+      ph.gained += cr.sp === 'x' ? 400 : cr.sp === 'b' ? 200 : 120;
+    }
+    st.score += ph.gained;
+    st.swap = null;
+    return ph;
+  }
+
+  // ---------- swapping ----------
+  function isSpecialSwap(ta, tb) {
+    if (!ta || !tb || ta.k !== 'n' || tb.k !== 'n') return false;
+    if (ta.sp && tb.sp) return true;
+    if (ta.sp === 'x' || tb.sp === 'x') return true;
+    return false;
+  }
+  function adjacent(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1; }
+
+  function lineLen(st, r, c) {
+    const col = mcol(st, r, c);
+    if (col < 0) return 0;
+    let h = 1, v = 1;
+    for (let k = c - 1; mcol(st, r, k) === col; k--) h++;
+    for (let k = c + 1; mcol(st, r, k) === col; k++) h++;
+    for (let k = r - 1; mcol(st, k, c) === col; k--) v++;
+    for (let k = r + 1; mcol(st, k, c) === col; k++) v++;
+    let s = 0;
+    if (h >= 3) s += h;
+    if (v >= 3) s += v;
+    return s;
+  }
+
+  function swapMatchValue(st, a, b) {
+    const ca = st.cells[a[0]][a[1]], cb = st.cells[b[0]][b[1]];
+    const t = ca.t; ca.t = cb.t; cb.t = t;
+    const v = lineLen(st, a[0], a[1]) + lineLen(st, b[0], b[1]);
+    cb.t = ca.t; ca.t = t;
+    return v;
+  }
+
+  function canSwap(st, a, b) {
+    if (!inB(a[0], a[1]) || !inB(b[0], b[1]) || !adjacent(a, b)) return 0;
+    const ca = st.cells[a[0]][a[1]], cb = st.cells[b[0]][b[1]];
+    if (!movable(ca) || !movable(cb)) return 0;
+    if (isSpecialSwap(ca.t, cb.t)) return 50;
+    return swapMatchValue(st, a, b);
+  }
+
+  function findMoves(st) {
+    const list = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      for (const [dr, dc] of [[0, 1], [1, 0]]) {
+        const a = [r, c], b = [r + dr, c + dc];
+        const v = canSwap(st, a, b);
+        if (v > 0) list.push({ a, b, v });
+      }
+    }
+    return list;
+  }
+
+  // returns {ok:false} or {ok:true, special:bool}
+  function trySwap(st, a, b) {
+    const v = canSwap(st, a, b);
+    if (!v) return { ok: false };
+    const ca = st.cells[a[0]][a[1]], cb = st.cells[b[0]][b[1]];
+    const special = isSpecialSwap(ca.t, cb.t);
+    const t = ca.t; ca.t = cb.t; cb.t = t;
+    st.moves--;
+    st.cascade = 0;
+    st.swap = [a.slice(), b.slice()];
+    return { ok: true, special };
+  }
+
+  // after trySwap with special:true. a = origin of moved tile, b = destination.
+  function specialPhase(st, a, b) {
+    st.cascade = 1;
+    const ph = newPhase(st);
+    ph.cascade = 1;
+    const effects = [];
+    const ca = st.cells[a[0]][a[1]], cb = st.cells[b[0]][b[1]];
+    const ta = ca.t, tb = cb.t;
+    const at = b;
+    const sps = [ta.sp, tb.sp];
+    const has = s => sps.includes(s);
+    const isLine = s => s === 'h' || s === 'v';
+    let combo = null, target = null;
+    if (ta.sp === 'x' && tb.sp === 'x') combo = 'xx';
+    else if (has('x')) {
+      const other = ta.sp === 'x' ? tb : ta;
+      target = other.c;
+      if (isLine(other.sp)) combo = 'xl';
+      else if (other.sp === 'b') combo = 'xb';
+      else combo = 'x';
+    } else if (isLine(ta.sp) && isLine(tb.sp)) combo = 'hv';
+    else if (ta.sp === 'b' && tb.sp === 'b') combo = 'bb';
+    else combo = 'lb';
+    // consume the two tiles silently (their own effects replaced by the combo)
+    const consume = (ce, r, c) => {
+      if (!ce.t) return;
+      if (combo === 'xl' || combo === 'xb') { if (ce.t.sp !== 'x') return; }
+      ce.t.sp = null;
+      hitCell(st, ph, r, c, effects, 'match');
+    };
+    consume(ca, a[0], a[1]);
+    consume(cb, b[0], b[1]);
+    effects.length = 0;
+    effects.push({ sp: combo, r: at[0], c: at[1], target });
+    runEffects(st, ph, effects);
+    ph.combo = combo;
+    ph.gained += combo === 'xx' ? 2000 : combo === 'x' ? 300 : 600;
+    st.score += ph.gained;
+    st.swap = null;
+    return ph;
+  }
+
+  // ---------- gravity ----------
+  function acornsOnBoard(st) {
+    let n = 0;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const t = st.cells[r][c].t; if (t && t.k === 'a') n++; }
+    return n;
+  }
+
+  function spawnTile(st) {
+    const g = goal(st, 'acorn');
+    if (g && !st.acornTick) {
+      const on = acornsOnBoard(st);
+      const max = st.lv.acornMax || 1;
+      if (g.got + on < g.need && on < max) {
+        const p = on === 0 ? 0.35 : 0.08;
+        if (rand(st) < p) { st.acornTick = true; return newTile(st, -1, null, 'a'); }
+      }
+    }
+    return newTile(st, randInt(st, st.colors));
+  }
+
+  function feedable(st, r, c) {
+    for (let rr = r - 1; rr >= 0; rr--) {
+      const ce = st.cells[rr][c];
+      if (ce.hole) continue;
+      if (ce.crate > 0) return false;
+      if (ce.t) return ce.lock === 0;
+    }
+    return true;
+  }
+
+  function gravityTick(st) {
+    const res = { moves: [], spawns: [] };
+    st.acornTick = false;
+    const moved = new Set();
+    for (let c = 0; c < C; c++) {
+      for (let r = R - 1; r >= 0; r--) {
+        const ce = st.cells[r][c];
+        if (ce.hole || ce.crate > 0 || ce.t) continue;
+        let rr = r - 1;
+        while (rr >= 0 && st.cells[rr][c].hole) rr--;
+        if (rr < 0) {
+          const t = spawnTile(st);
+          t.from = -1;
+          ce.t = t;
+          moved.add(t.id);
+          res.spawns.push({ id: t.id, r, c });
+          continue;
+        }
+        const src = st.cells[rr][c];
+        if (src.t && src.lock === 0 && src.crate === 0 && !moved.has(src.t.id)) {
+          ce.t = src.t; src.t = null;
+          moved.add(ce.t.id);
+          res.moves.push({ id: ce.t.id, fr: rr, fc: c, r, c });
+        }
+      }
+    }
+    if (!res.moves.length && !res.spawns.length) {
+      for (let r = R - 1; r >= 1; r--) {
+        for (let c = 0; c < C; c++) {
+          const ce = st.cells[r][c];
+          if (ce.hole || ce.crate > 0 || ce.t) continue;
+          if (feedable(st, r, c)) continue;
+          const order = (r + c) % 2 ? [-1, 1] : [1, -1];
+          for (const dc of order) {
+            const sc = c + dc, sr = r - 1;
+            if (!inB(sr, sc)) continue;
+            const src = st.cells[sr][sc];
+            if (!movable(src) || moved.has(src.t.id)) continue;
+            // don't steal from a tile that could fall straight down
+            ce.t = src.t; src.t = null;
+            moved.add(ce.t.id);
+            res.moves.push({ id: ce.t.id, fr: sr, fc: sc, r, c, diag: true });
+            break;
+          }
+        }
+      }
+    }
+    if (!res.moves.length && !res.spawns.length) return null;
+    return res;
+  }
+
+  function bottomRow(st, c) {
+    for (let r = R - 1; r >= 0; r--) if (!st.cells[r][c].hole) return r;
+    return -1;
+  }
+
+  function collectPhase(st) {
+    const out = [];
+    for (let c = 0; c < C; c++) {
+      const r = bottomRow(st, c);
+      if (r < 0) continue;
+      const ce = st.cells[r][c];
+      if (ce.t && ce.t.k === 'a') {
+        out.push({ id: ce.t.id, r, c });
+        ce.t = null;
+        addGoal(st, 'acorn');
+        st.score += 300;
+      }
+    }
+    return out.length ? out : null;
+  }
+
+  // ---------- shuffle ----------
+  function shuffle(st) {
+    const pos = [], tiles = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const ce = st.cells[r][c];
+      if (movable(ce) && ce.t.k === 'n') { pos.push([r, c]); tiles.push(ce.t); }
+    }
+    for (let attempt = 0; attempt < 300; attempt++) {
+      for (let i = tiles.length - 1; i > 0; i--) { const j = randInt(st, i + 1); const x = tiles[i]; tiles[i] = tiles[j]; tiles[j] = x; }
+      pos.forEach(([r, c], i) => { st.cells[r][c].t = tiles[i]; });
+      if (findRuns(st).length === 0 && findMoves(st).length > 0) return true;
+    }
+    for (let attempt = 0; attempt < 300; attempt++) {
+      pos.forEach(([r, c]) => { const t = st.cells[r][c].t; if (!t.sp) t.c = randInt(st, st.colors); });
+      if (findRuns(st).length === 0 && findMoves(st).length > 0) return true;
+    }
+    return false;
+  }
+
+  // ---------- boosters & bonus ----------
+  function hammer(st, r, c) {
+    const ce = st.cells[r][c];
+    if (ce.hole) return null;
+    if (!ce.crate && (!ce.t || ce.t.k === 'a')) return null;
+    st.cascade = 1;
+    const ph = newPhase(st);
+    const effects = [];
+    hitCell(st, ph, r, c, effects, 'blast');
+    runEffects(st, ph, effects);
+    ph.blasts.unshift({ type: 'hammer', r, c });
+    st.score += ph.gained;
+    return ph;
+  }
+  function rowBlast(st, r, c) {
+    st.cascade = 1;
+    const ph = newPhase(st);
+    const effects = [{ sp: 'h', r, c }];
+    runEffects(st, ph, effects);
+    st.score += ph.gained;
+    return ph;
+  }
+  function bonusConvert(st) {
+    const cand = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const ce = st.cells[r][c];
+      if (ce.t && ce.t.k === 'n' && !ce.t.sp && !ce.lock) cand.push([r, c]);
+    }
+    st.moves--;
+    st.score += 150;
+    if (!cand.length) return null;
+    const [r, c] = cand[randInt(st, cand.length)];
+    const old = st.cells[r][c].t;
+    const t = newTile(st, old.c, rand(st) < 0.5 ? 'h' : 'v');
+    t.born = 'pop';
+    st.cells[r][c].t = t;
+    return { r, c, oldId: old.id, id: t.id };
+  }
+  function triggerAt(st, r, c) {
+    st.cascade = 1;
+    const ph = newPhase(st);
+    const effects = [];
+    hitCell(st, ph, r, c, effects, 'blast');
+    runEffects(st, ph, effects);
+    st.score += ph.gained;
+    return ph;
+  }
+  function specialsOnBoard(st) {
+    const out = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const t = st.cells[r][c].t; if (t && t.sp) out.push([r, c]); }
+    return out;
+  }
+
+  function won(st) { return st.goals.every(g => g.got >= g.need); }
+  function lost(st) { return st.moves <= 0 && !won(st); }
+  function stars(st) {
+    if (!won(st)) return 0;
+    const s = st.lv.stars || [0, 1e9, 1e9];
+    return 1 + (st.score >= s[1] ? 1 : 0) + (st.score >= s[2] ? 1 : 0);
+  }
+
+  // resolve everything without animation (solver / tests)
+  function settle(st) {
+    let guard = 0;
+    while (guard++ < 200) {
+      while (gravityTick(st)) { /* fall */ }
+      if (collectPhase(st)) continue;
+      if (!matchPhase(st)) break;
+    }
+  }
+  function playMove(st, a, b) {
+    const res = trySwap(st, a, b);
+    if (!res.ok) return false;
+    if (res.special) { specialPhase(st, a, b); }
+    settle(st);
+    if (!won(st) && findMoves(st).length === 0) shuffle(st);
+    return true;
+  }
+  function playBonus(st) {
+    while (st.moves > 0) {
+      const cv = bonusConvert(st);
+      if (cv) { triggerAt(st, cv.r, cv.c); settle(st); }
+    }
+    let g = 0;
+    let sp;
+    while ((sp = specialsOnBoard(st)).length && g++ < 30) { triggerAt(st, sp[0][0], sp[0][1]); settle(st); }
+  }
+
+  return {
+    R, C, create, clone, findRuns, findGroups, findMoves, trySwap, specialPhase, matchPhase, gravityTick,
+    collectPhase, shuffle, hammer, rowBlast, bonusConvert, triggerAt, specialsOnBoard, won, lost, stars,
+    settle, playMove, playBonus, canSwap, movable, acornsOnBoard, rand
+  };
+})();
+/*ENGINE-END*/
+/*LEVELS-START*/
+const FULL = ['........','........','........','........','........','........','........','........'];
+const LEVELS = [
+  // ---- 第一章 霧之小徑 (1-10)
+  { moves: 18, stars: [0, 13000, 23000], colors: 5, goals: [['c',0,12]], layout: FULL },
+  { moves: 18, stars: [0, 13500, 22500], colors: 5, goals: [['c',1,15],['c',2,15]], layout: FULL },
+  { moves: 18, stars: [0, 15000, 22500], colors: 5, goals: [['c',3,24]], layout: FULL },
+  { moves: 20, stars: [0, 12500, 20000], colors: 5, goals: [['c',4,22],['c',0,22]], layout: [
+    '##....##','#......#','........','........','........','........','#......#','##....##'] },
+  { moves: 18, stars: [0, 13500, 24500], colors: 5, goals: [['moss']], layout: [
+    '........','........','..mmmm..','..mmmm..','..mmmm..','..mmmm..','........','........'] },
+  { moves: 22, stars: [0, 18000, 29500], colors: 5, goals: [['moss'],['c',2,20]], layout: [
+    'm......m','mm....mm','.m....m.','........','........','.m....m.','mm....mm','m......m'] },
+  { moves: 16, stars: [0, 11000, 20500], colors: 5, goals: [['crate']], layout: [
+    '........','........','.c.cc.c.','........','........','.c.cc.c.','........','........'] },
+  { moves: 22, stars: [0, 18000, 26000], colors: 5, goals: [['acorn',3]], acornMax: 2, layout: [
+    '..a..a..','........','........','........','........','........','........','........'] },
+  { moves: 24, stars: [0, 22000, 34000], colors: 5, goals: [['moss']], layout: [
+    '........','.MMMMMM.','.M....M.','.M....M.','.M....M.','.M....M.','.MMMMMM.','........'] },
+  { moves: 24, stars: [0, 17500, 29500], colors: 5, goals: [['crate'],['acorn',3]], acornMax: 2, layout: [
+    '........','........','........','cc....cc','cc....cc','........','........','........'] },
+  // ---- 第二章 苔原溪谷 (11-20)
+  { moves: 18, stars: [0, 14000, 24000], colors: 5, goals: [['lock'],['c',0,18]], layout: [
+    '........','........','..v..v..','...vv...','...vv...','..v..v..','........','........'] },
+  { moves: 18, stars: [0, 9000, 15000], colors: 5, goals: [['moss']], layout: [
+    '...##...','...##...','mmm..mmm','mmm..mmm','........','........','...##...','...##...'] },
+  { moves: 20, stars: [0, 13500, 24000], colors: 5, goals: [['crate'],['c',3,20]], layout: [
+    '........','........','..C..C..','........','.c.CC.c.','........','..C..C..','........'] },
+  { moves: 32, stars: [0, 15500, 24000], colors: 5, goals: [['acorn',3]], acornMax: 2, layout: [
+    '#..a...#','.....a..','........','...##...','...##...','........','........','#......#'] },
+  { moves: 26, stars: [0, 20000, 31500], colors: 5, goals: [['moss'],['crate']], layout: [
+    'c......c','.MM..MM.','.MM..MM.','........','........','.MM..MM.','.MM..MM.','c......c'] },
+  { moves: 24, stars: [0, 10000, 17000], colors: 6, goals: [['c',5,20],['c',0,20]], layout: FULL },
+  { moves: 20, stars: [0, 15500, 27500], colors: 5, goals: [['lock'],['moss']], layout: [
+    '........','.w....w.','..w..w..','...ww...','...ww...','..w..w..','.w....w.','........'] },
+  { moves: 26, stars: [0, 22500, 34500], colors: 5, goals: [['acorn',4],['lock']], acornMax: 2, layout: [
+    '..a..a..','........','v......v','v......v','........','..v..v..','........','........'] },
+  { moves: 20, stars: [0, 14500, 22000], colors: 5, goals: [['crate']], layout: [
+    '........','........','cc.cc.cc','........','.cc..cc.','........','c.c..c.c','........'] },
+  { moves: 26, stars: [0, 21500, 32500], colors: 5, goals: [['acorn',5],['crate']], acornMax: 2, layout: [
+    '...aa...','........','.C....C.','........','..c..c..','........','........','........'] },
+  // ---- 第三章 雷鳴山頂 (21-30)
+  { moves: 30, stars: [0, 11000, 20500], colors: 6, goals: [['moss'],['c',5,18]], layout: [
+    '##mmmm##','#mm..mm#','mm....mm','m......m','m......m','mm....mm','#mm..mm#','##mmmm##'] },
+  { moves: 22, stars: [0, 17500, 28000], colors: 5, goals: [['lock'],['crate']], layout: [
+    '........','.cv..vc.','........','v.c..c.v','v.c..c.v','........','.cv..vc.','........'] },
+  { moves: 36, stars: [0, 14000, 21000], colors: 6, goals: [['acorn',3]], acornMax: 2, layout: [
+    '.a....a.','........','........','##....##','........','........','........','........'] },
+  { moves: 32, stars: [0, 30000, 50000], colors: 5, goals: [['moss']], layout: [
+    'MMMMMMMM','M......M','M......M','........','........','M......M','M......M','MMMMMMMM'] },
+  { moves: 26, stars: [0, 11000, 19000], colors: 6, goals: [['crate'],['c',1,20],['c',2,20]], layout: [
+    '........','.C....C.','........','...cc...','...cc...','........','.C....C.','........'] },
+  { moves: 28, stars: [0, 23500, 38500], colors: 5, goals: [['lock'],['moss'],['acorn',3]], acornMax: 2, layout: [
+    '....a...','........','.W.mm.W.','..w..w..','..w..w..','.W.mm.W.','........','........'] },
+  { moves: 24, stars: [0, 9000, 14500], colors: 6, goals: [['moss'],['crate']], layout: [
+    '...##...','.mm##mm.','.mMMMMm.','..C..C..','........','.mMMMMm.','.mm..mm.','........'] },
+  { moves: 38, stars: [0, 17500, 24000], colors: 6, goals: [['acorn',3],['moss']], acornMax: 2, layout: [
+    '...a....','........','........','mmmmmmmm','mmmmmmmm','........','........','........'] },
+  { moves: 24, stars: [0, 10500, 17500], colors: 6, goals: [['lock'],['crate'],['c',4,20]], layout: [
+    '#......#','..v..v..','.c....c.','...vv...','...vv...','.c....c.','..v..v..','#......#'] },
+  { moves: 36, stars: [0, 18500, 26500], colors: 6, goals: [['acorn',3],['moss'],['crate']], acornMax: 2, layout: [
+    '..a..a..','........','.C....C.','..MMMM..','..MMMM..','.c....c.','........','........'] },
+];
+/*LEVELS-END*/
+// ======================= ART SLOTS (optional PNG overrides in ./assets/) =======================
+// Every slot falls back to the hand-drawn SVG when assets/<slot>.png is missing.
+// box = where the image is fitted inside the procedural drawing's coordinate system.
+const ART_SLOTS = {
+  sasa_normal: { box: [-4, -6, 128, 142], anchor: 'bottom' },
+  sasa_happy: { box: [-4, -6, 128, 142], anchor: 'bottom' },
+  sasa_hot: { box: [-4, -6, 128, 142], anchor: 'bottom' },
+  sasa_shock: { box: [-4, -6, 128, 142], anchor: 'bottom' },
+  piece_0: { sym: 'p0' }, piece_1: { sym: 'p1' }, piece_2: { sym: 'p2' },
+  piece_3: { sym: 'p3' }, piece_4: { sym: 'p4' }, piece_5: { sym: 'p5' },
+  piece_acorn: { sym: 'pa' },
+  special_line_h: { sym: 'ovh' }, special_line_v: { sym: 'ovv' }, special_bomb: { sym: 'ovb' }, special_color: { sym: 'px' },
+  obstacle_moss1: { sym: 'm1' }, obstacle_moss2: { sym: 'm2' }, obstacle_crate1: { sym: 'c1' }, obstacle_crate2: { sym: 'c2' }, obstacle_vine: { sym: 'lk' },
+  macaque: { box: [0, 0, 120, 132], anchor: 'bottom' },
+  portrait_frog: { box: [0, 0, 120, 132], anchor: 'bottom' }, portrait_lizard: { box: [0, 0, 120, 132], anchor: 'bottom' },
+  portrait_squirrel: { box: [0, 0, 120, 132], anchor: 'bottom' }, portrait_bear: { box: [0, 0, 120, 132], anchor: 'bottom' },
+  portrait_magpie: { box: [0, 0, 120, 132], anchor: 'bottom' },
+  decor_sweep: { box: [119, 226, 92, 18], anchor: 'bottom' },
+  decor_sand: { box: [105, 218, 58, 24], anchor: 'bottom' },
+  decor_window: { box: [174, 98, 52, 36], anchor: 'center' },
+  decor_cabinet: { box: [194, 152, 36, 72], anchor: 'bottom' },
+  decor_lights: { box: [104, 96, 122, 26], anchor: 'top' },
+  decor_cushion: { box: [104, 186, 44, 38], anchor: 'bottom' },
+  decor_chime: { box: [116, 86, 20, 54], anchor: 'top' },
+  decor_deck: { box: [248, 206, 150, 46], anchor: 'bottom' },
+  decor_thermo: { box: [268, 158, 26, 70], anchor: 'bottom' },
+  decor_vane: { box: [294, 104, 52, 126], anchor: 'bottom' },
+  decor_gauge: { box: [324, 188, 44, 40], anchor: 'bottom' },
+  decor_stars: { box: [320, 148, 78, 80], anchor: 'bottom' },
+  bg_home: { box: [0, 0, 400, 260], anchor: 'cover' },
+  bg_map: { css: true }
+};
+const ART = {};
+const ART_FILE_RE = /^[A-Za-z0-9_\-\/]+\.(png|webp|jpg|jpeg)$/;
+function artImg(slot, boxOverride) {
+  const a = ART[slot];
+  if (!a) return '';
+  let [x, y, w, hh] = boxOverride || ART_SLOTS[slot].box || [0, 0, 100, 100];
+  const sc = a.scale || 1;
+  const nw = w * sc, nh = hh * sc;
+  x += (w - nw) / 2 + (a.dx || 0); y += (a.anchor === 'top' ? 0 : a.anchor === 'bottom' ? hh - nh : (hh - nh) / 2) + (a.dy || 0);
+  const par = a.anchor === 'cover' ? 'xMidYMid slice' : a.anchor === 'bottom' ? 'xMidYMax meet' : a.anchor === 'top' ? 'xMidYMin meet' : 'xMidYMid meet';
+  return `<image href="${a.src}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${nw.toFixed(1)}" height="${nh.toFixed(1)}" preserveAspectRatio="${par}"/>`;
+}
+let artApplyT = 0;
+function artChanged() {
+  clearTimeout(artApplyT);
+  artApplyT = setTimeout(() => {
+    try {
+      const d = document.getElementById('symDefs');
+      if (d) d.innerHTML = buildSymbols();
+      if (typeof onArtChanged === 'function') onArtChanged();
+    } catch (e) {}
+  }, 60);
+}
+async function loadArt() {
+  let manifest = null;
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    try {
+      const r = await fetch('assets/manifest.json', { cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); if (j && typeof j === 'object') manifest = j.slots && typeof j.slots === 'object' ? j.slots : j; }
+    } catch (e) { manifest = null; }
+  }
+  const slots = manifest ? Object.keys(manifest).filter(k => ART_SLOTS[k]) : Object.keys(ART_SLOTS);
+  for (const slot of slots) {
+    const m = manifest ? manifest[slot] : null;
+    const o = typeof m === 'string' ? { file: m } : (m && typeof m === 'object' ? m : {});
+    const file = typeof o.file === 'string' && ART_FILE_RE.test(o.file) && !o.file.includes('..') ? o.file : slot + '.png';
+    const num = (v, lo, hi, def) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
+    const anchors = ['center', 'bottom', 'top', 'cover'];
+    const img = new Image();
+    img.onload = () => {
+      ART[slot] = { src: 'assets/' + file, w: img.naturalWidth, h: img.naturalHeight,
+        scale: num(o.scale, 0.1, 3, 1), dx: num(o.dx, -200, 200, 0), dy: num(o.dy, -200, 200, 0),
+        anchor: anchors.includes(o.anchor) ? o.anchor : (ART_SLOTS[slot].anchor || 'center') };
+      artChanged();
+    };
+    img.onerror = () => {};
+    img.src = 'assets/' + file;
+  }
+}
+// ======================= ART (all hand-drawn SVG, flat fills, plum lines) =======================
+const P = '#4B3A4E', CREAM = '#F6F3EC', BODY = '#B4BCCF', SHADE = '#97A1B8', PINK = '#F2C2C0', BLUSH = '#F4A7A3', EYE = '#2E2433';
+const PIECE_COLORS = ['#B4BCCF', '#A8D5A2', '#F2D16B', '#C8805A', '#3E3A44', '#4F7FC1'];
+const PIECE_NAMES = ['沙沙', '呱滴', '曬曬', '咻咻', '呼嚕', '嘎嘎'];
+const SW = 5;
+
+function roundPoly(pts, rad) {
+  let d = '';
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+    const v1 = [p0[0] - p1[0], p0[1] - p1[1]], v2 = [p2[0] - p1[0], p2[1] - p1[1]];
+    const l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
+    const a = [p1[0] + v1[0] / l1 * rad, p1[1] + v1[1] / l1 * rad];
+    const b = [p1[0] + v2[0] / l2 * rad, p1[1] + v2[1] / l2 * rad];
+    d += (i === 0 ? 'M' : 'L') + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ' Q' + p1[0] + ' ' + p1[1] + ' ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + ' ';
+  }
+  return d + 'Z';
+}
+// flat body with one hard-edged shadow: full shape in shadow colour, then a lighter copy nudged up-left, then outline.
+function shaded(shape, fill, shadow, cx, cy, k) {
+  k = k || 0.9;
+  const tr = `translate(${cx - 4} ${cy - 4}) scale(${k}) translate(${-cx} ${-cy})`;
+  return `<g fill="${shadow}">${shape}</g><g fill="${fill}" transform="${tr}">${shape}</g><g fill="none" stroke="${P}" stroke-width="${SW}" stroke-linejoin="round">${shape}</g>`;
+}
+const eyes = (x1, x2, y, r, hl) => `<circle cx="${x1}" cy="${y}" r="${r}" fill="${EYE}"/><circle cx="${x2}" cy="${y}" r="${r}" fill="${EYE}"/>` +
+  (hl === false ? '' : `<circle cx="${x1 + r * .35}" cy="${y - r * .38}" r="${r * .34}" fill="#fff"/><circle cx="${x2 + r * .35}" cy="${y - r * .38}" r="${r * .34}" fill="#fff"/>`);
+const blush = (x1, x2, y) => `<ellipse cx="${x1}" cy="${y}" rx="5.5" ry="3.5" fill="${BLUSH}"/><ellipse cx="${x2}" cy="${y}" rx="5.5" ry="3.5" fill="${BLUSH}"/>`;
+
+const TRI = roundPoly([[50, 10], [92, 86], [8, 86]], 14);
+const DROP = 'M50 9 C57 22 85 40 85 62 C85 81 69 93 50 93 C31 93 15 81 15 62 C15 40 43 22 50 9 Z';
+
+const SYMBOLS = {
+  // 沙沙 chinchilla head
+  p0: `
+    <circle cx="26" cy="29" r="18" fill="${BODY}" stroke="${P}" stroke-width="${SW}"/>
+    <circle cx="74" cy="29" r="18" fill="${BODY}" stroke="${P}" stroke-width="${SW}"/>
+    <circle cx="26" cy="30" r="9.5" fill="${PINK}"/><circle cx="74" cy="30" r="9.5" fill="${PINK}"/>
+    ${shaded('<circle cx="50" cy="61" r="33"/>', BODY, SHADE, 50, 61, .9)}
+    <path d="M42 33 v7 M50 31 v9 M58 33 v7" stroke="${P}" stroke-width="3.6" stroke-linecap="round"/>
+    <ellipse cx="50" cy="73" rx="17" ry="11.5" fill="${CREAM}"/>
+    ${eyes(37, 63, 58, 5.6)}
+    ${blush(27, 73, 70)}
+    <ellipse cx="50" cy="66.5" rx="4.6" ry="3.4" fill="${PINK}" stroke="${P}" stroke-width="2.2"/>
+    <path d="M45 73 q2.5 3.2 5 0 q2.5 3.2 5 0" fill="none" stroke="${P}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M35 70 L20 67 M35 75 L20 77 M65 70 L80 67 M65 75 L80 77" stroke="${P}" stroke-width="2.2" stroke-linecap="round"/>`,
+  // 呱滴 tree frog, droplet
+  p1: `
+    ${shaded(`<path d="${DROP}"/>`, '#A8D5A2', '#7FB47A', 50, 62, .88)}
+    <circle cx="35" cy="54" r="10.5" fill="${CREAM}" stroke="${P}" stroke-width="3.5"/>
+    <circle cx="65" cy="54" r="10.5" fill="${CREAM}" stroke="${P}" stroke-width="3.5"/>
+    <circle cx="36.5" cy="55" r="5.5" fill="${EYE}"/><circle cx="66.5" cy="55" r="5.5" fill="${EYE}"/>
+    <circle cx="38" cy="53" r="1.8" fill="#fff"/><circle cx="68" cy="53" r="1.8" fill="#fff"/>
+    ${blush(26, 74, 72)}
+    <path d="M36 74 Q50 85 64 74" fill="none" stroke="${P}" stroke-width="3.8" stroke-linecap="round"/>
+    <ellipse cx="41" cy="30" rx="3" ry="6" fill="${CREAM}" transform="rotate(30 41 30)"/>`,
+  // 曬曬 lizard, rounded triangle
+  p2: `
+    ${shaded(`<path d="${TRI}"/>`, '#F2D16B', '#D6B04A', 50, 62, .86)}
+    <circle cx="50" cy="40" r="5" fill="#F7E3A0" stroke="${P}" stroke-width="2.4"/>
+    ${eyes(40, 60, 60, 5.4)}
+    ${blush(31, 69, 70)}
+    <path d="M43 71 Q50 77 57 71" fill="none" stroke="${P}" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="32" cy="79" r="2.5" fill="#D6B04A"/><circle cx="68" cy="79" r="2.5" fill="#D6B04A"/><circle cx="50" cy="81" r="2.5" fill="#D6B04A"/>`,
+  // 咻咻 flying squirrel, flat rectangle
+  p3: `
+    <circle cx="27" cy="31" r="10" fill="#C8805A" stroke="${P}" stroke-width="${SW}"/>
+    <circle cx="73" cy="31" r="10" fill="#C8805A" stroke="${P}" stroke-width="${SW}"/>
+    ${shaded('<rect x="7" y="31" width="86" height="48" rx="20"/>', '#C8805A', '#A4633F', 50, 55, .9)}
+    <ellipse cx="50" cy="64" rx="19" ry="11" fill="${CREAM}"/>
+    <circle cx="35" cy="51" r="7.5" fill="${EYE}"/><circle cx="65" cy="51" r="7.5" fill="${EYE}"/>
+    <circle cx="37.5" cy="48.5" r="2.6" fill="#fff"/><circle cx="67.5" cy="48.5" r="2.6" fill="#fff"/>
+    <ellipse cx="50" cy="60" rx="3.6" ry="2.6" fill="${PINK}" stroke="${P}" stroke-width="2"/>
+    <path d="M45 65 q2.5 3 5 0 q2.5 3 5 0" fill="none" stroke="${P}" stroke-width="2.4" stroke-linecap="round"/>
+    ${blush(22, 78, 63)}`,
+  // 呼嚕 Formosan black bear, big square, white V
+  p4: `
+    <circle cx="23" cy="24" r="12" fill="#3E3A44" stroke="${P}" stroke-width="${SW}"/>
+    <circle cx="77" cy="24" r="12" fill="#3E3A44" stroke="${P}" stroke-width="${SW}"/>
+    <circle cx="23" cy="25" r="5" fill="#6B6472"/><circle cx="77" cy="25" r="5" fill="#6B6472"/>
+    ${shaded('<rect x="11" y="20" width="78" height="73" rx="18"/>', '#3E3A44', '#2A2730', 50, 56, .9)}
+    <ellipse cx="50" cy="53" rx="15" ry="10.5" fill="#D9C7B0"/>
+    <ellipse cx="50" cy="48.5" rx="5" ry="3.4" fill="${EYE}"/>
+    <path d="M46 56 q2 2.5 4 0 q2 2.5 4 0" fill="none" stroke="${P}" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="34" cy="40" r="6" fill="${CREAM}"/><circle cx="66" cy="40" r="6" fill="${CREAM}"/>
+    <circle cx="34.5" cy="40.5" r="3.6" fill="${EYE}"/><circle cx="66.5" cy="40.5" r="3.6" fill="${EYE}"/>
+    <path d="M31 70 L50 83 L69 70" fill="none" stroke="${CREAM}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  // 嘎嘎 Taiwan blue magpie
+  p5: `
+    <path d="M62 70 L90 88 Q95 93 89 95 L60 82 Z" fill="#4F7FC1" stroke="${P}" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="87" cy="91" r="4" fill="${CREAM}" stroke="${P}" stroke-width="2.5"/>
+    <ellipse cx="40" cy="90" rx="5" ry="3.5" fill="#D9534F" stroke="${P}" stroke-width="2.5"/>
+    <ellipse cx="57" cy="90" rx="5" ry="3.5" fill="#D9534F" stroke="${P}" stroke-width="2.5"/>
+    ${shaded('<circle cx="48" cy="53" r="33"/>', '#4F7FC1', '#3A62A0', 48, 53, .9)}
+    <path d="M22 40 Q48 14 74 40 Q48 32 22 40 Z" fill="#2E2433"/>
+    <path d="M30 70 Q48 86 66 70 Q48 76 30 70 Z" fill="${CREAM}"/>
+    <circle cx="36" cy="48" r="7" fill="${CREAM}" stroke="${P}" stroke-width="2.5"/><circle cx="60" cy="48" r="7" fill="${CREAM}" stroke="${P}" stroke-width="2.5"/>
+    <circle cx="37" cy="49" r="4" fill="${EYE}"/><circle cx="61" cy="49" r="4" fill="${EYE}"/>
+    <path d="${roundPoly([[40, 56], [56, 56], [48, 68]], 3)}" fill="#D9534F" stroke="${P}" stroke-width="2.6" stroke-linejoin="round"/>
+    ${blush(26, 70, 62)}`,
+  // acorn (stolen treasure)
+  pa: `
+    <path d="M50 8 q4 6 2 12" fill="none" stroke="${P}" stroke-width="5" stroke-linecap="round"/>
+    ${shaded('<path d="M20 44 C20 66 34 90 50 92 C66 90 80 66 80 44 Z"/>', '#C8935A', '#A9733F', 50, 64, .88)}
+    <path d="M14 42 C14 22 30 16 50 16 C70 16 86 22 86 42 Q86 48 80 48 L20 48 Q14 48 14 42 Z" fill="#8B5E3C" stroke="${P}" stroke-width="${SW}" stroke-linejoin="round"/>
+    <path d="M28 24 L36 46 M44 19 L50 46 M58 19 L62 46 M72 24 L74 46 M20 34 L82 34" stroke="#6E4A2E" stroke-width="2.6" stroke-linecap="round"/>
+    ${eyes(40, 60, 64, 4.4)}
+    <path d="M45 73 Q50 77 55 73" fill="none" stroke="${P}" stroke-width="3" stroke-linecap="round"/>
+    ${blush(31, 69, 72)}`,
+  // 微光菇 color clear
+  px: `
+    <circle cx="50" cy="50" r="44" fill="#4B3A4E"/>
+    <circle cx="20" cy="26" r="3" fill="#F2D16B"/><circle cx="82" cy="22" r="2.6" fill="#A8D5A2"/><circle cx="84" cy="70" r="3" fill="#F4A7A3"/><circle cx="16" cy="70" r="2.6" fill="#9EC0E8"/>
+    <rect x="38" y="52" width="24" height="32" rx="10" fill="${CREAM}" stroke="${P}" stroke-width="4"/>
+    <path d="M14 56 C14 26 32 14 50 14 C68 14 86 26 86 56 Q86 60 80 60 L20 60 Q14 60 14 56 Z" fill="#F4A7A3" stroke="${P}" stroke-width="${SW}" stroke-linejoin="round"/>
+    <circle cx="30" cy="42" r="6" fill="#A8D5A2" stroke="${P}" stroke-width="2"/><circle cx="50" cy="28" r="6" fill="#F2D16B" stroke="${P}" stroke-width="2"/>
+    <circle cx="70" cy="42" r="6" fill="#9EC0E8" stroke="${P}" stroke-width="2"/><circle cx="50" cy="48" r="5" fill="${CREAM}" stroke="${P}" stroke-width="2"/>
+    <circle cx="34" cy="26" r="3.5" fill="#C8805A"/><circle cx="66" cy="26" r="3.5" fill="#B4BCCF"/>
+    <circle cx="45" cy="70" r="2.6" fill="${EYE}"/><circle cx="55" cy="70" r="2.6" fill="${EYE}"/>
+    <path d="M46 76 Q50 79 54 76" fill="none" stroke="${P}" stroke-width="2.4" stroke-linecap="round"/>`,
+  // 疾風 line special overlays
+  ovh: `
+    <rect x="3" y="3" width="94" height="13" rx="6.5" fill="${CREAM}" stroke="${P}" stroke-width="3.5"/>
+    <rect x="3" y="84" width="94" height="13" rx="6.5" fill="${CREAM}" stroke="${P}" stroke-width="3.5"/>
+    <path d="M14 6 L8 9.5 L14 13 M86 6 L92 9.5 L86 13 M14 87 L8 90.5 L14 94 M86 87 L92 90.5 L86 94" fill="none" stroke="${P}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 9.5 H70 M30 90.5 H70" stroke="#9EC0E8" stroke-width="4" stroke-linecap="round"/>`,
+  ovv: `
+    <rect x="3" y="3" width="13" height="94" rx="6.5" fill="${CREAM}" stroke="${P}" stroke-width="3.5"/>
+    <rect x="84" y="3" width="13" height="94" rx="6.5" fill="${CREAM}" stroke="${P}" stroke-width="3.5"/>
+    <path d="M6 14 L9.5 8 L13 14 M6 86 L9.5 92 L13 86 M87 14 L90.5 8 L94 14 M87 86 L90.5 92 L94 86" fill="none" stroke="${P}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M9.5 30 V70 M90.5 30 V70" stroke="#9EC0E8" stroke-width="4" stroke-linecap="round"/>`,
+  // 雷雲 bomb backdrop
+  ovb: `
+    <g fill="${P}"><circle cx="30" cy="40" r="25"/><circle cx="58" cy="30" r="27"/><circle cx="76" cy="56" r="22"/><circle cx="26" cy="66" r="22"/><circle cx="52" cy="72" r="24"/></g>
+    <g fill="${CREAM}"><circle cx="30" cy="40" r="21"/><circle cx="58" cy="30" r="23"/><circle cx="76" cy="56" r="18"/><circle cx="26" cy="66" r="18"/><circle cx="52" cy="72" r="20"/><circle cx="50" cy="50" r="24"/></g>`,
+  bolt: `<path d="${roundPoly([[60, 4], [30, 54], [50, 54], [40, 96], [74, 40], [54, 40]], 4)}" fill="#F2D16B" stroke="${P}" stroke-width="7" stroke-linejoin="round"/>`,
+  // 濕苔 moss layers
+  m1: `<rect x="4" y="4" width="92" height="92" rx="22" fill="#86BE82" stroke="#5E9460" stroke-width="3"/>
+    <circle cx="25" cy="28" r="7" fill="#A8D5A2"/><circle cx="70" cy="22" r="5" fill="#A8D5A2"/><circle cx="78" cy="70" r="8" fill="#A8D5A2"/><circle cx="30" cy="76" r="5" fill="#A8D5A2"/><circle cx="52" cy="52" r="4" fill="#A8D5A2"/>`,
+  m2: `<rect x="4" y="4" width="92" height="92" rx="22" fill="#4F8A5A" stroke="${P}" stroke-width="3"/>
+    <circle cx="25" cy="28" r="7" fill="#76AE73"/><circle cx="70" cy="22" r="5" fill="#76AE73"/><circle cx="78" cy="70" r="8" fill="#76AE73"/><circle cx="30" cy="76" r="5" fill="#76AE73"/><circle cx="52" cy="52" r="4" fill="#76AE73"/>
+    <path d="M14 50 q6 -6 12 0 M60 86 q6 -6 12 0 M62 44 q5 -5 10 0" fill="none" stroke="#9FD0A0" stroke-width="3" stroke-linecap="round"/>`,
+  // crates
+  c1: `${shaded('<rect x="7" y="7" width="86" height="86" rx="16"/>', '#D6A46C', '#B07B45', 50, 50, .92)}
+    <path d="M10 36 H90 M10 64 H90" stroke="${P}" stroke-width="4"/>
+    <path d="M28 12 V34 M64 38 V62 M38 66 V88" stroke="#9A6A3A" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="18" cy="18" r="3" fill="${P}"/><circle cx="82" cy="18" r="3" fill="${P}"/><circle cx="18" cy="82" r="3" fill="${P}"/><circle cx="82" cy="82" r="3" fill="${P}"/>`,
+  c2: `${shaded('<rect x="7" y="7" width="86" height="86" rx="16"/>', '#B98352', '#93613A', 50, 50, .92)}
+    <path d="M10 36 H90 M10 64 H90" stroke="${P}" stroke-width="4"/>
+    <path d="M28 12 V34 M64 38 V62 M38 66 V88" stroke="#7E532F" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M8 20 Q50 60 92 80 M8 80 Q50 40 92 20" fill="none" stroke="${P}" stroke-width="12" stroke-linecap="round"/>
+    <path d="M8 20 Q50 60 92 80 M8 80 Q50 40 92 20" fill="none" stroke="#6FA36B" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="50" cy="50" rx="8" ry="5" fill="#A8D5A2" stroke="${P}" stroke-width="3"/>`,
+  // vine lock
+  lk: `<path d="M6 22 Q30 40 50 50 Q70 60 94 78 M6 78 Q30 60 50 50 Q70 40 94 22" fill="none" stroke="${P}" stroke-width="12" stroke-linecap="round"/>
+    <path d="M6 22 Q30 40 50 50 Q70 60 94 78 M6 78 Q30 60 50 50 Q70 40 94 22" fill="none" stroke="#6FA36B" stroke-width="6" stroke-linecap="round"/>
+    <path d="M24 30 q-8 -10 2 -16 q6 8 -2 16 Z M76 70 q8 10 -2 16 q-6 -8 2 -16 Z M76 30 q8 -10 -2 -16 q-6 8 2 16 Z" fill="#A8D5A2" stroke="${P}" stroke-width="2.5"/>`,
+  // UI icons
+  star: `<path d="${roundPoly([[50, 6], [62, 36], [95, 38], [70, 59], [78, 92], [50, 74], [22, 92], [30, 59], [5, 38], [38, 36]], 5)}" fill="#F2D16B" stroke="${P}" stroke-width="6" stroke-linejoin="round"/>`,
+  star0: `<path d="${roundPoly([[50, 6], [62, 36], [95, 38], [70, 59], [78, 92], [50, 74], [22, 92], [30, 59], [5, 38], [38, 36]], 5)}" fill="#CFC6D6" stroke="${P}" stroke-width="6" stroke-linejoin="round"/>`,
+  nut: `<path d="M50 6 q4 6 2 12" fill="none" stroke="${P}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M20 44 C20 66 34 90 50 92 C66 90 80 66 80 44 Z" fill="#C8935A" stroke="${P}" stroke-width="6"/>
+    <path d="M14 42 C14 22 30 16 50 16 C70 16 86 22 86 42 Q86 48 80 48 L20 48 Q14 48 14 42 Z" fill="#8B5E3C" stroke="${P}" stroke-width="6" stroke-linejoin="round"/>`,
+  check: `<circle cx="50" cy="50" r="44" fill="#7DB27A" stroke="${P}" stroke-width="8"/><path d="M28 52 L44 67 L72 36" fill="none" stroke="${CREAM}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`,
+  gear: `<path d="M50 8 l8 0 3 12 10 5 11 -6 6 6 -6 11 5 10 12 3 0 8 0 8 -12 3 -5 10 6 11 -6 6 -11 -6 -10 5 -3 12 -8 0 -8 0 -3 -12 -10 -5 -11 6 -6 -6 6 -11 -5 -10 -12 -3 0 -8 0 -8 12 -3 5 -10 -6 -11 6 -6 11 6 10 -5 3 -12 Z" fill="#B4BCCF" stroke="${P}" stroke-width="6" stroke-linejoin="round"/><circle cx="50" cy="50" r="13" fill="${CREAM}" stroke="${P}" stroke-width="6"/>`,
+  pause: `<rect x="24" y="18" width="18" height="64" rx="8" fill="${P}"/><rect x="58" y="18" width="18" height="64" rx="8" fill="${P}"/>`,
+  back: `<path d="M62 14 L28 50 L62 86" fill="none" stroke="${P}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`,
+  close: `<path d="M24 24 L76 76 M76 24 L24 76" stroke="${P}" stroke-width="13" stroke-linecap="round"/>`,
+  house: `<path d="M14 48 L50 16 L86 48 L86 88 L14 88 Z" fill="#C8935A" stroke="${P}" stroke-width="7" stroke-linejoin="round"/><path d="M38 88 V64 a12 12 0 0 1 24 0 V88" fill="#8B5E3C" stroke="${P}" stroke-width="6"/>`,
+  // boosters
+  bHammer: `<ellipse cx="50" cy="78" rx="38" ry="14" fill="#E9D3A3" stroke="${P}" stroke-width="5"/>
+    <circle cx="34" cy="74" r="2.5" fill="#C8A86E"/><circle cx="62" cy="80" r="2.5" fill="#C8A86E"/><circle cx="70" cy="72" r="2" fill="#C8A86E"/>
+    <rect x="45" y="30" width="10" height="44" rx="5" fill="#C8935A" stroke="${P}" stroke-width="4" transform="rotate(-30 50 52)"/>
+    <rect x="22" y="12" width="44" height="26" rx="12" fill="#B4BCCF" stroke="${P}" stroke-width="5" transform="rotate(-30 44 25)"/>`,
+  bRow: `<rect x="8" y="38" width="84" height="24" rx="12" fill="${CREAM}" stroke="${P}" stroke-width="5"/>
+    <path d="M20 50 H80 M70 42 L80 50 L70 58 M30 42 L20 50 L30 58" fill="none" stroke="${P}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14 22 q12 -10 24 0 q12 10 24 0 M40 84 q12 -10 24 0 q12 10 24 0" fill="none" stroke="#9EC0E8" stroke-width="6" stroke-linecap="round"/>`,
+  bShuffle: `<path d="M14 32 H40 Q50 32 56 44 L62 56 Q68 68 78 68 H88" fill="none" stroke="${P}" stroke-width="16" stroke-linecap="round"/>
+    <path d="M14 68 H40 Q50 68 56 56 L62 44 Q68 32 78 32 H88" fill="none" stroke="${P}" stroke-width="16" stroke-linecap="round"/>
+    <path d="M14 32 H40 Q50 32 56 44 L62 56 Q68 68 78 68 H88" fill="none" stroke="#A8D5A2" stroke-width="8" stroke-linecap="round"/>
+    <path d="M14 68 H40 Q50 68 56 56 L62 44 Q68 32 78 32 H88" fill="none" stroke="#F2D16B" stroke-width="8" stroke-linecap="round"/>`
+};
+
+function buildSymbols() {
+  let s = '';
+  const bySym = {};
+  for (const k in ART_SLOTS) if (ART_SLOTS[k].sym) bySym[ART_SLOTS[k].sym] = k;
+  for (const k in SYMBOLS) {
+    const slot = bySym[k];
+    const body = slot && ART[slot] ? artImg(slot, [0, 0, 100, 100]) : SYMBOLS[k];
+    s += `<symbol id="s-${k}" viewBox="0 0 100 100">${body}</symbol>`;
+  }
+  return s;
+}
+const use = (id, extra) => `<use href="#s-${id}" ${extra || ''}/>`;
+const icon = (id, cls) => `<svg viewBox="0 0 100 100" class="${cls || ''}">${use(id)}</svg>`;
+
+function tileSVG(t) {
+  if (t.k === 'a') return `<svg viewBox="0 0 100 100">${use('pa')}</svg>`;
+  if (t.sp === 'x') return `<svg viewBox="0 0 100 100">${use('px')}</svg>`;
+  const base = 'p' + t.c;
+  if (t.sp === 'b') return `<svg viewBox="0 0 100 100">${use('ovb')}<g transform="translate(14 12) scale(.72)">${use(base)}</g><g transform="translate(66 60) scale(.36)">${use('bolt')}</g></svg>`;
+  if (t.sp === 'h') return `<svg viewBox="0 0 100 100"><g transform="translate(10 10) scale(.8)">${use(base)}</g>${use('ovh')}</svg>`;
+  if (t.sp === 'v') return `<svg viewBox="0 0 100 100"><g transform="translate(10 10) scale(.8)">${use(base)}</g>${use('ovv')}</svg>`;
+  return `<svg viewBox="0 0 100 100"><g transform="translate(4 4) scale(.92)">${use(base)}</g></svg>`;
+}
+
+// ---------- full-body 沙沙 ----------
+let svgUid = 0;
+function sasaSVG(mood) {
+  mood = mood || 'normal';
+  if (ART['sasa_' + mood]) return `<svg viewBox="-4 -6 128 142" class="sasa">${artImg('sasa_' + mood)}</svg>`;
+  const id = 'ss' + (svgUid++);
+  let eyesS, mouth, extra = '';
+  if (mood === 'happy') {
+    eyesS = `<path d="M43 49 q6 -7 12 0 M65 49 q6 -7 12 0" fill="none" stroke="${EYE}" stroke-width="4" stroke-linecap="round"/>`;
+    mouth = `<path d="M55 62 Q60 69 65 62 Z" fill="${BLUSH}" stroke="${P}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  } else if (mood === 'hot') {
+    eyesS = `<path d="M43 44 l9 5 l-9 5 M77 44 l-9 5 l9 5" fill="none" stroke="${EYE}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    mouth = `<path d="M53 64 q2.3 -3 4.6 0 q2.3 3 4.6 0 q2.3 -3 4.6 0" fill="none" stroke="${P}" stroke-width="2.6" stroke-linecap="round"/>`;
+    extra = `<path d="M92 24 q7 10 0 14 q-7 -4 0 -14 Z" fill="#9EC0E8" stroke="${P}" stroke-width="2.5"/><path d="M22 30 q-6 -4 -4 -10 M100 50 q6 -2 8 -8" fill="none" stroke="#F2D16B" stroke-width="3.5" stroke-linecap="round"/>`;
+  } else if (mood === 'shock') {
+    eyesS = `<circle cx="49" cy="48" r="7" fill="${CREAM}" stroke="${EYE}" stroke-width="3"/><circle cx="71" cy="48" r="7" fill="${CREAM}" stroke="${EYE}" stroke-width="3"/><circle cx="49" cy="48" r="3" fill="${EYE}"/><circle cx="71" cy="48" r="3" fill="${EYE}"/>`;
+    mouth = `<ellipse cx="60" cy="64" rx="3.5" ry="4.5" fill="${P}"/>`;
+    extra = `<path d="M18 20 l6 6 M14 34 l8 1 M102 20 l-6 6 M106 34 l-8 1" stroke="${P}" stroke-width="3" stroke-linecap="round"/>`;
+  } else {
+    eyesS = eyes(49, 71, 48, 5.4);
+    mouth = `<path d="M55 62 q2.5 3.2 5 0 q2.5 3.2 5 0" fill="none" stroke="${P}" stroke-width="2.6" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="-4 -6 128 142" class="sasa">
+    <defs><clipPath id="${id}"><ellipse cx="60" cy="96" rx="34" ry="30"/></clipPath></defs>
+    <g stroke="${P}" stroke-width="9" fill="${P}"><circle cx="96" cy="104" r="12"/><circle cx="106" cy="92" r="10"/><circle cx="104" cy="112" r="9"/><circle cx="112" cy="102" r="7"/></g>
+    <g fill="${BODY}"><circle cx="96" cy="104" r="12"/><circle cx="106" cy="92" r="10"/><circle cx="104" cy="112" r="9"/><circle cx="112" cy="102" r="7"/></g>
+    <circle cx="37" cy="20" r="16.5" fill="${BODY}" stroke="${P}" stroke-width="4.5"/><circle cx="83" cy="20" r="16.5" fill="${BODY}" stroke="${P}" stroke-width="4.5"/>
+    <circle cx="37" cy="21" r="9" fill="${PINK}"/><circle cx="83" cy="21" r="9" fill="${PINK}"/>
+    <g stroke="${P}" stroke-width="9"><ellipse cx="60" cy="96" rx="34" ry="30"/><circle cx="60" cy="47" r="27"/></g>
+    <ellipse cx="60" cy="96" rx="34" ry="30" fill="${BODY}"/>
+    <ellipse cx="74" cy="106" rx="34" ry="30" fill="${SHADE}" clip-path="url(#${id})"/>
+    <circle cx="60" cy="47" r="27" fill="${BODY}"/>
+    <ellipse cx="58" cy="100" rx="19" ry="17" fill="${CREAM}"/>
+    <circle cx="40" cy="92" r="6.5" fill="${BODY}" stroke="${P}" stroke-width="3.5"/><circle cx="80" cy="92" r="6.5" fill="${BODY}" stroke="${P}" stroke-width="3.5"/>
+    <ellipse cx="46" cy="125" rx="10" ry="5.5" fill="${PINK}" stroke="${P}" stroke-width="3.5"/><ellipse cx="74" cy="125" rx="10" ry="5.5" fill="${PINK}" stroke="${P}" stroke-width="3.5"/>
+    <path d="M52 24 v7 M60 22 v9 M68 24 v7" stroke="${P}" stroke-width="3.2" stroke-linecap="round"/>
+    <ellipse cx="60" cy="60" rx="14" ry="9.5" fill="${CREAM}"/>
+    ${eyesS}
+    ${blush(40, 80, 58)}
+    <ellipse cx="60" cy="55.5" rx="4" ry="3" fill="${PINK}" stroke="${P}" stroke-width="2"/>
+    ${mouth}
+    <path d="M47 58 L33 55 M47 62 L33 64 M73 58 L87 55 M73 62 L87 64" stroke="${P}" stroke-width="2" stroke-linecap="round"/>
+    ${extra}
+  </svg>`;
+}
+
+function macaqueSVG() {
+  return `<svg viewBox="0 0 120 132">
+    <circle cx="20" cy="58" r="13" fill="#A08C7E" stroke="${P}" stroke-width="4.5"/><circle cx="100" cy="58" r="13" fill="#A08C7E" stroke="${P}" stroke-width="4.5"/>
+    <circle cx="20" cy="58" r="6" fill="#E8B4A0"/><circle cx="100" cy="58" r="6" fill="#E8B4A0"/>
+    <ellipse cx="60" cy="112" rx="32" ry="20" fill="#A08C7E" stroke="${P}" stroke-width="4.5"/>
+    ${shaded('<circle cx="60" cy="58" r="38"/>', '#A08C7E', '#85715F', 60, 58, .92)}
+    <path d="M60 40 C40 30 28 48 32 66 C36 86 50 92 60 92 C70 92 84 86 88 66 C92 48 80 30 60 40 Z" fill="#E8B4A0" stroke="${P}" stroke-width="3.5"/>
+    <path d="M42 54 q6 -6 12 0 M66 54 q6 -6 12 0" fill="none" stroke="${EYE}" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="55" cy="68" r="2" fill="${P}"/><circle cx="65" cy="68" r="2" fill="${P}"/>
+    <path d="M47 76 Q60 88 73 76" fill="none" stroke="${P}" stroke-width="3.5" stroke-linecap="round"/>
+    <g transform="translate(78 92) scale(.32)">${SYMBOLS.nut}</g>
+    <path d="M44 22 q8 -10 16 -2 q8 -8 16 2" fill="none" stroke="#85715F" stroke-width="4" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function portrait(who, mood) {
+  if (who === 'sasa') return sasaSVG(mood);
+  if (who === 'monkey') return ART.macaque ? `<svg viewBox="0 0 120 132">${artImg('macaque')}</svg>` : macaqueSVG();
+  if (ART['portrait_' + who]) return `<svg viewBox="0 0 120 132">${artImg('portrait_' + who)}</svg>`;
+  const idx = { frog: 1, lizard: 2, squirrel: 3, bear: 4, magpie: 5 }[who];
+  return `<svg viewBox="0 0 120 132"><use href="#s-p${idx}" x="8" y="14" width="104" height="104"/></svg>`;
+}
+const WHO_NAME = { sasa: '沙沙', frog: '呱滴', lizard: '曬曬', squirrel: '咻咻', bear: '呼嚕', magpie: '嘎嘎', monkey: '獼猴阿皮' };
+
+// ---------- background art ----------
+function bgArtSVG(W) {
+  W = Math.max(400, Math.round(W || 400));
+  let dots = '';
+  const cols = ['#A8D5A2', '#F2D16B', '#F4A7A3', '#9EC0E8'];
+  let seed = 7;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const n = Math.round(W / 16);
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * W, y = 600 + rnd() * 190, r = 1.6 + rnd() * 2.4;
+    dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${cols[i % 4]}"/>`;
+  }
+  let stars = '';
+  for (let i = 0; i < n; i++) stars += `<circle cx="${(rnd() * W).toFixed(1)}" cy="${(rnd() * 380).toFixed(1)}" r="${(1 + rnd() * 1.2).toFixed(1)}" fill="#F6F3EC" opacity=".7"/>`;
+  const wave = (y0, amp, step, fill) => {
+    let d = `M0 ${y0}`;
+    for (let x = 0; x < W; x += step) d += ` Q${x + step / 2} ${y0 - amp * (((x / step) % 2) ? -1 : 1)} ${x + step} ${y0}`;
+    return `<path d="${d} L${W} 800 L0 800 Z" fill="${fill}"/>`;
+  };
+  let mts = 'M0 470';
+  for (let x = 0; x <= W; x += 80) mts += ` L${x + 40} ${380 + ((x / 80) % 3) * 30} L${x + 80} ${450 - ((x / 80) % 2) * 30}`;
+  return `<rect width="${W}" height="800" fill="#2E4756"/>${stars}
+    <circle cx="${W - 80}" cy="120" r="34" fill="#F6F3EC" opacity=".9"/><circle cx="${W - 66}" cy="110" r="30" fill="#2E4756"/>
+    <path d="${mts} L${W} 800 L0 800 Z" fill="#3B5A69"/>
+    ${wave(520, 22, 120, '#46697A')}
+    ${wave(610, 26, 200, '#3F6B5E')}
+    ${wave(690, 20, 240, '#355A4F')}
+    ${dots}`;
+}
+// ======================= STORY & DECOR DATA =======================
+const CHAPTERS = [
+  { name: '第一章　霧之小徑', sub: '雲霧繚繞的山腰步道' },
+  { name: '第二章　苔原溪谷', sub: '濕漉漉的溪邊苔原' },
+  { name: '第三章　雷鳴山頂', sub: '颱風前夕的山頂' }
+];
+// [who, mood, text]
+const STORIES = {
+  0: [['sasa', 'hot', '今天幾度？…呼，好熱…要融化了…'],
+      ['sasa', 'normal', '昨晚的颱風把我的樹洞小屋弄得亂七八糟，得想辦法整理才行。'],
+      ['frog', '', '呱！把三個一樣的朋友排成一排就能消除。蒐集星星，就能修理小屋喔！']],
+  1: [['lizard', '', '嘿！排成 L 形或 T 形，會變成「雷雲」，轟一聲清掉一大片！']],
+  2: [['squirrel', '', '咻～四個排成一直線，就會變成「疾風」，能吹掉一整排或一整列！'],
+      ['sasa', 'happy', '涼風！我最喜歡了！']],
+  3: [['bear', '', '呼嚕…五個排一直線，會長出「微光菇」。跟任何朋友交換，就能清掉所有同色的。'],
+      ['sasa', 'normal', '兩個特殊方塊互相交換，還會有更厲害的效果喔。']],
+  4: [['frog', '', '昨晚下雨，地上長滿了「濕苔」，呱～'],
+      ['sasa', 'shock', '濕、濕的？！我從來不碰水的！'],
+      ['frog', '', '在濕苔上面消除，就能把它清乾淨。深色的要清兩次喔。']],
+  6: [['bear', '', '颱風把木箱吹到路上了。在木箱旁邊消除，或用特效打它，就能敲開。']],
+  7: [['monkey', '', '嘿嘿嘿～這些橡實我就收下啦！'],
+      ['sasa', 'shock', '那是我的收藏品！我一顆都捨不得吃耶！'],
+      ['frog', '', '把橡實往下移到最底下一排，就能拿回來！']],
+  10: [['frog', '', '藤蔓把朋友們纏住了，不能交換位置。'],
+       ['sasa', 'normal', '不過，直接在它們身上消除，藤蔓就會斷掉。']],
+  13: [['monkey', '', '中間有洞，看你怎麼把橡實拿回去～'],
+       ['sasa', 'normal', '橡實會從洞的上方直接掉下去。先洗個沙澡再說，冷靜。']],
+  15: [['magpie', '', '嘎——！颱風要來了！我也來幫忙！'],
+       ['sasa', 'happy', '颱風天雖然吵，但是很涼快呢。'],
+       ['sasa', 'normal', '從這關開始會有六種朋友，要仔細看清楚喔。']],
+  19: [['monkey', '', '這是我在溪谷的秘密基地，木箱裡藏了好多橡實！'],
+       ['sasa', 'normal', '全部還給我！']],
+  20: [['sasa', 'happy', '到山頂了！今天幾度？…十二度！太棒了！'],
+       ['magpie', '', '嘎！雷雲聚集了，接下來會更難喔！']],
+  29: [['monkey', '', '最後的橡實！有本事就來拿吧～'],
+       ['sasa', 'normal', '先洗個沙澡再說。…好，上吧！']]
+};
+const ENDING = [
+  ['monkey', '', '好啦好啦…橡實都還你。其實我只是想跟大家一起玩…'],
+  ['sasa', 'happy', '那下次一起來我的觀星平台看星星吧。不過，不准偷吃橡實喔！'],
+  ['frog', '', '呱！微光菇森又恢復平靜了！']
+];
+const TASKS = [
+  { id: 'sweep', name: '清掃落葉', desc: '把颱風吹進來的落葉掃乾淨', cost: 1, say: [['sasa', 'happy', '乾淨的家最舒服了。我最受不了髒兮兮的！']] },
+  { id: 'sand', name: '私人沙澡池', desc: '沙沙每天都要洗的沙澡', cost: 2, say: [['sasa', 'happy', '先洗個沙澡再說。～沙沙沙沙～']] },
+  { id: 'window', name: '圓窗與窗簾', desc: '讓涼風吹進樹洞', cost: 2, say: [['squirrel', '', '打開窗，涼風就會咻～地吹進來！'], ['sasa', 'happy', '啊…涼涼的，好舒服。']] },
+  { id: 'cabinet', name: '橡實收藏櫃', desc: '收藏寶貝橡實（不是拿來吃的）', cost: 3, say: [['sasa', 'normal', '每一顆都是寶物，我一顆都不會吃掉的。']] },
+  { id: 'lights', name: '微光菇小燈', desc: '夜裡一閃一閃的小蘑菇', cost: 3, say: [['frog', '', '晚上的微光菇最漂亮了，呱！']] },
+  { id: 'cushion', name: '雲朵軟墊', desc: '軟綿綿的午睡墊', cost: 3, say: [['bear', '', '呼嚕…這墊子好軟…借我睡一下…'], ['sasa', 'shock', '那、那是我的床耶！']] },
+  { id: 'chime', name: '涼風鈴', desc: '咻咻送的風鈴', cost: 4, say: [['sasa', 'happy', '叮鈴～光聽聲音就覺得涼快。']] },
+  { id: 'deck', name: '木頭步道', desc: '通往森林氣象站的步道', cost: 3, say: [['lizard', '', '步道曬得暖暖的，最適合曬太陽了！'], ['sasa', 'hot', '……我還是待在陰影裡好了。']] },
+  { id: 'thermo', name: '森林溫度計', desc: '隨時知道今天幾度', cost: 5, say: [['sasa', 'happy', '今天幾度？以後隨時都知道了！']] },
+  { id: 'vane', name: '喜鵲風向儀', desc: '嘎嘎負責看風向', cost: 5, say: [['magpie', '', '嘎！颱風要來，我第一個通知大家！']] },
+  { id: 'gauge', name: '雨量筒', desc: '呱滴負責記錄雨量', cost: 5, say: [['frog', '', '下了多少雨，就交給我記錄吧，呱！'], ['sasa', 'normal', '記得…不要把水濺到我身上喔。']] },
+  { id: 'stars', name: '觀星平台', desc: '涼爽夜晚看星星', cost: 6, say: [['sasa', 'happy', '涼涼的夜風、微光菇和星星…這就是最棒的家。']] }
+];
+const HOME_LINES = ['今天幾度？', '先洗個沙澡再說。', '好熱…要融化了…', '橡實是寶物，不是食物喔。', '涼涼的天氣最棒了！', '聽說山頂今天只有十二度…好想去！'];
+// ======================= ONLINE LAYER (optional; game is fully playable without it) =======================
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const GIFT_AMT = 10, GIFT_DAYS = 7, GIFT_CLAIM_MAX = 10;
+const Net = {
+  status: 'offline', db: null, user: null, room: null, sub: null, me: null,
+  players: {}, peers: new Set(), gifts: {}, names: {}, nameReq: new Set(),
+  last: {}, timers: {}, sent: {}, giftSubs: {}, unsubs: [], cbT: 0
+};
+function todayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dayAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return todayKey(d); }
+function withTimeout(p, ms) { return Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]); }
+const okId = v => typeof v === 'string' && v.length > 0 && v.length <= 128 && /^[A-Za-z0-9_\-:.@]+$/.test(v);
+const okDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const clampInt = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : lo);
+
+// --- snapshot normalisers (accept Firestore-like snapshots or plain objects) ---
+function snapData(s) {
+  if (s == null) return null;
+  if (typeof s.data === 'function') { if (s.exists === false) return null; try { return s.data() || null; } catch (e) { return null; } }
+  if (s && typeof s === 'object' && 'exists' in s && 'data' in s) return s.exists ? s.data : null;
+  return typeof s === 'object' ? s : null;
+}
+function snapDocs(s) {
+  if (!s) return [];
+  let arr = Array.isArray(s) ? s : Array.isArray(s.docs) ? s.docs : (typeof s.forEach === 'function' ? (() => { const a = []; s.forEach(x => a.push(x)); return a; })() : []);
+  return arr.map(x => {
+    const data = snapData(x);
+    const id = x && (x.id || (x.ref && x.ref.id) || (data && data.id));
+    return { id: typeof id === 'string' ? id : '', data };
+  }).filter(x => x.data && typeof x.data === 'object');
+}
+
+// --- validation of untrusted shared data ---
+function cleanPlayer(d) {
+  if (!d || typeof d !== 'object') return null;
+  const p = { lv: {}, stars: 0, decor: [], far: 0, likes: {}, t: clampInt(d.t, 0, 9e15) };
+  if (d.lv && typeof d.lv === 'object') for (const k in d.lv) {
+    const i = +k; if (!(i >= 0 && i < LEVELS.length && String(i) === k)) continue;
+    const e = d.lv[k]; if (!e || typeof e !== 'object') continue;
+    p.lv[i] = { s: clampInt(e.s, 0, 3), b: clampInt(e.b, 0, 300000) };
+  }
+  let tot = 0; for (const k in p.lv) tot += p.lv[k].s;
+  p.stars = Math.min(tot, clampInt(d.stars, 0, LEVELS.length * 3)) || tot;
+  if (Array.isArray(d.decor)) p.decor = TASKS.map(t => t.id).filter(id => d.decor.includes(id));
+  p.far = clampInt(d.far, 0, LEVELS.length - 1);
+  if (d.likes && typeof d.likes === 'object') {
+    let n = 0;
+    for (const k in d.likes) { if (n++ > 200) break; const e = d.likes[k]; if (okId(k) && e && okDay(e.d)) p.likes[k] = { d: e.d, n: clampInt(e.n, 0, 400) }; }
+  }
+  return p;
+}
+function setStatus(s) {
+  Net.status = s;
+  document.querySelectorAll('.netChip').forEach(el => { el.textContent = netLabel(); el.className = 'netChip ' + s; });
+}
+function netLabel() { return Net.status === 'online' ? '已連線' : Net.status === 'connecting' ? '連線中…' : '離線模式'; }
+function netChipHTML() { return `<span class="netChip ${Net.status}">${netLabel()}</span>`; }
+function netChanged() { clearTimeout(Net.cbT); Net.cbT = setTimeout(() => { try { onNetChanged(); } catch (e) {} }, 250); }
+
+// --- names: resolved at render time, kept only in memory ---
+function pname(id) {
+  if (id === Net.me) return '我';
+  if (Net.names[id]) return Net.names[id];
+  if (Net.user && typeof Net.user.profiles === 'function' && !Net.nameReq.has(id)) {
+    Net.nameReq.add(id);
+    clearTimeout(Net.nameT);
+    Net.nameT = setTimeout(async () => {
+      const ids = [...Net.nameReq].filter(x => !Net.names[x]);
+      try {
+        const ps = await withTimeout(Net.user.profiles(ids), 10000);
+        if (ps && typeof ps === 'object') {
+          for (const i of ids) { const p = ps[i]; const nm = p && typeof p.name === 'string' ? p.name.trim().slice(0, 24) : ''; Net.names[i] = nm || '某位玩家'; }
+          netChanged();
+        }
+      } catch (e) {}
+    }, 50);
+  }
+  return '某位玩家';
+}
+function avatarChip(id, small) {
+  const nm = pname(id);
+  const ch = Array.from(nm)[0] || '?';
+  let hsh = 0; for (const c of String(id)) hsh = (hsh * 31 + c.charCodeAt(0)) >>> 0;
+  const cols = ['#A8D5A2', '#F2D16B', '#C8805A', '#9EC0E8', '#F4A7A3', '#B4BCCF'];
+  return `<span class="av${small ? ' sm' : ''}${Net.peers.has(id) ? ' on' : ''}" style="background:${cols[hsh % cols.length]}" title="${esc(nm)}">${esc(ch)}</span>`;
+}
+
+// --- startup ---
+async function netStart() {
+  const w = await SasaNet.platform({ game: 'match3', shared: ['players', 'gifts'], chip: '.netChip' });
+  if (!w || typeof w.use !== 'function') { setStatus('offline'); return; }
+  setStatus('connecting');
+  const get = n => withTimeout(Promise.resolve().then(() => w.use(n)), 10000);
+  const [db, user, room] = await Promise.all([get('db'), get('user'), get('room')]);
+  Net.db = db; Net.user = user; Net.room = room;
+  if (user && typeof user.id === 'function') {
+    const id = await withTimeout(user.id(), 10000);
+    if (okId(id)) Net.me = id;
+  }
+  if (!Net.me || !db) { setStatus('offline'); if (room) startRoom(); return; }
+  setStatus('online');
+  try { await cloudLoad(); } catch (e) {}
+  try { subscribePlayers(); } catch (e) {}
+  try { startRoom(); } catch (e) {}
+  queueWrite('player'); queueWrite('save');
+  netChanged();
+}
+
+// --- cloud save (private per-user path), newest-wins merge ---
+function privDoc() { return Net.db.collection('data/users/' + Net.me).doc('match3_save'); }
+function sanitizeSave(o) {
+  if (!o || typeof o !== 'object') return null;
+  const s = defaultSave();
+  s.t = clampInt(o.t, 0, 9e15);
+  s.acorns = clampInt(o.acorns, 0, 1000000);
+  s.unlocked = clampInt(o.unlocked, 0, LEVELS.length - 1);
+  if (o.boosters && typeof o.boosters === 'object') for (const k of ['hammer', 'row', 'shuffle']) s.boosters[k] = clampInt(o.boosters[k], 0, 999);
+  if (o.lv && typeof o.lv === 'object') for (const k in o.lv) { const i = +k; const e = o.lv[k]; if (i >= 0 && i < LEVELS.length && e && typeof e === 'object') s.lv[i] = { stars: clampInt(e.stars, 0, 3), best: clampInt(e.best, 0, 5000000) }; }
+  if (o.decor && typeof o.decor === 'object') for (const t of TASKS) if (o.decor[t.id] === true) s.decor[t.id] = true;
+  if (o.seen && typeof o.seen === 'object') for (const k in o.seen) if (+k >= 0 && +k < LEVELS.length) s.seen[k] = true;
+  s.sound = o.sound !== false; s.ended = !!o.ended;
+  if (Array.isArray(o.claimed)) s.claimed = o.claimed.filter(x => typeof x === 'string' && x.length < 300).slice(-300);
+  for (const f of ['sentGifts', 'liked']) if (o[f] && typeof o[f] === 'object') for (const k in o[f]) if (okId(k) && okDay(o[f][k])) s[f][k] = o[f][k];
+  if (o.likeCount && typeof o.likeCount === 'object') for (const k in o.likeCount) if (okId(k)) s.likeCount[k] = clampInt(o.likeCount[k], 0, 400);
+  return s;
+}
+function mergeSaves(a, b) {
+  const newer = (b.t || 0) > (a.t || 0) ? b : a, older = newer === a ? b : a;
+  const m = JSON.parse(JSON.stringify(newer));
+  for (const k in older.lv) {
+    const x = older.lv[k], y = m.lv[k];
+    m.lv[k] = y ? { stars: Math.max(x.stars, y.stars), best: Math.max(x.best, y.best) } : x;
+  }
+  m.unlocked = Math.max(a.unlocked || 0, b.unlocked || 0);
+  for (const k in older.decor) if (older.decor[k]) m.decor[k] = true;
+  for (const k in older.seen) m.seen[k] = true;
+  m.claimed = [...new Set([...(older.claimed || []), ...(m.claimed || [])])].slice(-300);
+  for (const f of ['sentGifts', 'liked']) { m[f] = m[f] || {}; for (const k in (older[f] || {})) if (!m[f][k] || older[f][k] > m[f][k]) m[f][k] = older[f][k]; }
+  m.likeCount = m.likeCount || {};
+  for (const k in (older.likeCount || {})) m.likeCount[k] = Math.max(m.likeCount[k] || 0, older.likeCount[k]);
+  m.ended = !!(a.ended || b.ended);
+  // never spend more stars than earned after a merge
+  m.t = Math.max(a.t || 0, b.t || 0);
+  return m;
+}
+async function cloudLoad() {
+  const snap = await withTimeout(privDoc().get(), 10000);
+  const cloud = sanitizeSave(snapData(snap));
+  if (cloud) {
+    SAVE = mergeSaves(sanitizeSave(SAVE) || SAVE, cloud);
+    localWrite();
+    if (CUR_SCREEN === 'home' && !modalOpen()) renderHome();
+  }
+}
+
+// --- throttled writes: at most one write per doc per 5 s, only on change ---
+function playerDocData() {
+  const lv = {};
+  for (const k in SAVE.lv) lv[k] = { s: SAVE.lv[k].stars, b: SAVE.lv[k].best };
+  const likes = {};
+  for (const k in (SAVE.likeCount || {})) if (SAVE.liked[k]) likes[k] = { d: SAVE.liked[k], n: SAVE.likeCount[k] };
+  return { v: 1, lv, stars: totalStars(), decor: TASKS.map(t => t.id).filter(id => SAVE.decor[id]), far: SAVE.unlocked, likes };
+}
+function queueWrite(kind) {
+  if (Net.status !== 'online' || !Net.me || !Net.db) return;
+  if (Net.timers[kind]) return;
+  const wait5 = Math.max(0, 5000 - (Date.now() - (Net.last[kind] || 0)));
+  Net.timers[kind] = setTimeout(() => flushWrite(kind), wait5);
+}
+async function flushWrite(kind) {
+  Net.timers[kind] = 0;
+  try {
+    let data, ref;
+    if (kind === 'save') { data = JSON.parse(JSON.stringify(SAVE)); ref = privDoc(); }
+    else { data = playerDocData(); ref = Net.db.doc('players/' + Net.me); }
+    const key = JSON.stringify(Object.assign({}, data, { t: 0 }));
+    if (Net.sent[kind] === key) return;
+    data.t = Date.now();
+    Net.last[kind] = Date.now();
+    Net.sent[kind] = key;
+    await withTimeout(ref.set(data), 10000);
+  } catch (e) { Net.sent[kind] = ''; }
+}
+
+// --- players collection (subscribe once) ---
+function subscribePlayers() {
+  const col = Net.db.collection('players');
+  const handle = snap => {
+    const next = {};
+    for (const d of snapDocs(snap)) { if (!okId(d.id)) continue; const p = cleanPlayer(d.data); if (p) next[d.id] = p; }
+    Net.players = next;
+    for (const id in next) if (id !== Net.me) subscribeGiftsFrom(id);
+    netChanged();
+  };
+  if (typeof col.onSnapshot === 'function') {
+    const u = col.onSnapshot(handle, () => {});
+    if (typeof u === 'function') Net.unsubs.push(u);
+  } else {
+    const poll = async () => { handle(await withTimeout(col.get(), 10000)); };
+    poll(); setInterval(poll, 30000);
+  }
+}
+function friendIds() { return Object.keys(Net.players).filter(id => id !== Net.me); }
+function likesOf(id) { let n = 0; for (const pid in Net.players) { if (pid === id) continue; const e = Net.players[pid].likes[id]; if (e) n += e.n; } return n; }
+
+// --- gifts: gifts/<from>/sent/<to>_<day>; only the sender can write under its own id ---
+function subscribeGiftsFrom(fid) {
+  if (Net.giftSubs[fid] || !Net.db) return;
+  Net.giftSubs[fid] = true;
+  let q = Net.db.collection('gifts/' + fid + '/sent');
+  try { if (typeof q.where === 'function') q = q.where('to', '==', Net.me); } catch (e) {}
+  const handle = snap => {
+    for (const k in Net.gifts) if (Net.gifts[k].from === fid) delete Net.gifts[k];
+    const oldest = dayAgo(GIFT_DAYS);
+    for (const d of snapDocs(snap)) {
+      const g = d.data;
+      if (!g || g.to !== Net.me || g.from !== fid || !okDay(g.day) || g.day < oldest || g.day > todayKey()) continue;
+      const gid = fid + '>' + Net.me + '@' + g.day;
+      if (d.id && d.id !== Net.me + '_' + g.day) continue;
+      if ((SAVE.claimed || []).includes(gid)) continue;
+      Net.gifts[gid] = { id: gid, from: fid, day: g.day, amt: clampInt(g.amt, 0, GIFT_AMT) };
+    }
+    netChanged();
+  };
+  if (typeof q.onSnapshot === 'function') { const u = q.onSnapshot(handle, () => {}); if (typeof u === 'function') Net.unsubs.push(u); }
+  else withTimeout(q.get(), 10000).then(handle);
+}
+function canGift(fid) { return Net.status === 'online' && fid !== Net.me && SAVE.sentGifts[fid] !== todayKey(); }
+async function sendGift(fid) {
+  if (!canGift(fid) || !okId(fid)) return false;
+  const day = todayKey();
+  SAVE.sentGifts[fid] = day;
+  writeSave();
+  try {
+    await withTimeout(Net.db.doc('gifts/' + Net.me + '/sent/' + fid + '_' + day).set({ from: Net.me, to: fid, amt: GIFT_AMT, day, t: Date.now() }), 10000);
+  } catch (e) {}
+  roomEmit({ type: 'gift', to: fid });
+  return true;
+}
+function pendingGifts() { return Object.values(Net.gifts).filter(g => !(SAVE.claimed || []).includes(g.id)); }
+function claimGifts() {
+  const list = pendingGifts().slice(0, GIFT_CLAIM_MAX);
+  let total = 0;
+  SAVE.claimed = SAVE.claimed || [];
+  for (const g of list) { total += Math.min(GIFT_AMT, g.amt); SAVE.claimed.push(g.id); delete Net.gifts[g.id]; }
+  SAVE.claimed = SAVE.claimed.slice(-300);
+  SAVE.acorns += total;
+  writeSave();
+  return { n: list.length, total, from: list.map(g => g.from) };
+}
+
+// --- likes (one per friend per day), counted from every player's own doc ---
+function canLike(fid) { return Net.status === 'online' && fid !== Net.me && SAVE.liked[fid] !== todayKey(); }
+function likeHouse(fid) {
+  if (!canLike(fid)) return false;
+  SAVE.liked[fid] = todayKey();
+  SAVE.likeCount = SAVE.likeCount || {};
+  SAVE.likeCount[fid] = Math.min(400, (SAVE.likeCount[fid] || 0) + 1);
+  writeSave();
+  roomEmit({ type: 'like', to: fid });
+  return true;
+}
+
+// --- room presence & realtime cheers ---
+function startRoom() {
+  const r = Net.room;
+  if (!r) return;
+  try { Net.sub = typeof r.join === 'function' ? r.join('match3') : r; } catch (e) { Net.sub = r; }
+  const s = Net.sub;
+  if (!s) return;
+  try {
+    if (typeof s.onPeers === 'function') s.onPeers(peers => {
+      const set = new Set();
+      const arr = Array.isArray(peers) ? peers : peers && typeof peers === 'object' ? Object.keys(peers).map(k => Object.assign({ id: k }, peers[k])) : [];
+      for (const p of arr) {
+        if (!p || typeof p !== 'object' || p.kind === 'agent') continue;
+        const id = p.id || p.userId || p.uid;
+        const pres = p.presence || p.state || p.data || {};
+        if (okId(id) && id !== Net.me && pres && pres.game === 'match3') set.add(id);
+      }
+      Net.peers = set;
+      netChanged();
+    });
+    if (typeof s.on === 'function') s.on('cheer', (data, meta) => {
+      if (!data || typeof data !== 'object' || data.to !== Net.me || !okId(data.from) || data.from === Net.me) return;
+      if (data.type === 'gift') toastSafe(pname(data.from) + ' 送你橡實了！到「朋友」收禮物吧。');
+      else if (data.type === 'like') toastSafe(pname(data.from) + ' 幫你的小屋按讚！');
+    });
+  } catch (e) {}
+  updatePresence();
+}
+let presT = 0, presLast = '';
+function updatePresence() {
+  if (!Net.sub || typeof Net.sub.presence !== 'function') return;
+  clearTimeout(presT);
+  presT = setTimeout(() => {
+    const p = { game: 'match3', screen: CUR_SCREEN, lv: CUR_SCREEN === 'game' ? G.li + 1 : 0 };
+    const k = JSON.stringify(p);
+    if (k === presLast) return;
+    presLast = k;
+    try { Net.sub.presence(p); } catch (e) {}
+  }, 400);
+}
+function roomEmit(data) {
+  try { if (Net.sub && typeof Net.sub.emit === 'function') Net.sub.emit('cheer', Object.assign({ from: Net.me }, data)); } catch (e) {}
+}
+function toastSafe(msg) { const t = h('div', 'toast'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+
+// ======================= ONLINE UI =======================
+const HELP_LINE = SasaNet.inClaude() ? '想和朋友一起玩？把公開網址 sasa-studio.github.io/coop/match3/ 傳給朋友，打開就能一起玩。' : '想和朋友一起玩？點「已連線」小牌子，複製邀請網址傳給朋友，打開就能一起玩。';
+function leaderboardHTML(li) {
+  if (Net.status !== 'online') return '';
+  const rows = [];
+  for (const id in Net.players) { const e = Net.players[id].lv[li]; if (e && id !== Net.me) rows.push({ id, s: e.s, b: e.b }); }
+  const mine = SAVE.lv[li];
+  if (mine) rows.push({ id: Net.me, s: mine.stars, b: mine.best });
+  rows.sort((a, b) => b.b - a.b);
+  let html = '<div class="lb"><div class="lbT">朋友排行</div>';
+  if (!rows.length) html += '<div class="lbE">還沒有朋友玩過這關。</div>';
+  rows.slice(0, 6).forEach((r, i) => {
+    html += `<div class="lbR${r.id === Net.me ? ' me' : ''}"><b>${i + 1}</b>${avatarChip(r.id, true)}<span class="nm">${esc(pname(r.id))}</span>${starIcons(r.s, 14)}<span class="sc">${r.b}</span></div>`;
+  });
+  return html + '</div>';
+}
+function mapAvatarsHTML(nodeY, H, xs) {
+  if (Net.status !== 'online') return '';
+  const by = {};
+  for (const id of friendIds()) { const f = Net.players[id].far; (by[f] = by[f] || []).push(id); }
+  let html = '';
+  for (const f in by) {
+    const ids = by[f];
+    const chips = ids.slice(0, 3).map(id => avatarChip(id, true)).join('') + (ids.length > 3 ? `<span class="av sm more">+${ids.length - 3}</span>` : '');
+    html += `<div class="mapAv" style="left:calc(${xs(+f)}% + 34px);top:${nodeY(+f, H) - 14}px">${chips}</div>`;
+  }
+  return html;
+}
+function homeOnlineHTML() {
+  if (Net.status !== 'online') return `<div class="onlineBar">${netChipHTML()}<span class="hl">${esc(HELP_LINE)}</span></div>`;
+  const on = [...Net.peers];
+  const gifts = pendingGifts().length;
+  return `<div class="onlineBar">${netChipHTML()}
+    <span class="hl">${on.length ? '線上：' : '目前沒有其他朋友在線上'}</span>${on.slice(0, 6).map(id => avatarChip(id, true)).join('')}${on.length > 6 ? `<span class="av sm more">+${on.length - 6}</span>` : ''}
+    <span class="hl">｜小屋收到 <b>${likesOf(Net.me)}</b> 個讚</span>
+    ${gifts ? `<button class="btn green small" id="hGifts">收禮物 ×${gifts}</button>` : ''}</div>`;
+}
+function openFriends() {
+  const ids = friendIds().sort((a, b) => (Net.peers.has(b) - Net.peers.has(a)) || (Net.players[b].stars - Net.players[a].stars));
+  let list = '';
+  if (Net.status !== 'online') list = `<p>${netChipHTML()} 目前是離線模式，單人遊戲照常進行。</p>`;
+  else if (!ids.length) list = '<p>還沒有其他玩家。朋友玩過一次之後，就會出現在這裡。</p>';
+  for (const id of ids) {
+    const p = Net.players[id];
+    list += `<div class="friend">${avatarChip(id)}<div class="nm">${esc(pname(id))}${Net.peers.has(id) ? '<small class="onl">線上</small>' : ''}
+      <small>★ ${p.stars}　第 ${p.far + 1} 關　小屋 ${p.decor.length}/${TASKS.length}　讚 ${likesOf(id)}</small></div>
+      <button class="btn small" data-g="${esc(id)}" ${canGift(id) ? '' : 'disabled'}>${canGift(id) ? '送橡實' : '已送'}</button>
+      <button class="btn small blue" data-v="${esc(id)}">拜訪</button></div>`;
+  }
+  const g = pendingGifts().length;
+  const card = openModal(`<button class="ibtn x" data-a="x" aria-label="關閉">${icon('close')}</button><h2>朋友</h2>
+    ${g ? `<div class="btns" style="margin:0 0 10px"><button class="btn green" data-a="claim">收禮物 ×${g}（每份 ${GIFT_AMT} 橡實）</button></div>` : ''}
+    <div class="friendList">${list}</div>
+    <p class="help">每位朋友每天可以送一次 ${GIFT_AMT} 顆橡實、按一次讚。<br>${esc(HELP_LINE)}</p>`);
+  card.dataset.kind = 'friends';
+  card.querySelector('[data-a=x]').onclick = () => { Sfx.play('click'); closeModal(); renderHome(); };
+  const cb = card.querySelector('[data-a=claim]');
+  if (cb) cb.onclick = () => { const r = claimGifts(); Sfx.play('acorn'); toast(`收到 ${r.n} 份禮物，共 ${r.total} 顆橡實！`); openFriends(); };
+  card.querySelectorAll('[data-g]').forEach(b => b.onclick = async () => { if (await sendGift(b.dataset.g)) { Sfx.play('acorn'); toast('橡實送出去了！'); } openFriends(); });
+  card.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { Sfx.play('click'); visitHouse(b.dataset.v); });
+}
+function visitHouse(fid) {
+  const p = Net.players[fid];
+  if (!p) return;
+  const decor = {};
+  for (const id of p.decor) decor[id] = true;
+  const liked = !canLike(fid);
+  const card = openModal(`<button class="ibtn x" data-a="x" aria-label="關閉">${icon('close')}</button>
+    <h2 class="visitT"></h2>
+    <div class="sceneBox visit">${homeSceneSVG(null, decor)}</div>
+    <p>小屋裝修 ${p.decor.length}/${TASKS.length}　·　收到 <b>${likesOf(fid)}</b> 個讚</p>
+    <div class="btns row"><button class="btn cream" data-a="back">回朋友列表</button><button class="btn pink" data-a="like" ${liked ? 'disabled' : ''}>${liked ? '今天按過讚了' : '按讚'}</button></div>`);
+  card.dataset.kind = 'visit';
+  card.dataset.fid = fid;
+  card.querySelector('.visitT').textContent = pname(fid) + ' 的樹洞小屋';
+  card.querySelector('[data-a=x]').onclick = () => { Sfx.play('click'); closeModal(); renderHome(); };
+  card.querySelector('[data-a=back]').onclick = () => { Sfx.play('click'); openFriends(); };
+  card.querySelector('[data-a=like]').onclick = () => { if (likeHouse(fid)) { Sfx.play('decor'); toast('按讚成功！'); } visitHouse(fid); };
+}
+function onNetChanged() {
+  const card = document.querySelector('#modal .card');
+  if (card && card.dataset.kind === 'friends') { openFriends(); return; }
+  if (card && card.dataset.kind === 'visit') return;
+  if (card && card.dataset.kind === 'lb') { const box = card.querySelector('.lbBox'); if (box) box.innerHTML = leaderboardHTML(+card.dataset.li); return; }
+  if (!modalOpen()) {
+    if (CUR_SCREEN === 'home') { const ob = document.querySelector('#home .onlineSlot'); if (ob) { ob.innerHTML = homeOnlineHTML(); bindHomeOnline(); } }
+    else if (CUR_SCREEN === 'map') { const sc = document.querySelector('#map .mapScroll'); const top = sc ? sc.scrollTop : 0; openMap(); const sc2 = document.querySelector('#map .mapScroll'); if (sc2) sc2.scrollTop = top; }
+  }
+}
+function bindHomeOnline() {
+  const b = document.getElementById('hGifts');
+  if (b) b.onclick = () => { Sfx.play('click'); openFriends(); };
+}
+// ======================= SAVE (localStorage wrapped) =======================
+const SAVE_KEY = 'sasa_match3_v1';
+function defaultSave() {
+  return { v: 1, lv: {}, unlocked: 0, acorns: 20, boosters: { hammer: 2, row: 1, shuffle: 2 }, decor: {}, sound: true, seen: {}, ended: false, t: 0, claimed: [], sentGifts: {}, liked: {}, likeCount: {} };
+}
+let SAVE = defaultSave();
+let storageOK = true;
+function loadSave() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (o && typeof o === 'object') {
+        SAVE = Object.assign(defaultSave(), o);
+        SAVE.boosters = Object.assign(defaultSave().boosters, o.boosters || {});
+      }
+    }
+  } catch (e) { storageOK = false; }
+}
+function writeSave() {
+  SAVE.t = Date.now();
+  localWrite();
+  try { queueWrite('save'); queueWrite('player'); } catch (e) {}
+}
+function localWrite() {
+  try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { storageOK = false; }
+}
+function totalStars() { let s = 0; for (const k in SAVE.lv) s += SAVE.lv[k].stars || 0; return s; }
+function spentStars() { let s = 0; for (const t of TASKS) if (SAVE.decor[t.id]) s += t.cost; return s; }
+function starsAvail() { return totalStars() - spentStars(); }
+function nextTask() { return TASKS.find(t => !SAVE.decor[t.id]) || null; }
+
+// ======================= SOUND (WebAudio, after first gesture) =======================
+const Sfx = {
+  ctx: null, master: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} } return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.45;
+      this.master.connect(this.ctx.destination);
+    } catch (e) { this.ctx = null; }
+  },
+  ok() { return SAVE.sound && this.ctx && this.ctx.state !== 'closed'; },
+  tone(f, d, type, v, f2, delay) {
+    if (!this.ok()) return;
+    try {
+      const t = this.ctx.currentTime + (delay || 0);
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v || 0.2, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + d + 0.05);
+    } catch (e) {}
+  },
+  noise(d, freq, v, delay, sweepTo) {
+    if (!this.ok()) return;
+    try {
+      const t = this.ctx.currentTime + (delay || 0);
+      const n = Math.floor(this.ctx.sampleRate * d);
+      const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+      const src = this.ctx.createBufferSource(); src.buffer = buf;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(freq, t);
+      if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + d);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(v || 0.3, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      src.connect(f); f.connect(g); g.connect(this.master);
+      src.start(t); src.stop(t + d + 0.02);
+    } catch (e) {}
+  },
+  play(name, arg) {
+    const notes = [523, 587, 659, 784, 880, 988, 1047, 1175, 1319];
+    switch (name) {
+      case 'click': this.tone(660, 0.07, 'triangle', 0.15); break;
+      case 'select': this.tone(880, 0.06, 'sine', 0.12); break;
+      case 'swap': this.tone(440, 0.09, 'triangle', 0.15, 620); break;
+      case 'bad': this.tone(220, 0.1, 'square', 0.08); this.tone(180, 0.12, 'square', 0.08, null, 0.1); break;
+      case 'match': { const k = Math.min(notes.length - 1, (arg || 1) - 1); this.tone(notes[k], 0.16, 'triangle', 0.2); this.tone(notes[k] * 1.5, 0.12, 'sine', 0.08, null, 0.04); break; }
+      case 'special': this.tone(784, 0.1, 'sine', 0.15); this.tone(1175, 0.18, 'sine', 0.15, null, 0.08); break;
+      case 'line': this.noise(0.35, 600, 0.35, 0, 3000); break;
+      case 'bomb': this.tone(120, 0.35, 'sine', 0.4, 50); this.noise(0.3, 300, 0.3); break;
+      case 'color': for (let i = 0; i < 6; i++) this.tone(notes[i + 2], 0.12, 'sine', 0.12, null, i * 0.05); break;
+      case 'crate': this.noise(0.08, 900, 0.4); this.tone(200, 0.08, 'square', 0.06); break;
+      case 'moss': this.noise(0.12, 400, 0.2, 0, 200); break;
+      case 'acorn': this.tone(1047, 0.12, 'sine', 0.18); this.tone(1568, 0.2, 'sine', 0.15, null, 0.1); break;
+      case 'win': [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.18, null, i * 0.12)); break;
+      case 'lose': [523, 466, 392, 330].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.15, null, i * 0.18)); break;
+      case 'star': this.tone(1319 + (arg || 0) * 200, 0.2, 'sine', 0.18); break;
+      case 'decor': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.18, 'sine', 0.15, null, i * 0.08)); break;
+      case 'shuffle': for (let i = 0; i < 5; i++) this.noise(0.05, 1500 + i * 300, 0.15, i * 0.05); break;
+      case 'hammer': this.noise(0.15, 500, 0.35); this.tone(160, 0.15, 'sine', 0.3, 80); break;
+    }
+  }
+};
+
+// ======================= HELPERS =======================
+const $ = (s, el) => (el || document).querySelector(s);
+const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+let SPEED = 1;
+const wait = ms => new Promise(r => setTimeout(r, ms * SPEED));
+function toast(msg, ms) {
+  const t = h('div', 'toast', msg);
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms || 1800);
+}
+function starIcons(n, size) {
+  let s = '';
+  for (let i = 0; i < 3; i++) s += `<svg viewBox="0 0 100 100" style="width:${size}px;height:${size}px">${use(i < n ? 'star' : 'star0')}</svg>`;
+  return s;
+}
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  CUR_SCREEN = id;
+  try { updatePresence(); } catch (e) {}
+}
+let CUR_SCREEN = 'home';
+
+// ======================= MODAL =======================
+let modalResolve = null;
+function openModal(html, opts) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="card">${html}</div>`;
+  m.classList.add('on');
+  return m.firstChild;
+}
+function closeModal() { const m = $('#modal'); m.classList.remove('on'); m.innerHTML = ''; }
+function modalOpen() { return $('#modal').classList.contains('on'); }
+
+function playStory(lines) {
+  return new Promise(resolve => {
+    let i = 0;
+    const show = () => {
+      if (i >= lines.length) { closeModal(); resolve(); return; }
+      const [who, mood, text] = lines[i];
+      const card = openModal(`<div class="story"><div class="por">${portrait(who, mood)}</div>
+        <div style="flex:1;min-width:0"><div class="who">${WHO_NAME[who]}</div><div class="say">${text}</div></div></div>
+        <div class="btns"><button class="btn" data-a="next">${i === lines.length - 1 ? '好！' : '繼續'}</button></div>`);
+      card.querySelector('[data-a=next]').onclick = () => { Sfx.play('click'); i++; show(); };
+    };
+    show();
+  });
+}
+
+// ======================= HOME SCENE =======================
+function dashed(shape) { return `<g fill="none" stroke="#F6F3EC" stroke-width="2.2" stroke-dasharray="4 4" opacity=".6">${shape}</g>`; }
+function sceneItems(done, fresh) {
+  const wrap = (id, s) => `<g class="${fresh === id ? 'newItem' : ''}" style="transform-box:fill-box;transform-origin:center">${s}</g>`;
+  const o = {};
+  o.sweep = done.sweep
+    ? `<ellipse cx="165" cy="236" rx="46" ry="7" fill="#9EC0E8" stroke="${P}" stroke-width="3"/><ellipse cx="165" cy="236" rx="32" ry="4" fill="none" stroke="#F6F3EC" stroke-width="2.4"/>`
+    : `<g stroke="${P}" stroke-width="2"><path d="M110 234 q7 -9 14 0 q-7 9 -14 0Z" fill="#C8805A"/><path d="M150 238 q7 -9 14 0 q-7 9 -14 0Z" fill="#D6B04A"/><path d="M186 233 q7 -9 14 0 q-7 9 -14 0Z" fill="#C8805A"/><path d="M206 240 q6 -8 12 0 q-6 8 -12 0Z" fill="#D6B04A"/><path d="M128 240 q6 -8 12 0 q-6 8 -12 0Z" fill="#A9733F"/></g>
+       <path d="M102 112 L122 104 M102 112 L118 122 M102 112 L112 96 M108 109 Q113 112 112 117" stroke="#F6F3EC" stroke-width="1.4" fill="none" opacity=".8"/>`;
+  o.sand = done.sand
+    ? `<ellipse cx="134" cy="231" rx="27" ry="9.5" fill="#C8935A" stroke="${P}" stroke-width="3"/><ellipse cx="134" cy="229.5" rx="21" ry="6" fill="#E9D3A3"/><circle cx="126" cy="229" r="1.6" fill="#C8A86E"/><circle cx="140" cy="231" r="1.6" fill="#C8A86E"/><circle cx="134" cy="227" r="1.4" fill="#C8A86E"/>`
+    : dashed(`<ellipse cx="134" cy="231" rx="27" ry="9.5"/>`);
+  o.window = done.window
+    ? `<path d="M180 101 Q190 116 180 132 L176 132 L176 101 Z M220 101 Q210 116 220 132 L224 132 L224 101 Z" fill="#F4A7A3" stroke="${P}" stroke-width="2.4" stroke-linejoin="round"/>
+       <circle cx="200" cy="116" r="15" fill="#9EC0E8" stroke="${P}" stroke-width="3.4"/><circle cx="194" cy="111" r="3" fill="#F6F3EC"/><path d="M200 101 V131 M185 116 H215" stroke="#C8935A" stroke-width="3"/>
+       <circle cx="200" cy="116" r="15" fill="none" stroke="${P}" stroke-width="3.4"/><path d="M176 100 H224" stroke="${P}" stroke-width="3" stroke-linecap="round"/>`
+    : dashed(`<circle cx="200" cy="116" r="15"/>`);
+  o.cabinet = done.cabinet
+    ? `<rect x="196" y="154" width="32" height="68" rx="6" fill="#C8935A" stroke="${P}" stroke-width="3"/><path d="M199 176 H225 M199 199 H225" stroke="${P}" stroke-width="2.6"/>
+       <use href="#s-nut" x="199" y="160" width="12" height="13"/><use href="#s-nut" x="212" y="160" width="12" height="13"/><use href="#s-nut" x="200" y="183" width="12" height="13"/><use href="#s-nut" x="212" y="183" width="12" height="13"/><use href="#s-nut" x="206" y="205" width="12" height="13"/>`
+    : dashed(`<rect x="196" y="154" width="32" height="68" rx="6"/>`);
+  let lights = `<path d="M106 102 Q165 128 224 102" fill="none" stroke="${P}" stroke-width="2"/>`;
+  const mc = ['#A8D5A2', '#F2D16B', '#F4A7A3', '#9EC0E8', '#A8D5A2', '#F2D16B'];
+  for (let i = 0; i < 6; i++) {
+    const t = (i + 0.5) / 6, x = (1 - t) * (1 - t) * 106 + 2 * (1 - t) * t * 165 + t * t * 224, y = (1 - t) * (1 - t) * 102 + 2 * (1 - t) * t * 128 + t * t * 102;
+    lights += `<rect x="${x - 2}" y="${y}" width="4" height="7" rx="2" fill="#F6F3EC" stroke="${P}" stroke-width="1.4"/><path d="M${x - 6} ${y + 2} Q${x} ${y - 7} ${x + 6} ${y + 2} Z" fill="${mc[i]}" stroke="${P}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  }
+  o.lights = done.lights ? lights : dashed(`<path d="M106 102 Q165 128 224 102"/>`);
+  o.cushion = done.cushion
+    ? `<g stroke="${P}" stroke-width="6" fill="${P}"><circle cx="114" cy="212" r="9"/><circle cx="127" cy="207" r="11"/><circle cx="140" cy="212" r="8"/><rect x="106" y="210" width="40" height="12" rx="6"/></g>
+       <g fill="#F6F3EC"><circle cx="114" cy="212" r="9"/><circle cx="127" cy="207" r="11"/><circle cx="140" cy="212" r="8"/><rect x="106" y="210" width="40" height="12" rx="6"/></g>
+       <use href="#s-p4" x="117" y="188" width="20" height="20"/>`
+    : dashed(`<rect x="106" y="200" width="40" height="22" rx="10"/>`);
+  o.chime = done.chime
+    ? `<path d="M126 88 V106" stroke="${P}" stroke-width="2"/><path d="M118 116 Q118 104 126 104 Q134 104 134 116 Z" fill="#9EC0E8" stroke="${P}" stroke-width="2.4" stroke-linejoin="round"/><path d="M126 116 V128" stroke="${P}" stroke-width="1.6"/><rect x="122" y="127" width="8" height="12" rx="2" fill="#F2D16B" stroke="${P}" stroke-width="1.8"/>`
+    : dashed(`<path d="M118 116 Q118 104 126 104 Q134 104 134 116 Z"/>`);
+  o.deck = done.deck
+    ? `<rect x="250" y="228" width="148" height="10" rx="4" fill="#C8935A" stroke="${P}" stroke-width="3"/><path d="M272 229 V237 M296 229 V237 M320 229 V237 M344 229 V237 M368 229 V237" stroke="${P}" stroke-width="1.8"/><rect x="262" y="237" width="6" height="14" fill="#8B6A55" stroke="${P}" stroke-width="2"/><rect x="380" y="237" width="6" height="14" fill="#8B6A55" stroke="${P}" stroke-width="2"/>
+       <use href="#s-p2" x="352" y="210" width="20" height="20"/>`
+    : dashed(`<rect x="250" y="228" width="148" height="10" rx="4"/>`);
+  o.thermo = done.thermo
+    ? `<rect x="273" y="160" width="14" height="62" rx="7" fill="#F6F3EC" stroke="${P}" stroke-width="3"/><rect x="278" y="182" width="4" height="34" rx="2" fill="#D9534F"/><circle cx="280" cy="219" r="7" fill="#D9534F" stroke="${P}" stroke-width="3"/><path d="M287 172 h4 M287 182 h4 M287 192 h4 M287 202 h4" stroke="${P}" stroke-width="2" stroke-linecap="round"/>`
+    : dashed(`<rect x="273" y="160" width="14" height="62" rx="7"/>`);
+  o.vane = done.vane
+    ? `<rect x="315" y="132" width="6" height="96" rx="3" fill="#8B6A55" stroke="${P}" stroke-width="2.4"/><path d="M298 140 H340 M334 134 L342 140 L334 146 M298 134 L304 140 L298 146" fill="none" stroke="${P}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><use href="#s-p5" x="306" y="106" width="26" height="26"/>`
+    : dashed(`<rect x="315" y="132" width="6" height="96" rx="3"/>`);
+  o.gauge = done.gauge
+    ? `<rect x="344" y="194" width="20" height="32" rx="4" fill="#F6F3EC" stroke="${P}" stroke-width="3"/><rect x="347" y="210" width="14" height="13" rx="2" fill="#9EC0E8"/><ellipse cx="354" cy="194" rx="12" ry="4" fill="#B4BCCF" stroke="${P}" stroke-width="2.6"/><use href="#s-p1" x="326" y="210" width="18" height="18"/>`
+    : dashed(`<rect x="344" y="194" width="20" height="32" rx="4"/>`);
+  o.stars = done.stars
+    ? `<path d="M321 150 Q360 176 398 156" fill="none" stroke="${P}" stroke-width="1.8"/><circle cx="340" cy="161" r="3.4" fill="#F2D16B" stroke="${P}" stroke-width="1.4"/><circle cx="360" cy="165" r="3.4" fill="#A8D5A2" stroke="${P}" stroke-width="1.4"/><circle cx="380" cy="162" r="3.4" fill="#F4A7A3" stroke="${P}" stroke-width="1.4"/>
+       <path d="M378 226 L386 196 L394 226 M386 196 V226" stroke="${P}" stroke-width="2.6" fill="none" stroke-linecap="round"/><rect x="368" y="180" width="30" height="11" rx="5" fill="#4F7FC1" stroke="${P}" stroke-width="2.6" transform="rotate(-28 383 186)"/>`
+    : dashed(`<rect x="370" y="182" width="26" height="40" rx="8"/>`);
+  let s = '';
+  for (const t of TASKS) s += wrap(t.id, done[t.id] && ART['decor_' + t.id] ? artImg('decor_' + t.id) : o[t.id]);
+  return s;
+}
+function homeSceneSVG(fresh, decorSet) {
+  const done = decorSet || SAVE.decor;
+  let stars = '';
+  const pts = [[20, 20], [60, 40], [250, 18], [300, 50], [372, 28], [330, 90], [40, 90], [390, 110]];
+  for (const [x, y] of pts) stars += `<circle cx="${x}" cy="${y}" r="1.6" fill="#F6F3EC"/>`;
+  const mush = [[30, 246, '#A8D5A2'], [48, 252, '#F2D16B'], [262, 252, '#F4A7A3'], [12, 236, '#9EC0E8'], [398, 246, '#A8D5A2']];
+  let md = '';
+  for (const [x, y, c] of mush) md += `<rect x="${x - 1.5}" y="${y}" width="3" height="5" fill="#F6F3EC"/><path d="M${x - 5} ${y + 1} Q${x} ${y - 6} ${x + 5} ${y + 1} Z" fill="${c}" stroke="${P}" stroke-width="1.4"/>`;
+  const sasa = sasaSVG(done.sand ? 'happy' : 'normal').replace('<svg ', '<svg x="146" y="170" width="50" height="56" ');
+  const bgLayer = ART.bg_home ? `<rect width="400" height="260" fill="#33505F"/>${artImg('bg_home')}` : `<rect width="400" height="260" fill="#33505F"/>${stars}
+    <circle cx="350" cy="44" r="18" fill="#F6F3EC"/><circle cx="358" cy="38" r="16" fill="#33505F"/>
+    <path d="M0 170 L50 120 L95 150 L150 100 L230 150 L290 110 L340 150 L400 120 L400 260 L0 260 Z" fill="#3E6070"/>
+    <path d="M0 200 Q100 175 200 200 T400 195 L400 260 L0 260 Z" fill="#46705F"/>
+    <rect x="0" y="238" width="400" height="22" fill="#3B6152"/>`;
+  return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">
+    ${bgLayer}
+    <g stroke="${P}" stroke-width="9" fill="${P}"><circle cx="110" cy="58" r="40"/><circle cx="165" cy="36" r="44"/><circle cx="222" cy="58" r="40"/><circle cx="80" cy="92" r="28"/><circle cx="250" cy="92" r="28"/></g>
+    <g fill="#4F7A5E"><circle cx="110" cy="58" r="40"/><circle cx="165" cy="36" r="44"/><circle cx="222" cy="58" r="40"/><circle cx="80" cy="92" r="28"/><circle cx="250" cy="92" r="28"/></g>
+    <circle cx="140" cy="30" r="3" fill="#A8D5A2"/><circle cx="200" cy="50" r="3" fill="#F2D16B"/><circle cx="96" cy="70" r="3" fill="#F4A7A3"/><circle cx="240" cy="80" r="3" fill="#A8D5A2"/>
+    <path d="M70 252 C82 200 86 130 96 80 L234 80 C244 130 248 200 260 252 Z" fill="#8B6A55" stroke="${P}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M70 252 Q50 252 44 258 M260 252 Q282 252 290 258" stroke="${P}" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M100 246 L100 122 Q100 86 165 86 Q230 86 230 122 L230 246 Z" fill="#E8D5C0" stroke="${P}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M104 150 Q130 146 150 152 M180 140 Q205 136 226 142 M106 190 Q125 186 140 190" stroke="#D9C2A8" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="102" y="224" width="126" height="20" fill="#C9A27E"/>
+    <path d="M100 224 H230" stroke="${P}" stroke-width="3"/>
+    <path d="M100 246 L100 122 Q100 86 165 86 Q230 86 230 122 L230 246" fill="none" stroke="${P}" stroke-width="4"/>
+    <rect x="135" y="62" width="60" height="18" rx="7" fill="#C8935A" stroke="${P}" stroke-width="3"/>
+    <text x="165" y="75.5" text-anchor="middle" font-size="11" font-weight="900" fill="${P}" font-family="${getComputedStyle(document.documentElement).getPropertyValue('--font') || 'sans-serif'}">沙沙之家</text>
+    ${md}
+    ${sceneItems(done, fresh)}
+    ${sasa}
+  </svg>`;
+}
+
+// ======================= HOME SCREEN =======================
+function renderHome(fresh) {
+  const el = $('#home');
+  const nt = nextTask();
+  const canDecor = nt && starsAvail() >= nt.cost;
+  const doneN = TASKS.filter(t => SAVE.decor[t.id]).length;
+  const nextLv = Math.min(SAVE.unlocked, LEVELS.length - 1);
+  const allClear = SAVE.lv[LEVELS.length - 1];
+  const line = !doneN ? '小屋被颱風弄亂了…今天幾度？' : doneN === TASKS.length ? '涼涼的夜風、微光菇和星星…最棒的家！' : HOME_LINES[Math.floor(Math.random() * HOME_LINES.length)];
+  el.innerHTML = `
+    <div class="topbar">
+      <div class="title">沙沙的微光菇森</div>
+      <span class="chip" id="hStars">${icon('star')}${Math.max(0, starsAvail())}</span>
+      <span class="chip" id="hNuts">${icon('nut')}${SAVE.acorns}</span>
+      <button class="ibtn" id="hSet" aria-label="設定">${icon('gear')}</button>
+    </div>
+    <div class="homeBody">
+      <div class="sceneBox">${homeSceneSVG(fresh)}<div class="sceneBubble">${line}</div></div>
+      <div class="homeBtns">
+        <button class="btn big" id="hPlay">${allClear ? '關卡地圖' : '開始第 ' + (nextLv + 1) + ' 關'}</button>
+        <div class="row">
+          <button class="btn green" id="hDecor">裝修任務${canDecor ? '<span class="badge">!</span>' : ''}</button>
+          <button class="btn blue" id="hMap">關卡地圖</button>
+        </div>
+        <div class="row"><button class="btn cream" id="hShop">雜貨舖</button><button class="btn pink" id="hFriends">朋友${pendingGifts().length ? '<span class="badge">' + pendingGifts().length + '</span>' : ''}</button></div>
+        <div class="progressLine">小屋裝修 ${doneN}/${TASKS.length}　·　已過關 ${Object.keys(SAVE.lv).length}/${LEVELS.length}${storageOK ? '' : '<br>（目前無法存檔，進度只保留到關閉頁面）'}</div>
+        <div class="onlineSlot">${homeOnlineHTML()}</div>
+      </div>
+    </div>`;
+  $('#hPlay').onclick = () => { Sfx.play('click'); if (allClear) openMap(); else openLevel(nextLv); };
+  $('#hMap').onclick = () => { Sfx.play('click'); openMap(); };
+  $('#hDecor').onclick = () => { Sfx.play('click'); openTasks(); };
+  $('#hShop').onclick = () => { Sfx.play('click'); openShop(); };
+  $('#hFriends').onclick = () => { Sfx.play('click'); openFriends(); };
+  bindHomeOnline();
+  $('#hSet').onclick = () => { Sfx.play('click'); openSettings(); };
+  if (fresh) {
+    const box = el.querySelector('.sceneBox');
+    for (let i = 0; i < 14; i++) {
+      const s = h('div', 'sparkle');
+      s.style.left = (30 + Math.random() * 40) + '%'; s.style.top = (30 + Math.random() * 40) + '%';
+      s.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); s.style.setProperty('--dy', (Math.random() * 120 - 80) + 'px');
+      s.style.background = ['#F2D16B', '#A8D5A2', '#F4A7A3', '#9EC0E8'][i % 4];
+      box.appendChild(s);
+      setTimeout(() => s.remove(), 1000);
+    }
+  }
+}
+function goHome(fresh) { closeModal(); renderHome(fresh); showScreen('home'); }
+
+function openTasks() {
+  const nt = nextTask();
+  let list = '';
+  TASKS.forEach((t, i) => {
+    const done = SAVE.decor[t.id];
+    const isNext = nt && nt.id === t.id;
+    const afford = starsAvail() >= t.cost;
+    const area = i < 7 ? '樹洞小屋' : '森林氣象站';
+    list += `<div class="task ${done ? 'done' : isNext ? '' : 'lockd'}">
+      <svg class="ic" viewBox="0 0 100 100">${done ? use('check') : `<text x="50" y="66" text-anchor="middle" font-size="44" font-weight="900" fill="${P}">${i + 1}</text>`}</svg>
+      <div class="nm">${t.name}<small>${area}・${t.desc}</small></div>
+      ${done ? '<b style="font-size:14px">完成</b>' : isNext ? `<button class="btn ${afford ? '' : 'cream'}" data-t="${t.id}" ${afford ? '' : 'disabled'}>${icon('star').replace('<svg', '<svg style="width:20px;height:20px"')} ${t.cost}</button>` : `<span style="font-weight:900;font-size:14px;display:flex;align-items:center;gap:2px">${icon('star').replace('<svg', '<svg style="width:18px;height:18px"')}${t.cost}</span>`}
+    </div>`;
+  });
+  const card = openModal(`<button class="ibtn x" data-a="x" aria-label="關閉">${icon('close')}</button>
+    <h2>裝修任務</h2><p>可用星星：<b>${starsAvail()}</b>　（過關就能拿到星星）</p>
+    <div class="taskList">${list}</div>`);
+  card.querySelector('[data-a=x]').onclick = () => { Sfx.play('click'); closeModal(); };
+  card.querySelectorAll('[data-t]').forEach(b => b.onclick = () => doTask(b.dataset.t));
+}
+async function doTask(id) {
+  const t = TASKS.find(x => x.id === id);
+  if (!t || SAVE.decor[id] || starsAvail() < t.cost) return;
+  SAVE.decor[id] = true;
+  writeSave();
+  Sfx.play('decor');
+  closeModal();
+  renderHome(id);
+  await wait(650);
+  await playStory(t.say);
+  if (TASKS.every(x => SAVE.decor[x.id])) await playStory([['sasa', 'happy', '小屋和氣象站全部修好了！謝謝你陪我！'], ['frog', '', '呱！之後也常來玩喔！']]);
+  renderHome();
+}
+function openShop() {
+  const items = [['hammer', 'bHammer', '沙澡錘', '敲掉任一格（方塊或障礙）', 40], ['row', 'bRow', '咻咻旋風', '吹掉一整橫排', 50], ['shuffle', 'bShuffle', '洗牌', '把方塊重新排列', 30]];
+  let rows = '';
+  for (const [k, ic, nm, ds, cost] of items) {
+    rows += `<div class="shopRow">${icon(ic)}<div class="nm">${nm}（持有 ${SAVE.boosters[k]}）<small>${ds}</small></div>
+      <button class="btn" data-b="${k}" data-c="${cost}" ${SAVE.acorns >= cost ? '' : 'disabled'} style="min-height:44px;padding:4px 12px;font-size:15px">${icon('nut').replace('<svg', '<svg style="width:20px;height:20px"')} ${cost}</button></div>`;
+  }
+  const card = openModal(`<button class="ibtn x" data-a="x" aria-label="關閉">${icon('close')}</button><h2>雜貨舖</h2>
+    <p>用橡實換道具。（沙沙說：橡實是寶物，只拿多的出來換喔。）</p><p>持有橡實：<b>${SAVE.acorns}</b></p>${rows}`);
+  card.querySelector('[data-a=x]').onclick = () => { Sfx.play('click'); closeModal(); renderHome(); };
+  card.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+    const c = +b.dataset.c;
+    if (SAVE.acorns < c) return;
+    SAVE.acorns -= c; SAVE.boosters[b.dataset.b]++; writeSave(); Sfx.play('acorn'); openShop();
+  });
+}
+function openSettings(inGame) {
+  const card = openModal(`<button class="ibtn x" data-a="x" aria-label="關閉">${icon('close')}</button><h2>設定</h2>
+    <div class="toggle">音效<button class="btn ${SAVE.sound ? 'green' : 'cream'}" data-a="snd" style="min-height:44px;padding:4px 18px">${SAVE.sound ? '開' : '關'}</button></div>
+    <p style="font-size:14px">${storageOK ? '進度會自動儲存在這台裝置。' : '此環境無法存檔，進度只保留到關閉頁面。'}</p>
+    <div class="btns"><button class="btn pink" data-a="reset">重置所有進度</button></div>
+    <p style="font-size:12px;opacity:.7;margin-top:12px">沙沙的微光菇森：消消樂 · 原創角色 沙沙 與朋友們</p>`);
+  card.querySelector('[data-a=x]').onclick = () => { Sfx.play('click'); closeModal(); };
+  card.querySelector('[data-a=snd]').onclick = () => { SAVE.sound = !SAVE.sound; writeSave(); Sfx.init(); Sfx.play('click'); openSettings(inGame); };
+  card.querySelector('[data-a=reset]').onclick = () => {
+    const c2 = openModal(`<h2>確定要重置？</h2><p>所有關卡星星、橡實和小屋裝修都會消失。</p>
+      <div class="btns row"><button class="btn cream" data-a="no">取消</button><button class="btn pink" data-a="yes">重置</button></div>`);
+    c2.querySelector('[data-a=no]').onclick = () => openSettings(inGame);
+    c2.querySelector('[data-a=yes]').onclick = () => { const snd = SAVE.sound; SAVE = defaultSave(); SAVE.sound = snd; writeSave(); goHome(); toast('進度已重置'); };
+  };
+}
+
+// ======================= MAP =======================
+function nodeY(i, H) { return H - 150 - i * 88 - Math.floor(i / 10) * 90; }
+function openMap() {
+  closeModal();
+  const el = $('#map');
+  const N = LEVELS.length;
+  const H = 150 + (N - 1) * 88 + Math.floor((N - 1) / 10) * 90 + 110;
+  const xs = i => 50 + Math.sin(i * 0.85) * 28;
+  let pts = [];
+  for (let i = 0; i < N; i++) pts.push(xs(i).toFixed(2) + ',' + nodeY(i, H));
+  let nodes = '';
+  for (let i = 0; i < N; i++) {
+    const rec = SAVE.lv[i];
+    const cls = rec ? 'done' : i === SAVE.unlocked ? 'cur' : i > SAVE.unlocked ? 'lock' : '';
+    nodes += `<button class="node ${cls}" data-l="${i}" style="left:${xs(i)}%;top:${nodeY(i, H)}px" aria-label="第${i + 1}關">${i + 1}${rec ? `<span class="st">${starIcons(rec.stars, 18)}</span>` : ''}</button>`;
+  }
+  let chaps = '';
+  const bands = ['#3F6B5E', '#46697A', '#4A4F6E'];
+  let bandSvg = '';
+  for (let k = 0; k < 3; k++) {
+    const yb = nodeY(k * 10, H) + 95, yt = k < 2 ? nodeY(k * 10 + 10, H) + 95 : 0;
+    bandSvg += `<rect x="0" y="${yt}" width="100" height="${yb - yt + (k === 0 ? 200 : 0)}" fill="${bands[k]}" opacity="0"/>`;
+    chaps += `<div class="chapter" style="top:${nodeY(k * 10, H) + 52}px">${CHAPTERS[k].name}<small>${CHAPTERS[k].sub}</small></div>`;
+  }
+  el.innerHTML = `<div class="topbar"><button class="ibtn" id="mBack" aria-label="回小屋">${icon('house')}</button><div class="title">關卡地圖</div>${netChipHTML()}
+    <span class="chip">${icon('star')}${totalStars()}</span></div>
+    <div class="mapScroll"><div class="mapInner" style="height:${H}px">
+      <svg class="path" viewBox="0 0 100 ${H}" preserveAspectRatio="none" style="height:${H}px">${bandSvg}
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#4B3A4E" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#E9D3A3" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 14" vector-effect="non-scaling-stroke"/></svg>
+      ${chaps}${nodes}${mapAvatarsHTML(nodeY, H, xs)}</div></div>`;
+  if (ART.bg_map) { const sc0 = el.querySelector('.mapScroll'); sc0.style.backgroundImage = `url("${ART.bg_map.src}")`; sc0.style.backgroundSize = 'cover'; sc0.style.backgroundPosition = 'center'; }
+  showScreen('map');
+  $('#mBack').onclick = () => { Sfx.play('click'); goHome(); };
+  el.querySelectorAll('.node').forEach(b => b.onclick = () => {
+    const i = +b.dataset.l;
+    if (i > SAVE.unlocked) { Sfx.play('bad'); toast('先通過前一關吧！'); return; }
+    Sfx.play('click'); openLevel(i);
+  });
+  const sc = el.querySelector('.mapScroll');
+  const target = nodeY(Math.min(SAVE.unlocked, N - 1), H);
+  sc.scrollTop = Math.max(0, target - sc.clientHeight * 0.6);
+}
+
+// ======================= LEVEL START =======================
+function goalIcon(g) {
+  if (g.type === 'c') return icon('p' + g.color);
+  if (g.type === 'lock') return `<svg viewBox="0 0 100 100"><g transform="translate(10 10) scale(.8)">${use('p1')}</g>${use('lk')}</svg>`;
+  return icon({ moss: 'm1', crate: 'c1', acorn: 'pa' }[g.type]);
+}
+function goalText(g) {
+  if (g.type === 'c') return '消除 ' + PIECE_NAMES[g.color];
+  return { moss: '清除濕苔', crate: '敲開木箱', lock: '解開藤蔓', acorn: '搶回橡實' }[g.type];
+}
+async function openLevel(i) {
+  if (STORIES[i] && !SAVE.seen[i]) {
+    await playStory(STORIES[i]);
+    SAVE.seen[i] = true; writeSave();
+  }
+  const st = Engine.create(LEVELS[i], 1);
+  let gl = '';
+  for (const g of st.goals) gl += `<div class="goal">${goalIcon(g)}<span>${goalText(g)}<br><b>${g.need}</b></span></div>`;
+  const rec = SAVE.lv[i];
+  const card = openModal(`<button class="ibtn x" data-a="x" aria-label="關閉">${icon('close')}</button>
+    <h2>第 ${i + 1} 關</h2><p>${CHAPTERS[Math.floor(i / 10)].name}</p>
+    <div class="goalList">${gl}</div>
+    <p>步數：<b>${LEVELS[i].moves}</b>　${rec ? '最佳：' + starIcons(rec.stars, 20).replace(/<svg/g, '<svg style="display:inline-block;vertical-align:middle"') : ''}</p>
+    <div class="lbBox">${leaderboardHTML(i)}</div>
+    <div class="btns"><button class="btn big green" data-a="go">開始！</button></div>`);
+  card.dataset.kind = 'lb'; card.dataset.li = i;
+  card.querySelector('[data-a=x]').onclick = () => { Sfx.play('click'); closeModal(); if (CUR_SCREEN === 'game') openMap(); };
+  card.querySelector('[data-a=go]').onclick = () => { Sfx.play('click'); closeModal(); startLevel(i); };
+}
+
+// ======================= GAME =======================
+const G = { st: null, li: 0, busy: false, over: false, sel: null, els: new Map(), cs: 44, booster: null, lastInput: 0, hint: null,
+  drag: null, skipBonus: false, bonusRunning: false, cellEls: [], ovEls: [], cellKey: [], ovKey: [], acornsGot: 0, extraUsed: 0 };
+const TICK = 72;
+
+function buildGameDOM() {
+  const el = $('#game');
+  el.innerHTML = `
+    <div class="hud">
+      <div class="side-title" id="gTitle">第 1 關</div>
+      <div class="hudRow">
+        <button class="ibtn" id="gPause" aria-label="暫停">${icon('pause')}</button>
+        <div class="goals" id="gGoals"></div>
+        <div class="moves" id="gMoves"><b>0</b><small>步</small></div>
+      </div>
+      <div class="scoreRow"><span class="lvl" id="gLvl">第1關</span>
+        <div class="sbar" id="gBar"><div class="fill"></div><svg class="mk" viewBox="0 0 100 100" id="gMk2"></svg><svg class="mk" viewBox="0 0 100 100" id="gMk3"></svg></div>
+        <span class="sc" id="gScore">0</span></div>
+    </div>
+    <div class="boardWrap" id="gWrap">
+      <div class="board" id="board"><div class="boardFrame"></div><div class="cells"></div><div class="tiles"></div><div class="overs"></div><div class="fx"></div></div>
+      <div class="boosterTip" id="gTip"></div>
+    </div>
+    <div class="foot">
+      <div class="sasaBox"><div class="sasaAv" id="gAv"></div><div class="bubble" id="gSay"></div></div>
+      <div class="boosters">
+        <button class="bst" data-b="hammer" aria-label="沙澡錘">${icon('bHammer')}<span class="badge">0</span></button>
+        <button class="bst" data-b="row" aria-label="咻咻旋風">${icon('bRow')}<span class="badge">0</span></button>
+        <button class="bst" data-b="shuffle" aria-label="洗牌">${icon('bShuffle')}<span class="badge">0</span></button>
+      </div>
+    </div>`;
+  $('#gPause').onclick = () => { Sfx.play('click'); openPause(); };
+  el.querySelectorAll('.bst').forEach(b => b.onclick = () => onBooster(b.dataset.b));
+  const board = $('#board');
+  board.addEventListener('pointerdown', onDown);
+  board.addEventListener('pointermove', onMove);
+  board.addEventListener('pointerup', onUp);
+  board.addEventListener('pointercancel', () => { G.drag = null; });
+}
+
+function say(text, mood, jump) {
+  const av = $('#gAv'), b = $('#gSay');
+  if (!av) return;
+  av.innerHTML = sasaSVG(mood || 'normal');
+  b.textContent = text;
+  if (jump) { av.classList.remove('jump'); void av.offsetWidth; av.classList.add('jump'); }
+}
+
+function startLevel(i) {
+  G.li = i;
+  G.st = Engine.create(LEVELS[i], (Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  G.busy = false; G.over = false; G.sel = null; G.booster = null; G.hint = null; G.skipBonus = false; G.bonusRunning = false; G.extraUsed = 0;
+  showScreen('game');
+  $('#gTitle').textContent = '第 ' + (i + 1) + ' 關';
+  $('#gLvl').textContent = '第' + (i + 1) + '關';
+  buildBoard();
+  layout();
+  sync({ intro: true });
+  renderCells();
+  buildGoals();
+  updateHUD();
+  updateBoosters();
+  const lines = [['今天幾度？涼涼的，開工吧！', 'normal'], ['先洗個沙澡再說…好，來吧！', 'happy'], ['把橡實和小屋都找回來！', 'normal']];
+  const l = i === 0 ? ['點兩個相鄰的朋友，或直接滑動來交換！', 'happy'] : lines[i % lines.length];
+  say(l[0], l[1]);
+  G.lastInput = Date.now();
+}
+
+function buildBoard() {
+  const board = $('#board');
+  const cells = board.querySelector('.cells'), tiles = board.querySelector('.tiles'), overs = board.querySelector('.overs'), fx = board.querySelector('.fx');
+  cells.innerHTML = ''; tiles.innerHTML = ''; overs.innerHTML = ''; fx.innerHTML = '';
+  G.els.clear();
+  G.cellEls = []; G.ovEls = []; G.cellKey = []; G.ovKey = [];
+  for (let r = 0; r < 8; r++) {
+    G.cellEls.push([]); G.ovEls.push([]); G.cellKey.push([]); G.ovKey.push([]);
+    for (let c = 0; c < 8; c++) {
+      const ce = h('div', 'cell' + ((r + c) % 2 ? ' alt' : ''), '<div class="bg"></div><div class="lay"></div>');
+      cells.appendChild(ce);
+      const ov = h('div', 'ov');
+      overs.appendChild(ov);
+      G.cellEls[r].push(ce); G.ovEls[r].push(ov); G.cellKey[r].push(''); G.ovKey[r].push('');
+    }
+  }
+}
+
+function layout() {
+  if (!G.st || CUR_SCREEN !== 'game') return;
+  const wrap = $('#gWrap');
+  const w = wrap.clientWidth - 28, hh = wrap.clientHeight - 28;
+  const size = Math.max(200, Math.min(w, hh, 640));
+  const cs = Math.floor(size / 8);
+  G.cs = cs;
+  const board = $('#board');
+  board.style.width = board.style.height = cs * 8 + 'px';
+  board.style.setProperty('--cs', cs + 'px');
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = `translate(${c * cs}px,${r * cs}px)`;
+    G.cellEls[r][c].style.transform = p;
+    G.ovEls[r][c].style.transform = p;
+  }
+  for (const el of G.els.values()) place(el, el._r, el._c, 0);
+}
+
+function place(el, r, c, dur) {
+  el._r = r; el._c = c;
+  el.style.transition = dur ? `transform ${dur * SPEED}ms linear` : 'none';
+  el.style.transform = `translate(${c * G.cs}px,${r * G.cs}px)`;
+}
+function tileKey(t) { return t.k + (t.sp || '') + t.c; }
+function mkTile(t) {
+  const el = h('div', 'tile', `<div class="ti">${tileSVG(t)}</div>`);
+  el._key = tileKey(t);
+  el._id = t.id;
+  return el;
+}
+
+function sync(opts) {
+  opts = opts || {};
+  const st = G.st, layer = $('#board .tiles');
+  const seen = new Set();
+  const spawned = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const t = st.cells[r][c].t;
+    if (!t) continue;
+    seen.add(t.id);
+    let el = G.els.get(t.id);
+    if (!el) {
+      el = mkTile(t);
+      G.els.set(t.id, el);
+      layer.appendChild(el);
+      if (opts.intro) { place(el, r - 8, c, 0); spawned.push([el, r, c, 380 + r * 30 + c * 12]); }
+      else if (t.born === 'pop') { place(el, r, c, 0); el.classList.add('pop'); }
+      else if (t.from === -1) { place(el, r - 1, c, 0); spawned.push([el, r, c, opts.dur || TICK]); }
+      else place(el, r, c, 0);
+      t.born = false; t.from = 0;
+    } else {
+      const k = tileKey(t);
+      if (k !== el._key) { el._key = k; el.querySelector('.ti').innerHTML = tileSVG(t); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+      if (el._r !== r || el._c !== c) place(el, r, c, opts.dur || 0);
+    }
+  }
+  if (spawned.length) {
+    void layer.offsetWidth;
+    for (const [el, r, c, d] of spawned) place(el, r, c, d);
+  }
+  for (const [id, el] of G.els) {
+    if (!seen.has(id)) {
+      G.els.delete(id);
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 240 * SPEED + 20);
+    }
+  }
+}
+
+function renderCells(hits) {
+  const st = G.st;
+  const hitSet = new Set((hits || []).map(x => x.r * 8 + x.c));
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const ce = st.cells[r][c];
+    const k = ce.hole ? 'hole' : 'm' + ce.moss;
+    if (G.cellKey[r][c] !== k) {
+      G.cellKey[r][c] = k;
+      const el = G.cellEls[r][c];
+      el.style.visibility = ce.hole ? 'hidden' : '';
+      el.querySelector('.lay').innerHTML = ce.moss ? icon('m' + ce.moss) : '';
+    }
+    const ok = ce.crate ? 'c' + ce.crate : ce.lock ? 'lk' : '';
+    const ov = G.ovEls[r][c];
+    if (G.ovKey[r][c] !== ok) { G.ovKey[r][c] = ok; ov.innerHTML = ok ? icon(ok) : ''; }
+    if (hitSet.has(r * 8 + c) && ok) { ov.classList.remove('hit'); void ov.offsetWidth; ov.classList.add('hit'); }
+  }
+}
+
+function buildGoals() {
+  const box = $('#gGoals');
+  box.innerHTML = '';
+  G.st.goals.forEach((g, i) => {
+    const d = h('div', 'goal', `${goalIcon(g)}<span class="num" id="gg${i}"></span>`);
+    box.appendChild(d);
+  });
+  const s = LEVELS[G.li].stars || [0, 1e9, 1e9];
+  const max = s[2] * 1.15;
+  $('#gMk2').innerHTML = use('star0'); $('#gMk3').innerHTML = use('star0');
+  $('#gMk2').style.left = (s[1] / max * 100) + '%';
+  $('#gMk3').style.left = (s[2] / max * 100) + '%';
+}
+
+function updateHUD() {
+  const st = G.st;
+  st.goals.forEach((g, i) => {
+    const el = $('#gg' + i);
+    if (!el) return;
+    const left = Math.max(0, g.need - g.got);
+    const par = el.parentNode;
+    if (left === 0) {
+      if (!par.classList.contains('done')) { par.classList.add('done'); par.insertAdjacentHTML('beforeend', `<svg class="ck" viewBox="0 0 100 100">${use('check')}</svg>`); }
+      el.textContent = '';
+    } else el.textContent = left;
+  });
+  const mv = $('#gMoves');
+  mv.querySelector('b').textContent = Math.max(0, st.moves);
+  mv.classList.toggle('low', st.moves <= 5 && !G.over);
+  $('#gScore').textContent = st.score;
+  const s = LEVELS[G.li].stars || [0, 1e9, 1e9];
+  const max = s[2] * 1.15;
+  $('#gBar .fill').style.width = Math.min(100, st.score / max * 100) + '%';
+  $('#gMk2').innerHTML = use(st.score >= s[1] ? 'star' : 'star0');
+  $('#gMk3').innerHTML = use(st.score >= s[2] ? 'star' : 'star0');
+}
+function updateBoosters() {
+  document.querySelectorAll('.bst').forEach(b => {
+    const k = b.dataset.b, n = SAVE.boosters[k] || 0;
+    b.querySelector('.badge').textContent = n;
+    b.classList.toggle('empty', n <= 0);
+    b.classList.toggle('active', G.booster === k);
+  });
+  const tip = $('#gTip');
+  if (G.booster) { tip.textContent = G.booster === 'hammer' ? '點一格，用沙澡錘敲掉它' : '點一格，吹掉那一整排'; tip.classList.add('on'); }
+  else tip.classList.remove('on');
+}
+
+// ---------- fx ----------
+function fxLayer() { return $('#board .fx'); }
+function addFx(el, ms) { fxLayer().appendChild(el); setTimeout(() => el.remove(), (ms || 600) * Math.max(SPEED, 0.2)); }
+function beam(dir, idx) {
+  const cs = G.cs, e = h('div', 'beam ' + dir);
+  if (dir === 'h') { e.style.left = '0px'; e.style.width = cs * 8 + 'px'; e.style.top = (idx * cs + cs * 0.3) + 'px'; e.style.height = cs * 0.4 + 'px'; }
+  else { e.style.top = '0px'; e.style.height = cs * 8 + 'px'; e.style.left = (idx * cs + cs * 0.3) + 'px'; e.style.width = cs * 0.4 + 'px'; }
+  addFx(e, 420);
+}
+function ring(r, c, rad) {
+  const cs = G.cs, e = h('div', 'ring');
+  const R = rad * cs;
+  e.style.left = (c * cs + cs / 2 - R) + 'px'; e.style.top = (r * cs + cs / 2 - R) + 'px';
+  e.style.width = e.style.height = R * 2 + 'px';
+  addFx(e, 460);
+}
+function particles(list) {
+  const cs = G.cs;
+  let n = 0;
+  for (const x of list) {
+    if (n > 90) break;
+    const col = x.color >= 0 ? PIECE_COLORS[x.color] : '#F2D16B';
+    for (let k = 0; k < 3; k++) {
+      const p = h('div', 'pt');
+      p.style.left = (x.c * cs + cs / 2 - 5) + 'px'; p.style.top = (x.r * cs + cs / 2 - 5) + 'px';
+      p.style.background = col;
+      const a = Math.random() * Math.PI * 2, d = cs * (0.5 + Math.random() * 0.6);
+      p.style.setProperty('--dx', Math.cos(a) * d + 'px'); p.style.setProperty('--dy', Math.sin(a) * d + 'px');
+      addFx(p, 520); n++;
+    }
+  }
+}
+function floatText(txt, r, c) {
+  const e = h('div', 'floatTxt', txt);
+  e.style.left = (c * G.cs + G.cs / 2) + 'px'; e.style.top = (r * G.cs) + 'px';
+  addFx(e, 820);
+}
+function comboText(txt) {
+  const e = h('div', 'comboTxt', txt);
+  addFx(e, 1000);
+}
+function banner(txt, ms) {
+  const e = h('div', 'banner', txt);
+  $('#gWrap').appendChild(e);
+  return wait(ms || 1000).then(() => e.remove());
+}
+
+async function showPhase(ph) {
+  if (!ph) return;
+  let big = false;
+  for (const b of ph.blasts) {
+    if (b.type === 'h') beam('h', b.r);
+    else if (b.type === 'v') beam('v', b.c);
+    else if (b.type === 'hv') { beam('h', b.r); beam('v', b.c); }
+    else if (b.type === 'lb') { for (let d = -1; d <= 1; d++) { if (b.r + d >= 0 && b.r + d < 8) beam('h', b.r + d); if (b.c + d >= 0 && b.c + d < 8) beam('v', b.c + d); } }
+    else if (b.type === 'b') ring(b.r, b.c, 2.6);
+    else if (b.type === 'bb') ring(b.r, b.c, 4.5);
+    else if (b.type === 'hammer') ring(b.r, b.c, 0.9);
+    else if (b.type === 'xx') ring(b.r, b.c, 6);
+    else if (b.cells) for (const [r, c] of b.cells.slice(0, 20)) ring(r, c, 0.7);
+    if (b.type !== 'hammer') big = true;
+  }
+  const types = new Set(ph.blasts.map(b => b.type));
+  if (types.has('x') || types.has('xl') || types.has('xb') || types.has('xx')) Sfx.play('color');
+  if (types.has('b') || types.has('bb') || types.has('lb')) Sfx.play('bomb');
+  if (types.has('h') || types.has('v') || types.has('hv')) Sfx.play('line');
+  if (types.has('hammer')) Sfx.play('hammer');
+  if (ph.cleared.length) Sfx.play('match', ph.cascade || 1);
+  if (ph.created.length) Sfx.play('special');
+  if (ph.hits.some(x => x.type === 'crate')) Sfx.play('crate');
+  if (ph.hits.some(x => x.type === 'moss' || x.type === 'lock')) Sfx.play('moss');
+  particles(ph.cleared);
+  renderCells(ph.hits);
+  sync({});
+  if (ph.gained && ph.cleared.length) {
+    const g = ph.groups && ph.groups[0];
+    const p = g ? g.cells[Math.floor(g.cells.length / 2)] : [ph.cleared[0].r, ph.cleared[0].c];
+    floatText('+' + ph.gained, p[0], p[1]);
+  }
+  if (ph.created.length) {
+    const sp = ph.created[0].sp;
+    const nm = { h: '疾風！', v: '疾風！', b: '雷雲！', x: '微光菇！' }[sp];
+    floatText(nm, ph.created[0].r, ph.created[0].c);
+  }
+  if (big && (types.has('b') || types.has('x') || types.has('xx') || types.has('bb') || types.has('xb') || types.has('xl') || types.has('lb') || types.has('hv'))) {
+    say(['哇！嚇我一跳！', '好大的風！', '轟隆隆…好涼！'][Math.floor(Math.random() * 3)], 'shock', true);
+  }
+  updateHUD();
+  await wait(240);
+}
+
+async function settleAnim() {
+  let r, moved = false;
+  while ((r = Engine.gravityTick(G.st))) { moved = true; sync({ dur: TICK }); await wait(TICK); }
+  return moved;
+}
+async function resolveLoop() {
+  let cascade = 0;
+  for (let guard = 0; guard < 100; guard++) {
+    await settleAnim();
+    const col = Engine.collectPhase(G.st);
+    if (col) {
+      Sfx.play('acorn');
+      for (const a of col) floatText('拿回橡實！', a.r, a.c);
+      sync({});
+      say('我的橡實！回來了！', 'happy', true);
+      updateHUD();
+      await wait(260);
+      continue;
+    }
+    const ph = Engine.matchPhase(G.st);
+    if (!ph) break;
+    cascade++;
+    if (cascade >= 2) {
+      const txt = ['', '', '不錯！', '好涼快！', '太棒了！', '沙沙驚跳！', '颱風級連鎖！'][Math.min(6, cascade)];
+      comboText(txt + (cascade >= 3 ? ' ×' + cascade : ''));
+      if (cascade >= 4) say('連鎖' + cascade + '次！好涼快～', 'happy', true);
+    }
+    await showPhase(ph);
+  }
+}
+
+async function afterTurn() {
+  const st = G.st;
+  updateHUD();
+  if (Engine.won(st)) { await winSequence(); return; }
+  if (st.moves <= 0) { G.over = true; await wait(300); loseDialog(); return; }
+  if (st.moves === 5) say('只剩五步…好熱…要融化了…', 'hot');
+  if (Engine.findMoves(st).length === 0) {
+    await banner('沒有可以交換的了，洗牌！', 900);
+    Engine.shuffle(st);
+    Sfx.play('shuffle');
+    sync({ dur: 320 });
+    await wait(360);
+    await resolveLoop();
+  }
+  G.busy = false;
+  G.lastInput = Date.now();
+}
+
+function cellFromEvent(e) {
+  const rect = $('#board').getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const c = Math.floor(x / G.cs), r = Math.floor(y / G.cs);
+  if (r < 0 || r > 7 || c < 0 || c > 7) return null;
+  return [r, c];
+}
+function clearHint() {
+  if (G.hint) { for (const id of G.hint) { const el = G.els.get(id); if (el) el.classList.remove('hint'); } G.hint = null; }
+}
+function setSel(p) {
+  if (G.sel) { const t = G.st.cells[G.sel[0]][G.sel[1]].t; const el = t && G.els.get(t.id); if (el) el.classList.remove('sel'); G.cellEls[G.sel[0]][G.sel[1]].classList.remove('sel'); }
+  G.sel = p;
+  if (p) { const t = G.st.cells[p[0]][p[1]].t; const el = t && G.els.get(t.id); if (el) el.classList.add('sel'); G.cellEls[p[0]][p[1]].classList.add('sel'); }
+}
+function onDown(e) {
+  Sfx.init();
+  G.lastInput = Date.now();
+  clearHint();
+  if (G.bonusRunning) { G.skipBonus = true; return; }
+  if (G.busy || G.over || !G.st) return;
+  const p = cellFromEvent(e);
+  if (!p) return;
+  if (G.booster) { useBoosterAt(p); return; }
+  G.drag = { p, x: e.clientX, y: e.clientY, moved: false };
+  try { $('#board').setPointerCapture(e.pointerId); } catch (er) {}
+}
+function onMove(e) {
+  const d = G.drag;
+  if (!d || d.moved) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < G.cs * 0.32) return;
+  d.moved = true;
+  const b = Math.abs(dx) > Math.abs(dy) ? [d.p[0], d.p[1] + Math.sign(dx)] : [d.p[0] + Math.sign(dy), d.p[1]];
+  setSel(null);
+  attemptSwap(d.p, b);
+}
+function onUp(e) {
+  const d = G.drag;
+  G.drag = null;
+  if (!d || d.moved || G.busy) return;
+  const p = d.p;
+  if (G.sel) {
+    const s = G.sel;
+    if (s[0] === p[0] && s[1] === p[1]) { setSel(null); return; }
+    if (Math.abs(s[0] - p[0]) + Math.abs(s[1] - p[1]) === 1) { setSel(null); attemptSwap(s, p); return; }
+  }
+  const ce = G.st.cells[p[0]][p[1]];
+  if (Engine.movable(ce)) { setSel(p); Sfx.play('select'); } else setSel(null);
+}
+
+async function attemptSwap(a, b) {
+  if (G.busy || G.over) return;
+  const st = G.st;
+  if (b[0] < 0 || b[0] > 7 || b[1] < 0 || b[1] > 7) return;
+  const ca = st.cells[a[0]][a[1]], cb = st.cells[b[0]][b[1]];
+  if (!Engine.movable(ca) || !Engine.movable(cb)) { Sfx.play('bad'); return; }
+  G.busy = true;
+  clearHint();
+  const res = Engine.trySwap(st, a, b);
+  if (!res.ok) {
+    const ea = G.els.get(ca.t.id), eb = G.els.get(cb.t.id);
+    Sfx.play('bad');
+    place(ea, b[0], b[1], 130); place(eb, a[0], a[1], 130);
+    await wait(140);
+    place(ea, a[0], a[1], 130); place(eb, b[0], b[1], 130);
+    await wait(140);
+    G.busy = false;
+    return;
+  }
+  Sfx.play('swap');
+  sync({ dur: 150 });
+  await wait(160);
+  updateHUD();
+  if (res.special) await showPhase(Engine.specialPhase(st, a, b));
+  await resolveLoop();
+  await afterTurn();
+}
+
+// ---------- boosters ----------
+async function onBooster(k) {
+  Sfx.init();
+  if (G.busy || G.over || !G.st) return;
+  if ((SAVE.boosters[k] || 0) <= 0) { Sfx.play('bad'); toast('道具用完了！過關或到雜貨舖用橡實換。'); return; }
+  Sfx.play('click');
+  if (k === 'shuffle') {
+    G.busy = true; G.booster = null; setSel(null); clearHint();
+    SAVE.boosters.shuffle--; writeSave(); updateBoosters();
+    Engine.shuffle(G.st); Sfx.play('shuffle');
+    sync({ dur: 320 }); await wait(360);
+    say('咻咻咻～重新排好了！', 'happy');
+    await resolveLoop(); await afterTurn();
+    return;
+  }
+  G.booster = G.booster === k ? null : k;
+  setSel(null);
+  updateBoosters();
+}
+async function useBoosterAt(p) {
+  const st = G.st, k = G.booster;
+  let ph = null;
+  if (k === 'hammer') {
+    ph = Engine.hammer(st, p[0], p[1]);
+    if (!ph) { Sfx.play('bad'); toast('這一格敲不了喔'); return; }
+    say('先洗個沙澡…不對，先敲一下！', 'happy', true);
+  } else if (k === 'row') {
+    ph = Engine.rowBlast(st, p[0], p[1]);
+    say('咻～吹走一整排！', 'happy', true);
+  }
+  G.busy = true;
+  SAVE.boosters[k]--; writeSave();
+  G.booster = null; updateBoosters();
+  await showPhase(ph);
+  await resolveLoop();
+  await afterTurn();
+}
+
+// ---------- end of level ----------
+async function winSequence() {
+  G.over = true;
+  const st = G.st;
+  Sfx.play('win');
+  say('目標達成！好涼快～', 'happy', true);
+  await banner('目標達成！', 1000);
+  if (st.moves > 0 || Engine.specialsOnBoard(st).length) {
+    G.bonusRunning = true;
+    G.skipBonus = false;
+    if (st.moves > 0) await banner('剩餘步數變成疾風！（點畫面可略過）', 900);
+    while (st.moves > 0 && !G.skipBonus) {
+      const cv = Engine.bonusConvert(st);
+      updateHUD();
+      if (cv) { sync({}); Sfx.play('special'); await wait(150); await showPhase(Engine.triggerAt(st, cv.r, cv.c)); await resolveLoop(); }
+    }
+    let g = 0, sp;
+    while (!G.skipBonus && (sp = Engine.specialsOnBoard(st)).length && g++ < 30) { await showPhase(Engine.triggerAt(st, sp[0][0], sp[0][1])); await resolveLoop(); }
+    if (G.skipBonus) { Engine.playBonus(st); sync({}); renderCells(); }
+    G.bonusRunning = false;
+    updateHUD();
+  }
+  await wait(300);
+  finishWin();
+}
+function finishWin() {
+  const st = G.st, li = G.li;
+  const stars = Engine.stars(st);
+  const prev = SAVE.lv[li];
+  const first = !prev;
+  const firstThree = stars === 3 && (!prev || prev.stars < 3);
+  SAVE.lv[li] = { stars: Math.max(stars, prev ? prev.stars : 0), best: Math.max(st.score, prev ? prev.best : 0) };
+  SAVE.unlocked = Math.max(SAVE.unlocked, Math.min(LEVELS.length - 1, li + 1));
+  if (li === LEVELS.length - 1) SAVE.unlocked = LEVELS.length - 1;
+  const acornGoal = st.goals.find(g => g.type === 'acorn');
+  const nuts = 10 + stars * 5 + (acornGoal ? acornGoal.got * 2 : 0) + (first ? 10 : 0);
+  SAVE.acorns += nuts;
+  const rewards = [];
+  const bnames = { hammer: '沙澡錘', row: '咻咻旋風', shuffle: '洗牌' };
+  if (first && (li + 1) % 3 === 0) { const k = ['hammer', 'row', 'shuffle'][((li + 1) / 3) % 3]; SAVE.boosters[k]++; rewards.push([k, bnames[k]]); }
+  if (firstThree) { SAVE.boosters.hammer++; rewards.push(['hammer', bnames.hammer]); }
+  writeSave();
+  const bIcon = { hammer: 'bHammer', row: 'bRow', shuffle: 'bShuffle' };
+  let rw = `<span class="chip">${icon('nut')}+${nuts}</span>`;
+  for (const [k, nm] of rewards) rw += `<span class="chip">${icon(bIcon[k])}${nm} +1</span>`;
+  const nt = nextTask();
+  const canDecor = nt && starsAvail() >= nt.cost;
+  const last = li === LEVELS.length - 1;
+  const card = openModal(`<h2>過關！</h2>
+    <div class="bigStars">${[0, 1, 2].map(i => `<svg viewBox="0 0 100 100" class="s${i + 1} ${i < stars ? 'pop' : ''}" style="animation-delay:${i * 0.25}s">${use(i < stars ? 'star' : 'star0')}</svg>`).join('')}</div>
+    <p>分數 <b style="font-size:22px">${st.score}</b>${prev && st.score > prev.best ? '　新紀錄！' : ''}</p>
+    <div class="rewardRow">${rw}</div>
+    <div class="lbBox">${leaderboardHTML(li)}</div>
+    ${canDecor ? '<p style="color:#4E8A4A">星星夠了，可以回小屋裝修「' + nt.name + '」！</p>' : ''}
+    <div class="btns">${last ? '' : '<button class="btn big green" data-a="next">下一關</button>'}
+    <div class="btns row" style="margin-top:0"><button class="btn cream" data-a="map">地圖</button><button class="btn ${canDecor ? '' : 'cream'}" data-a="home">回小屋</button></div></div>`);
+  card.dataset.kind = 'lb'; card.dataset.li = li;
+  for (let i = 0; i < stars; i++) setTimeout(() => Sfx.play('star', i), 250 + i * 250);
+  const nx = card.querySelector('[data-a=next]');
+  if (nx) nx.onclick = () => { Sfx.play('click'); closeModal(); openLevel(li + 1); };
+  const ending = last && !SAVE.ended;
+  if (ending) { SAVE.ended = true; writeSave(); }
+  const leave = async dest => {
+    Sfx.play('click');
+    if (ending) { await playStory(ENDING); toast('恭喜全部通關！謝謝遊玩！', 3000); }
+    if (dest === 'map') openMap(); else goHome();
+  };
+  card.querySelector('[data-a=map]').onclick = () => leave('map');
+  card.querySelector('[data-a=home]').onclick = () => leave('home');
+}
+function loseDialog() {
+  const st = G.st;
+  Sfx.play('lose');
+  say('好熱…要融化了…', 'hot');
+  let gl = '';
+  for (const g of st.goals) gl += `<div class="goal">${goalIcon(g)}<span>${g.got >= g.need ? '完成' : '還差 ' + (g.need - g.got)}</span></div>`;
+  const cost = 30 + G.extraUsed * 20;
+  const card = openModal(`<div style="width:110px;height:120px;margin:0 auto">${sasaSVG('hot')}</div>
+    <h2>步數用完了…</h2><p>「好熱…要融化了…」</p><div class="goalList">${gl}</div>
+    <div class="btns"><button class="btn green" data-a="more" ${SAVE.acorns >= cost ? '' : 'disabled'}>再給 5 步（${icon('nut').replace('<svg', '<svg style="width:22px;height:22px"')} ${cost}）</button>
+    <div class="btns row" style="margin-top:0"><button class="btn cream" data-a="map">地圖</button><button class="btn" data-a="retry">再試一次</button></div></div>
+    <p style="font-size:13px">持有橡實：${SAVE.acorns}</p>`);
+  card.querySelector('[data-a=more]').onclick = () => {
+    if (SAVE.acorns < cost) return;
+    SAVE.acorns -= cost; G.extraUsed++; writeSave();
+    st.moves += 5; G.over = false; G.busy = false; closeModal(); updateHUD();
+    say('呼…再加把勁！先洗個沙澡再說。', 'happy');
+  };
+  card.querySelector('[data-a=retry]').onclick = () => { Sfx.play('click'); closeModal(); startLevel(G.li); };
+  card.querySelector('[data-a=map]').onclick = () => { Sfx.play('click'); openMap(); };
+}
+function openPause() {
+  const card = openModal(`<h2>暫停</h2><p>第 ${G.li + 1} 關</p>
+    <div class="toggle">音效<button class="btn ${SAVE.sound ? 'green' : 'cream'}" data-a="snd" style="min-height:44px;padding:4px 18px">${SAVE.sound ? '開' : '關'}</button></div>
+    <div class="btns"><button class="btn big green" data-a="resume">繼續</button>
+    <div class="btns row" style="margin-top:0"><button class="btn cream" data-a="restart">重新開始</button><button class="btn pink" data-a="quit">離開關卡</button></div></div>`);
+  card.querySelector('[data-a=snd]').onclick = () => { SAVE.sound = !SAVE.sound; writeSave(); Sfx.init(); Sfx.play('click'); openPause(); };
+  card.querySelector('[data-a=resume]').onclick = () => { Sfx.play('click'); closeModal(); };
+  card.querySelector('[data-a=restart]').onclick = () => { Sfx.play('click'); closeModal(); startLevel(G.li); };
+  card.querySelector('[data-a=quit]').onclick = () => { Sfx.play('click'); G.over = true; openMap(); };
+}
+
+// ---------- idle hint ----------
+setInterval(() => {
+  if (CUR_SCREEN !== 'game' || !G.st || G.busy || G.over || modalOpen() || G.hint || G.booster) return;
+  if (Date.now() - G.lastInput < 5000) return;
+  const ms = Engine.findMoves(G.st);
+  if (!ms.length) return;
+  ms.sort((a, b) => b.v - a.v);
+  const m = ms[0];
+  const ids = [G.st.cells[m.a[0]][m.a[1]].t.id, G.st.cells[m.b[0]][m.b[1]].t.id];
+  G.hint = ids;
+  for (const id of ids) { const el = G.els.get(id); if (el) el.classList.add('hint'); }
+}, 500);
+
+// ======================= INIT =======================
+let bgW = 0;
+function drawBg() {
+  const W = Math.round(800 * window.innerWidth / Math.max(1, window.innerHeight));
+  if (Math.abs(W - bgW) < 20) return;
+  bgW = W;
+  const el = $('#bgArt');
+  el.setAttribute('viewBox', `0 0 ${Math.max(400, W)} 800`);
+  el.innerHTML = bgArtSVG(W);
+}
+function init() {
+  $('#symDefs').innerHTML = buildSymbols();
+  drawBg();
+  loadSave();
+  buildGameDOM();
+  renderHome();
+  showScreen('home');
+  window.addEventListener('resize', () => { layout(); drawBg(); });
+  document.addEventListener('pointerdown', () => Sfx.init(), { capture: true });
+  try { loadArt(); } catch (e) {}
+  netStart().catch(() => setStatus('offline'));
+}
+function onArtChanged() {
+  if (CUR_SCREEN === 'home' && !modalOpen()) renderHome();
+  if (CUR_SCREEN === 'map' && !modalOpen()) { const sc = document.querySelector('#map .mapScroll'); const top = sc ? sc.scrollTop : 0; openMap(); const s2 = document.querySelector('#map .mapScroll'); if (s2) s2.scrollTop = top; }
+  const av = document.getElementById('gAv');
+  if (av && CUR_SCREEN === 'game') av.innerHTML = sasaSVG('normal');
+}
+init();
+
+// ======================= DEBUG HOOK (tests) =======================
+window.__game = {
+  get __eval() { return /[?&]test\b/.test(location.search) ? (src) => eval(src) : null; }, // 連線測試用（只有 ?test 才開）
+  Engine, LEVELS, TASKS,
+  get G() { return G; },
+  state: () => G.st,
+  save: () => JSON.parse(JSON.stringify(SAVE)),
+  storageOK: () => storageOK,
+  screen: () => CUR_SCREEN,
+  busy: () => G.busy,
+  setSpeed: s => { SPEED = s; },
+  start: i => { closeModal(); startLevel(i); },
+  open: i => openLevel(i),
+  swap: (a, b) => attemptSwap(a, b),
+  home: () => goHome(),
+  map: () => openMap(),
+  tasks: () => openTasks(),
+  doTask: id => doTask(id),
+  setMoves: n => { G.st.moves = n; updateHUD(); },
+  completeGoals: () => { for (const g of G.st.goals) g.got = g.need; updateHUD(); },
+  afterTurn: () => { G.busy = true; return afterTurn(); },
+  modalOpen: () => modalOpen(),
+  reload: () => { loadSave(); renderHome(); },
+  net: () => Net, art: () => ART, friends: () => openFriends(), visit: id => visitHouse(id), claim: () => claimGifts(),
+  sendGift: id => sendGift(id), like: id => likeHouse(id), flush: async () => { await flushWrite('save'); await flushWrite('player'); },
+  redraw: () => { for (const el of G.els.values()) el.remove(); G.els.clear(); sync({}); renderCells(); updateHUD(); }
+};
+}
+</script>
+</body>
+</html>
