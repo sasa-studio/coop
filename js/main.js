@@ -29,6 +29,7 @@ const HINTS = {   // 文案：GPT 席位審稿（#28）改寫；第二句是卡�
   '2-2': [{ p: 1, text: '我在滾輪裡跑，門就會開，快衝！' }, { p: 0, text: '我過去踩踏板，米米就能從滾輪出來了。' }],
   '2-3': [{ p: 0, text: '坑太寬了，我跳起來再翻滾。' }, { p: 1, text: '我跑滾輪送你上去，你在上面踩踏板幫我開門。' }],
   '2-4': [{ p: 1, text: '挖、跑、踩頭，學過的都用上吧！' }, { p: 0, text: '米米跑滾輪時，我衝過去踩踏板撐住門和橋。' }],
+  '2-5': [{ p: 1, text: '大門就在前面了，我們一起把它打開！' }, { p: 1, text: '地窖裡有滾輪，我挖下去跑，升降台就會載沙沙上去。' }],
 };
 // 區段提示（GPT 席位審稿 12/7）：卡在關卡後半段時，第二句改成這一段專用的提示（兩人中點 x 在範圍內）
 const ZONE_HINTS = {
@@ -40,6 +41,8 @@ const ZONE_HINTS = {
   '2-1': [{ x: [16, 26], p: 1, text: '站在軟沙上按 ↓，我往下挖拿瓶子。' }, { x: [27, 36], p: 1, text: '沙沙站到岩台邊，我跳到你頭上。' }],
   '2-2': [{ x: [22, 40], p: 0, text: '米米跑滾輪放橋，我過去踩對面的踏板。' }, { x: [41, 60], p: 1, text: '我跑滾輪讓升降台上去，沙沙去碰開關。' }],
   '2-3': [{ x: [20, 36], p: 0, text: '我搭升降台上去，在上面踩踏板幫米米開門。' }, { x: [37, 50], p: 1, text: '沙堆裡有東西，我挖進去看看。' }],
+  '2-5': [{ x: [0, 33], p: 1, text: '我在地窖跑滾輪，沙沙搭升降台去拿高架上的瓶子。' }, { x: [34, 49], p: 1, text: '沙沙站到岩台邊，我踩你頭上去挖牆腳的軟沙。' },
+    { x: [50, 72], p: 1, text: '木箱底下是軟沙……挖掉的話，它會掉到踏板上吧？' }],
   '2-4': [{ x: [9, 20], p: 1, text: '沙沙站到岩台邊，我踩你頭上去挖瓶子。' }, { x: [21, 45], p: 0, text: '米米跑滾輪，我一口氣衝過門和橋。' }, { x: [46, 72], p: 1, text: '高架上的瓶子給沙沙，地底的我來挖。' }],
 };
 // 看進度的提示（#28 顧問）：卡在某個機關前 12 秒、或連續掉 2 次就先講這一句；機關解開條件就不成立、提示自動收掉
@@ -51,10 +54,12 @@ const STATE_HINTS = {
   '1-4': [{ when: (s) => !s.switches[0].on, p: 0, text: '站到熊掌那邊，讓呼嚕丟我。' }],
   '1-5': [{ when: (s) => !s.switches[0].on, p: 0, text: '跳到空中，再按 S 喔。' },
     { when: (s) => s.switches[0].on && !s.switches[1].on && !s.plates[0].down, p: 0, text: '呼嚕，幫我踩住踏板。' }],
+  // 2-5：兩個人都到了大門前，門還沒開 → 提醒讓木箱幫忙踩（有人自己站在踏板上時不講）
+  '2-5': [{ when: (s) => !s.gates[0].open && P0(s).x > 48 && P1(s).x > 48 && P0(s).x < 58 && P1(s).x < 58, p: 1, text: '我們都過不去……讓木箱幫忙踩踏板吧。' }],
 };
 const STATE_HINT_T = 12;
 // 提示出現的秒數 [第一句, 第二句]；新機制的關卡早一點給（GPT 席位審稿建議的起始值，等真人試玩再調）
-const HINT_TIME = { '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
+const HINT_TIME = { '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '2-5': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
 
 // ---------- 存檔 ----------
 const SAVE_KEY = 'sasa-coop-save-v1';
@@ -94,6 +99,34 @@ function startLevel(i) {
   $('solo-tag').classList.toggle('hidden', !G.solo);
   updateTouch();
   sfx.duck(false); sfx.setTempo(1);
+  // 故事：世界開頭關（story）第一次玩先講；連線、重播時不講（不卡住對方）
+  if (lv.story && lv.story.length && !save.best[lv.id] && !NET.session && !G.demo) showStory(lv.story, null);
+}
+
+// ---------- 故事：一句一句講，Enter／跳鍵／點一下換下一句；講完才開始動（或接過關畫面） ----------
+const SPEAKER = { sasa: { name: '沙沙', face: 'sasa_head_win' }, mimi: { name: '米米', face: 'mimi_head_win' }, hulu: { name: '呼嚕', face: 'hulu_head_win' } };
+function showStory(lines, after) {
+  G.story = { lines, i: 0, after, prev: G.mode };
+  G.mode = 'story';
+  sfx.duck(true);
+  show('screen-story', true);
+  storyLine();
+}
+function storyLine() {
+  const st = G.story, ln = st.lines[st.i], sp = SPEAKER[ln.who] || SPEAKER.sasa, art = G.renderer && G.renderer.art[sp.face];
+  const img = $('story-face'); if (art) { img.src = art.src; img.classList.remove('hidden'); } else img.classList.add('hidden');
+  $('story-name').textContent = sp.name;
+  $('story-text').textContent = ln.text;
+  $('story-card').classList.toggle('right', ln.who !== 'sasa');
+  $('story-next').textContent = st.i + 1 < st.lines.length ? '下一句 ▶' : st.after ? '好！' : '出發！';
+  const c = $('story-card'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+}
+function storyNext() {
+  const st = G.story; if (!st) return;
+  sfx.play('ui');
+  if (++st.i < st.lines.length) { storyLine(); return; }
+  G.story = null; show('screen-story', false); sfx.duck(false);
+  if (st.after) st.after(); else { G.mode = 'play'; input.consumeTaps(); }
 }
 
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
@@ -179,6 +212,8 @@ function begin() {
 function onClear() {
   const lv = LEVELS[G.levelIndex], s = G.sim, secs = (s.tick - G.startTick) / 60;
   const prev = save.best[lv.id];
+  if (lv.ending && lv.ending.length && !prev && !NET.session && !G.demo && !G.endingShown) { G.endingShown = true; showStory(lv.ending, () => { G.mode = 'clear'; onClear(); }); return; }
+  G.endingShown = false;
   save.best[lv.id] = { bottles: Math.max(prev ? prev.bottles : 0, s.bottleCount), gold: Math.max(prev ? prev.gold : 0, s.goldCount) };
   persist();
   // 小舖關：出貨瓶數／星星／分數；一般關：金沙／金沙瓶／時間
@@ -494,6 +529,8 @@ function frame(now) {
     if (input.pause() || input.any('Enter')) pause(false);
     else if (input.any('KeyR')) { show('screen-pause', false); transition.go(() => startLevel(G.levelIndex), (x) => sfx.play(x)); }
     else if (input.any('KeyG') && !G.sim.shop) regroup();
+  } else if (G.mode === 'story') {
+    if (input.confirm()) storyNext();
   } else if (G.mode === 'clear') {
     if (input.confirm()) next();
     if (NET.session) netFrame(dt); else G.acc = 0;
@@ -528,6 +565,9 @@ function frame(now) {
   $('join-0').onclick = () => join(0);
   $('join-1').onclick = () => join(1);
   $('btn-next').onclick = next;
+  $('story-next').onclick = (e) => { e.stopPropagation(); storyNext(); };
+  $('screen-story').onclick = () => storyNext();
+  pressBounce($('story-next'));
   $('btn-retry').onclick = () => { sfx.play('ui'); if (NET.session) { if (NET.role === 'host') netStart(G.levelIndex); else netSend({ t: 'ask', what: 'restart' }); return; } transition.go(() => startLevel(G.levelIndex), (x) => sfx.play(x)); };
   $('btn-resume').onclick = () => pause(false);
   window.addEventListener('beforeunload', () => { if (NET.on && NET.connected) netSend({ t: 'bye' }); });

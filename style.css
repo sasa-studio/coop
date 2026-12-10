@@ -68,6 +68,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 .bottles i { width: 24px; height: 30px; }
 .bottles i.on { animation: pop .4s cubic-bezier(.34, 1.8, .5, 1) both; }
 @keyframes pop { from { transform: scale(.2); } to { transform: scale(1); } }
+/* 故事對話：頭像在說話的人那一邊，字大、一句一張 */
+#screen-story { align-items: end; padding-bottom: 7vh; cursor: pointer; }
+.card.story { grid-template-columns: auto 1fr; grid-template-areas: 'face body' 'face next'; align-items: center; justify-items: start; gap: 6px 26px; width: min(880px, 92vw); padding: 26px 40px 24px 30px; }
+.card.story.right { grid-template-areas: 'body face' 'next face'; grid-template-columns: 1fr auto; padding: 26px 30px 24px 40px; }
+.card.story.pop { animation: pop .38s cubic-bezier(.34, 1.6, .5, 1) both; }
+#story-face { grid-area: face; width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 6px 0 rgba(58, 42, 30, .25)); }
+.story-body { grid-area: body; display: grid; gap: 6px; }
+#story-name { justify-self: start; font-size: 22px; font-weight: 900; color: var(--text); background: var(--yellow); border: 4px solid var(--line); border-radius: 999px; padding: 4px 18px; letter-spacing: 3px; }
+#story-text { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.45; }
+#story-next { grid-area: next; justify-self: end; }
 
 /* 小舖關：金沙瓶格子換成星星 */
 .stars i { border: none !important; background: none !important; width: 22px !important; height: 22px !important; }
