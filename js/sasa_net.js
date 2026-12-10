@@ -14,9 +14,11 @@
   const MAX_CONNS = 24, DOC_MAX = 24000, COL_MAX = 500, PRES_EVERY = 3000, PRES_TTL = 11000;
   const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
   const now = () => Date.now();
+  // ?newid：這個分頁當成另一位玩家（身分存在 sessionStorage），同一台電腦開兩個分頁就能測連線
+  const store = (k) => (/[?&]newid\b/.test(location.search) && (k === 'sasanet:uid' || k === 'sasanet:auth') ? sessionStorage : localStorage);
   const ls = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 空間不足就算了 */ } },
+    get(k, d) { try { const v = store(k).getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { store(k).setItem(k, JSON.stringify(v)); } catch (e) { /* 空間不足就算了 */ } },
   };
   const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   function makeCode() { let s = ''; for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
