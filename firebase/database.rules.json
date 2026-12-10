@@ -6,20 +6,81 @@
       "lb": {
         "$stage": {
           ".read": "$stage.matches(/^[a-z0-9_]{1,24}$/)",
-          ".indexOn": ["sc"],
+          ".indexOn": [
+            "sc"
+          ],
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && newData.exists()",
             ".validate": "newData.hasChildren(['n', 't', 'k', 'c', 'ch', 'lv', 'co', 'sc', 'at'])",
-            "n": { ".validate": "newData.isString() && newData.val().length <= 16" },
-            "t": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600" },
-            "k": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
-            "c": { ".validate": "newData.isBoolean()" },
-            "ch": { ".validate": "newData.isString() && newData.val().length <= 16" },
-            "lv": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
-            "co": { ".validate": "newData.isBoolean()" },
-            "sc": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 2000000000" },
-            "at": { ".validate": "newData.val() === now" },
-            "$other": { ".validate": false }
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600"
+            },
+            "k": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+            },
+            "c": {
+              ".validate": "newData.isBoolean()"
+            },
+            "ch": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "lv": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+            },
+            "co": {
+              ".validate": "newData.isBoolean()"
+            },
+            "sc": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 2000000000"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "sasanet": {
+      "$game": {
+        "$col": {
+          ".read": "$game.matches(/^(match3|slg|action)$/) && $col.matches(/^(players|gifts|bossdmg|chat|scores|names)$/)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && $game.matches(/^(match3|slg|action)$/) && $col.matches(/^(players|gifts|bossdmg|chat|scores|names)$/)",
+            "d": {
+              ".validate": "newData.hasChildren(['j', 't'])",
+              "j": {
+                ".validate": "newData.isString() && newData.val().length <= 8000"
+              },
+              "t": {
+                ".validate": "newData.val() === now"
+              },
+              "$x": {
+                ".validate": false
+              }
+            },
+            "s": {
+              "$k": {
+                ".validate": "$k.matches(/^[A-Za-z0-9_~,:@-]{1,200}$/) && newData.hasChildren(['j', 't'])",
+                "j": {
+                  ".validate": "newData.isString() && newData.val().length <= 8000"
+                },
+                "t": {
+                  ".validate": "newData.val() === now"
+                },
+                "$x": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }
