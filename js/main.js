@@ -598,7 +598,17 @@ function frame(now) {
   input.bindTouch($('touch-pad'));
   const enableTouch = () => { if (touchOn) return; touchOn = true; document.body.classList.add('touch'); updateTouch(); if (G.mode === 'title') updateJoin(); };
   addEventListener('touchstart', enableTouch, { passive: true });
+  // 手機直拿時請玩家轉橫；按「直拿也要玩」之後這次開網頁就不再提醒
+  const rotateTip = () => {
+    let skip = false; try { skip = sessionStorage.getItem('sasa-coop-portrait') === '1'; } catch (e) { /* 無妨 */ }
+    const portrait = innerHeight > innerWidth * 1.15;
+    show('rotate-tip', touchOn && portrait && !skip);
+  };
+  $('rt-skip').addEventListener('click', () => { try { sessionStorage.setItem('sasa-coop-portrait', '1'); } catch (e) { /* 無妨 */ } sfx.unlock(); sfx.play('ui'); rotateTip(); });
+  addEventListener('resize', rotateTip); addEventListener('orientationchange', rotateTip);
+  addEventListener('touchstart', rotateTip, { passive: true, once: true });
   if (matchMedia('(pointer: coarse)').matches) enableTouch();
+  rotateTip();
   $('tp-swap').addEventListener('pointerdown', (e) => { e.preventDefault(); G.swapReq = true; });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') pause(true); });
   // 嵌在別的頁面（iframe）裡時，鍵盤要先拿到焦點：點畫面任何地方就取焦點；按鈕按完立刻放掉焦點，免得空白鍵又按到按鈕

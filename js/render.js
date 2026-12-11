@@ -218,6 +218,10 @@ export class Renderer {
       d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
     }
     this.theme = /^2-/.test(String(seed)) ? 'farm' : 'town';
+    // 第一世界依關卡換時段（稽查 P2-03：11 關背景都一樣）：1-1～1-4 早上、1-5～1-8 黃昏、1-9 起燈節夜
+    const lvN = Number(String(seed).split('-')[1]) || 1;
+    this.tod = this.theme === 'farm' ? 'dusk' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
+    this.stars = Array.from({ length: 40 }, () => [R() * VW, R() * VH * 0.5, 1 + R() * 2, R() * 6]);
     if (this.theme === 'farm') { this.bakeFarm(R, mk, dunes); return; }
     // 中：沙丘鎮的房子與鐘樓
     const [town, t] = mk(3300, 420);
@@ -440,14 +444,29 @@ export class Renderer {
 
   drawBackground(c, dt) {
     const g = c.createLinearGradient(0, 0, 0, VH);
+    const tod = this.tod || 'day';
     if (this.theme === 'farm') { g.addColorStop(0, '#ffc9a3'); g.addColorStop(0.55, '#fde6c4'); g.addColorStop(1, '#ffe0ae'); }
+    else if (tod === 'dusk') { g.addColorStop(0, '#f7a98a'); g.addColorStop(0.5, '#fcd3a1'); g.addColorStop(1, '#ffe2b0'); }
+    else if (tod === 'night') { g.addColorStop(0, '#2b3566'); g.addColorStop(0.6, '#5a5f93'); g.addColorStop(1, '#8f7fa6'); }
     else { g.addColorStop(0, '#9fdcf2'); g.addColorStop(0.62, '#fdf0d2'); g.addColorStop(1, '#ffe4b8'); }
     c.fillStyle = g; c.fillRect(0, 0, VW, VH);
     const cx = this.cam.x.value, cy = this.cam.y.value;
-    // 太陽
-    c.fillStyle = '#fff3b8'; c.strokeStyle = INK; c.lineWidth = 4;
-    c.beginPath(); c.arc(VW * 0.8 - cx * 2, 120 - cy * 2, 54, 0, 7); c.fill(); c.stroke();
-    // 雲：慢慢飄
+    c.strokeStyle = INK; c.lineWidth = 4;
+    if (tod === 'night') {
+      // 星星會眨眼＋彎月
+      for (const [x, y, r, ph] of this.stars || []) { c.globalAlpha = 0.45 + 0.45 * Math.sin(this.time * 2 + ph); c.fillStyle = '#fff6d8'; c.beginPath(); c.arc(((x - cx * 1.5) % VW + VW) % VW, y - cy, r, 0, 7); c.fill(); }
+      c.globalAlpha = 1;
+      const mx = VW * 0.8 - cx * 2, my = 110 - cy * 2;
+      c.fillStyle = '#fff3b8'; c.beginPath(); c.arc(mx, my, 46, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#3a4377'; c.beginPath(); c.arc(mx + 20, my - 12, 40, 0, 7); c.fill();
+    } else {
+      // 太陽：黃昏時大一點、低一點、偏橘
+      const dusk = tod === 'dusk';
+      c.fillStyle = dusk ? '#ffc285' : '#fff3b8';
+      c.beginPath(); c.arc(VW * 0.8 - cx * 2, (dusk ? 230 : 120) - cy * 2, dusk ? 70 : 54, 0, 7); c.fill(); c.stroke();
+    }
+    // 雲：慢慢飄（夜裡淡一點）
+    if (tod === 'night') c.globalAlpha = 0.35;
     for (const cl of this.bg.clouds) {
       cl.x += cl.v * dt;
       const x = ((cl.x - cx * 8) % 3000 + 3000) % 3000 - 300, y = cl.y - cy * 3;
@@ -457,9 +476,23 @@ export class Renderer {
       const w = img.width * scale, off = ((-cx * 58 * par) % w + w) % w - w;
       for (let x = off; x < VW; x += w) c.drawImage(img, x, yBase - cy * 58 * par * 0.35, w, img.height * scale);
     };
+    c.globalAlpha = 1;
     layer(this.bg.dunes, 0.12, 300, 1);
     // 鎮上房子不重複：越往右走，鐘樓越近
     const tw = this.bg.town; c.drawImage(tw, -cx * 58 * 0.3 - 60, 250 - cy * 58 * 0.3 * 0.35, tw.width * 0.8, tw.height * 0.8);
+    // 時段色調只蓋在遠景（地形和角色不變色，才看得清楚）
+    if (this.theme !== 'farm' && tod !== 'day') { c.fillStyle = tod === 'night' ? 'rgba(38, 44, 102, .42)' : 'rgba(255, 128, 70, .13)'; c.fillRect(0, 0, VW, VH); }
+    if (tod === 'night') {
+      // 燈籠發光：在燈籠串那一層下面畫一圈暖光
+      c.save(); c.globalCompositeOperation = 'lighter';
+      const w = this.bg.near.width, off = ((-cx * 58 * 0.6) % w + w) % w - w, yb = 30 - cy * 58 * 0.6 * 0.35;
+      for (let x0 = off; x0 < VW; x0 += w) for (let k = 0; k < 4; k++) for (let j = 1; j < 7; j++) {
+        const u = j / 7, lx = x0 + k * 450 + 40 + 380 * u, ly = yb + 60 + 140 * u * (1 - u) + 24;
+        const gg = c.createRadialGradient(lx, ly, 4, lx, ly, 46); gg.addColorStop(0, 'rgba(255, 190, 110, .55)'); gg.addColorStop(1, 'rgba(255, 190, 110, 0)');
+        c.fillStyle = gg; c.fillRect(lx - 46, ly - 46, 92, 92);
+      }
+      c.restore();
+    }
     layer(this.bg.near, 0.6, 30, 1);
   }
   cloud(c, x, y, s) {

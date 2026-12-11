@@ -107,6 +107,7 @@ function leaveNet() {
 function goLobby(role) {
   document.body.classList.remove('playing');
   G.mode = 'lobby'; G.ended = false;
+  if (typeof syncAssist === 'function') setTimeout(syncAssist, 0);
   if (!role || role === 'host') { /* 保留本機已加入的人 */ } else G.slots = [];
   G.slots = G.slots.filter((s) => s.owner === ME);
   G.remoteSlots = G.remoteSlots || [];
@@ -297,7 +298,7 @@ function beginPlay(lv, chars, asGuest) {
   G.mode = 'play'; G.ended = false; G.paused = false; G.soloActive = 0;
   document.body.classList.add('playing');
   G.chars = chars;
-  G.sim = asGuest ? null : new BakerySim(lv, TUNING, chars, (Math.random() * 1e9) | 0);
+  G.sim = asGuest ? null : new BakerySim(lv, TUNING, chars, (Math.random() * 1e9) | 0, { assist: !!save.assist });
   G.bots = null;
   // 新手指引：每關前兩次自動開（暫停選單可關）
   G.guide = null;
@@ -679,7 +680,8 @@ function endLevel(S) {
     $('scr-result').classList.remove('hidden');
     $('res-score').textContent = '0'; $('res-served').textContent = S.sv; $('res-failed').textContent = S.fl;
     $('res-best').textContent = S.s > prevHi && prevHi > 0 ? `新紀錄！（之前 ${prevHi}）` : prevHi > 0 ? `最高 ${Math.max(prevHi, S.s)}　目標 ${st[0]}／${st[1]}／${st[2]}` : `目標 ${st[0]}／${st[1]}／${st[2]}`;
-    $('res-quip').textContent = QUIPS[stars][1];
+    $('res-quip').textContent = QUIPS[stars][1] + (stars === 0 && !save.assist && !(G.net && G.net.role === 'guest') ? '　手忙腳亂的話，大廳可以開「輕鬆模式」喔。' : '');
+    $('res-title').textContent = save.assist ? '打烊囉（輕鬆模式）' : '打烊囉';
     const starEls = [...$('res-stars').children]; starEls.forEach((e) => { e.classList.remove('on'); e.style.transform = 'scale(.6)'; });
     $('btn-next').classList.toggle('hidden', G.levelIndex >= LEVELS.length - 1 || (G.net && G.net.role === 'guest'));
     $('btn-again').classList.toggle('hidden', !!(G.net && G.net.role === 'guest'));
@@ -704,6 +706,11 @@ function endLevel(S) {
 }
 $('btn-again').onclick = () => { $('scr-result').classList.add('hidden'); startGame(); };
 $('btn-next').onclick = () => { $('scr-result').classList.add('hidden'); G.levelIndex = Math.min(LEVELS.length - 1, G.levelIndex + 1); if (G.net && G.net.role === 'host') sendLobby(); startGame(); };
+// 輕鬆模式：客人比較有耐心、火不會蔓延、錯過不扣分（房主決定，記在本機）
+function syncAssist() { const b = $('btn-assist'); b.textContent = save.assist ? '輕鬆模式：開' : '輕鬆模式：關'; b.classList.toggle('on', !!save.assist); b.setAttribute('aria-pressed', save.assist ? 'true' : 'false'); b.classList.toggle('hidden', !!(G.net && G.net.role === 'guest')); }
+$('btn-assist').onclick = () => { save.assist = !save.assist; persist(); syncAssist(); sfx.play('ui'); };
+$('btn-assist').title = '客人比較有耐心、火不會蔓延、錯過訂單不扣分';
+syncAssist();
 $('btn-lobby').onclick = () => { $('scr-result').classList.add('hidden'); goLobby(G.net ? G.net.role : null); };
 addEventListener('keydown', (e) => {
   if (G.mode === 'result' && !$('scr-result').classList.contains('hidden') && (e.code === 'Enter')) { (G.levelIndex < LEVELS.length - 1 && !(G.net && G.net.role === 'guest') ? $('btn-next') : $('btn-lobby')).click(); }

@@ -28,7 +28,9 @@ const sfx = new Sfx();
 addEventListener('resize', () => renderer.resize());
 
 let G = null, ais = [null, null], auto = false;
-let pick = qs.get('p') || 'sasa', diff = qs.get('diff') || 'normal';
+// 預設難度「簡單」（稽查 P1-06：新手亂按對普通 1 分鐘內就輸）；記住玩家上次選的
+let savedDiff = null; try { savedDiff = localStorage.getItem('sasa-fight-diff'); } catch (e) { /* 無妨 */ }
+let pick = qs.get('p') || 'sasa', diff = qs.get('diff') || (['easy', 'normal', 'hard'].includes(savedDiff) ? savedDiff : 'easy');
 
 // ---------- 選角畫面 ----------
 function buildSelect() {
@@ -39,7 +41,7 @@ function buildSelect() {
     b.onclick = () => { pick = id; sfx.unlock(); sfx.play({ type: 'jump' }); buildSelect(); };
     box.appendChild(b); pressBounce(b);
   }
-  for (const d of document.querySelectorAll('[data-diff]')) { d.classList.toggle('on', d.dataset.diff === diff); d.onclick = () => { diff = d.dataset.diff; buildSelect(); }; }
+  for (const d of document.querySelectorAll('[data-diff]')) { d.classList.toggle('on', d.dataset.diff === diff); d.onclick = () => { diff = d.dataset.diff; try { localStorage.setItem('sasa-fight-diff', diff); } catch (e) { /* 無妨 */ } buildSelect(); }; }
 }
 for (const el of document.querySelectorAll('.btn')) pressBounce(el);
 $('#go').onclick = () => start(false);

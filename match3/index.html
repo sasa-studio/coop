@@ -197,6 +197,8 @@ svg{display:block}
 .story .por{width:110px;height:120px;flex:0 0 auto}
 .story .who{font-weight:900;font-size:15px;background:var(--lemon);border:3px solid var(--plum);border-radius:12px;padding:1px 10px;display:inline-block;margin-bottom:6px}
 .story .say{background:var(--cream);border:3px solid var(--plum);border-radius:18px;padding:10px 12px;font-size:17px;font-weight:700;line-height:1.5;min-height:70px}
+.storyStack .story{margin-bottom:6px}.storyStack .story .por{width:72px;height:80px}.storyStack .story .say{min-height:0;font-size:15px;padding:7px 10px}
+.storyStack .story:nth-child(even){flex-direction:row-reverse}
 .taskList{display:flex;flex-direction:column;gap:10px;text-align:left;margin-top:6px}
 .task{display:flex;align-items:center;gap:10px;background:var(--cream);border:3px solid var(--plum);border-radius:18px;padding:8px 10px}
 .task .ic{width:48px;height:48px;flex:0 0 auto;border-radius:12px;background:#E2D8EA;border:2px solid var(--plum)}
@@ -1454,7 +1456,7 @@ async function loadArt() {
 // ======================= ART (all hand-drawn SVG, flat fills, plum lines) =======================
 const P = '#4B3A4E', CREAM = '#F6F3EC', BODY = '#B4BCCF', SHADE = '#97A1B8', PINK = '#F2C2C0', BLUSH = '#F4A7A3', EYE = '#2E2433';
 const PIECE_COLORS = ['#B4BCCF', '#A8D5A2', '#F2D16B', '#C8805A', '#3E3A44', '#4F7FC1'];
-const PIECE_NAMES = ['沙沙', '呱滴', '曬曬', '咻咻', '呼嚕', '嘎嘎'];
+const PIECE_NAMES = ['沙沙', '呱滴', '曬曬', '米米', '呼嚕', '嘎嘎'];
 const SW = 5;
 
 function roundPoly(pts, rad) {
@@ -1515,7 +1517,7 @@ const SYMBOLS = {
     ${blush(31, 69, 70)}
     <path d="M43 71 Q50 77 57 71" fill="none" stroke="${P}" stroke-width="3.2" stroke-linecap="round"/>
     <circle cx="32" cy="79" r="2.5" fill="#D6B04A"/><circle cx="68" cy="79" r="2.5" fill="#D6B04A"/><circle cx="50" cy="81" r="2.5" fill="#D6B04A"/>`,
-  // 咻咻 flying squirrel, flat rectangle
+  // 米米（原咻咻）, flat rectangle
   p3: `
     <circle cx="27" cy="31" r="10" fill="#C8805A" stroke="${P}" stroke-width="${SW}"/>
     <circle cx="73" cy="31" r="10" fill="#C8805A" stroke="${P}" stroke-width="${SW}"/>
@@ -1726,7 +1728,7 @@ function portrait(who, mood) {
   const idx = { frog: 1, lizard: 2, squirrel: 3, bear: 4, magpie: 5 }[who];
   return `<svg viewBox="0 0 120 132"><use href="#s-p${idx}" x="8" y="14" width="104" height="104"/></svg>`;
 }
-const WHO_NAME = { sasa: '沙沙', frog: '呱滴', lizard: '曬曬', squirrel: '咻咻', bear: '呼嚕', magpie: '嘎嘎', monkey: '獼猴阿皮' };
+const WHO_NAME = { sasa: '沙沙', frog: '呱滴', lizard: '曬曬', squirrel: '米米', bear: '呼嚕', magpie: '嘎嘎', monkey: '獼猴阿皮' };
 
 // ---------- background art ----------
 function bgArtSVG(W) {
@@ -1806,7 +1808,7 @@ const TASKS = [
   { id: 'cabinet', name: '橡實收藏櫃', desc: '收藏寶貝橡實（不是拿來吃的）', cost: 3, say: [['sasa', 'normal', '每一顆都是寶物，我一顆都不會吃掉的。']] },
   { id: 'lights', name: '微光菇小燈', desc: '夜裡一閃一閃的小蘑菇', cost: 3, say: [['frog', '', '晚上的微光菇最漂亮了，呱！']] },
   { id: 'cushion', name: '雲朵軟墊', desc: '軟綿綿的午睡墊', cost: 3, say: [['bear', '', '呼嚕…這墊子好軟…借我睡一下…'], ['sasa', 'shock', '那、那是我的床耶！']] },
-  { id: 'chime', name: '涼風鈴', desc: '咻咻送的風鈴', cost: 4, say: [['sasa', 'happy', '叮鈴～光聽聲音就覺得涼快。']] },
+  { id: 'chime', name: '涼風鈴', desc: '米米送的風鈴', cost: 4, say: [['sasa', 'happy', '叮鈴～光聽聲音就覺得涼快。']] },
   { id: 'deck', name: '木頭步道', desc: '通往森林氣象站的步道', cost: 3, say: [['lizard', '', '步道曬得暖暖的，最適合曬太陽了！'], ['sasa', 'hot', '……我還是待在陰影裡好了。']] },
   { id: 'thermo', name: '森林溫度計', desc: '隨時知道今天幾度', cost: 5, say: [['sasa', 'happy', '今天幾度？以後隨時都知道了！']] },
   { id: 'vane', name: '喜鵲風向儀', desc: '嘎嘎負責看風向', cost: 5, say: [['magpie', '', '嘎！颱風要來，我第一個通知大家！']] },
@@ -2354,6 +2356,15 @@ function openModal(html, opts) {
 function closeModal() { const m = $('#modal'); m.classList.remove('on'); m.innerHTML = ''; }
 function modalOpen() { return $('#modal').classList.contains('on'); }
 
+function playStoryOnce(lines, goLabel) {
+  return new Promise(resolve => {
+    let h = '';
+    for (const [who, mood, text] of lines) h += `<div class="story"><div class="por">${portrait(who, mood)}</div>
+      <div style="flex:1;min-width:0"><div class="who">${WHO_NAME[who]}</div><div class="say">${text}</div></div></div>`;
+    const card = openModal(`<div class="storyStack">${h}</div><div class="btns"><button class="btn big green" data-a="next">${goLabel}</button></div>`);
+    card.querySelector('[data-a=next]').onclick = () => { Sfx.play('click'); closeModal(); resolve(); };
+  });
+}
 function playStory(lines) {
   return new Promise(resolve => {
     let i = 0;
@@ -2544,7 +2555,7 @@ async function doTask(id) {
   renderHome();
 }
 function openShop() {
-  const items = [['hammer', 'bHammer', '沙澡錘', '敲掉任一格（方塊或障礙）', 40], ['row', 'bRow', '咻咻旋風', '吹掉一整橫排', 50], ['shuffle', 'bShuffle', '洗牌', '把方塊重新排列', 30]];
+  const items = [['hammer', 'bHammer', '沙澡錘', '敲掉任一格（方塊或障礙）', 40], ['row', 'bRow', '嘎嘎旋風', '吹掉一整橫排', 50], ['shuffle', 'bShuffle', '洗牌', '把方塊重新排列', 30]];
   let rows = '';
   for (const [k, ic, nm, ds, cost] of items) {
     rows += `<div class="shopRow">${icon(ic)}<div class="nm">${nm}（持有 ${SAVE.boosters[k]}）<small>${ds}</small></div>
@@ -2630,6 +2641,13 @@ function goalText(g) {
   return { moss: '清除濕苔', crate: '敲開木箱', lock: '解開藤蔓', acorn: '搶回橡實' }[g.type];
 }
 async function openLevel(i) {
+  // 第一次玩第 1 關：故事三句併成一張卡，按「開始！」直接進棋盤（稽查 P2-05：開局點擊 5 下→2 下）
+  if (i === 0 && STORIES[0] && !SAVE.seen[0] && !SAVE.lv[0]) {
+    await playStoryOnce(STORIES[0], '開始！');
+    SAVE.seen[0] = true; writeSave();
+    startLevel(0);
+    return;
+  }
   if (STORIES[i] && !SAVE.seen[i]) {
     await playStory(STORIES[i]);
     SAVE.seen[i] = true; writeSave();
@@ -2676,7 +2694,7 @@ function buildGameDOM() {
       <div class="sasaBox"><div class="sasaAv" id="gAv"></div><div class="bubble" id="gSay"></div></div>
       <div class="boosters">
         <button class="bst" data-b="hammer" aria-label="沙澡錘">${icon('bHammer')}<span class="badge">0</span></button>
-        <button class="bst" data-b="row" aria-label="咻咻旋風">${icon('bRow')}<span class="badge">0</span></button>
+        <button class="bst" data-b="row" aria-label="嘎嘎旋風">${icon('bRow')}<span class="badge">0</span></button>
         <button class="bst" data-b="shuffle" aria-label="洗牌">${icon('bShuffle')}<span class="badge">0</span></button>
       </div>
     </div>`;
@@ -3166,7 +3184,7 @@ function finishWin() {
   const nuts = 10 + stars * 5 + (acornGoal ? acornGoal.got * 2 : 0) + (first ? 10 : 0);
   SAVE.acorns += nuts;
   const rewards = [];
-  const bnames = { hammer: '沙澡錘', row: '咻咻旋風', shuffle: '洗牌' };
+  const bnames = { hammer: '沙澡錘', row: '嘎嘎旋風', shuffle: '洗牌' };
   if (first && (li + 1) % 3 === 0) { const k = ['hammer', 'row', 'shuffle'][((li + 1) / 3) % 3]; SAVE.boosters[k]++; rewards.push([k, bnames[k]]); }
   if (firstThree) { SAVE.boosters.hammer++; rewards.push(['hammer', bnames.hammer]); }
   writeSave();
