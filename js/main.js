@@ -142,6 +142,16 @@ function updateTouch() {
 }
 
 // ---------- 標題畫面 ----------
+// 標題畫面太高時整塊等比縮小（2026-12-11 稽查：1280×720、1366 筆電上「開始」被切到畫面外、又不能捲動）
+function fitTitle() {
+  const el = document.querySelector('#screen-title .title-wrap'); if (!el) return;
+  el.style.transform = '';
+  const s = Math.min(1, (innerHeight - 8) / el.offsetHeight);
+  if (s >= 1) return;
+  // 內容比畫面高時格線會靠上對齊，所以從上緣縮、再往下移到正中間
+  const ty = (innerHeight - s * el.offsetHeight) / 2 - el.getBoundingClientRect().top;
+  el.style.transformOrigin = '50% 0'; el.style.transform = `translateY(${ty.toFixed(1)}px) scale(${s.toFixed(3)})`;
+}
 function buildTitle() {
   const grid = $('level-grid'); grid.innerHTML = '';
   // 世界分頁：只列出目前這個世界的關卡（關卡變多也不會擠）
@@ -172,6 +182,7 @@ function buildTitle() {
   card.querySelector('.keys').innerHTML = `<kbd>←</kbd><kbd>→</kbd>走 <kbd>↑</kbd>跳 <kbd>↓</kbd>${pt.act}`;
   const face = G.renderer && G.renderer.art[pt.face]; if (face) $('title-hulu').src = face.src;
   updateJoin();
+  fitTitle(); requestAnimationFrame(fitTitle);
 }
 function updateJoin() {
   $('screen-title').classList.toggle('online', !!(NET.on && NET.connected));
@@ -548,7 +559,7 @@ function frame(now) {
 (async () => {
   const art = await loadArt();
   G.renderer = new Renderer(canvas, art, VISUALS);
-  addEventListener('resize', () => G.renderer.resize());
+  addEventListener('resize', () => { G.renderer.resize(); fitTitle(); });
   // 標題畫面的頭像
   if (art.sasa_head_win) $('title-sasa').src = art.sasa_head_win.src;
   if (art.hulu_head_win) $('title-hulu').src = art.hulu_head_win.src;
