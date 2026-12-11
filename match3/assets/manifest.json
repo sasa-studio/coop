@@ -1,1 +1,17 @@
-{}
+{
+ "piece_0": "piece_0.webp",
+ "piece_1": "piece_1.webp",
+ "piece_2": "piece_2.webp",
+ "piece_3": "piece_3.webp",
+ "piece_4": "piece_4.webp",
+ "piece_5": "piece_5.webp",
+ "sasa_normal": "sasa_normal.webp",
+ "sasa_happy": "sasa_happy.webp",
+ "sasa_hot": "sasa_hot.webp",
+ "sasa_shock": "sasa_shock.webp",
+ "portrait_frog": "portrait_frog.webp",
+ "portrait_lizard": "portrait_lizard.webp",
+ "portrait_squirrel": "portrait_squirrel.webp",
+ "portrait_bear": "portrait_bear.webp",
+ "portrait_magpie": "portrait_magpie.webp"
+}

@@ -1913,6 +1913,9 @@ function drawBG(c, stage, camx, camy, hw, hh, t) {
     const ch = getChunk(stage, cx, cy); c.drawImage(ch.cv, cx * CHUNK, cy * CHUNK, CHUNK + 0.7, CHUNK + 0.7);
     for (const g of ch.glows) glowList.push(g);
   }
+  // 地面提亮（12/11 稽查 P2-07：場景太暗、手機上找不到自己）：用 screen 混色蓋一層，不改原圖
+  const lift = { forest: 0.2, trail: 0.12, roof: 0.1, coast: 0.1 }[stage] || 0;
+  if (lift) { c.save(); c.globalCompositeOperation = 'screen'; c.fillStyle = `rgba(120,140,125,${lift})`; c.fillRect(camx - hw - 2, camy - hh - 2, hw * 2 + 4, hh * 2 + 4); c.restore(); }
   if (glowList.length) {
     c.save(); c.globalCompositeOperation = 'lighter';
     for (const g of glowList) { c.globalAlpha = 0.22 + 0.14 * Math.sin(t * 1.7 + g.ph); const s = tintGlow(g.col); c.drawImage(s, g.x - g.r, g.y - g.r, g.r * 2, g.r * 2); }
@@ -1968,6 +1971,8 @@ function drawGame(c, dtReal) {
   for (const e of run.enemies) { if (e.boss || Math.abs(e.x - camx) > hw + 60 || Math.abs(e.y - camy) > hh + 60) continue; drawEnemy(c, e, t); }
   // 玩家
   for (const P of run.players) if (!P.gone && P !== p) drawPlayer(c, P, t);
+  // 自己腳下一圈暖光：一眼找到自己
+  if (!p.gone) { const gr = c.createRadialGradient(p.x, p.y + p.r * 0.6, 4, p.x, p.y + p.r * 0.6, p.r * 3.2); gr.addColorStop(0, 'rgba(255,236,170,.38)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = gr; c.beginPath(); c.ellipse(p.x, p.y + p.r * 0.6, p.r * 3.2, p.r * 1.6, 0, 0, TAU); c.fill(); }
   if (!p.gone) drawPlayer(c, p, t);
   // 頭目
   if (run.mid && !run.mid.dead) drawMonkeyBoss(c, run.mid, t);
@@ -2344,7 +2349,7 @@ function cleanName(s) {
 }
 // 動態載入同站設定檔（GitHub Pages 上的 coop/js/）；先找同資料夾，再找上一層
 async function importCfg(file, key) {
-  for (const p of ['./' + file, '../js/' + file]) {
+  for (const p of ['../js/' + file, './' + file]) {   // 公開站的設定在 ../js/，先找那裡（少一次 404）
     try { const m = await import(new URL(p, location.href).href); if (m && m[key]) return m[key]; } catch (e) { /* 沒有這個檔 */ }
   }
   return null;
@@ -3242,8 +3247,10 @@ function endRun(victory) {
   G.state = 'results'; clearTimeout(UI.talkTimer); if (!UI.dlgBlocking) { dlgEl.className = ''; dlgEl.innerHTML = ''; } toastsEl.innerHTML = '';
   const st = run.stage, B = CFG.acornBonus;
   const timeB = Math.floor(run.time / 60) * B.perMinute, midB = run.midDefeated ? B.midBoss : 0, bossB = run.bossDefeated ? B.boss : 0, winB = victory ? B.victory : 0;
-  const total = Math.round(run.acorns + timeB + midB + bossB + winB);
-  run.reward = { got: run.acorns, timeB, midB, bossB, winB, total };
+  // 新手補給（12/11 稽查 P1-07）：前 3 次巡邏每次至少拿 20 顆，3 次內就能解鎖第二位隊員（米米 60）
+  const sub = Math.round(run.acorns + timeB + midB + bossB + winB), newbieB = save.runs < 3 ? Math.max(0, 20 - sub) : 0;
+  const total = sub + newbieB;
+  run.reward = { got: run.acorns, timeB, midB, bossB, winB, newbieB, total };
   save.acorns += total; save.totalAcorns += total; save.runs++; save.totalKills += run.kills;
   const rec = []; if (run.time > (save.best[st] || 0)) { save.best[st] = Math.floor(run.time); rec.push('最長存活'); }
   if (run.kills > (save.bestKills[st] || 0)) { save.bestKills[st] = run.kills; rec.push('最多擊敗'); }
@@ -3278,7 +3285,7 @@ function showResults() {
       <tr><td>颱風之眼</td><td>${run.bossDefeated ? '已擊敗' : '—'}</td></tr>
     </table>
     <h3>橡實</h3>
-    <table class="res"><tr><td>巡邏中撿到</td><td>${r.got}</td></tr><tr><td>時間獎勵</td><td>+${r.timeB}</td></tr>${r.midB ? `<tr><td>擊敗阿皮</td><td>+${r.midB}</td></tr>` : ''}${r.bossB ? `<tr><td>擊敗颱風之眼</td><td>+${r.bossB}</td></tr>` : ''}${r.winB ? `<tr><td>任務成功</td><td>+${r.winB}</td></tr>` : ''}<tr><td><b>合計</b></td><td>${acornSvg(18)} ${r.total}（持有 ${save.acorns}）</td></tr></table>
+    <table class="res"><tr><td>巡邏中撿到</td><td>${r.got}</td></tr><tr><td>時間獎勵</td><td>+${r.timeB}</td></tr>${r.midB ? `<tr><td>擊敗阿皮</td><td>+${r.midB}</td></tr>` : ''}${r.bossB ? `<tr><td>擊敗颱風之眼</td><td>+${r.bossB}</td></tr>` : ''}${r.winB ? `<tr><td>任務成功</td><td>+${r.winB}</td></tr>` : ''}${r.newbieB ? `<tr><td>新手補給（前 3 次巡邏）</td><td>+${r.newbieB}</td></tr>` : ''}<tr><td><b>合計</b></td><td>${acornSvg(18)} ${r.total}（持有 ${save.acorns}）</td></tr></table>
     ${dmg ? `<h3>武器傷害</h3><table class="res">${dmg}</table>` : ''}
     ${ach ? `<div class="bubble" style="max-width:none;margin-top:12px;background:#FFE9A8">★ 新成就：${esc(ach)}</div>` : ''}
     ${run.hostLeft ? `<div class="bubble" style="max-width:none;margin-top:8px">房主離開了，這局提早結束。</div>` : ''}

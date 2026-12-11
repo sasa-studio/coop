@@ -188,3 +188,20 @@ body.touch .screen, body.touch .screen * { touch-action: pan-y; }
 #world-tabs .wt img { width: 34px; height: 34px; object-fit: contain; }
 #world-tabs .wt.on { background: #ffd66b; transform: scale(1.06); }
 #world-tabs .wt.locked { opacity: .45; cursor: default; }
+
+/* 手機直拿：轉橫提示（2026-12-11 稽查 P1-02） */
+#rotate-tip { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(44, 32, 25, .82); }
+#rotate-tip .rt-card { width: min(86vw, 360px); background: var(--cream); border: 5px solid var(--line); border-radius: 28px; box-shadow: 0 0 0 6px #fff, 0 9px 0 6px var(--line); padding: 26px 20px 22px; display: grid; justify-items: center; gap: 10px; text-align: center; }
+#rotate-tip b { font-size: 22px; font-weight: 900; }
+#rotate-tip p { margin: 0; font-size: 15px; font-weight: 700; opacity: .75; }
+#rotate-tip .rt-phone { width: 54px; height: 90px; border: 5px solid var(--line); border-radius: 12px; background: var(--yellow); position: relative; animation: rt-turn 2.2s cubic-bezier(.34, 1.56, .64, 1) infinite; margin: 6px 0 14px; }
+#rotate-tip .rt-phone i { position: absolute; left: 50%; bottom: 6px; width: 12px; height: 4px; margin-left: -6px; border-radius: 2px; background: var(--line); }
+@keyframes rt-turn { 0%, 25% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { #rotate-tip .rt-phone { animation: none; transform: rotate(-90deg); } }
+/* 橫拿：觸控鈕放在遊戲畫面上，調淡一點，底下的地形和角色看得到（稽查 P2-04） */
+@media (orientation: landscape) {
+  .tp { background: rgba(255, 250, 240, .42); border-color: rgba(58, 42, 30, .75); }
+  .tp.jump { background: rgba(255, 214, 107, .55); }
+  .tp.act { background: rgba(154, 216, 180, .5); }
+  .tp.down { background: rgba(255, 250, 240, .8); }
+}

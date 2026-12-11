@@ -70,7 +70,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 .lv h3 { margin: 0; font-size: 22px; } .lv h3 small { font-size: 15px; opacity: .7; margin-right: 6px; }
 .lv p { margin: 0; font-size: 14px; line-height: 1.45; }
 .lv .st { font-size: 20px; letter-spacing: 2px; color: #d9a23a; } .lv .st .off { color: #d8ccb8; }
-.lobby-foot { display: flex; justify-content: center; }
+.lobby-foot { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* 開工鍵固定在大廳底部，不用捲動就看得到（12/11 稽查 P2-01） */
+.lobby-foot { position: sticky; bottom: -22px; margin: 0 -22px -22px; padding: 12px 16px 16px; background: linear-gradient(rgba(255, 250, 240, 0), rgba(255, 250, 240, .97) 30%); z-index: 2; }
+#btn-assist.on { background: var(--mint, #9ad8b4); }
 
 /* HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }

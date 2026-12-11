@@ -32,8 +32,15 @@ const mkItem = (k, extra = {}) => ({ id: nextItemId++, k, ...extra });
 
 export class BakerySim {
   // level：data/levels.json 的一關；tuning：data/tuning.json；chars：每位玩家的角色 id；seed：亂數種子
-  constructor(level, tuning, chars, seed = 1) {
+  // opts.assist＝輕鬆模式（12/11 稽查 P1-04：新手在 1-4 比完全不動的隊友還拖分）：客人耐心 ×1.5、火不會蔓延、烤焦起火慢一倍、錯過訂單不扣分
+  constructor(level, tuning, chars, seed = 1, opts = {}) {
     this.level = level; this.T = tuning; this.rand = rng(seed);
+    this.assist = !!opts.assist;
+    if (this.assist) {
+      const T = JSON.parse(JSON.stringify(tuning));
+      T.fire.spreadEvery = 1e9; T.oven.ignite *= 2; T.orders.expirePenalty = 0;
+      this.T = T; this.patienceMul = 1.5;
+    } else this.patienceMul = 1;
     this.W = level.map[0].length; this.H = level.map.length;
     this.tick = 0; this.time = 0; this.timeLeft = level.time; this.over = false;
     this.score = 0; this.combo = 0; this.served = 0; this.failed = 0;
@@ -472,7 +479,7 @@ export class BakerySim {
         const w = this.level.recipes, keys = Object.keys(w);
         let total = keys.reduce((s, k) => s + w[k], 0), r = this.rand() * total, pick = keys[0];
         for (const k of keys) { r -= w[k]; if (r < 0) { pick = k; break; } }
-        const max = RECIPES[pick].patience;
+        const max = RECIPES[pick].patience * this.patienceMul;
         this.orders.push({ id: this.orderId++, r: pick, t: max, max });
         this.emit('order', { r: pick });
       }

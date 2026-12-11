@@ -3,7 +3,7 @@ import { W, opponent, canAct, len } from './engine.js';
 
 export const DIFF = {
   // grab＝用抓技的意願（抓技是呼嚕最強的出場手段，簡單難度少用，新手才打得贏）
-  easy: { react: 0.45, aggression: 0.35, jumpWave: 0.5, grab: 0.3 },
+  easy: { react: 0.7, aggression: 0.22, jumpWave: 0.4, grab: 0.15 },   // 12/11 稽查：新手追著打也要贏得了（原 0.45/0.35/0.5/0.3）
   normal: { react: 0.25, aggression: 0.6, jumpWave: 0.8, grab: 0.65 },
   hard: { react: 0.12, aggression: 0.85, jumpWave: 0.9, grab: 1 },
 };
