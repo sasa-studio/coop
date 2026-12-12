@@ -55,6 +55,8 @@ export class Renderer {
       case 'drop': this.shake = Math.max(this.shake, 18); this.dust(e.x, e.y, 0, 26, 2); this.spark(e.x, e.y, 30, true); break;
       case 'ult': this.banner(e.name, '#ffd34d', 1.1, 'small'); this.cam.zoom.kick(0.6); break;
       case 'dodge': this.floatText(f, '閃過！'); break;
+      // 簡單難度沙雲安全網：彈回來時一團沙雲＋文字（assist.js）
+      case 'net': { const s = this.fxOf(f); s.sq.value = 1.3; s.sq.kick(3); for (let i = 0; i < 16; i++) this.puff(f.x + (Math.random() - 0.5) * 110, f.y + (Math.random() - 0.5) * 50, f.z + Math.random() * 30, 24 + Math.random() * 20, 0.8 + Math.random() * 0.4); this.floatText(f, '沙雲接住你！'); break; }
       case 'jumpedOver': this.floatText(f, '跳過了！'); break;
       case 'teeter': this.floatText(f, '差點掉下去'); break;
       case 'grab': { const s = this.fxOf(f); s.sq.value = 0.8; s.sq.kick(-1); break; }

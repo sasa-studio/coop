@@ -183,6 +183,8 @@ function buildTitle() {
   const face = G.renderer && G.renderer.art[pt.face]; if (face) $('title-hulu').src = face.src;
   updateJoin();
   fitTitle(); requestAnimationFrame(fitTitle);
+  // 手機橫拿時關卡列可左右滑：把目前選的關卡捲到看得到的地方
+  const cur = grid.querySelector('.current'); if (cur && grid.scrollWidth > grid.clientWidth) grid.scrollLeft = Math.max(0, cur.offsetLeft - grid.clientWidth / 2 + cur.offsetWidth / 2);
 }
 function updateJoin() {
   $('screen-title').classList.toggle('online', !!(NET.on && NET.connected));

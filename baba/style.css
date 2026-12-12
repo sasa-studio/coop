@@ -1,0 +1,119 @@
+/* 沙沙貼紙風：粗深咖啡外框＋白色貼紙描邊＋平塗。顏色只用下面這組調色盤。 */
+:root {
+  --line: #3a2a1e;
+  --cream: #fff6e4;
+  --paper: #fffaf0;
+  --wood: #d9a066;
+  --wood-dark: #b97a3e;
+  --pink: #f7a8b8;
+  --pink-dark: #e07b93;
+  --blue: #8ec5e8;
+  --mint: #9ad8b4;
+  --yellow: #ffd66b;
+  --gray: #d3d5db;
+  --text: #4a3426;
+  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; font-family: var(--font); color: var(--text); user-select: none; -webkit-user-select: none; }
+#viewport { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; }
+/* 寬螢幕：兩側用背景放大＋暗化填滿，不留黑邊 */
+#viewport::before { content: ""; position: absolute; inset: -40px; background: var(--scene, url(art/bg_mimi.webp)) center / cover; filter: blur(18px) brightness(0.62) saturate(1.1); }
+#stage { position: absolute; left: 50%; top: 50%; width: 720px; height: 1280px; transform-origin: 0 0; overflow: hidden; border-radius: 0; box-shadow: 0 0 0 6px var(--line), 0 20px 60px rgba(0,0,0,.45); flex: none; }
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.screen { position: absolute; inset: 0; }
+.hidden { display: none !important; }
+
+/* 按鈕：貼紙感（白描邊＋深色外框＋底部厚度） */
+.btn { font: 800 34px/1 var(--font); color: var(--text); background: var(--paper); border: 5px solid var(--line); border-radius: 999px; padding: 18px 40px; box-shadow: 0 0 0 6px #fff, 0 9px 0 6px var(--line); cursor: pointer; letter-spacing: 2px; }
+.btn.primary { background: var(--yellow); }
+.btn.big { font-size: 44px; padding: 22px 80px; }
+.icon-btn { width: 84px; height: 84px; border-radius: 26px; background: var(--paper); border: 5px solid var(--line); box-shadow: 0 0 0 5px #fff, 0 7px 0 5px var(--line); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.icon-btn svg { width: 46px; height: 46px; fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#btn-menu svg { fill: var(--wood); stroke-width: 2; }
+.icon-btn:disabled { background: #eadfcd; cursor: default; }
+.icon-btn:disabled svg { stroke: #b3a08a; }
+.mute { position: absolute; right: 26px; bottom: 26px; width: 70px; height: 70px; border-radius: 22px; z-index: 30; }
+.mute svg { width: 38px; height: 38px; }
+.mute svg path:first-child { fill: var(--line); }
+.mute.off .wave { opacity: 0; }
+.mute.off::after { content: ""; position: absolute; width: 48px; height: 5px; background: var(--pink-dark); border-radius: 3px; transform: rotate(-40deg); }
+
+/* 標題 */
+#screen-title { display: flex; flex-direction: column; align-items: center; padding-top: calc(110px + var(--extra, 0px) / 2); }
+.title-head { width: 360px; height: 360px; }
+.title-head img { width: 100%; height: 100%; display: block; transform-origin: 50% 90%; }
+.logo { margin: 0; display: flex; gap: 8px; font-size: 110px; font-weight: 900; letter-spacing: 4px; line-height: 1.05; }
+.logo span { color: var(--paper); -webkit-text-stroke: 14px var(--line); paint-order: stroke fill; text-shadow: 0 9px 0 var(--line); }
+.logo span:last-child { color: var(--yellow); }
+.subtitle { margin: 14px 0 34px; font-size: 30px; font-weight: 800; background: var(--paper); border: 4px solid var(--line); border-radius: 999px; padding: 8px 26px; }
+#level-grid { display: grid; grid-template-columns: repeat(5, 108px); gap: 18px; margin-bottom: 44px; }
+.lv { position: relative; height: 128px; border-radius: 26px; background: var(--paper); border: 5px solid var(--line); box-shadow: 0 0 0 5px #fff, 0 7px 0 5px var(--line); font: 900 34px/1 var(--font); color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0; }
+.lv .st { display: flex; gap: 2px; }
+.lv .st i { width: 22px; height: 22px; background: #e7dccb; clip-path: polygon(50% 0, 62% 35%, 100% 38%, 70% 60%, 80% 100%, 50% 78%, 20% 100%, 30% 60%, 0 38%, 38% 35%); }
+.lv .st i.on { background: var(--yellow); }
+.lv.locked { background: #e8dccb; color: #a8957f; }
+.lv.locked::after { content: ""; position: absolute; width: 30px; height: 26px; bottom: 16px; background: #a8957f; border-radius: 6px; }
+.lv.locked .st { display: none; }
+.lv.current { background: var(--yellow); }
+.lv-face { position: absolute; width: 78px; height: 78px; left: -26px; top: -38px; pointer-events: none; filter: drop-shadow(0 3px 0 rgba(58, 42, 30, .35)); }
+.lv.locked .lv-face { filter: grayscale(.8) opacity(.7); }
+.proto-note { position: absolute; bottom: 30px; left: 30px; margin: 0; font-size: 22px; font-weight: 700; color: var(--text); opacity: .7; }
+
+/* 關卡 HUD */
+.hud { position: absolute; top: 28px; left: 26px; right: 26px; display: flex; align-items: center; gap: 16px; z-index: 5; }
+.level-chip { flex: 1; height: 84px; background: var(--paper); border: 5px solid var(--line); border-radius: 999px; box-shadow: 0 0 0 5px #fff; display: flex; align-items: center; gap: 14px; padding: 0 26px; font-size: 32px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.level-chip b { background: var(--wood); color: #fff; border: 4px solid var(--line); border-radius: 999px; padding: 4px 14px 6px; font-size: 28px; line-height: 1; }
+.moves { position: absolute; top: 136px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; font-size: 25px; font-weight: 800; z-index: 5; }
+.moves > span { background: rgba(255, 250, 240, .92); border: 4px solid var(--line); border-radius: 999px; padding: 4px 18px; }
+.moves b { font-size: 29px; }
+.moves .par b { color: #c78400; }
+#board { position: absolute; inset: 0; width: 720px; height: 100%; touch-action: none; }
+
+/* 目標條 */
+#goalbar { position: absolute; left: 40px; right: 40px; bottom: 150px; height: 96px; background: var(--paper); border: 5px solid var(--line); border-radius: 30px; box-shadow: 0 0 0 6px #fff, 0 8px 0 6px var(--line); display: flex; align-items: center; gap: 16px; padding: 0 24px; z-index: 4; }
+.seed-icon { width: 34px; height: 50px; background: #4b4b55; border: 4px solid var(--line); border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; position: relative; transform: rotate(18deg); flex: none; }
+.seed-icon::after { content: ""; position: absolute; left: 50%; top: 14%; width: 4px; height: 64%; margin-left: -2px; background: #f4f1ea; border-radius: 2px; }
+/* 嘎嘎關卡：圖示換成紅藍兩顆墨沙，進度條紅藍漸層 */
+#goalbar.ink .seed-icon { width: 46px; height: 46px; border-radius: 50%; transform: none; background: linear-gradient(90deg, #e8604c 50%, #3f74d6 50%); }
+#goalbar.ink .seed-icon::after { display: none; }
+/* 呼嚕關：蜂蜜一滴 */
+#goalbar.honey .seed-icon { width: 40px; height: 48px; background: radial-gradient(circle at 35% 55%, #ffe39a 0 12%, transparent 13%), linear-gradient(#f5a623 60%, #d9822b); border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; transform: none; clip-path: none; }
+#goalbar.honey .seed-icon::after { display: none; }
+#goalbar.ink #goal-fill { background: linear-gradient(90deg, #e8604c, #f2a35e 50%, #3f74d6); }
+.goal-text { font-size: 40px; font-weight: 900; display: flex; gap: 4px; align-items: baseline; min-width: 128px; }
+.goal-text span { font-size: 30px; color: #8b7562; }
+#goal-now { display: inline-block; }
+.goal-track { position: relative; flex: 1; height: 30px; background: #efe3cf; border: 4px solid var(--line); border-radius: 999px; overflow: hidden; }
+#goal-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--yellow); border-right: 4px solid var(--line); }
+#goal-mark { position: absolute; top: -2px; bottom: -2px; width: 4px; background: var(--line); display: none; }
+.sand-rule { font-size: 24px; font-weight: 800; background: #ffe2e6; border: 3px solid var(--line); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.sand-rule.bad { background: var(--pink-dark); color: #fff; }
+
+/* 米米提示 */
+#mimi { position: absolute; left: 22px; bottom: 262px; display: flex; align-items: flex-end; gap: 6px; z-index: 6; pointer-events: none; transform-origin: 20% 100%; }
+#mimi img { width: 150px; height: 150px; flex: none; }
+.bubble { position: relative; max-width: 470px; background: var(--paper); border: 5px solid var(--line); border-radius: 30px; box-shadow: 0 0 0 5px #fff; padding: 16px 22px; font-size: 28px; font-weight: 700; line-height: 1.4; margin-bottom: 70px; }
+.bubble::before { content: ""; position: absolute; left: -16px; bottom: 26px; width: 22px; height: 22px; background: var(--paper); border-left: 5px solid var(--line); border-bottom: 5px solid var(--line); transform: rotate(45deg); }
+
+/* 過關卡片 */
+#panel { position: absolute; inset: 0; background: rgba(58, 42, 30, .45); display: grid; place-items: center; z-index: 20; }
+.card { position: relative; width: 560px; background: var(--paper); border: 6px solid var(--line); border-radius: 46px; box-shadow: 0 0 0 8px #fff, 0 14px 0 8px var(--line); padding: 120px 40px 46px; text-align: center; }
+#panel-sasa { position: absolute; width: 240px; height: 240px; left: 50%; top: -150px; margin-left: -120px; }
+#panel-mimi { position: absolute; width: 130px; height: 130px; right: 34px; top: -52px; transform-origin: 50% 100%; }
+.card h2 { margin: 0 0 18px; font-size: 64px; font-weight: 900; color: var(--yellow); -webkit-text-stroke: 12px var(--line); paint-order: stroke fill; letter-spacing: 6px; }
+.stars { display: flex; justify-content: center; gap: 18px; margin-bottom: 18px; }
+.stars i { width: 96px; height: 96px; background: #e7dccb; clip-path: polygon(50% 0, 62% 35%, 100% 38%, 70% 60%, 80% 100%, 50% 78%, 20% 100%, 30% 60%, 0 38%, 38% 35%); position: relative; }
+.stars i.on { background: var(--line); }
+.stars i.on::after { content: ""; position: absolute; inset: 9px; background: var(--yellow); clip-path: inherit; }
+.stars i:nth-child(2) { transform: translateY(-18px); }
+#panel-text { font-size: 28px; font-weight: 700; margin: 0 0 30px; min-height: 40px; }
+.card .row { display: flex; gap: 22px; justify-content: center; }
+.card .btn { font-size: 32px; padding: 18px 34px; }
+#fx { position: absolute; inset: 0; width: 720px; height: 100%; z-index: 25; pointer-events: none; }
+#wipe { position: absolute; inset: 0; width: 100%; height: 100%; display: none; z-index: 50; }
+/* 關卡開場：米米在中間講規則，背後微暗 */
+#mimi.intro { left: 50%; bottom: auto; top: 50%; margin: -150px 0 0 -330px; width: 660px; flex-direction: column; align-items: center; gap: 0; }
+#mimi.intro img { width: 210px; height: 210px; order: 2; margin-top: -10px; }
+#mimi.intro .bubble { order: 1; margin: 0; max-width: 620px; font-size: 32px; text-align: center; }
+#mimi.intro .bubble::before { left: 50%; bottom: -16px; margin-left: -11px; transform: rotate(-45deg); }

@@ -11,6 +11,11 @@ const BASS = [48, 53, 50, 55, 48, 53, 55, 48];
 const CHORDS = [[60, 64, 67], [65, 69, 72], [62, 65, 69], [67, 71, 74], [60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]];
 const MUSIC_VOL = 0.42;
 
+// 手機震動回饋（2026-12-12 稽查 P3-01）：只在觸控裝置、短短一下；不支援的瀏覽器（iPhone Safari）自動略過
+const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+function buzz(p) { if (!coarse || !p) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* 無妨 */ } }
+const BUZZ = { plateDown: 15, gateOpen: 25, bridgeOn: 25, fall: 50, bonk: 20, checkpoint: 20, clear: 60, serve: 30, star: 20 };
+
 export class Sfx {
   constructor() {
     this.ctx = null; this.muted = false; this.musicOn = true;
@@ -62,6 +67,7 @@ export class Sfx {
 
   // ---------- 音效 ----------
   play(name, arg = {}) {
+    buzz(BUZZ[name]);
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + 0.005, who = arg.p, big = who === 1;
     switch (name) {
