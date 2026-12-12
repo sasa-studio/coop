@@ -1,4 +1,8 @@
 // 音效：WebAudio 即時合成（原型階段不放音檔），每個動作都有聲音
+// 手機震動回饋（2026-12-12 稽查 P3-01）：只在觸控裝置、短短一下；不支援的瀏覽器（iPhone Safari）自動略過
+const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+function buzz(p) { if (!coarse || !p) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* 無妨 */ } }
+
 export class Sfx {
   constructor() { this.ctx = null; this.muted = false; }
   unlock() {
@@ -24,6 +28,7 @@ export class Sfx {
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.02);
   }
   play(e) {
+    buzz(e.type === 'hit' && e.big ? 30 : e.type === 'ko' ? 80 : e.type === 'net' ? 30 : 0);
     switch (e.type) {
       case 'hit': this.tone(e.big ? 220 : 320, 60, e.big ? 0.28 : 0.14, 'triangle', 0.45); this.hiss(e.big ? 900 : 1600, e.big ? 0.22 : 0.1, 0.35); if (e.big) this.tone(90, 40, 0.3, 'sine', 0.5); break;
       case 'move': this.hiss(2400, 0.12, 0.12, 0.6); break;
@@ -36,6 +41,7 @@ export class Sfx {
       case 'drop': this.tone(120, 30, 0.5, 'sine', 0.6); this.hiss(500, 0.5, 0.35, 0.4); break;
       case 'grab': this.tone(300, 200, 0.12, 'square', 0.12); break;
       case 'ult': [0, 4, 7, 12].forEach((n, i) => this.tone(523 * 2 ** (n / 12), 523 * 2 ** (n / 12), 0.18, 'triangle', 0.2, i * 0.06)); break;
+      case 'net': this.tone(330, 990, 0.35, 'sine', 0.22); this.hiss(1200, 0.3, 0.15, 0.5); break;
       case 'dodge': this.tone(1200, 1600, 0.1, 'sine', 0.12); break;
       case 'ko': this.tone(880, 110, 0.9, 'triangle', 0.3); break;
       case 'fight': this.tone(660, 660, 0.12, 'square', 0.15); this.tone(990, 990, 0.25, 'square', 0.15, 0.12); break;

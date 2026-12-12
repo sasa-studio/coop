@@ -1914,7 +1914,7 @@ function drawBG(c, stage, camx, camy, hw, hh, t) {
     for (const g of ch.glows) glowList.push(g);
   }
   // 地面提亮（12/11 稽查 P2-07：場景太暗、手機上找不到自己）：用 screen 混色蓋一層，不改原圖
-  const lift = { forest: 0.2, trail: 0.12, roof: 0.1, coast: 0.1 }[stage] || 0;
+  const lift = { forest: 0.3, trail: 0.18, roof: 0.15, coast: 0.15 }[stage] || 0;   // 12/12 第二期再提亮一級
   if (lift) { c.save(); c.globalCompositeOperation = 'screen'; c.fillStyle = `rgba(120,140,125,${lift})`; c.fillRect(camx - hw - 2, camy - hh - 2, hw * 2 + 4, hh * 2 + 4); c.restore(); }
   if (glowList.length) {
     c.save(); c.globalCompositeOperation = 'lighter';

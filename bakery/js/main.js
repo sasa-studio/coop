@@ -31,6 +31,8 @@ setupTouch(input, $('touch'));
 const SAVE = 'sasa-bakery-save-v1';
 let save = { best: {}, chars: {}, plays: {}, guide: true, hi: {} };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(SAVE)) }; } catch { /* 沒存檔 */ }
+// 第一次來（還沒自己切過輕鬆模式）預設開輕鬆模式；玩家關掉後就記住（2026-12-12 稽查 P1-04）
+if (save.assist === undefined) save.assist = true;
 const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* 不能存 */ } };
 
 // ---------- 狀態 ----------

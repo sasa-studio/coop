@@ -1,6 +1,7 @@
 // 進入點：選角 → 對戰 → 結算
 import { createMatch, step, STEP } from './engine.js';
 import { makeAi, aiInput } from './ai.js';
+import { safetyNet } from './assist.js';
 import { Renderer } from './render.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
@@ -130,13 +131,14 @@ function start(watch) {
   const ids = Object.keys(data.fighters); const cpu = qs.get('cpu') || ids.find((i) => i !== pick) || pick;
   G = createMatch(data, [pick, cpu], (Date.now() & 0xffff) || 1);
   ais = [auto ? makeAi(diff) : null, makeAi(diff)];
+  netSt = { on: !auto && diff === 'easy' };   // 簡單難度：玩家每回合有一次沙雲安全網
   renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
   $('#select').classList.add('hidden'); $('#end').classList.add('hidden');
   document.body.classList.toggle('playing', true);
 }
 
 // ---------- 主迴圈：固定步長 ----------
-let last = performance.now(), acc = 0, endShown = false;
+let last = performance.now(), acc = 0, endShown = false, netSt = { on: false };
 function frame() {
   const now = performance.now(); // 跟背景計時器用同一個時鐘
   if (NET && NET.wire.open) NET.ls.ping(now);
@@ -148,6 +150,7 @@ function frame() {
       G.fighters[0].input = ais[0] ? aiInput(G, G.fighters[0], ais[0], STEP) : input.read();
       G.fighters[1].input = aiInput(G, G.fighters[1], ais[1], STEP);
       step(G); acc -= STEP;
+      if (netSt.on) safetyNet(G, 0, netSt);
       for (const e of G.events) { renderer.onEvent(G, e); sfx.play(e); }
       G.events.length = 0;
     }
