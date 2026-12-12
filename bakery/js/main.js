@@ -716,6 +716,15 @@ addEventListener('keydown', (e) => {
   if (G.mode === 'result' && !$('scr-result').classList.contains('hidden') && (e.code === 'Enter')) { (G.levelIndex < LEVELS.length - 1 && !(G.net && G.net.role === 'guest') ? $('btn-next') : $('btn-lobby')).click(); }
 });
 
+// 手機直拿時請玩家轉橫（2026-12-12 稽查）；按「直拿也要玩」之後這次開網頁就不再提醒
+const rotateTip = () => {
+  let skip = false; try { skip = sessionStorage.getItem('sasa-bakery-portrait') === '1'; } catch (e) { /* 無妨 */ }
+  const portrait = innerHeight > innerWidth * 1.15;
+  $('rotate-tip').classList.toggle('hidden', !(isTouch && portrait && !skip));
+};
+$('rt-skip').addEventListener('click', () => { try { sessionStorage.setItem('sasa-bakery-portrait', '1'); } catch (e) { /* 無妨 */ } unlockAudio(); sfx.play('ui'); rotateTip(); });
+addEventListener('resize', rotateTip); addEventListener('orientationchange', rotateTip);
+rotateTip();
 if (Q.has('test')) window.__G = G;
 // 測試用：?shot&level=1-2&players=sasa,hulu&t=秒 直接進關並快轉（電腦玩家代打）
 if (Q.has('demo')) {
