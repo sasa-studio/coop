@@ -1869,10 +1869,13 @@ function cleanPlayer(d) {
 }
 function setStatus(s) {
   Net.status = s;
-  document.querySelectorAll('.netChip').forEach(el => { el.textContent = netLabel(); el.className = 'netChip ' + s; });
+  const cls = s === 'online' && p2pDown() ? 'connecting' : s;
+  document.querySelectorAll('.netChip').forEach(el => { el.textContent = netLabel(); el.className = 'netChip ' + cls; });
 }
-function netLabel() { return Net.status === 'online' ? '已連線' : Net.status === 'connecting' ? '連線中…' : '離線模式'; }
-function netChipHTML() { return `<span class="netChip ${Net.status}">${netLabel()}</span>`; }
+// 沒有雲端、只靠點對點時，「已連線」要看點對點真的連上沒（2026-12-12 稽查：連不上也顯示綠色已連線）
+function p2pDown() { const S = window.SasaNet; return !!(S && !S.cloud && S.group && S.group.state !== 'on'); }
+function netLabel() { if (Net.status === 'online' && p2pDown()) return SasaNet.group.state === 'error' ? '連不上，重試中' : '連線中…'; return Net.status === 'online' ? '已連線' : Net.status === 'connecting' ? '連線中…' : '離線模式'; }
+function netChipHTML() { return `<span class="netChip ${Net.status === 'online' && p2pDown() ? 'connecting' : Net.status}">${netLabel()}</span>`; }
 function netChanged() { clearTimeout(Net.cbT); Net.cbT = setTimeout(() => { try { onNetChanged(); } catch (e) {} }, 250); }
 
 // --- names: resolved at render time, kept only in memory ---
@@ -1917,6 +1920,7 @@ async function netStart() {
   }
   if (!Net.me || !db) { setStatus('offline'); if (room) startRoom(); return; }
   setStatus('online');
+  if (window.SasaNet && SasaNet.group && SasaNet.group.listeners) SasaNet.group.listeners.add(() => setStatus(Net.status));
   try { await cloudLoad(); } catch (e) {}
   try { subscribePlayers(); } catch (e) {}
   try { startRoom(); } catch (e) {}

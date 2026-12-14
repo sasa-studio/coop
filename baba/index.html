@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>沙沙拔拔樂（試玩原型）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <img class="bg" src="art/bg_mimi.webp" alt="">
+
+    <!-- 標題與選關 -->
+    <section id="screen-title" class="screen">
+      <div class="title-head"><img id="title-sasa" src="art/sasa_front.webp" alt="沙沙"></div>
+      <h1 class="logo"><span>沙沙</span><span>拔拔樂</span></h1>
+      <p id="subtitle" class="subtitle">第一章　米米的瓜子倉庫</p>
+      <div id="level-grid"></div>
+      <button id="btn-start" class="btn primary big">開始</button>
+      <p id="proto-note" class="proto-note">試玩原型</p>
+    </section>
+
+    <!-- 關卡 -->
+    <section id="screen-game" class="screen hidden">
+      <header class="hud">
+        <button id="btn-menu" class="icon-btn" aria-label="選關">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>
+        </button>
+        <div class="level-chip"><b id="lv-id">1-1</b><span id="lv-title">瓜子掉下來</span></div>
+        <button id="btn-undo" class="icon-btn" aria-label="上一步">
+          <svg viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-3"/></svg>
+        </button>
+        <button id="btn-restart" class="icon-btn" aria-label="重來">
+          <svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19.5 3.5v4.5H15"/></svg>
+        </button>
+      </header>
+      <div class="moves"><span>步數 <b id="moves">0</b></span><span class="par">三星 <b id="par">1</b> 步內</span></div>
+
+      <canvas id="board"></canvas>
+
+      <div id="goalbar">
+        <div class="seed-icon"></div>
+        <div class="goal-text"><b id="goal-now">0</b><span>/</span><span id="goal-need">12</span></div>
+        <div class="goal-track"><div id="goal-fill"></div><div id="goal-mark"></div></div>
+        <div id="sand-rule" class="sand-rule hidden"><span id="sand-label">雜沙進籃</span> <b id="sand-now">0</b>（不能有）</div>
+      </div>
+
+      <div id="mimi" class="hidden">
+        <img src="art/mimi_happy.webp" alt="米米">
+        <div class="bubble"><span id="mimi-text"></span></div>
+      </div>
+
+      <div id="panel" class="hidden">
+        <div class="card">
+          <img id="panel-sasa" src="art/sasa_happy.webp" alt="">
+          <img id="panel-mimi" src="art/mimi_happy.webp" alt="">
+          <h2 id="panel-title">過關</h2>
+          <div class="stars"><i></i><i></i><i></i></div>
+          <p id="panel-text"></p>
+          <div class="row">
+            <button id="btn-again" class="btn">再玩一次</button>
+            <button id="btn-next" class="btn primary">下一關</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <button id="btn-mute" class="icon-btn mute" aria-label="音效">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6"/><path class="wave" d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    </button>
+    <canvas id="fx"></canvas>
+    <canvas id="wipe"></canvas>
+  </div>
+</div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

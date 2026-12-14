@@ -18,6 +18,9 @@
 ## 沙沙好朋友格鬥（fight/，試玩版）
 網址 https://sasa-studio.github.io/coop/fight/ 。對電腦或線上 1 對 1（4 碼房號、鎖步同步，連線同一套）。正本在 `sasa-game` 的 `fight-web/`，art/ 由 `tools/copy_art.py` 產生後複製過來。
 
+## 沙沙拔拔樂（baba/）
+拔插銷沙流解謎，網址 https://sasa-studio.github.io/coop/baba/ 。單人、13 關（米米、嘎嘎、呼嚕篇）。程式正本在 `sasa-game` 的 `web/`，art/ 來自 Claude 試玩頁 artifact（2026-12-12 稽查搬上公開站）。
+
 ## 共用設定（所有遊戲同一套，不用登入）
 - `js/net_config.js`：TURN 中繼（Metered 免費方案）。
 - `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。

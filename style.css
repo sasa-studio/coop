@@ -205,3 +205,20 @@ body.touch .screen, body.touch .screen * { touch-action: pan-y; }
   .tp.act { background: rgba(154, 216, 180, .5); }
   .tp.down { background: rgba(255, 250, 240, .8); }
 }
+
+/* 手機橫拿（畫面矮）：標題改精簡版，按鈕不再被整塊縮到 20px 點不到（2026-12-12 稽查） */
+@media (max-height: 500px) {
+  #screen-title .title-wrap { zoom: 1; gap: 6px; padding: 4px 6px; }
+  #screen-title .logo { font-size: 40px; margin: 0; }
+  #screen-title .subtitle, #screen-title .note, #screen-title .join .keys { display: none; }
+  #screen-title .join-row { gap: 10px; }
+  #screen-title .join { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; padding: 4px 12px 4px 6px; min-height: 50px; }
+  #screen-title .join .state { font-size: 16px; padding: 4px 12px; }
+  #screen-title .join img { height: 40px; }
+  #screen-title .join b { font-size: 18px; }
+  #screen-title #world-tabs button { min-height: 40px; }
+  #level-grid { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-template-rows: 1fr; grid-auto-columns: 128px; overflow-x: auto; max-width: 94vw; justify-content: start; padding: 6px 8px 10px; -webkit-overflow-scrolling: touch; }
+  #screen-title #level-grid .lv { width: 128px; min-height: 52px; }
+  #screen-title #level-grid .lv .lv-name { max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+  #screen-title .btn.big { min-height: 48px; }
+}

@@ -7,7 +7,9 @@ import { toonifyGLB, toon, INK } from './toon.js';
 import { Spring } from './feel.js';
 
 export const ROSTER = [
-  { id: 'sasa', name: '沙沙', dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.8356 }, art: 'art/sasa.webp', color: '#f08a7e' },
+  { id: 'sasa', name: '沙沙', dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.8356,
+    // 每格最低的不透明像素（從上緣算）：20 度俯角拍的前腳尖畫在 anchor 下面，直立板子會插進地板 → 換格時抬到最低點貼地（老闆 12/11）
+    bottoms: [0.8906, 0.9089, 0.9167, 0.9167, 0.9062, 0.888, 0.8698, 0.875, 0.8854, 0.8828, 0.8724, 0.8698, 0.888, 0.8984, 0.9036, 0.901] }, art: 'art/sasa.webp', color: '#f08a7e' },
   { id: 'mimi', name: '米米', art: 'art/mimi.webp', color: '#f2b84b' },
   { id: 'guadi', name: '呱滴', art: 'art/guadi.webp', color: '#6cc08b' },
   { id: 'shaishai', name: '曬曬', art: 'art/shaishai.webp', color: '#e9a25f' },
@@ -164,6 +166,7 @@ export class Character {
         this.frame = idx;
         const rows = Math.ceil(D.n / D.cols);
         this.spriteTex.offset.set((idx % D.cols) / D.cols, 1 - (Math.floor(idx / D.cols) + 1) / rows);
+        if (D.bottoms) this.sprite.position.y = Math.max(0, D.bottoms[idx] - D.anchor - 0.005) * D.size; // 腳尖不插進地板
       }
       this.yawG.rotation.y = 0;
       this.body.rotation.set(0, 0, this.tilt.value * 0.6);

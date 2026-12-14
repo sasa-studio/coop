@@ -141,7 +141,7 @@ function buildStation(c, th) {
       const names = { F: '麵粉', R: '紅豆', C: '酥皮', S: '草莓', Y: '奶油' };
       // 站在箱子後面的小招牌（從鏡頭看得到）
       const post = part(G('signPost', () => new THREE.CylinderGeometry(0.025, 0.025, 0.5, 8)), '#b9783f', { outline: 0.5 }); post.position.set(0, COUNTER_H + 0.25, -0.36); root.add(post);
-      const sign = textSprite(names[c.ch], { size: 64, bg: '#fffaf0' }); sign.scale.setScalar(0.5); sign.position.set(0, COUNTER_H + 0.68, -0.34); root.add(sign);
+      const sign = textSprite(names[c.ch], { size: 64, bg: '#fffaf0' }); sign.scale.setScalar(0.74); sign.position.set(0, COUNTER_H + 0.8, -0.34); root.add(sign);
       parts.sign = sign;
       parts.box = box;
       break;
@@ -199,7 +199,7 @@ function buildStation(c, th) {
       for (const s of [-1, 1]) { const post = part(G('post', () => new RoundedBoxGeometry(0.1, 0.9, 0.1, 2, 0.03)), '#e07a5f', { outline: 0.6 }); post.position.set(s * 0.42, COUNTER_H + 0.45, -0.3); root.add(post); }
       const awn = part(G('awn', () => new RoundedBoxGeometry(1.0, 0.16, 0.4, 2, 0.06)), '#e07a5f', { outline: 0.8 }); awn.position.set(0, COUNTER_H + 0.95, -0.22); root.add(awn);
       const bell = part(G('bell', () => new THREE.SphereGeometry(0.09, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)), '#f2c14e', { outline: 0.6 }); bell.position.set(0.3, COUNTER_H + 0.02, 0.25); root.add(bell);
-      const sign = textSprite('出餐', { size: 64, bg: '#fff6d8' }); sign.scale.setScalar(0.56); sign.position.set(0, COUNTER_H + 1.25, -0.2); root.add(sign);
+      const sign = textSprite('出餐', { size: 64, bg: '#fff6d8' }); sign.scale.setScalar(0.8); sign.position.set(0, COUNTER_H + 1.25, -0.2); root.add(sign);
       parts.bell = bell; parts.sign = sign;
       break;
     }
@@ -213,7 +213,7 @@ function buildStation(c, th) {
     case 'return': {
       root.add(counterBody('#fbf4e8', '#b7a28a'));
       const hatch = part(G('hatch', () => new RoundedBoxGeometry(0.8, 0.5, 0.12, 2, 0.04)), '#8f7b66', { outline: 0.7 }); hatch.position.set(0, COUNTER_H + 0.25, -0.42); root.add(hatch);
-      const sign = textSprite('回收', { size: 64, bg: '#f4ece2' }); sign.scale.setScalar(0.48); sign.position.set(0, COUNTER_H + 0.8, -0.36); root.add(sign);
+      const sign = textSprite('回收', { size: 64, bg: '#f4ece2' }); sign.scale.setScalar(0.7); sign.position.set(0, COUNTER_H + 0.92, -0.36); root.add(sign);
       const stack = new THREE.Group(); stack.position.y = COUNTER_H; root.add(stack);
       parts.stack = stack;
       break;

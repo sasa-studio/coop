@@ -33,12 +33,13 @@ const mkItem = (k, extra = {}) => ({ id: nextItemId++, k, ...extra });
 export class BakerySim {
   // level：data/levels.json 的一關；tuning：data/tuning.json；chars：每位玩家的角色 id；seed：亂數種子
   // opts.assist＝輕鬆模式（12/11 稽查 P1-04：新手在 1-4 比完全不動的隊友還拖分）：客人耐心 ×1.5、火不會蔓延、烤焦起火慢一倍、錯過訂單不扣分
+  // 12/12 第二期：新手最常見的浪費是「按錯鍵把做好的東西丟進垃圾桶」和「忘了顧烤箱」→ 輕鬆模式垃圾桶不收做過的東西（麵團、麵包；原料和烤焦的照丟）、烤好後保溫時間 ×2
   constructor(level, tuning, chars, seed = 1, opts = {}) {
     this.level = level; this.T = tuning; this.rand = rng(seed);
     this.assist = !!opts.assist;
     if (this.assist) {
       const T = JSON.parse(JSON.stringify(tuning));
-      T.fire.spreadEvery = 1e9; T.oven.ignite *= 2; T.orders.expirePenalty = 0;
+      T.fire.spreadEvery = 1e9; T.oven.ignite *= 2; T.oven.warn *= 2; T.orders.expirePenalty = 0;
       this.T = T; this.patienceMul = 1.5;
     } else this.patienceMul = 1;
     this.W = level.map[0].length; this.H = level.map.length;
@@ -265,7 +266,11 @@ export class BakerySim {
       if (!p.held && c.dirty > 0) { p.held = mkItem('plate', { c: [], dirty: true, n: c.dirty }); c.dirty = 0; }
     } else if (c.type === 'trash') {
       if (p.held && p.held.k === 'plate') { if (!p.held.dirty && p.held.c.length) { p.held.c = []; this.emit('trash', { x: c.x, y: c.y }); } }
-      else if (p.held && p.held.k !== 'bucket') { p.held = null; this.emit('trash', { x: c.x, y: c.y }); }
+      else if (p.held && p.held.k !== 'bucket') {
+        // 輕鬆模式：箱子拿的原料和烤焦的可以丟，做過的東西（麵團、麵包）不丟
+        if (this.assist && p.held.k !== 'burnt' && !Object.values(CRATE_ITEM).includes(p.held.k)) { this.emit('nope', { p: p.i, text: '好好的，不丟喔。' }); return; }
+        p.held = null; this.emit('trash', { x: c.x, y: c.y });
+      }
     } else if (c.type === 'serve') this.serve(p, c);
     if (p.held !== before) this.emit(p.held ? 'pick' : 'drop', { p: p.i, x: c.x, y: c.y, k: (p.held || before).k });
   }

@@ -9,6 +9,11 @@ const BASS = [53, 58, 55, 60, 53, 58, 60, 53];
 const CH = [[65, 69, 72], [70, 74, 77], [67, 70, 74], [72, 76, 79], [65, 69, 72], [70, 74, 77], [72, 76, 79], [65, 69, 72]];
 const MV = 0.4;
 
+// 手機震動回饋（2026-12-12 稽查 P3-01）：只在觸控裝置、短短一下；不支援的瀏覽器（iPhone Safari）自動略過
+const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+function buzz(p) { if (!coarse || !p) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* 無妨 */ } }
+const BUZZ = { served: 30, fire: [30, 40, 30], bump: 18, burnt: 20, timeUp: 60, star: 20 };
+
 export class Sfx {
   constructor() { this.ctx = null; this.muted = false; this.tempo = 1; try { this.muted = localStorage.getItem('sasa-bakery-mute') === '1'; } catch { /* 無 */ } }
   unlock() {
@@ -45,6 +50,7 @@ export class Sfx {
 
   // 角色音高：每位玩家一個音高倍率，閉眼也聽得出是誰
   play(name, arg = {}) {
+    buzz(BUZZ[name]);
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + 0.005, pp = [1, 0.8, 1.2, 0.9][arg.p || 0] || 1;
     switch (name) {
