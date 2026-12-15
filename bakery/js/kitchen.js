@@ -8,6 +8,7 @@ import { CRATE_ITEM, TILE, BELT_DIR } from './rules.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 
 export const COUNTER_H = 0.92;
+const WALL_H = 1.3;
 export const THEMES = {
   morning: { sky: '#ffe7c4', floorA: '#f6e6c8', floorB: '#ecd3a9', wall: '#fbeedd', wallTrim: '#e8b98a', hemi: ['#fff8ee', '#e7d2b4', 1.35], sun: ['#fff2dc', 2.0], fog: '#ffe7c4' },
   noon: { sky: '#dff1f4', floorA: '#f3ead9', floorB: '#dfe8e3', wall: '#f4f1e8', wallTrim: '#9fcbc4', hemi: ['#ffffff', '#dfe3d6', 1.45], sun: ['#ffffff', 2.1], fog: '#dff1f4' },
@@ -74,6 +75,14 @@ export function textSprite(text, { size = 64, color = '#3b2f2f', bg = '#fffaf0',
   return m;
 }
 
+// 站台小招牌：插在檯面後緣的木棒＋字牌（12/15 稽查 P1-05：揉麵台、水槽、垃圾桶、盤子原本沒有名字，新手分不出來）
+function stationSign(root, text, { bg = '#fffaf0', y = COUNTER_H, scale = 0.86 } = {}) {
+  const post = part(G('signPost', () => new THREE.CylinderGeometry(0.025, 0.025, 0.5, 8)), '#b9783f', { outline: 0.5 }); post.position.set(0, y + 0.25, -0.36); root.add(post);
+  const sign = textSprite(text, { size: 64, bg }); sign.scale.setScalar(scale); sign.position.set(0, y + 0.82, -0.34); root.add(sign);
+  sign.userData.post = post;
+  return sign;
+}
+
 // 夜市大街的石板路
 let cobbleTex = null;
 function cobbleTexture() {
@@ -125,7 +134,8 @@ function buildStation(c, th) {
       break;
     }
     case 'wall': {
-      const w = part(G('pillar', () => new RoundedBoxGeometry(0.9, 2.2, 0.9, 3, 0.12)), th.wallTrim, { outline: 1 }); w.position.y = 1.1; root.add(w);
+      // 12/15：牆從 2.2 降到 WALL_H，斜上方的鏡頭才看得到牆中間的窗口
+      const w = part(G('pillar', () => new RoundedBoxGeometry(0.9, WALL_H, 0.9, 3, 0.12)), th.wallTrim, { outline: 1 }); w.position.y = WALL_H / 2; root.add(w);
       break;
     }
     case 'crate': {
@@ -140,9 +150,7 @@ function buildStation(c, th) {
       // 正面的牌子
       const names = { F: '麵粉', R: '紅豆', C: '酥皮', S: '草莓', Y: '奶油' };
       // 站在箱子後面的小招牌（從鏡頭看得到）
-      const post = part(G('signPost', () => new THREE.CylinderGeometry(0.025, 0.025, 0.5, 8)), '#b9783f', { outline: 0.5 }); post.position.set(0, COUNTER_H + 0.25, -0.36); root.add(post);
-      const sign = textSprite(names[c.ch], { size: 64, bg: '#fffaf0' }); sign.scale.setScalar(0.74); sign.position.set(0, COUNTER_H + 0.8, -0.34); root.add(sign);
-      parts.sign = sign;
+      parts.sign = stationSign(root, names[c.ch]);
       parts.box = box;
       break;
     }
@@ -156,6 +164,7 @@ function buildStation(c, th) {
       // 撒在板子上的麵粉
       const dust = new THREE.Mesh(G('flourDust', () => new THREE.CircleGeometry(0.22, 18)), toon('#fffdf7', {}, 0)); dust.rotation.x = -Math.PI / 2; dust.position.set(-0.12, COUNTER_H + 0.065, -0.1); root.add(dust);
       parts.pin = pin; pin.userData.dyn = true;
+      parts.sign = stationSign(root, '揉麵', { bg: '#fdf1dc' });
       break;
     }
     case 'oven': {
@@ -191,6 +200,7 @@ function buildStation(c, th) {
       const stack = new THREE.Group(); stack.position.set(0.25, COUNTER_H + 0.1, 0.1); root.add(stack);
       const clean = new THREE.Group(); clean.position.set(-0.3, COUNTER_H + 0.1, -0.1); root.add(clean);
       parts.water = water; parts.stack = stack; parts.clean = clean;
+      parts.sign = stationSign(root, '洗碗', { bg: '#eef7fa' });
       break;
     }
     case 'serve': {
@@ -199,7 +209,7 @@ function buildStation(c, th) {
       for (const s of [-1, 1]) { const post = part(G('post', () => new RoundedBoxGeometry(0.1, 0.9, 0.1, 2, 0.03)), '#e07a5f', { outline: 0.6 }); post.position.set(s * 0.42, COUNTER_H + 0.45, -0.3); root.add(post); }
       const awn = part(G('awn', () => new RoundedBoxGeometry(1.0, 0.16, 0.4, 2, 0.06)), '#e07a5f', { outline: 0.8 }); awn.position.set(0, COUNTER_H + 0.95, -0.22); root.add(awn);
       const bell = part(G('bell', () => new THREE.SphereGeometry(0.09, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)), '#f2c14e', { outline: 0.6 }); bell.position.set(0.3, COUNTER_H + 0.02, 0.25); root.add(bell);
-      const sign = textSprite('出餐', { size: 64, bg: '#fff6d8' }); sign.scale.setScalar(0.8); sign.position.set(0, COUNTER_H + 1.25, -0.2); root.add(sign);
+      const sign = textSprite('出餐', { size: 64, bg: '#fff6d8' }); sign.scale.setScalar(0.92); sign.position.set(0, COUNTER_H + 1.25, -0.2); root.add(sign);
       parts.bell = bell; parts.sign = sign;
       break;
     }
@@ -208,12 +218,13 @@ function buildStation(c, th) {
       const lid = part(G('lid', () => new THREE.CylinderGeometry(0.39, 0.39, 0.08, 24)), '#6e9c6a', { outline: 0.8 }); lid.position.y = 0.84; root.add(lid);
       const h = part(G('lidH', () => new RoundedBoxGeometry(0.22, 0.06, 0.08, 2, 0.02)), '#4e7a4b', { outline: 0.5 }); h.position.y = 0.9; root.add(h);
       parts.lid = lid;
+      parts.sign = stationSign(root, '垃圾', { bg: '#eef5ea', y: 0.92, scale: 0.78 });
       break;
     }
     case 'return': {
       root.add(counterBody('#fbf4e8', '#b7a28a'));
       const hatch = part(G('hatch', () => new RoundedBoxGeometry(0.8, 0.5, 0.12, 2, 0.04)), '#8f7b66', { outline: 0.7 }); hatch.position.set(0, COUNTER_H + 0.25, -0.42); root.add(hatch);
-      const sign = textSprite('回收', { size: 64, bg: '#f4ece2' }); sign.scale.setScalar(0.7); sign.position.set(0, COUNTER_H + 0.92, -0.36); root.add(sign);
+      const sign = textSprite('回收', { size: 64, bg: '#f4ece2' }); sign.scale.setScalar(0.86); sign.position.set(0, COUNTER_H + 0.92, -0.36); root.add(sign);
       const stack = new THREE.Group(); stack.position.y = COUNTER_H; root.add(stack);
       parts.stack = stack;
       break;
@@ -285,7 +296,21 @@ export function buildKitchen(scene, lv) {
     // 站台面朝廚房裡面（招牌、窗口朝向有地板的一邊）
     const open = [[0, 1, 0], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2], [0, -1, Math.PI]].find(([dx, dy]) => { const r = lv.map[y + dy]; const c2 = r && r[x + dx]; return c2 === '.' || c2 === '='; });
     if (open) s.root.rotation.y = open[2];
+    // 靠左右牆的站台排成一直列，招牌縮小一點免得疊在一起
+    if (open && open[2] !== 0 && open[2] !== Math.PI && s.parts.sign) s.parts.sign.scale.multiplyScalar(0.82);
+    // 相鄰兩台一樣的站（例如兩台揉麵台）只留一塊招牌
+    if (s.parts.sign && type !== 'crate') {
+      const twin = [[-1, 0], [0, -1]].some(([dx, dy]) => { const r = lv.map[y + dy]; return r && TILE[r[x + dx]] === type; });
+      if (twin) { const sg = s.parts.sign; if (sg.userData.post) sg.userData.post.removeFromParent(); sg.removeFromParent(); delete s.parts.sign; }
+    }
     if (type === 'belt') { const [dx, dy] = BELT_DIR[ch]; s.root.rotation.y = Math.atan2(-dx, -dy); }
+    // 牆上的窗口（夾在兩段牆中間、兩邊都是地板的檯子）：黃色檯面，一眼看得出「東西從這裡傳」
+    const at = (dx, dy) => { const r = lv.map[y + dy]; return r ? r[x + dx] : undefined; };
+    const floorish = (c2) => c2 === '.' || c2 === '=';
+    if (type === 'counter' && ((at(0, -1) === '|' || at(0, 1) === '|') && floorish(at(-1, 0)) && floorish(at(1, 0)) || (at(-1, 0) === '|' || at(1, 0) === '|') && floorish(at(0, -1)) && floorish(at(0, 1)))) {
+      const mat = part(G('winMat', () => new RoundedBoxGeometry(0.84, 0.04, 0.84, 2, 0.02)), '#f6cf6e', { outline: 0.5 });
+      mat.position.set(x + 0.5, COUNTER_H + 0.01, y + 0.5); root.add(mat);
+    }
     s.type = type; s.x = x; s.y = y;
     root.add(s.root); stations.push(s);
   }

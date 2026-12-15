@@ -5,6 +5,8 @@ import { ITEMS, RECIPES, CRATE_ITEM } from './rules.js';
 
 const BASE = { roll: 'roll', bean_bun: 'bean_bun', pineapple_bun: 'pineapple_bun', berry_roll: 'roll', pineapple_butter: 'pineapple_bun' };
 const EXTRA_CRATE = { berry: 'S', cream: 'Y' };
+// 單獨放著沒用的原料（要跟麵團或盤子合才有用）
+const CLOG_JUNK = new Set(['bean', 'crust']);
 // 盤子上的東西是不是這個配方的一部分（還沒齊也算）
 const partOf = (c, r) => { const need = [...RECIPES[r].parts]; for (const x of c) { const i = need.indexOf(x); if (i < 0) return false; need.splice(i, 1); } return true; };
 const RAW_OF = { roll: 'dough', bean_bun: 'dough_bean', pineapple_bun: 'dough_crust' };
@@ -222,6 +224,11 @@ export class Bots {
       }
       if (k === 'plate' || ITEMS[k].raw || k === 'burnt' || k === 'dough') return claim(c);
     }
+    // 窗口（兩邊都碰得到的檯子）被用不到的原料佔住（多半是隊友按錯放的）→ 清掉：麵粉拿去揉，其他丟掉，窗口才傳得了東西
+    const kneadFree = this.nearest(p, s.cells.filter((c) => c.type === 'knead' && !c.item && c.fire <= 0));
+    const clog = this.nearest(p, s.cells.filter((c) => c.type === 'counter' && c.item && free(c) && this.reachRegions(c).size > 1
+      && (CLOG_JUNK.has(c.item.k) || (c.item.k === 'flour' && kneadFree))));
+    if (clog) return claim(clog);
     for (const [idx] of s.floorItems) { const c = s.cells[idx]; if (this.canReach(p, c) || true) { const st = this.path(p, c); if (st) return claim(c); } }
     // 髒盤子
     const ret = this.nearest(p, s.cells.filter((c) => c.type === 'return' && c.dirty > 0 && free(c)));

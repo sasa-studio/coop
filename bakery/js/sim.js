@@ -34,12 +34,14 @@ export class BakerySim {
   // level：data/levels.json 的一關；tuning：data/tuning.json；chars：每位玩家的角色 id；seed：亂數種子
   // opts.assist＝輕鬆模式（12/11 稽查 P1-04：新手在 1-4 比完全不動的隊友還拖分）：客人耐心 ×1.5、火不會蔓延、烤焦起火慢一倍、錯過訂單不扣分
   // 12/12 第二期：新手最常見的浪費是「按錯鍵把做好的東西丟進垃圾桶」和「忘了顧烤箱」→ 輕鬆模式垃圾桶不收做過的東西（麵團、麵包；原料和烤焦的照丟）、烤好後保溫時間 ×2
+  // 12/15 第三期：1-4 改成兩邊分工；輕鬆模式揉麵、洗盤 ×0.75 秒（新手最常卡在「按住揉麵」被打斷）
   constructor(level, tuning, chars, seed = 1, opts = {}) {
     this.level = level; this.T = tuning; this.rand = rng(seed);
     this.assist = !!opts.assist;
     if (this.assist) {
       const T = JSON.parse(JSON.stringify(tuning));
       T.fire.spreadEvery = 1e9; T.oven.ignite *= 2; T.oven.warn *= 2; T.orders.expirePenalty = 0;
+      T.knead.time *= 0.75; T.wash.time *= 0.75;
       this.T = T; this.patienceMul = 1.5;
     } else this.patienceMul = 1;
     this.W = level.map[0].length; this.H = level.map.length;
@@ -243,8 +245,9 @@ export class BakerySim {
       else if (p.held && !it) { this.floorItems.set(idx, p.held); p.held = null; }
       else if (p.held && it) { const r = this.merge(p.held, it); if (r) { this.floorItems.set(idx, r.keep); p.held = r.hand; } }
     } else if (HOLDS_ITEM.has(c.type)) {
-      if (!p.held && c.item) { p.held = c.item; c.item = null; c.prog = 0; }
-      else if (p.held && !c.item) { c.item = p.held; p.held = null; c.prog = 0; }
+      // 揉到一半的麵粉被拿起來，進度跟著麵粉走（放回任何揉麵台接著揉）：新手按錯拿起來不會白揉（12/15 P1-04）
+      if (!p.held && c.item) { p.held = c.item; if (c.prog > 0 && c.item.k === 'flour') p.held.kp = c.prog; c.item = null; c.prog = 0; }
+      else if (p.held && !c.item) { c.item = p.held; p.held = null; c.prog = c.type === 'knead' && c.item.kp ? c.item.kp : 0; delete c.item.kp; }
       else if (p.held && c.item) { const r = this.merge(p.held, c.item); if (r) { c.item = r.keep; p.held = r.hand; c.prog = 0; } }
     } else if (c.type === 'crate') {
       const k = CRATE_ITEM[c.ch];
