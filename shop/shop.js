@@ -7,18 +7,25 @@ const LINE = '#3a2a1e', PAPER = '#fffaf0';
 
 // {item}＝招牌品項、{machine}＝店裡的機器，依店型替換
 const KINDS = {
-  bakery: { item: '麵包', machine: '烤箱' },
-  cafe: { item: '咖啡', machine: '咖啡機' },
-  dessert: { item: '蛋糕', machine: '烤箱' },
+  bakery: { item: '麵包', machine: '烤箱', unit: '顆' },
+  cafe: { item: '咖啡', machine: '咖啡機', unit: '杯' },
+  dessert: { item: '蛋糕', machine: '烤箱', unit: '個' },
 };
-// 台詞由 ChatGPT（品牌創意與產品總監）撰寫，Claude 驗收；每句 ≤14 字、沙沙口吻
+// 台詞由 ChatGPT（品牌創意與產品總監）撰寫、Claude 驗收；每句 ≤14 字、沙沙口吻。
+// plan：season＝季方案就有，year＝年方案才有
 const THEMES = [
-  { key: 'fresh', title: '剛出爐', line: '{item}還燙，沙沙先退三步。', face: 'wow', bg: 'warm' },
-  { key: 'soldout', title: '今日完售', line: '最後一個也跟人回家了。', face: 'bye', bg: 'dusk' },
-  { key: 'preorder', title: '開始預訂', line: '沙沙的那份也要排隊。', face: 'ok', bg: 'mint' },
-  { key: 'closed', title: '明日店休', line: '{machine}放假，沙沙補眠。', face: 'sleep', bg: 'night' },
-  { key: 'rain', title: '雨天照常營業', line: '你撐傘，我顧{item}。', face: 'tea', bg: 'rain' },
-  { key: 'full', title: '預訂已額滿', line: '小本本真的寫滿了。', face: 'think', bg: 'pink' },
+  { key: 'fresh', title: '剛出爐', line: '{item}還燙，沙沙先退三步。', face: 'wow', bg: 'warm', plan: 'season' },
+  { key: 'soldout', title: '今日完售', line: '最後一{unit}也跟人回家了。', face: 'congrats', bg: 'dusk', plan: 'season' },
+  { key: 'preorder', title: '開始預訂', line: '沙沙的那份也要排隊。', face: 'ok', bg: 'mint', plan: 'season' },
+  { key: 'closed', title: '明日店休', line: '{machine}放假，沙沙補眠。', face: 'sleep', bg: 'night', plan: 'season' },
+  { key: 'rain', title: '雨天照常營業', line: '你撐傘，我顧{item}。', face: 'tea', bg: 'rain', plan: 'season' },
+  { key: 'full', title: '預訂已額滿', line: '小本本真的寫滿了。', face: 'think', bg: 'pink', plan: 'season' },
+  { key: 'dayoff', title: '今日公休', line: '今天店休，沙浴照常。', face: 'great', bg: 'mint', plan: 'year' },
+  { key: 'new', title: '新品上市', line: '沙沙說好只吃一口的。', face: 'hungry', bg: 'warm', plan: 'year' },
+  { key: 'limited', title: '今日限量', line: '沙沙也只敢拿一個。', face: 'hero', bg: 'pink', plan: 'year' },
+  { key: 'typhoon', title: '颱風停業', line: '今天先別跑一趟，平安最重要。', face: 'bye', bg: 'rain', plan: 'year' },
+  { key: 'queue', title: '排隊中', line: '久等了，沙沙陪你等。', face: 'hi', bg: 'warm', plan: 'year' },
+  { key: 'thanks', title: '感謝光臨', line: '謝謝你來，尾巴還在搖。', face: 'love', bg: 'pink', plan: 'year' },
 ];
 const BGS = {
   warm: ['#ffe6b0', '#ffc977'], dusk: ['#ffd1a8', '#f59f86'], mint: ['#dff5e8', '#9ad8b4'],
@@ -87,7 +94,7 @@ function drawFallbackBg(c, theme) {
 async function render(canvas, theme) {
   const c = canvas.getContext('2d');
   const kind = KINDS[state.kind];
-  const fill = (s) => s.replaceAll('{item}', kind.item).replaceAll('{machine}', kind.machine);
+  const fill = (s) => s.replaceAll('{item}', kind.item).replaceAll('{machine}', kind.machine).replaceAll('{unit}', kind.unit);
   const bg = await getBg(theme);
   if (bg) c.drawImage(bg, 0, 0, W, H); else drawFallbackBg(c, theme);
 
@@ -131,6 +138,7 @@ function buildCards() {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.setAttribute('aria-label', t.title);
     const meta = document.createElement('div'); meta.className = 'meta';
     const b = document.createElement('b'); b.textContent = t.title;
+    const tag = document.createElement('span'); tag.className = `tag ${t.plan}`; tag.textContent = t.plan === 'year' ? '年方案' : '季方案'; b.appendChild(tag);
     const dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = '下載';
     dl.addEventListener('click', () => cv.toBlob((blob) => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
