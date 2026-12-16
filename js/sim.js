@@ -30,7 +30,7 @@ export class CoopSim {
       for (let c = 0; c < this.cols; c++) {
         const ch = c < line.length ? line[c] : '.';
         let t = '.';
-        if (ch === '#' || ch === '-' || ch === 'x' || ch === 's') t = ch;
+        if (ch === '#' || ch === '-' || ch === 'x' || ch === 's' || ch === '~') t = ch;   // ~＝水（第三世界）
         else if (ch === 'o') this.golds.push({ x: c, y: r, got: false });
         else if (ch === '*') this.bottles.push({ x: c, y: r, got: false });
         else if (ch === 'S') spawn[0] = [c + 0.5, r + 1];
@@ -70,7 +70,7 @@ export class CoopSim {
         i, d, x: spawn[i][0], y: spawn[i][1], w: d.w, h: d.h, vx: 0, vy: 0, face: 1,
         grounded: false, groundRef: -1, coyote: 0, buf: 0, jumping: false, cut: false,
         prev: 0, state: 'play', timer: 0, dxLast: 0, dyLast: 0,
-        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false,
+        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0,
         // 自己走到過的最近檢查點：掉坑後回這裡（不回夥伴身邊，不能靠掉坑跳過機關）
         cpi: -1, cpx: spawn[i][0], cpy: spawn[i][1], rx: spawn[i][0],
       });
@@ -84,6 +84,14 @@ export class CoopSim {
     if (c < 0 || c >= this.cols) return '#';            // 左右兩側是牆
     if (r < 0 || r >= this.rows) return '.';            // 上方與下方是空的（下方掉出去）
     return this.tiles[r * this.cols + c];
+  }
+  // 水面：腳底那格是水，就往上找到最上面那一格水，回傳水面的 y；不在水裡回 -1
+  waterTop(b) {
+    const c = Math.floor(b.x);
+    let r = Math.floor(b.y - 0.05);
+    if (this.tileAt(c, r) !== '~') return -1;
+    while (this.tileAt(c, r - 1) === '~') r--;
+    return r;
   }
   // 把跟 (l,t,r,b) 重疊的實心方塊依序交給 fn(left, top, right, bottom, kind, ref)
   solids(l, t, r, b, self, fn) {
@@ -200,6 +208,9 @@ export class CoopSim {
             p.carrying = true; q.carried = true; q.vx = 0; q.vy = 0; q.lock = 0; q.grounded = false; q.groundRef = -1;
             this.emit('grab', { p: i });
           } else this.emit('nope', { p: i });
+        } else if (d.tongue) {
+          // 呱滴吐舌頭：往面向的方向黏住最近的夥伴／金沙／瓶子／開關
+          this.tongue(p, q);
         } else if (d.dig) {
           // 米米挖軟沙：先挖面前（身體那幾層），面前沒有就挖腳下
           if (this.dig(p) > 0) { p.lock = d.digTicks; p.vx = 0; this.emit('dig', { p: i }); } else this.emit('nope', { p: i });
@@ -208,6 +219,11 @@ export class CoopSim {
           this.emit('roll', { p: i });
         }
       }
+      // 呱滴在水裡：浮在水面上、用游的
+      const wt = d.swim ? this.waterTop(p) : -1, wasSwim = p.swim;
+      p.swim = wt >= 0;
+      if (p.swim && !wasSwim && p.vy > 3) this.emit('splash', { p: i, x: p.x, y: wt });
+      const onFoot = p.grounded || p.swim;
       // 水平
       if (p.roll > 0) {
         p.roll--; p.vx = p.face * d.rollSpeed;
@@ -215,20 +231,25 @@ export class CoopSim {
       } else if (p.lock > 0) {
         p.lock--;
       } else {
-        const max = p.pushing ? d.pushRun : d.run;
-        if (dir !== 0) p.vx = approach(p.vx, dir * max, (p.grounded ? d.accGround : d.accAir) * DT);
-        else p.vx = approach(p.vx, 0, (p.grounded ? d.decGround : d.accAir) * DT);
+        const max = p.pushing ? d.pushRun : p.swim ? d.swimRun : d.run;
+        if (dir !== 0) p.vx = approach(p.vx, dir * max, (onFoot ? d.accGround : d.accAir) * DT);
+        else p.vx = approach(p.vx, 0, (onFoot ? d.decGround : d.accAir) * DT);
       }
       if (p.rollCd > 0) p.rollCd--;
       // 跳：土狼時間＋預輸入
-      if (p.grounded) p.coyote = T.coyoteTicks; else if (p.coyote > 0) p.coyote--;
+      if (p.grounded || (p.swim && p.y > wt + d.floatDepth - 0.3)) p.coyote = T.coyoteTicks; else if (p.coyote > 0) p.coyote--;
       if (p.buf > 0 && p.coyote > 0 && p.roll === 0) {
         p.vy = -d.jump; p.buf = 0; p.coyote = 0; p.jumping = true; p.cut = false; p.grounded = false; p.groundRef = -1;
         this.emit('jump', { p: i });
       }
       if (p.jumping && !p.cut && (b & BTN.J) === 0 && p.vy < 0) { p.vy *= T.jumpCut; p.cut = true; }
       // 重力（翻滾中不受重力；最高點按住跳鍵會滯空一下）
-      if (p.roll === 0) {
+      if (p.swim && p.vy >= 0) p.jumping = false;
+      if (p.pull > 0) { p.pull--; p.vy = 0; if (p.pull === 0) p.vx = 0; }   // 拉到了就停住，不會飛過頭
+      else if (p.roll === 0 && p.swim && !(p.jumping && p.vy < 0)) {
+        // 浮力：像彈簧一樣把腳拉回水面下 floatDepth，會輕輕上下晃
+        p.vy = p.vy + ((wt + d.floatDepth - p.y) * d.buoy - p.vy * d.waterDrag) * DT;
+      } else if (p.roll === 0) {
         let g = T.gravity;
         if ((b & BTN.J) !== 0 && p.vy > -T.apexBand && p.vy < T.apexBand) g = g * T.apexGravity;
         p.vy = Math.min(p.vy + g * DT, T.fallMax);
@@ -241,7 +262,11 @@ export class CoopSim {
       if (p.state !== 'play' || p.carried) { p.dxLast = 0; p.dyLast = 0; continue; }
       const x0 = p.x, y0 = p.y;
       let ride = 0;
-      if (p.grounded && p.groundRef === q.i) ride = q.dxLast;
+      if (p.grounded && p.groundRef === q.i) {
+        ride = q.dxLast;
+        // 站在水裡呱滴的頭上：跟著她上下浮（先移過去再落地，才不會穿過頭頂掉下去）
+        if (q.swim) { const y1 = p.y, top = q.y - q.h; if (Math.abs(top - p.y) < 0.1) { p.y = top; if (this.overlapsSolid(p, null)) p.y = y1; } }
+      }
       p.pushing = false;
       // 在滾輪裡跑：不往前走，慢慢滑到滾輪正中間
       let dx = p.vx * DT + ride;
@@ -259,7 +284,7 @@ export class CoopSim {
         } else if (!p.d.heavy) this.emit('strain', { p: i });
       }
       if (hx && Math.abs(p.x - x0 - dx) > EPS && p.roll === 0 && p.lock === 0) p.vx = 0;
-      if (hx && (p.roll > 0 || p.lock > 0)) { p.vx = 0; if (p.roll > 0) { p.roll = 0; p.rollCd = p.d.rollCooldownTicks; this.emit('bonk', { p: i }); } p.lock = 0; }
+      if (hx && (p.roll > 0 || p.lock > 0)) { p.vx = 0; p.pull = 0; if (p.roll > 0) { p.roll = 0; p.rollCd = p.d.rollCooldownTicks; this.emit('bonk', { p: i }); } p.lock = 0; }
       const vyBefore = p.vy;
       p.grounded = false; p.groundRef = -1;
       const hy = this.moveY(p, p.vy * DT, null, q);
@@ -443,6 +468,44 @@ export class CoopSim {
     return n;
   }
 
+  // 呱滴的舌頭：往面向的方向伸 tongueRange 格（碰到牆或關著的門就停），黏住最近的東西
+  // 夥伴＝拉過來（拋物線飛到身邊）；金沙／瓶子＝直接吃到；開關＝打開。回傳黏到什麼（沒有回 ''）
+  tongue(p, q) {
+    const d = p.d, f = p.face, my = p.y - p.h * 0.5, r = Math.floor(my);
+    let reach = d.tongueRange;
+    const n = Math.floor(d.tongueRange * 4);
+    for (let k = 1; k <= n; k++) {
+      const c = Math.floor(p.x + f * (k * 0.25)), t = this.tileAt(c, r);
+      let block = t === '#' || t === 'x' || t === 's';
+      for (const g of this.gates) if (!g.open && c === g.x && r >= g.y && r < g.y + g.h) block = true;
+      if (block) { reach = (k - 1) * 0.25; break; }
+    }
+    let best = '', bd = 1e9, ref = -1;
+    const consider = (kind, i, tx, ty) => {
+      const dist = (tx - p.x) * f;
+      if (dist > 0.2 && dist <= reach + EPS && Math.abs(ty - my) < 0.9 && dist < bd) { best = kind; bd = dist; ref = i; }
+    };
+    if (q.state === 'play' && !q.carried) consider('partner', 0, q.x, q.y - q.h * 0.5);
+    for (let i = 0; i < this.golds.length; i++) if (!this.golds[i].got) consider('gold', i, this.golds[i].x + 0.5, this.golds[i].y + 0.5);
+    for (let i = 0; i < this.bottles.length; i++) if (!this.bottles[i].got) consider('bottle', i, this.bottles[i].x + 0.5, this.bottles[i].y + 0.5);
+    for (let i = 0; i < this.switches.length; i++) { const s = this.switches[i]; if (!s.on && (!s.need || this.channels[s.need])) consider('switch', i, s.x + 0.5, s.y + 0.5); }
+    p.lock = d.tongueTicks; p.vx = 0;
+    if (best === 'partner') {
+      const gap = bd;   // 拉到呱滴站的位置（兩人可以重疊），保證落在呱滴腳下的地面上
+      // 舌頭捲回來：直直拉過來（不受重力，低矮的通道也拉得過），tongueLock 格內到身邊
+      q.vx = -f * gap / d.tongueLock * 60; q.vy = 0; q.lock = d.tongueLock; q.pull = d.tongueLock; q.face = -f;
+      q.roll = 0; q.rollReady = true; q.jumping = false; q.cut = true; q.grounded = false; q.groundRef = -1;
+    } else if (best === 'gold') {
+      const g = this.golds[ref]; g.got = true; this.goldCount++; this.emit('gold', { p: p.i, x: g.x, y: g.y, n: this.goldCount });
+    } else if (best === 'bottle') {
+      const g = this.bottles[ref]; g.got = true; this.bottleCount++; this.emit('bottle', { p: p.i, x: g.x, y: g.y, n: this.bottleCount });
+    } else if (best === 'switch') {
+      const s = this.switches[ref]; s.on = true; this.emit('switch', { x: s.x, y: s.y });
+    }
+    this.emit('tongue', { p: p.i, x: p.x + f * (best ? bd : reach), y: my, hit: best });
+    return best;
+  }
+
   bodyOn(b, x0, x1, floorY) {
     return b.y > floorY - 0.02 && b.y < floorY + 0.02 && b.x + b.w / 2 > x0 + EPS && b.x - b.w / 2 < x1 - EPS;
   }
@@ -549,7 +612,9 @@ export class CoopSim {
     const P = this.players;
     for (const p of P) {
       const q = P[1 - p.i];
-      if (p.state === 'play' && p.y - p.h > this.rows + 1) {
+      const drown = p.state === 'play' && !p.carried && !p.d.swim && this.tileAt(Math.floor(p.x), Math.floor(p.y - 0.3)) === '~';
+      if (drown) this.emit('splash', { p: p.i, x: p.x, y: Math.floor(p.y - 0.3) });
+      if (p.state === 'play' && (p.y - p.h > this.rows + 1 || drown)) {
         p.state = 'gone'; p.timer = this.T.bubbleDelayTicks; p.vx = 0; p.vy = 0; p.roll = 0; p.lock = 0;
         if (p.carrying) { p.carrying = false; q.carried = false; }
         if (p.item !== '') { p.item = ''; this.emit('drop', { p: p.i }); }
@@ -592,7 +657,7 @@ export class CoopSim {
     for (const p of this.players) {
       if (f) { p.y = f.y + 1; p.x = this.freeSpot(p, f.x + 0.5 + (p.i === 0 ? -0.6 : 0.6), p.y); } else { p.x = this.spawn[p.i][0]; p.y = this.spawn[p.i][1]; }
       p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0;
-      p.grounded = false; p.groundRef = -1; p.jumping = false; p.cut = true; p.rollReady = true; p.item = '';
+      p.grounded = false; p.groundRef = -1; p.jumping = false; p.cut = true; p.rollReady = true; p.item = ''; p.pull = 0;
     }
     const bx = f ? f.x : -1;
     for (const k2 of this.crates) {

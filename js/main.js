@@ -30,6 +30,9 @@ const HINTS = {   // 文案：GPT 席位審稿（#28）改寫；第二句是卡�
   '2-3': [{ p: 0, text: '坑太寬了，我跳起來再翻滾。' }, { p: 1, text: '我跑滾輪送你上去，你在上面踩踏板幫我開門。' }],
   '2-4': [{ p: 1, text: '挖、跑、踩頭，學過的都用上吧！' }, { p: 0, text: '米米跑滾輪時，我衝過去踩踏板撐住門和橋。' }],
   '2-5': [{ p: 1, text: '大門就在前面了，我們一起把它打開！' }, { p: 1, text: '地窖裡有滾輪，我挖下去跑，升降台就會載沙沙上去。' }],
+  '3-1': [{ p: 1, text: '水裡交給我，沙沙跳到我頭上。' }, { p: 1, text: '我浮在水面別動，你站穩了我再慢慢游。' }],
+  '3-2': [{ p: 1, text: '開關和瓶子太遠？我按 ↓ 用舌頭黏。' }, { p: 1, text: '我先游到對岸，面向沙沙按 ↓ 把你拉過來。' }],
+  '3-3': [{ p: 1, text: '載、黏、拉，學過的都用上吧。' }, { p: 0, text: '坑太寬我跳不過，呱滴在對岸拉我一把。' }],
 };
 // 區段提示（GPT 席位審稿 12/7）：卡在關卡後半段時，第二句改成這一段專用的提示（兩人中點 x 在範圍內）
 const ZONE_HINTS = {
@@ -59,7 +62,7 @@ const STATE_HINTS = {
 };
 const STATE_HINT_T = 12;
 // 提示出現的秒數 [第一句, 第二句]；新機制的關卡早一點給（GPT 席位審稿建議的起始值，等真人試玩再調）
-const HINT_TIME = { '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '2-5': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
+const HINT_TIME = { '3-1': [15, 35], '3-2': [15, 35], '3-3': [20, 40], '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '2-5': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
 
 // ---------- 存檔 ----------
 const SAVE_KEY = 'sasa-coop-save-v1';
@@ -70,14 +73,16 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 const unlocked = (i) => (NET.on && NET.role === 'guest' && NET.connected ? i < NET.hostN : i === 0 || !!save.best[LEVELS[i - 1].id] || (/-1$/.test(LEVELS[i].id) && !!save.best['1-1']));
 // 世界：關卡編號的第一個數字。第二世界起 2P 換朋友（關卡的 partner）
 const worldOf = (lv) => Number(String(lv.id).split('-')[0]);
-const PARTNER = { hulu: { name: '呼嚕', act: '抱／丟', face: 'hulu_head_win' }, mimi: { name: '米米', act: '挖', face: 'mimi_head_win' } };
+const PARTNER = { hulu: { name: '呼嚕', act: '抱／丟', face: 'hulu_head_win' }, mimi: { name: '米米', act: '挖', face: 'mimi_head_win' }, guadi: { name: '呱滴', act: '吐舌頭', face: 'guadi_head_win' } };
 const partnerOf = (lv) => PARTNER[(lv && lv.partner) || 'hulu'] || PARTNER.hulu;
-const WORLDS = { 1: '第一世界　沙丘鎮郊外', 2: '第二世界　米米的穀倉田' };
+const WORLDS = { 1: '第一世界　沙丘鎮郊外', 2: '第二世界　米米的穀倉田', 3: '第三世界　呱滴的荷花池' };
 
 // ---------- 圖片 ----------
 async function loadArt() {
   const names = new Set();
   for (const rig of Object.values(VISUALS.rigs)) { rig.parts.forEach((p) => names.add(p.img)); Object.values(rig.faces || {}).forEach((n) => names.add(n)); }
+  // 沒有紙偶零件、整張立繪的朋友（第三世界呱滴）
+  for (const n of ['guadi_stand', 'guadi_laugh', 'guadi_surprised', 'guadi_head_win']) names.add(n);
   const art = {};
   await Promise.all([...names].map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { art[n] = im; res(); }; im.onerror = res; im.src = `art/${n}.webp`; })));
   return art;
@@ -104,7 +109,7 @@ function startLevel(i) {
 }
 
 // ---------- 故事：一句一句講，Enter／跳鍵／點一下換下一句；講完才開始動（或接過關畫面） ----------
-const SPEAKER = { sasa: { name: '沙沙', face: 'sasa_head_win' }, mimi: { name: '米米', face: 'mimi_head_win' }, hulu: { name: '呼嚕', face: 'hulu_head_win' } };
+const SPEAKER = { sasa: { name: '沙沙', face: 'sasa_head_win' }, mimi: { name: '米米', face: 'mimi_head_win' }, hulu: { name: '呼嚕', face: 'hulu_head_win' }, guadi: { name: '呱滴', face: 'guadi_head_win' } };
 function showStory(lines, after) {
   G.story = { lines, i: 0, after, prev: G.mode };
   G.mode = 'story';
