@@ -95,7 +95,8 @@ export class CoopSim {
   }
   // 把跟 (l,t,r,b) 重疊的實心方塊依序交給 fn(left, top, right, bottom, kind, ref)
   solids(l, t, r, b, self, fn) {
-    const c0 = Math.floor(l), c1 = Math.floor(r - EPS), r0 = Math.floor(t), r1 = Math.floor(b - EPS);
+    // 左、上也留 EPS：被牆推回來剛好貼齊時，浮點誤差不能算成卡在牆裡（2-9 亂按測試抓到被往下推出地面）
+    const c0 = Math.floor(l + EPS), c1 = Math.floor(r - EPS), r0 = Math.floor(t + EPS), r1 = Math.floor(b - EPS);
     for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) {
       const k = this.tileAt(cc, rr);
       if (k === '#' || k === 'x' || k === 's') fn(cc, rr, cc + 1, rr + 1, k, rr * this.cols + cc);
@@ -318,8 +319,11 @@ export class CoopSim {
     if (a.state === 'play' && b2.state === 'play' && !this.shop) {
       for (const p of [a, b2]) {
         const q = p === a ? b2 : a, gap = p.x - q.x;
+        const x0 = p.x;
         if (gap > T.maxSeparation && p.dxLast > 0) { p.x = q.x + T.maxSeparation; p.vx = 0; }
         else if (gap < -T.maxSeparation && p.dxLast < 0) { p.x = q.x - T.maxSeparation; p.vx = 0; }
+        // 被拉回來時不能拉進牆或軟沙裡（2-7 亂按測試抓到）：會卡住就留在原地
+        if (p.x !== x0 && this.overlapsSolid(p, null)) p.x = x0;
       }
     }
     // 5) 機關、收集、掉落、燈籠門
