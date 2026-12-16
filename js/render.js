@@ -54,6 +54,7 @@ export class Renderer {
     this.hud.bottles.forEach((s) => { s.value = 0; s.target = 0; s.velocity = 0; });
     this.hud.banner = 0;
     this.shopV = sim.shop ? new ShopView(this, sim) : null;
+    this.waterSpans = null; this.ripples = [];
     this.bakeTerrain();
     this.bakeBackground(level.id);
     const [a, b] = sim.players;
@@ -217,12 +218,13 @@ export class Renderer {
       for (let x = 0; x <= 2400; x += 20) d.lineTo(x, base - amp * (Math.sin(x * f * Math.PI * 2 / (f * 2400) * 2) * 0.6 + Math.sin(x * f * 3) * 0.4));
       d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
     }
-    this.theme = /^2-/.test(String(seed)) ? 'farm' : 'town';
+    this.theme = /^2-/.test(String(seed)) ? 'farm' : /^3-/.test(String(seed)) ? 'pond' : 'town';
     // 第一世界依關卡換時段（稽查 P2-03：11 關背景都一樣）：1-1～1-4 早上、1-5～1-8 黃昏、1-9 起燈節夜
     const lvN = Number(String(seed).split('-')[1]) || 1;
-    this.tod = this.theme === 'farm' ? 'dusk' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
+    this.tod = this.theme === 'farm' ? 'dusk' : this.theme === 'pond' ? 'day' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
     this.stars = Array.from({ length: 40 }, () => [R() * VW, R() * VH * 0.5, 1 + R() * 2, R() * 6]);
     if (this.theme === 'farm') { this.bakeFarm(R, mk, dunes); return; }
+    if (this.theme === 'pond') { this.bakePond(R, mk, dunes); return; }
     // 中：沙丘鎮的房子與鐘樓
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -314,6 +316,66 @@ export class Renderer {
     this.bg = { dunes, town, near, clouds: Array.from({ length: 7 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 6 + R() * 10, k: i })) };
   }
 
+  // 第三世界：呱滴住的荷花池（早晨清爽的綠）。中景＝柳樹、涼亭、竹林；近景＝垂下來的柳條
+  bakePond(R, mk, dunes) {
+    const [town, t] = mk(3300, 420);
+    t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
+    // 遠處的小山與池岸
+    for (const [col, base, amp] of [['#bfe3c0', 320, 30], ['#a7d7ad', 372, 16]]) {
+      t.fillStyle = col; t.beginPath(); t.moveTo(0, 420);
+      for (let x = 0; x <= 3300; x += 30) t.lineTo(x, base - amp * Math.sin(x * 0.003 + base));
+      t.lineTo(3300, 420); t.closePath(); t.fill(); t.stroke();
+    }
+    let x = 50;
+    while (x < 3200) {
+      const kind = R();
+      if (kind < 0.4) {   // 柳樹
+        const cx = x + 60, top = 150 + R() * 40;
+        t.fillStyle = '#c49a6c'; t.beginPath(); t.roundRect(cx - 9, top + 60, 18, 360 - top - 50, 6); t.fill(); t.stroke();
+        t.fillStyle = '#9fd39a';
+        t.beginPath(); t.ellipse(cx, top + 40, 70, 52, 0, 0, 7); t.fill(); t.stroke();
+        t.strokeStyle = '#7fbf7c'; t.lineWidth = 4; t.lineCap = 'round';
+        for (let k = -3; k <= 3; k++) { t.beginPath(); t.moveTo(cx + k * 18, top + 60); t.quadraticCurveTo(cx + k * 20 + 6, top + 120, cx + k * 22, top + 150 + R() * 30); t.stroke(); }
+        t.strokeStyle = INK_BG; t.lineWidth = 3.5;
+        x += 170 + R() * 60;
+      } else if (kind < 0.55) {   // 紅柱涼亭
+        const w = 170, y = 230;
+        t.fillStyle = '#e98a7a'; for (const px of [x + 20, x + w - 34]) { t.beginPath(); t.roundRect(px, y + 30, 14, 360 - y - 20, 4); t.fill(); t.stroke(); }
+        t.fillStyle = '#9fc6b0'; t.beginPath(); t.moveTo(x - 16, y + 36); t.quadraticCurveTo(x + w / 2, y - 30, x + w + 16, y + 36); t.closePath(); t.fill(); t.stroke();
+        t.fillStyle = YELLOW; t.beginPath(); t.arc(x + w / 2, y - 6, 10, 0, 7); t.fill(); t.stroke();
+        t.fillStyle = '#f6e2c3'; t.beginPath(); t.roundRect(x + 6, y + 120, w - 12, 14, 5); t.fill(); t.stroke();
+        x += w + 70 + R() * 60;
+      } else if (kind < 0.8) {   // 竹林一叢
+        for (let k = 0; k < 4; k++) {
+          const bx = x + k * 22, by = 140 + R() * 50;
+          t.fillStyle = '#b9e0a8'; t.beginPath(); t.roundRect(bx, by, 12, 380 - by, 5); t.fill(); t.stroke();
+          for (let j = by + 50; j < 370; j += 50) { t.beginPath(); t.moveTo(bx, j); t.lineTo(bx + 12, j); t.stroke(); }
+          t.fillStyle = '#8fcf86'; t.beginPath(); t.ellipse(bx + 20, by + 10, 18, 6, -0.5, 0, 7); t.fill(); t.stroke();
+        }
+        x += 150 + R() * 50;
+      } else {   // 岸邊的荷花
+        for (let k = 0; k < 3; k++) {
+          const fx = x + k * 40, fy = 330 - R() * 30;
+          t.strokeStyle = '#7fae6a'; t.lineWidth = 4; t.beginPath(); t.moveTo(fx, 380); t.lineTo(fx, fy); t.stroke();
+          t.strokeStyle = INK_BG; t.lineWidth = 3;
+          t.fillStyle = '#f7b8c8'; for (const a of [-0.6, 0, 0.6]) { t.beginPath(); t.ellipse(fx + a * 14, fy - 6, 8, 16, a, 0, 7); t.fill(); t.stroke(); }
+        }
+        x += 170 + R() * 40;
+      }
+    }
+    // 近：垂柳條（從畫面上緣垂下來，隨鏡頭視差）
+    const [near, n] = mk(1800, 300);
+    n.lineCap = 'round';
+    for (let k = 0; k < 10; k++) {
+      const x0 = k * 180 + R() * 60, len = 120 + R() * 110;
+      n.strokeStyle = INK; n.lineWidth = 6; n.beginPath(); n.moveTo(x0, -10); n.quadraticCurveTo(x0 + 18, len * 0.5, x0 + 6, len); n.stroke();
+      n.strokeStyle = '#8fd08a'; n.lineWidth = 3; n.beginPath(); n.moveTo(x0, -10); n.quadraticCurveTo(x0 + 18, len * 0.5, x0 + 6, len); n.stroke();
+      n.fillStyle = '#9fdc94'; n.strokeStyle = INK; n.lineWidth = 2.5;
+      for (let j = 0.2; j < 1; j += 0.18) { const u = j, lx = x0 + 18 * 2 * u * (1 - u) + 6 * u * u, ly = -10 + (len + 10) * u; n.beginPath(); n.ellipse(lx + 7, ly, 9, 4, 0.6, 0, 7); n.fill(); n.stroke(); }
+    }
+    this.bg = { dunes, town, near, clouds: Array.from({ length: 7 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 6 + R() * 10, k: i })) };
+  }
+
   drawClockTower(t, cx, base) {
     t.fillStyle = CREAM; t.beginPath(); t.roundRect(cx - 55, base - 330, 110, 340, 14); t.fill(); t.stroke();
     t.fillStyle = PINK; t.beginPath(); t.moveTo(cx - 75, base - 324); t.lineTo(cx, base - 420); t.lineTo(cx + 75, base - 324); t.closePath(); t.fill(); t.stroke();
@@ -371,6 +433,9 @@ export class Renderer {
       case 'regrow': this.bakeTerrain(); this.sparkle(e.x + 0.5, e.y + 0.5, 6, '#ffe9a8'); break;
       case 'crateBack': this.sparkle(e.x, e.y - 0.5, 10, '#ffffff'); break;
       case 'clear': this.sparkle(sim.door.x + 1, sim.door.y + 1, 30, YELLOW); break;
+      case 'splash': this.splash(e.x, e.y); if (p && !p.d.swim) this.textPop(e.x, e.y - 1.2, '噗通'); break;
+      case 'tongue': f.tongue = { t: 0, x: e.x, y: e.y, hit: e.hit }; f.sq.value = 0.86; f.sq.kick(3);
+        if (e.hit === 'partner') this.textPop(e.x, e.y - 1, '咻'); else if (!e.hit) f.tilt.kick(60); break;
     }
   }
 
@@ -379,6 +444,10 @@ export class Renderer {
   sandBurst(x, y) { for (let i = 0; i < 10; i++) this.parts.push({ k: 'dust', x: x + (Math.random() - 0.5) * 0.7, y: y + (Math.random() - 0.5) * 0.7, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 4, r: 0.1 + Math.random() * 0.1, t: 0, dur: 0.5 + Math.random() * 0.3 }); }
   star(x, y) { this.parts.push({ k: 'spark', x, y, vx: 0, vy: -1, r: 0.22, t: 0, dur: 0.4, col: YELLOW }); }
   debris(x, y) { for (let i = 0; i < 6; i++) this.parts.push({ k: 'rock', x: x + (Math.random() - 0.5) * 0.6, y, vx: (Math.random() - 0.5) * 6, vy: -4 - Math.random() * 5, r: 0.14 + Math.random() * 0.1, t: 0, dur: 1, rot: Math.random() * 6 }); }
+  splash(x, y) {
+    for (let i = 0; i < 12; i++) { const a = -Math.PI * (0.15 + Math.random() * 0.7); this.parts.push({ k: 'spark', x: x + (Math.random() - 0.5) * 0.5, y, vx: Math.cos(a) * (1.5 + Math.random() * 3), vy: Math.sin(a) * (4 + Math.random() * 4), r: 0.08 + Math.random() * 0.09, t: 0, dur: 0.5 + Math.random() * 0.3, col: '#d9f3ff' }); }
+    (this.ripples || (this.ripples = [])).push({ x, y, t: 0 });
+  }
   textPop(x, y, txt, big = false) { this.texts.push({ x, y, txt, t: 0, dur: big ? 1.1 : 0.7, big }); }
 
   // ---------- 座標 ----------
@@ -435,6 +504,8 @@ export class Renderer {
     // 被抱的人最後畫（在呼嚕前面）
     const order = sim.players[0].carried ? [1, 0] : [0, 1];
     for (const i of order) this.drawPlayer(c, i, dt, ui);
+    this.drawWater(c, dt);
+    this.drawTongues(c, dt);
     if (this.shopV) { this.shopV.drawHeld(c, dt); this.shopV.drawGuides(c, dt); }
     this.drawDoor(c, dt, true);
     this.drawParts(c, dt);
@@ -446,6 +517,7 @@ export class Renderer {
     const g = c.createLinearGradient(0, 0, 0, VH);
     const tod = this.tod || 'day';
     if (this.theme === 'farm') { g.addColorStop(0, '#ffc9a3'); g.addColorStop(0.55, '#fde6c4'); g.addColorStop(1, '#ffe0ae'); }
+    else if (this.theme === 'pond') { g.addColorStop(0, '#a9e2f0'); g.addColorStop(0.6, '#e6f6e6'); g.addColorStop(1, '#f3f9de'); }
     else if (tod === 'dusk') { g.addColorStop(0, '#f7a98a'); g.addColorStop(0.5, '#fcd3a1'); g.addColorStop(1, '#ffe2b0'); }
     else if (tod === 'night') { g.addColorStop(0, '#2b3566'); g.addColorStop(0.6, '#5a5f93'); g.addColorStop(1, '#8f7fa6'); }
     else { g.addColorStop(0, '#9fdcf2'); g.addColorStop(0.62, '#fdf0d2'); g.addColorStop(1, '#ffe4b8'); }
@@ -481,7 +553,7 @@ export class Renderer {
     // 鎮上房子不重複：越往右走，鐘樓越近
     const tw = this.bg.town; c.drawImage(tw, -cx * 58 * 0.3 - 60, 250 - cy * 58 * 0.3 * 0.35, tw.width * 0.8, tw.height * 0.8);
     // 時段色調只蓋在遠景（地形和角色不變色，才看得清楚）
-    if (this.theme !== 'farm' && tod !== 'day') { c.fillStyle = tod === 'night' ? 'rgba(38, 44, 102, .42)' : 'rgba(255, 128, 70, .13)'; c.fillRect(0, 0, VW, VH); }
+    if (this.theme === 'town' && tod !== 'day') { c.fillStyle = tod === 'night' ? 'rgba(38, 44, 102, .42)' : 'rgba(255, 128, 70, .13)'; c.fillRect(0, 0, VW, VH); }
     if (tod === 'night') {
       // 燈籠發光：在燈籠串那一層下面畫一圈暖光
       c.save(); c.globalCompositeOperation = 'lighter';
@@ -826,6 +898,80 @@ export class Renderer {
     c.textAlign = 'left';
   }
 
+  // ---------- 水（第三世界）：畫在角色前面，浮在水裡的呱滴只露出上半身 ----------
+  drawWater(c, dt) {
+    const sim = this.sim;
+    if (!this.waterSpans) {
+      this.waterSpans = [];
+      for (let r = 0; r < sim.rows; r++) for (let c0 = 0; c0 < sim.cols; c0++) {
+        if (sim.tileAt(c0, r) !== '~' || sim.tileAt(c0 - 1, r) === '~' || sim.tileAt(c0, r - 1) === '~') continue;
+        let c1 = c0; while (sim.tileAt(c1 + 1, r) === '~') c1++;
+        // 往下延伸到整段都不是水為止（池子是一整塊，避免一列一列接出縫）
+        let r1 = r; for (;;) { let all = true; for (let k = c0; k <= c1; k++) if (sim.tileAt(k, r1 + 1) !== '~') { all = false; break; } if (!all) break; r1++; }
+        this.waterSpans.push({ r, r1, c0, c1: c1 + 1, top: true });
+      }
+    }
+    if (!this.waterSpans.length) return;
+    const S = this.cam.s.value, t = this.time;
+    for (const w of this.waterSpans) {
+      const [x0, y0] = this.toScreen(w.c0, w.r), [x1, y1] = this.toScreen(w.c1, w.r1 + 1);
+      c.save();
+      const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(130, 208, 228, .6)'); g.addColorStop(1, 'rgba(70, 150, 196, .82)');
+      c.fillStyle = g;
+      c.beginPath();
+      if (w.top) {
+        // 水面：慢慢起伏的波浪
+        c.moveTo(x0, y1);
+        for (let x = x0; x <= x1 + 0.5; x += S * 0.25) c.lineTo(Math.min(x, x1), y0 + S * 0.06 * Math.sin((x - x0) / S * 2.2 + t * 2.4));
+        c.lineTo(x1, y1);
+      } else c.rect(x0, y0 - 1, x1 - x0, y1 - y0 + 1);
+      c.closePath(); c.fill();
+      if (w.top) {
+        c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = S * 0.06; c.lineCap = 'round';
+        c.beginPath();
+        for (let x = x0; x <= x1 + 0.5; x += S * 0.25) { const xx = Math.min(x, x1), yy = y0 + S * 0.06 * Math.sin((x - x0) / S * 2.2 + t * 2.4); x === x0 ? c.moveTo(xx, yy) : c.lineTo(xx, yy); }
+        c.stroke();
+        // 荷葉：固定位置（依欄位），隨水面輕輕晃
+        for (let col = w.c0; col < w.c1; col++) {
+          if (((col * 7 + w.r * 3) % 5) !== 1) continue;
+          const [lx, ly] = this.toScreen(col + 0.5, w.r), bob = Math.sin(t * 2 + col) * S * 0.03;
+          c.fillStyle = '#8fd08a'; c.strokeStyle = INK; c.lineWidth = S * 0.04;
+          c.beginPath(); c.ellipse(lx, ly + bob, S * 0.36, S * 0.11, 0, 0.25, Math.PI * 2 - 0.05); c.lineTo(lx, ly + bob); c.closePath(); c.fill(); c.stroke();
+          if (col % 3 === 0) { c.fillStyle = '#f7b8c8'; c.beginPath(); c.ellipse(lx + S * 0.12, ly + bob - S * 0.12, S * 0.09, S * 0.14, 0.3, 0, 7); c.fill(); c.stroke(); }
+        }
+      }
+      c.restore();
+    }
+    // 水波紋
+    const rp = this.ripples || [];
+    for (let i = rp.length - 1; i >= 0; i--) {
+      const r = rp[i]; r.t += dt; if (r.t > 0.9) { rp.splice(i, 1); continue; }
+      const [rx, ry] = this.toScreen(r.x, r.y), k = r.t / 0.9;
+      c.strokeStyle = `rgba(255,255,255,${0.9 * (1 - k)})`; c.lineWidth = S * 0.05;
+      c.beginPath(); c.ellipse(rx, ry, S * (0.3 + k * 1.2), S * (0.08 + k * 0.2), 0, 0, 7); c.stroke();
+    }
+  }
+
+  // 呱滴的舌頭：0.12 秒伸出去、0.16 秒捲回來；粉紅色、圓頭
+  drawTongues(c, dt) {
+    for (let i = 0; i < 2; i++) {
+      const f = this.fx[i], tg = f.tongue; if (!tg) continue;
+      tg.t += dt; const T1 = 0.12, T2 = 0.28;
+      if (tg.t > T2 && !(tg.hit === 'partner' && this.sim.players[1 - i].pull > 0 && tg.t < 1)) { f.tongue = null; continue; }
+      const p = this.sim.players[i], k = tg.t < T1 ? Ease.outCubic(tg.t / T1) : 1 - Ease.inCubic((tg.t - T1) / (T2 - T1));
+      const mx = p.x + p.face * p.w * 0.32, my = p.y - p.h * 0.62;
+      // 黏到夥伴：捲回來時舌頭尖跟著被拉的人走
+      const q = this.sim.players[1 - i], hx = tg.hit === 'partner' && tg.t >= T1 ? q.x : tg.x, hy = tg.hit === 'partner' && tg.t >= T1 ? q.y - q.h * 0.5 : tg.y;
+      const ex = tg.hit === 'partner' && tg.t >= T1 ? hx : mx + (hx - mx) * k, ey = tg.hit === 'partner' && tg.t >= T1 ? hy : my + (hy - my) * k;
+      const [ax, ay] = this.toScreen(mx, my), [bx, by] = this.toScreen(ex, ey), S = this.cam.s.value;
+      c.save(); c.lineCap = 'round';
+      c.strokeStyle = INK; c.lineWidth = S * 0.2; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+      c.strokeStyle = '#f48aa6'; c.lineWidth = S * 0.12; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+      c.fillStyle = '#f48aa6'; c.strokeStyle = INK; c.lineWidth = S * 0.04; c.beginPath(); c.arc(bx, by, S * 0.13, 0, 7); c.fill(); c.stroke();
+      c.restore();
+    }
+  }
+
   // ---------- 角色 ----------
   rigReady(id) { const r = this.rigs[id]; return r && r.parts.every((p) => this.art[p.img]) ? r : null; }
 
@@ -884,9 +1030,14 @@ export class Renderer {
       c.scale(sxs, sqv);
     }
     c.scale(f.flip.value, 1);
-    const rig = this.rigReady(id);
+    const rig = this.rigReady(id), spr = !rig && this.art[id + '_stand'];
     if (rig) this.drawRig(c, rig, f, pose, moving, hpx, dt, i);
-    else { c.fillStyle = i ? '#3b3533' : '#cfd2d9'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.roundRect(-p.w * S / 2, -p.h * S, p.w * S, p.h * S, S * 0.3); c.fill(); c.stroke(); }
+    else if (spr) {
+      // 沒有紙偶零件的朋友（呱滴）：直接用官方立繪整張畫，靠彈簧壓扁伸長做動作（不分件、不變形臉）
+      const key = pose === 'win' || f.laughT > 0 ? 'laugh' : pose === 'bubble' || pose === 'carried' ? 'surprised' : 'stand';
+      const img = this.art[id + '_' + key] || spr, w = hpx * img.width / img.height;
+      c.drawImage(img, -w / 2, -hpx, w, hpx);
+    } else { c.fillStyle = i ? '#3b3533' : '#cfd2d9'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.roundRect(-p.w * S / 2, -p.h * S, p.w * S, p.h * S, S * 0.3); c.fill(); c.stroke(); }
     c.restore();
     // 1P／2P 名牌：開場時、兩人疊在一起或抱著時出現，雙人同一台螢幕一眼認得自己
     const near = Math.abs(p.x - q.x) < 1.2 && Math.abs(p.y - q.y) < 2.2;
@@ -1099,6 +1250,12 @@ const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   shop: [['[S]', '/', '[↓]', '拿起、放下'], ['篩子、壓蓋機要按住']],
   shop2: [['閣樓的瓶子給沙沙拿'], ['瓶塞只有呼嚕壓得動']],
   dye: [['細沙倒進染缸變粉紅'], ['染好快拿，久了會結塊']],
+  // 第三世界（2P 呱滴）
+  swim: [['呱滴會游泳'], ['沙沙站到呱滴頭上過河']],
+  frogstack: [['站到木板下面'], ['踩呱滴的頭跳上去']],
+  tongue: [['呱滴按', '[↓]', '吐舌頭'], ['黏得到瓶子和開關']],
+  pull: [['呱滴到對岸按', '[↓]'], ['把沙沙拉過來']],
+  finale3: [['載、黏、拉'], ['跟呱滴學過的都用上']],
 };
 
 function pill(c, x, y, w, h, fill = PAPER) {
