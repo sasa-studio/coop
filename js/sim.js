@@ -318,8 +318,11 @@ export class CoopSim {
     if (a.state === 'play' && b2.state === 'play' && !this.shop) {
       for (const p of [a, b2]) {
         const q = p === a ? b2 : a, gap = p.x - q.x;
+        const x0 = p.x;
         if (gap > T.maxSeparation && p.dxLast > 0) { p.x = q.x + T.maxSeparation; p.vx = 0; }
         else if (gap < -T.maxSeparation && p.dxLast < 0) { p.x = q.x - T.maxSeparation; p.vx = 0; }
+        // 被拉回來時不能拉進牆或軟沙裡（2-7 亂按測試抓到）：會卡住就留在原地
+        if (p.x !== x0 && this.overlapsSolid(p, null)) p.x = x0;
       }
     }
     // 5) 機關、收集、掉落、燈籠門
