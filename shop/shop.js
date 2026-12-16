@@ -38,11 +38,14 @@ const state = { kind: 'bakery', accent: ACCENTS[0] };
 const faces = {};
 const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 
-// 有 Gemini 畫好的背景圖（bg/<主題>_<店型>.webp）就用，沒有就用程式畫的簡潔背景
+// Gemini 畫的背景圖：依主題對應場景（店內櫃台／雨天門口／夜晚打烊／店休門口），
+// 先找 bg/<場景>_<店型>.webp，再找 bg/<場景>.webp，都沒有就用程式畫的簡潔背景
+const SCENE = { rain: 'rain', typhoon: 'rain', closed: 'night', dayoff: 'dayoff' };
 const bgCache = {};
 async function getBg(theme) {
-  const k = `${theme.key}_${state.kind}`;
-  if (!(k in bgCache)) bgCache[k] = await loadImg(`bg/${k}.webp`);
+  const scene = SCENE[theme.key] || 'shop';
+  const k = `${scene}_${state.kind}`;
+  if (!(k in bgCache)) bgCache[k] = (await loadImg(`bg/${k}.webp`)) || (await loadImg(`bg/${scene}.webp`));
   return bgCache[k];
 }
 
