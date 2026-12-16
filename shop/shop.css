@@ -42,3 +42,11 @@ button, input { font-family: var(--font); color: var(--text); }
 .foot { text-align: center; font-size: 12px; font-weight: 700; opacity: .7; padding: 0 0 20px; }
 @keyframes bob { 50% { transform: translateY(-6px) scale(1.02, .98); } }
 @media (prefers-reduced-motion: reduce) { .hero-sasa { animation: none; } }
+.hero .lead { font-size: 22px; font-weight: 900; margin-top: 6px; }
+.card .tag { margin-left: 8px; font-size: 12px; font-weight: 900; border: 2px solid var(--line); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
+.card .tag.season { background: var(--mint); }
+.card .tag.year { background: var(--yellow); }
+.points h2 { margin: 0 0 10px; font-weight: 900; }
+.point-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.point-row div { display: grid; gap: 4px; background: #fff; border: 3px solid var(--line); border-radius: 18px; padding: 12px 14px; font-weight: 700; }
+.point-row b { font-weight: 900; font-size: 17px; }
