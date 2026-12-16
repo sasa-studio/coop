@@ -14,7 +14,7 @@ const MUSIC_VOL = 0.42;
 // 手機震動回饋（2026-12-12 稽查 P3-01）：只在觸控裝置、短短一下；不支援的瀏覽器（iPhone Safari）自動略過
 const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 function buzz(p) { if (!coarse || !p) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* 無妨 */ } }
-const BUZZ = { splash: 30, plateDown: 15, gateOpen: 25, bridgeOn: 25, fall: 50, bonk: 20, checkpoint: 20, clear: 60, serve: 30, star: 20 };
+const BUZZ = { smash: 25, splash: 30, plateDown: 15, gateOpen: 25, bridgeOn: 25, fall: 50, bonk: 20, checkpoint: 20, clear: 60, serve: 30, star: 20 };
 
 export class Sfx {
   constructor() {
@@ -104,6 +104,12 @@ export class Sfx {
         if (arg.hit) this.tone(arg.hit === 'partner' ? 520 : 880, t + 0.09, 0.09, { type: 'sine', slide: 0.6, vol: 0.18 });
         else this.hiss(t + 0.05, 0.08, { freq: 2400, vol: 0.05 });
         break;
+      // 棉棉衝刺：腳步「噠噠」加速＋風聲；撞開雪堆：鬆軟的「噗沙」
+      case 'dash':
+        [0, 0.05, 0.1].forEach((d, k) => this.tone(220 + k * 70, t + d, 0.05, { type: 'triangle', vol: 0.1 }));
+        this.hiss(t, 0.3, { freq: 1800, q: 0.7, vol: 0.09, sweep: 1.6 });
+        break;
+      case 'smash': this.hiss(t, 0.22, { freq: 700, q: 0.5, vol: 0.18, type: 'lowpass', sweep: 0.5 }); this.hiss(t + 0.03, 0.12, { freq: 3200, vol: 0.05 }); break;
       // 水花：低通的「嘩」＋兩顆小氣泡（呱滴下水輕、沙沙掉水重一點）
       case 'splash':
         this.hiss(t, big ? 0.3 : 0.38, { freq: 1400, q: 0.5, vol: big ? 0.16 : 0.22, type: 'lowpass', sweep: 0.4 });

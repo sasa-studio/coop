@@ -66,7 +66,7 @@ export class Renderer {
   solidAt(c, r) { const t = this.sim.tileAt(c, r); return t === '#' || t === 'x'; }
 
   bakeTerrain() {
-    const sim = this.sim, P = TERRAIN_PX, W = sim.cols * P, H = (sim.rows + 2) * P, pad = P;
+    const sim = this.sim, P = TERRAIN_PX, snowy = /^4-/.test(String(sim.lv.id)), W = sim.cols * P, H = (sim.rows + 2) * P, pad = P;
     const mask = document.createElement('canvas'); mask.width = W + pad * 2; mask.height = H + pad;
     const m = mask.getContext('2d');
     m.fillStyle = '#000';
@@ -101,12 +101,14 @@ export class Renderer {
       for (let k = 0; k < 3; k++) { const px = x + R() * P, py = y + (topOpen ? 0.4 : 0.1) * P + R() * P * 0.55; d.beginPath(); d.ellipse(px, py, P * (0.06 + R() * 0.05), P * 0.035, 0, 0, 7); d.fill(); }
       if (topOpen) {
         // 表層亮沙＋波浪邊
-        d.fillStyle = SAND_TOP; d.beginPath(); d.moveTo(x - 1, y);
+        d.fillStyle = snowy ? '#fbfdff' : SAND_TOP; d.beginPath(); d.moveTo(x - 1, y);
         d.lineTo(x + P + 1, y); d.lineTo(x + P + 1, y + P * 0.2);
-        for (let k = 4; k >= 0; k--) d.lineTo(x + k / 4 * P, y + P * (0.2 + 0.06 * Math.sin(c * 2.1 + k * 1.7)));
+        // 雪原：積雪厚一點、邊緣圓圓垂下來
+        const cap = snowy ? 0.32 : 0.2;
+        for (let k = 4; k >= 0; k--) d.lineTo(x + k / 4 * P, y + P * (cap + 0.06 * Math.sin(c * 2.1 + k * 1.7)));
         d.closePath(); d.fill();
-        d.strokeStyle = 'rgba(58,42,30,.18)'; d.lineWidth = P * 0.03; d.lineCap = 'round';
-        d.beginPath(); for (let k = 0; k <= 4; k++) { const px = x + k / 4 * P, py = y + P * (0.2 + 0.06 * Math.sin(c * 2.1 + k * 1.7)); k ? d.lineTo(px, py) : d.moveTo(px, py); } d.stroke();
+        d.strokeStyle = snowy ? 'rgba(110,150,190,.35)' : 'rgba(58,42,30,.18)'; d.lineWidth = P * 0.03; d.lineCap = 'round';
+        d.beginPath(); for (let k = 0; k <= 4; k++) { const px = x + k / 4 * P, py = y + P * (cap + 0.06 * Math.sin(c * 2.1 + k * 1.7)); k ? d.lineTo(px, py) : d.moveTo(px, py); } d.stroke();
         // 頂面亮邊：站得上去的邊緣一眼看得出來（Gemini #27 建議）
         // 12/7 Gemini 審稿：亮邊加粗（約 5px）、用暖白，落點更清楚
         d.strokeStyle = 'rgba(255,253,247,.92)'; d.lineWidth = P * 0.09;
@@ -128,11 +130,48 @@ export class Renderer {
       const t = sim.tileAt(c, r), x = pad + c * P, y = r * P;
       if (t === 'x') this.drawCrackTile(o, x, y, P, c);
       else if (t === 's') this.drawSoftTile(o, x, y, P, c, r);
+      else if (t === 'w') this.drawSnowTile(o, x, y, P, c, r);
+      else if (t === 'i') this.drawIceTile(o, x, y, P, sim.tileAt(c - 1, r) !== 'i', sim.tileAt(c + 1, r) !== 'i');
       else if (t === '-') this.drawPlank(o, x, y, P, !this.isPlank(c - 1, r), !this.isPlank(c + 1, r));
     }
     this.terrain = out; this.terrainPad = pad;
   }
   isPlank(c, r) { return this.sim.tileAt(c, r) === '-'; }
+
+  // 雪堆：圓鼓鼓的白雪團，帶一點淺藍陰影，一看就知道「軟的、撞得開」（只有棉棉衝刺撞得開）
+  drawSnowTile(o, x, y, P, c, r) {
+    const R = rng(c * 17 + r * 13), up = this.sim.tileAt(c, r - 1) !== 'w';
+    o.save(); o.strokeStyle = INK; o.lineWidth = P * 0.06; o.lineJoin = 'round';
+    o.fillStyle = '#ffffff';
+    o.beginPath();
+    const k = P * 0.06;
+    o.moveTo(x + P * 0.06, y + P * (up ? 0.18 : 0.04));
+    if (up) { o.quadraticCurveTo(x + P * 0.28, y - k, x + P * 0.5, y + P * 0.1); o.quadraticCurveTo(x + P * 0.72, y - k, x + P * 0.94, y + P * 0.18); }
+    else o.lineTo(x + P * 0.94, y + P * 0.04);
+    o.quadraticCurveTo(x + P + k, y + P * 0.5, x + P * 0.94, y + P * 0.96);
+    o.lineTo(x + P * 0.06, y + P * 0.96);
+    o.quadraticCurveTo(x - k, y + P * 0.5, x + P * 0.06, y + P * (up ? 0.18 : 0.04));
+    o.closePath(); o.fill(); o.stroke();
+    // 淺藍陰影與亮點
+    o.fillStyle = 'rgba(150,190,230,.35)';
+    o.beginPath(); o.ellipse(x + P * 0.55, y + P * 0.78, P * 0.36, P * 0.14, 0, 0, 7); o.fill();
+    o.fillStyle = '#dbe9f6';
+    for (let i = 0; i < 3; i++) { o.beginPath(); o.arc(x + P * (0.22 + R() * 0.56), y + P * (0.35 + R() * 0.35), P * (0.04 + R() * 0.03), 0, 7); o.fill(); }
+    o.restore();
+  }
+
+  // 冰：淺藍亮面＋兩道斜斜的反光，地面一看就知道會滑
+  drawIceTile(o, x, y, P, capL, capR) {
+    o.save(); o.strokeStyle = INK; o.lineWidth = P * 0.06; o.lineJoin = 'round';
+    const g = o.createLinearGradient(0, y, 0, y + P);
+    g.addColorStop(0, '#d8f1ff'); g.addColorStop(1, '#9fd2f0');
+    o.fillStyle = g;
+    o.beginPath(); o.roundRect(x - (capL ? 0 : 1), y, P + (capL ? 0 : 1) + (capR ? 0 : 1), P, [capL ? P * 0.16 : 0, capR ? P * 0.16 : 0, 0, 0]); o.fill(); o.stroke();
+    o.strokeStyle = 'rgba(255,255,255,.95)'; o.lineWidth = P * 0.07; o.lineCap = 'round';
+    o.beginPath(); o.moveTo(x + P * 0.18, y + P * 0.55); o.lineTo(x + P * 0.42, y + P * 0.22); o.stroke();
+    o.beginPath(); o.moveTo(x + P * 0.5, y + P * 0.55); o.lineTo(x + P * 0.62, y + P * 0.38); o.stroke();
+    o.restore();
+  }
 
   // 軟沙：鬆鬆的淺色沙包，表面有爪痕，一看就知道「挖得動」，跟硬的岩地不一樣
   drawSoftTile(o, x, y, P, c, r) {
@@ -218,13 +257,14 @@ export class Renderer {
       for (let x = 0; x <= 2400; x += 20) d.lineTo(x, base - amp * (Math.sin(x * f * Math.PI * 2 / (f * 2400) * 2) * 0.6 + Math.sin(x * f * 3) * 0.4));
       d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
     }
-    this.theme = /^2-/.test(String(seed)) ? 'farm' : /^3-/.test(String(seed)) ? 'pond' : 'town';
+    this.theme = /^2-/.test(String(seed)) ? 'farm' : /^3-/.test(String(seed)) ? 'pond' : /^4-/.test(String(seed)) ? 'snow' : 'town';
     // 第一世界依關卡換時段（稽查 P2-03：11 關背景都一樣）：1-1～1-4 早上、1-5～1-8 黃昏、1-9 起燈節夜
     const lvN = Number(String(seed).split('-')[1]) || 1;
-    this.tod = this.theme === 'farm' ? 'dusk' : this.theme === 'pond' ? 'day' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
+    this.tod = this.theme === 'farm' ? 'dusk' : this.theme === 'pond' || this.theme === 'snow' ? 'day' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
     this.stars = Array.from({ length: 40 }, () => [R() * VW, R() * VH * 0.5, 1 + R() * 2, R() * 6]);
     if (this.theme === 'farm') { this.bakeFarm(R, mk, dunes); return; }
     if (this.theme === 'pond') { this.bakePond(R, mk, dunes); return; }
+    if (this.theme === 'snow') { this.bakeSnow(R, mk); return; }
     // 中：沙丘鎮的房子與鐘樓
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -317,6 +357,65 @@ export class Renderer {
   }
 
   // 第三世界：呱滴住的荷花池（早晨清爽的綠）。中景＝柳樹、涼亭、竹林；近景＝垂下來的柳條
+  // 第四世界：棉棉的雪原。遠景＝雪山；中景＝積雪的松樹、小木屋、雪人；近景＝屋簷的冰柱
+  bakeSnow(R, mk) {
+    const [dunes, d] = mk(2400, 360);
+    d.lineWidth = 3; d.strokeStyle = INK_BG; d.lineJoin = 'round';
+    for (const [col, base, amp] of [['#e7f0f8', 150, 90], ['#d6e6f3', 230, 60]]) {
+      d.fillStyle = col; d.beginPath(); d.moveTo(0, 360);
+      for (let x = 0; x <= 2400; x += 40) d.lineTo(x, base + amp * (0.5 - Math.abs(((x / 300) % 2) - 1)) + 12 * Math.sin(x * 0.01));
+      d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
+    }
+    const [town, t] = mk(3300, 420);
+    t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
+    for (const [col, base, amp] of [['#f4f8fc', 330, 22], ['#e9f1f8', 372, 14]]) {
+      t.fillStyle = col; t.beginPath(); t.moveTo(0, 420);
+      for (let x = 0; x <= 3300; x += 30) t.lineTo(x, base - amp * Math.sin(x * 0.004 + base));
+      t.lineTo(3300, 420); t.closePath(); t.fill(); t.stroke();
+    }
+    const pine = (cx, base, h) => {
+      t.fillStyle = '#9b7552'; t.beginPath(); t.roundRect(cx - 8, base - 30, 16, 40, 4); t.fill(); t.stroke();
+      for (let k = 0; k < 3; k++) {
+        const w = h * (0.55 - k * 0.12), y = base - 26 - k * h * 0.26;
+        t.fillStyle = '#7fbf9a'; t.beginPath(); t.moveTo(cx - w, y); t.lineTo(cx, y - h * 0.38); t.lineTo(cx + w, y); t.closePath(); t.fill(); t.stroke();
+        t.fillStyle = '#ffffff'; t.beginPath(); t.moveTo(cx - w * 0.45, y - h * 0.21); t.lineTo(cx, y - h * 0.38); t.lineTo(cx + w * 0.45, y - h * 0.21); t.quadraticCurveTo(cx, y - h * 0.15, cx - w * 0.45, y - h * 0.21); t.fill(); t.stroke();
+      }
+    };
+    let x = 60;
+    while (x < 3200) {
+      const kind = R();
+      if (kind < 0.45) { const n = 1 + Math.floor(R() * 3); for (let k = 0; k < n; k++) pine(x + k * 70, 380, 150 + R() * 70); x += n * 70 + 60 + R() * 60; }
+      else if (kind < 0.7) {   // 小木屋，屋頂積雪、窗戶亮著
+        const w = 150, h = 100, y = 380 - h;
+        t.fillStyle = '#d99c6c'; t.beginPath(); t.roundRect(x, y, w, h + 10, 8); t.fill(); t.stroke();
+        t.fillStyle = '#ffffff'; t.beginPath(); t.moveTo(x - 18, y + 10); t.lineTo(x + w / 2, y - 56); t.lineTo(x + w + 18, y + 10); t.quadraticCurveTo(x + w / 2, y + 24, x - 18, y + 10); t.fill(); t.stroke();
+        t.fillStyle = '#ffe9a0'; t.beginPath(); t.roundRect(x + 24, y + 34, 34, 30, 5); t.fill(); t.stroke();
+        t.fillStyle = '#b07848'; t.beginPath(); t.roundRect(x + 92, y + 40, 34, h - 30, [12, 12, 0, 0]); t.fill(); t.stroke();
+        x += w + 90 + R() * 60;
+      } else {   // 雪人
+        const cx = x + 40;
+        t.fillStyle = '#ffffff';
+        t.beginPath(); t.arc(cx, 350, 38, 0, 7); t.fill(); t.stroke();
+        t.beginPath(); t.arc(cx, 290, 26, 0, 7); t.fill(); t.stroke();
+        t.fillStyle = INK_BG; for (const ex of [-9, 9]) { t.beginPath(); t.arc(cx + ex, 284, 3.5, 0, 7); t.fill(); }
+        t.fillStyle = '#f29a5c'; t.beginPath(); t.moveTo(cx, 292); t.lineTo(cx + 18, 296); t.lineTo(cx, 299); t.closePath(); t.fill(); t.stroke();
+        t.fillStyle = '#e77f8a'; t.beginPath(); t.roundRect(cx - 28, 308, 56, 10, 5); t.fill(); t.stroke();
+        x += 150 + R() * 60;
+      }
+    }
+    // 近：從畫面上緣垂下來的冰柱
+    const [near, n] = mk(1800, 300);
+    n.lineJoin = 'round';
+    for (let k = 0; k < 14; k++) {
+      const x0 = k * 130 + R() * 50, len = 30 + R() * 60;
+      n.fillStyle = '#e3f4ff'; n.strokeStyle = INK; n.lineWidth = 3;
+      n.beginPath(); n.moveTo(x0 - 10, -4); n.lineTo(x0 + 10, -4); n.lineTo(x0 + 1, len); n.closePath(); n.fill(); n.stroke();
+      n.strokeStyle = '#ffffff'; n.lineWidth = 2.5; n.beginPath(); n.moveTo(x0 - 3, 4); n.lineTo(x0 - 1, len * 0.6); n.stroke();
+    }
+    this.flakes = Array.from({ length: 60 }, () => [R() * VW, R() * VH, 2 + R() * 3, 18 + R() * 30, R() * 6]);
+    this.bg = { dunes, town, near, clouds: Array.from({ length: 6 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 4 + R() * 8, k: i })) };
+  }
+
   bakePond(R, mk, dunes) {
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -428,6 +527,8 @@ export class Renderer {
       case 'checkpoint': { const i = sim.flags.findIndex((q) => q.x === e.x && q.y === e.y); if (i >= 0) { this.flagK[i].target = 1; this.flagK[i].kick(6); } this.sparkle(e.x + 0.5, e.y - 1.2, 10, YELLOW); break; }
       case 'crack': this.bakeTerrain(); this.debris(e.x + 0.5, e.y + 0.5); this.shake = Math.max(this.shake, 10); break;
       case 'dig': f.poseT = 0.22; f.pose = 'dig'; f.sq.value = 0.82; f.sq.kick(3); break;
+      case 'dash': f.sq.value = 0.8; f.sq.kick(4); this.dust(p.x - p.face * 0.3, p.y, 8, 1.3); this.textPop(p.x, p.y - p.h - 0.6, '衝！'); break;
+      case 'smash': this.bakeTerrain(); this.sparkle(e.x + 0.5, e.y + 0.5, 7, '#ffffff'); this.sparkle(e.x + 0.5, e.y + 0.5, 3, '#cfe6fa'); this.shake = Math.max(this.shake, 4); break;
       case 'dug': this.bakeTerrain(); this.dust(e.x + 0.5, e.y + 0.9, 10, 1.1); this.sandBurst(e.x + 0.5, e.y + 0.5); this.shake = Math.max(this.shake, 3); break;
       case 'wheelOn': { const k = sim.wheels.findIndex((q) => q.x === e.x && q.y === e.y); if (k >= 0) this.sparkle(e.x + 1, e.y - 0.6, 8, CH_COLOR[sim.wheels[k].ch] || YELLOW); break; }
       case 'regrow': this.bakeTerrain(); this.sparkle(e.x + 0.5, e.y + 0.5, 6, '#ffe9a8'); break;
@@ -518,6 +619,7 @@ export class Renderer {
     const tod = this.tod || 'day';
     if (this.theme === 'farm') { g.addColorStop(0, '#ffc9a3'); g.addColorStop(0.55, '#fde6c4'); g.addColorStop(1, '#ffe0ae'); }
     else if (this.theme === 'pond') { g.addColorStop(0, '#a9e2f0'); g.addColorStop(0.6, '#e6f6e6'); g.addColorStop(1, '#f3f9de'); }
+    else if (this.theme === 'snow') { g.addColorStop(0, '#b9d8f0'); g.addColorStop(0.6, '#e8f2fa'); g.addColorStop(1, '#f6f3ec'); }
     else if (tod === 'dusk') { g.addColorStop(0, '#f7a98a'); g.addColorStop(0.5, '#fcd3a1'); g.addColorStop(1, '#ffe2b0'); }
     else if (tod === 'night') { g.addColorStop(0, '#2b3566'); g.addColorStop(0.6, '#5a5f93'); g.addColorStop(1, '#8f7fa6'); }
     else { g.addColorStop(0, '#9fdcf2'); g.addColorStop(0.62, '#fdf0d2'); g.addColorStop(1, '#ffe4b8'); }
@@ -566,6 +668,15 @@ export class Renderer {
       c.restore();
     }
     layer(this.bg.near, 0.6, 30, 1);
+    // 雪原：慢慢飄的雪花（左右輕輕晃，跟鏡頭有一點視差）
+    if (this.theme === 'snow' && this.flakes) {
+      c.fillStyle = 'rgba(255,255,255,.9)';
+      for (const [x0, y0, r, v, ph] of this.flakes) {
+        const y = ((y0 + this.time * v - cy * 20) % (VH + 20) + VH + 20) % (VH + 20) - 10;
+        const x = ((x0 + Math.sin(this.time * 0.8 + ph) * 14 - cx * 30) % VW + VW) % VW;
+        c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
+    }
   }
   cloud(c, x, y, s) {
     c.save(); c.translate(x, y); c.scale(s, s);
@@ -1067,7 +1178,7 @@ export class Renderer {
     for (let r = Math.floor(p.y - 0.01); r < sim.rows; r++) {
       if (r < 0) continue;
       const t = sim.tileAt(c, r);
-      if ((t === '#' || t === 'x' || t === '-' || t === 's') && r >= p.y - 0.01) return r;
+      if ((t === '#' || t === 'x' || t === '-' || t === 's' || t === 'w' || t === 'i') && r >= p.y - 0.01) return r;
     }
     return null;
   }
@@ -1268,6 +1379,11 @@ const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   holdgate: [['沙沙在高架踩住踏板'], ['米米趁門開著衝過去']],
   lilybridge: [['呱滴游過去碰開關'], ['沙沙走荷葉橋']],
   finalpond: [['載、黏、撐水門'], ['兩個人一段一段來']],
+  dashsnow: [['棉棉按 ↓ 衝刺'], ['雪堆一撞就開']],
+  ice: [['冰上會滑'], ['先停穩再跳']],
+  ridedash: [['沙沙站到棉棉背上'], ['一起衝過深坑']],
+  snowswitch: [['沙沙踩住踏板'], ['棉棉撞開雪堆碰開關']],
+  liftmian: [['棉棉踩住踏板'], ['升降台送沙沙上去']],
   lowroof: [['洞口太矮'], ['呱滴游過去再拉沙沙']],
   needpull: [['開關上鎖了'], ['踩住踏板才黏得動']],
 };
