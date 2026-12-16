@@ -70,7 +70,7 @@ export class CoopSim {
         i, d, x: spawn[i][0], y: spawn[i][1], w: d.w, h: d.h, vx: 0, vy: 0, face: 1,
         grounded: false, groundRef: -1, coyote: 0, buf: 0, jumping: false, cut: false,
         prev: 0, state: 'play', timer: 0, dxLast: 0, dyLast: 0,
-        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0,
+        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0, pullN: 0, pullD: 0,
         // 自己走到過的最近檢查點：掉坑後回這裡（不回夥伴身邊，不能靠掉坑跳過機關）
         cpi: -1, cpx: spawn[i][0], cpy: spawn[i][1], rx: spawn[i][0],
       });
@@ -245,7 +245,11 @@ export class CoopSim {
       if (p.jumping && !p.cut && (b & BTN.J) === 0 && p.vy < 0) { p.vy *= T.jumpCut; p.cut = true; }
       // 重力（翻滾中不受重力；最高點按住跳鍵會滯空一下）
       if (p.swim && p.vy >= 0) p.jumping = false;
-      if (p.pull > 0) { p.pull--; p.vy = 0; if (p.pull === 0) p.vx = 0; }   // 拉到了就停住，不會飛過頭
+      if (p.pull === 0 && p.pullN > 0) { p.vx = 0; p.pullN = 0; }   // 上一格拉到了：停住，不會飛過頭
+      if (p.pull > 0) {   // 舌頭捲回來：位移照 outCubic 緩動（一開始快、到身邊慢慢停），拉到了就停住，不會飛過頭
+        const n = p.pullN - p.pull, k0 = 1 - n / p.pullN, e0 = 1 - k0 * k0 * k0, k1 = 1 - (n + 1) / p.pullN, e1 = 1 - k1 * k1 * k1;
+        p.vx = p.pullD * (e1 - e0) * 60; p.vy = 0; p.pull--;
+      }
       else if (p.roll === 0 && p.swim && !(p.jumping && p.vy < 0)) {
         // 浮力：像彈簧一樣把腳拉回水面下 floatDepth，會輕輕上下晃
         p.vy = p.vy + ((wt + d.floatDepth - p.y) * d.buoy - p.vy * d.waterDrag) * DT;
@@ -493,7 +497,7 @@ export class CoopSim {
     if (best === 'partner') {
       const gap = bd;   // 拉到呱滴站的位置（兩人可以重疊），保證落在呱滴腳下的地面上
       // 舌頭捲回來：直直拉過來（不受重力，低矮的通道也拉得過），tongueLock 格內到身邊
-      q.vx = -f * gap / d.tongueLock * 60; q.vy = 0; q.lock = d.tongueLock; q.pull = d.tongueLock; q.face = -f;
+      q.vx = 0; q.vy = 0; q.lock = d.tongueLock; q.pull = d.tongueLock; q.pullN = d.tongueLock; q.pullD = -f * gap; q.face = -f;
       q.roll = 0; q.rollReady = true; q.jumping = false; q.cut = true; q.grounded = false; q.groundRef = -1;
     } else if (best === 'gold') {
       const g = this.golds[ref]; g.got = true; this.goldCount++; this.emit('gold', { p: p.i, x: g.x, y: g.y, n: this.goldCount });
@@ -657,7 +661,7 @@ export class CoopSim {
     for (const p of this.players) {
       if (f) { p.y = f.y + 1; p.x = this.freeSpot(p, f.x + 0.5 + (p.i === 0 ? -0.6 : 0.6), p.y); } else { p.x = this.spawn[p.i][0]; p.y = this.spawn[p.i][1]; }
       p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0;
-      p.grounded = false; p.groundRef = -1; p.jumping = false; p.cut = true; p.rollReady = true; p.item = ''; p.pull = 0;
+      p.grounded = false; p.groundRef = -1; p.jumping = false; p.cut = true; p.rollReady = true; p.item = ''; p.pull = 0; p.pullN = 0;
     }
     const bx = f ? f.x : -1;
     for (const k2 of this.crates) {
