@@ -27,6 +27,32 @@ const FRIENDS = [
   { id: 'lili', name: '栗栗', need: 25, lines: ['…我也在努力（小聲）', '你今天很認真欸'] },
   { id: 'mianmian', name: '棉棉', need: 30, lines: ['抱抱！你超棒', '好熱…但我陪你'] },
 ];
+// 九位朋友的情境台詞（ChatGPT 撰寫、Claude 驗收）：專注中、休息、完成、深夜、下雨、好熱
+const SCENE_LINES = {
+  mimi: ['我先不嗑瓜子，陪你', '瓜子剝好了，分你一半', '這顆金沙幫你收好啦', '留顆瓜子，明天再嗑', '還好我囤了兩份點心', '冰箱那顆布丁留給你'],
+  hulu: ['我把呼嚕聲調小了', '靠過來，肩膀借你', '你做到了，來個熊抱', '哈欠傳給你，去睡吧', '雨聲配呼嚕，剛剛好', '我挪一點，讓你吹風'],
+  guadi: ['呱，我切成靜音囉', '伸伸腿，跟我蹦一下', '做完啦，呱呱呱！', '噓，今晚只小聲呱', '滴答滴答，輪到我唱了', '荷葉傘下還有位子'],
+  shaishai: ['你忙，我趴窗邊陪你', '一起伸個懶腰曬曬背', '這輪送你一顆小太陽', '太陽收工了，你也可以', '今天換我當小太陽', '連我都想躲陰涼了'],
+  gaga: ['你先忙，八卦等等講', '揪團喝水，誰要跟？', '快報！你又完成一輪', '最後一句啦，晚安', '雨聲比我還大聲欸', '涼亭有風，快跟我來'],
+  shishi: ['做一件就好。我守著', '水在這，喝一口', '做得好。我有看到', '存檔吧，明天再接著做', '傘拿去，我等雨停', '陰涼這邊，留給你'],
+  dangdang: ['現在只排了這一件', '休息也在計畫裡喔', '這一輪，打勾完成', '睡覺這格別再往後挪囉', '雨天備案，窗邊聽雨', '臨時加一項，喝口水'],
+  lili: ['我也在旁邊偷偷努力', '要看我頭上的小花嗎', '其實…我有幫你拍手', '我有點睏了…你呢？', '我縮小一點，一起躲雨', '我的小花都垂下來了'],
+  mianmian: ['你忙，我趴你腳邊', '手空了嗎？摸摸我嘛', '完成啦，尾巴搖不停', '枕頭旁幫你暖好囉', '毛濕了，還能抱抱嗎？', '好熱，改用尾巴抱抱'],
+};
+const SCENE_IDX = { focus: 0, rest: 1, done: 2, night: 3, rain: 4, hot: 5 };
+let doneUntil = 0; // 剛完成一輪的幾秒內，朋友說「完成」台詞
+function friendLine(f) {
+  const bank = SCENE_LINES[f.id]; if (!bank) return pick(f.lines);
+  const h = +new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei', hour: 'numeric', hour12: false }) % 24;
+  let k = 'rest';
+  if (performance.now() < doneUntil) k = 'done';
+  else if (h >= 23 || h < 5) k = 'night';           // 深夜從 23:00 開始，避免傍晚就催睡
+  else if (weather.ok && weather.rain) k = 'rain';
+  else if (weather.ok && weather.temp >= 31) k = 'hot';
+  else if (T.running && T.mode === 'focus') k = 'focus';
+  return Math.random() < 0.8 ? bank[SCENE_IDX[k]] : pick(f.lines);
+}
+
 
 const MODES = { focus: { label: '專注', min: 25 }, short: { label: '小休息', min: 5 }, long: { label: '長休息', min: 15 } };
 
@@ -141,12 +167,16 @@ async function loadWeather() {
 }
 
 // ---------- 計時 ----------
-const T = { mode: 'focus', running: false, endAt: 0, left: 25 * 60_000, total: 25 * 60_000, focusDone: 0 };
+const T = { mode: 'focus', running: false, endAt: 0, left: 25 * 60_000, total: 25 * 60_000, focusDone: 0, settled: false };
+// 本輪計時存在 localStorage，重新整理或關掉分頁再開都能接著算
+const TKEY = 'sasa-desk-timer-v1';
+const saveT = () => localStorage.setItem(TKEY, JSON.stringify({ mode: T.mode, running: T.running, endAt: T.endAt, left: T.left, total: T.total, focusDone: T.focusDone }));
+const hasProgress = () => !T.settled && (T.running || T.left < T.total);
 const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const modeMin = (m) => (m === 'focus' ? S.focusMin : MODES[m].min);
 
 function setMode(m) {
-  T.mode = m; T.running = false; T.total = T.left = modeMin(m) * 60_000;
+  T.mode = m; T.running = false; T.settled = false; T.total = T.left = modeMin(m) * 60_000; saveT();
   $$('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   $('.timer-card').classList.toggle('break', m !== 'focus');
   $('#len-row').classList.toggle('hidden', m !== 'focus');
@@ -159,6 +189,7 @@ function updateGoLabel() {
 }
 function startPause() {
   lastInteract = performance.now();
+  if (T.settled) return; // 這一輪已結算，等切到下一段，避免重複領金沙
   if (T.running) { T.left = T.endAt - Date.now(); T.running = false; say('先停一下，沒關係'); setPose('think'); }
   else {
     T.endAt = Date.now() + T.left; T.running = true; sfx.start();
@@ -166,10 +197,11 @@ function startPause() {
     else { say(pick(['休息一下，喝杯茶', '伸個懶腰吧', '看看窗外讓眼睛休息'])); setPose('tea'); }
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   }
-  updateGoLabel();
+  saveT(); updateGoLabel();
 }
 function finish() {
-  T.running = false; T.left = 0;
+  if (T.settled) return;
+  T.settled = true; T.running = false; T.left = 0; saveT();
   if (T.mode === 'focus') {
     T.focusDone++;
     S.sand++; S.todayCount++; S.todayMin += S.focusMin;
@@ -179,7 +211,7 @@ function finish() {
       S.streak = S.lastFocusDay === y ? S.streak + 1 : 1; S.lastFocusDay = d;
     }
     save(); sfx.done(); burst(); setPose('congrats', 6000);
-    say(`完成！得到一顆金沙（共 ${S.sand} 顆）`);
+    say(`完成！得到一顆金沙（共 ${S.sand} 顆）`); doneUntil = performance.now() + 12000;
     notify('專注完成！', `得到一顆金沙，休息 ${MODES[T.focusDone % 4 === 0 ? 'long' : 'short'].min} 分鐘吧`);
     checkUnlock(); renderStats();
     setTimeout(() => setMode(T.focusDone % 4 === 0 ? 'long' : 'short'), 2600);
@@ -203,11 +235,17 @@ function renderFriends() {
   list.forEach((f, i) => {
     const side = i % 2 === 0 ? -1 : 1, slot = Math.floor(i / 2);
     const el = document.createElement('div'); el.className = 'friend';
-    const pct = 50 + side * (24 + slot * 9);
-    el.style.left = `calc(${pct}% - 35px)`; el.style.zIndex = 10 - slot;
+    // 九位全到齊也都要在畫面內：左右各自平均分布在沙沙兩側到畫面邊緣之間；
+    // 一邊超過 3 位時，單數位置往後排（高一點、小一點），臉才不會被擋住
+    const nSide = side < 0 ? Math.ceil(list.length / 2) : Math.floor(list.length / 2);
+    const fr = nSide > 1 ? slot / (nSide - 1) : 0;
+    const back = nSide > 3 && slot % 2 === 1;
+    el.style.left = side < 0 ? `calc((36% - 35px) * ${(1 - fr).toFixed(3)})` : `calc(64% - 35px + (36% - 35px) * ${fr.toFixed(3)})`;
+    if (back) { el.style.bottom = '20px'; el.classList.add('back'); }
+    el.style.zIndex = back ? 2 : 10 - slot;
     const img = new Image(); img.src = `art/f_${f.id}.webp`; img.alt = f.name; img.draggable = false; el.appendChild(img);
     const s = new Spring(300, 12); s.x = 0;
-    el.addEventListener('pointerdown', () => { s.kick(-4); sfx.pop(); say(`${f.name}：${pick(f.lines)}`); lastInteract = performance.now(); });
+    el.addEventListener('pointerdown', () => { s.kick(-4); sfx.pop(); say(`${f.name}：${friendLine(f)}`); lastInteract = performance.now(); });
     box.appendChild(el); friendEls.push({ el, s, phase: i * 1.3 });
   });
 }
@@ -291,6 +329,7 @@ let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
   if (T.running) { T.left = T.endAt - Date.now(); if (T.left <= 0) finish(); }
+  if (T.settled) T.left = 0;
   const txt = fmt(T.left);
   $('#time').textContent = txt; if (mini) mini.time.textContent = txt;
   document.title = T.running ? `${txt}・${MODES[T.mode].label}｜沙沙陪你專注` : '沙沙陪你專注（試作）';
@@ -321,7 +360,17 @@ function init() {
   sel.value = S.city;
   sel.addEventListener('change', () => { S.city = sel.value; save(); loadWeather(); });
 
-  $$('.mode').forEach((b) => b.addEventListener('click', () => { sfx.pop(); setMode(b.dataset.mode); }));
+  // 防誤觸：點目前的模式不動作；有進度時要在 3 秒內再按一次才放棄這一輪
+  let armed = null, armedAt = 0;
+  const guarded = (key, msg, act) => {
+    if (!hasProgress()) { act(); return; }
+    if (armed === key && performance.now() - armedAt < 3000) { armed = null; act(); return; }
+    armed = key; armedAt = performance.now(); toast(msg);
+  };
+  $$('.mode').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.mode === T.mode) return;
+    sfx.pop(); guarded(`mode-${b.dataset.mode}`, '這一輪還沒完成，再按一次才會切換', () => setMode(b.dataset.mode));
+  }));
   $$('.len').forEach((b) => {
     b.classList.toggle('on', +b.dataset.min === S.focusMin);
     b.addEventListener('click', () => {
@@ -330,7 +379,7 @@ function init() {
     });
   });
   $('#btn-go').addEventListener('click', startPause);
-  $('#btn-reset').addEventListener('click', () => { sfx.pop(); setMode(T.mode); say('重新開始，沒關係'); });
+  $('#btn-reset').addEventListener('click', () => { sfx.pop(); guarded('reset', '再按一次「重來」，這一輪就會清掉', () => { setMode(T.mode); say('重新開始，沒關係'); }); });
   if ('documentPictureInPicture' in window) $('#btn-pip').addEventListener('click', openPip);
   else $('#btn-pip').classList.add('hidden'); // 手機與 Safari 沒有小窗，乾脆不顯示
   const sb = $('#btn-sound');
@@ -348,11 +397,21 @@ function init() {
   document.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); startPause(); } });
   document.addEventListener('pointerdown', () => { lastInteract = performance.now(); });
 
-  setMode('focus'); renderFriends(); renderStats(); loadWeather();
+  let o = null; try { o = JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { o = null; } // 先讀，setMode 會覆寫存檔
+  setMode('focus');
+  try { // 還原上次的計時（重新整理不會丟進度）
+    if (o && MODES[o.mode] && o.total > 0) {
+      setMode(o.mode); T.total = o.total; T.focusDone = o.focusDone || 0; T.left = Math.min(o.left, o.total);
+      if (o.running) { T.endAt = o.endAt; T.running = true; T.left = o.endAt - Date.now(); setPose(basePose()); say('歡迎回來，計時還在跑喔'); }
+      else if (T.left < T.total && T.left > 0) say('上一輪停在這裡，按「繼續」接著做');
+      saveT(); updateGoLabel();
+    }
+  } catch (e) { /* 壞掉的存檔就當沒有 */ }
+  renderFriends(); renderStats(); loadWeather();
   setInterval(loadWeather, 20 * 60_000);
   requestAnimationFrame(loop);
 }
 init();
 
 // 給自動測試用的小入口（不影響一般使用）
-window.__desk = { S, T, finish, FRIENDS };
+window.__desk = { S, T, finish, FRIENDS, startPause, setMode, friendLine };

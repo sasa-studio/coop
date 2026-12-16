@@ -66,6 +66,7 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .friends { position: absolute; left: 0; right: 0; bottom: 6px; height: 80px; z-index: 3; pointer-events: none; }
 .friend { position: absolute; bottom: 0; width: 70px; height: 70px; transform-origin: 50% 95%; pointer-events: auto; cursor: pointer; }
 .friend img { width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.friend.back { width: 59px; height: 59px; filter: brightness(.96); }
 
 /* 計時卡 */
 .timer-card, .stats-card { background: var(--paper); border: 5px solid var(--line); border-radius: 30px; box-shadow: 0 0 0 6px #fff, 0 10px 0 6px var(--line); padding: 16px; }
@@ -123,6 +124,7 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
   .window { width: 190px; height: 128px; }
   .logo span { font-size: 34px; }
   .friend { width: 58px; height: 58px; }
+  .friend.back { width: 49px; height: 49px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sun, .stars, .cloud, .rain { animation: none; }
