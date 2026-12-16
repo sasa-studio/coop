@@ -30,7 +30,7 @@ export class CoopSim {
       for (let c = 0; c < this.cols; c++) {
         const ch = c < line.length ? line[c] : '.';
         let t = '.';
-        if (ch === '#' || ch === '-' || ch === 'x' || ch === 's' || ch === '~') t = ch;   // ~＝水（第三世界）
+        if (ch === '#' || ch === '-' || ch === 'x' || ch === 's' || ch === '~' || ch === 'w' || ch === 'i') t = ch;   // ~＝水（第三世界）；w＝雪堆、i＝冰（第四世界）
         else if (ch === 'o') this.golds.push({ x: c, y: r, got: false });
         else if (ch === '*') this.bottles.push({ x: c, y: r, got: false });
         else if (ch === 'S') spawn[0] = [c + 0.5, r + 1];
@@ -62,6 +62,7 @@ export class CoopSim {
     this.cpIndex = -1;
     // 第二世界起 2P 換朋友：關卡寫 partner（例如 "mimi"）就用 tuning.partners 裡那位的數值
     this.softTotal = 0; for (const t of this.tiles) if (t === 's') this.softTotal++;
+    this.snowTotal = 0; for (const t of this.tiles) if (t === 'w') this.snowTotal++;
     this.players = [];
     for (let i = 0; i < 2; i++) {
       let d = tuning.players[i];
@@ -70,7 +71,7 @@ export class CoopSim {
         i, d, x: spawn[i][0], y: spawn[i][1], w: d.w, h: d.h, vx: 0, vy: 0, face: 1,
         grounded: false, groundRef: -1, coyote: 0, buf: 0, jumping: false, cut: false,
         prev: 0, state: 'play', timer: 0, dxLast: 0, dyLast: 0,
-        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0, pullN: 0, pullD: 0,
+        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0, pullN: 0, pullD: 0, dash: 0, dashCd: 0,
         // 自己走到過的最近檢查點：掉坑後回這裡（不回夥伴身邊，不能靠掉坑跳過機關）
         cpi: -1, cpx: spawn[i][0], cpy: spawn[i][1], rx: spawn[i][0],
       });
@@ -99,7 +100,7 @@ export class CoopSim {
     const c0 = Math.floor(l + EPS), c1 = Math.floor(r - EPS), r0 = Math.floor(t + EPS), r1 = Math.floor(b - EPS);
     for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) {
       const k = this.tileAt(cc, rr);
-      if (k === '#' || k === 'x' || k === 's') fn(cc, rr, cc + 1, rr + 1, k, rr * this.cols + cc);
+      if (k === '#' || k === 'x' || k === 's' || k === 'w' || k === 'i') fn(cc, rr, cc + 1, rr + 1, k, rr * this.cols + cc);
     }
     for (let i = 0; i < this.gates.length; i++) {
       const g = this.gates[i];
@@ -188,7 +189,7 @@ export class CoopSim {
         continue;
       }
       const dir = ((b & BTN.R) ? 1 : 0) - ((b & BTN.L) ? 1 : 0);
-      if (dir !== 0 && p.roll === 0 && p.lock === 0) p.face = dir;
+      if (dir !== 0 && p.roll === 0 && p.lock === 0 && p.dash === 0) p.face = dir;
       // 滾輪：米米站在滾輪裡按左右＝原地跑（不會走出去），跳一下才出得來
       p.wheel = -1; p.spin = false;
       if (d.dig && p.grounded) for (let k = 0; k < this.wheels.length; k++) { const w = this.wheels[k]; if (this.bodyOn(p, w.x + 0.3, w.x + 1.7, w.y + 1) && p.x > w.x + 0.3 && p.x < w.x + 1.7) p.wheel = k; }
@@ -212,6 +213,10 @@ export class CoopSim {
         } else if (d.tongue) {
           // 呱滴吐舌頭：往面向的方向黏住最近的夥伴／金沙／瓶子／開關
           this.tongue(p, q);
+        } else if (d.dash) {
+          // 棉棉衝刺：只能從地上起跑，貼著原本的高度直直衝（不受重力，坑也衝得過去），方向鎖住，撞到雪堆會撞開
+          if ((p.grounded || p.coyote > 0) && p.dash === 0 && p.dashCd === 0) { p.dash = d.dashTicks; p.vx = p.face * d.dashSpeed; p.vy = 0; this.emit('dash', { p: i }); }
+          else this.emit('nope', { p: i });
         } else if (d.dig) {
           // 米米挖軟沙：先挖面前（身體那幾層），面前沒有就挖腳下
           if (this.dig(p) > 0) { p.lock = d.digTicks; p.vx = 0; this.emit('dig', { p: i }); } else this.emit('nope', { p: i });
@@ -229,17 +234,24 @@ export class CoopSim {
       if (p.roll > 0) {
         p.roll--; p.vx = p.face * d.rollSpeed;
         if (p.roll === 0) { p.rollCd = d.rollCooldownTicks; p.vx = p.face * d.run; }
+      } else if (p.dash > 0) {
+        // 衝完不會馬上停：保留速度，之後照棉棉自己（很小）的煞車慢慢停
+        p.dash--; p.vx = p.face * d.dashSpeed; p.vy = 0;
+        if (p.dash === 0) p.dashCd = d.dashCooldownTicks;
       } else if (p.lock > 0) {
         p.lock--;
       } else {
         const max = p.pushing ? d.pushRun : p.swim ? d.swimRun : d.run;
-        if (dir !== 0) p.vx = approach(p.vx, dir * max, (onFoot ? d.accGround : d.accAir) * DT);
-        else p.vx = approach(p.vx, 0, (onFoot ? d.decGround : d.accAir) * DT);
+        // 冰上：起步和煞車都只剩一點點抓地力，會滑
+        const grip = p.grounded && this.onIce(p) ? T.iceGrip : 1;
+        if (dir !== 0) p.vx = approach(p.vx, dir * max, (onFoot ? d.accGround * grip : d.accAir) * DT);
+        else p.vx = approach(p.vx, 0, (onFoot ? d.decGround * grip : d.accAir) * DT);
       }
       if (p.rollCd > 0) p.rollCd--;
+      if (p.dashCd > 0) p.dashCd--;
       // 跳：土狼時間＋預輸入
       if (p.grounded || (p.swim && p.y > wt + d.floatDepth - 0.3)) p.coyote = T.coyoteTicks; else if (p.coyote > 0) p.coyote--;
-      if (p.buf > 0 && p.coyote > 0 && p.roll === 0) {
+      if (p.buf > 0 && p.coyote > 0 && p.roll === 0 && p.dash === 0) {
         p.vy = -d.jump; p.buf = 0; p.coyote = 0; p.jumping = true; p.cut = false; p.grounded = false; p.groundRef = -1;
         this.emit('jump', { p: i });
       }
@@ -254,7 +266,7 @@ export class CoopSim {
       else if (p.roll === 0 && p.swim && !(p.jumping && p.vy < 0)) {
         // 浮力：像彈簧一樣把腳拉回水面下 floatDepth，會輕輕上下晃
         p.vy = p.vy + ((wt + d.floatDepth - p.y) * d.buoy - p.vy * d.waterDrag) * DT;
-      } else if (p.roll === 0) {
+      } else if (p.roll === 0 && p.dash === 0) {
         let g = T.gravity;
         if ((b & BTN.J) !== 0 && p.vy > -T.apexBand && p.vy < T.apexBand) g = g * T.apexGravity;
         p.vy = Math.min(p.vy + g * DT, T.fallMax);
@@ -270,13 +282,20 @@ export class CoopSim {
       if (p.grounded && p.groundRef === q.i) {
         ride = q.dxLast;
         // 站在水裡呱滴的頭上：跟著她上下浮（先移過去再落地，才不會穿過頭頂掉下去）
-        if (q.swim) { const y1 = p.y, top = q.y - q.h; if (Math.abs(top - p.y) < 0.1) { p.y = top; if (this.overlapsSolid(p, null)) p.y = y1; } }
+        // 站在棉棉背上：棉棉跳起來也會把沙沙一起背上去（一起跳遠過大坑）
+        if (q.swim || q.d.dash) { const y1 = p.y, top = q.y - q.h; if (Math.abs(top - p.y) < (q.swim ? 0.1 : 0.6)) { p.y = top; if (this.overlapsSolid(p, null)) p.y = y1; } }
       }
       p.pushing = false;
       // 在滾輪裡跑：不往前走，慢慢滑到滾輪正中間
       let dx = p.vx * DT + ride;
       if (p.spin) { p.vx = 0; const cx = this.wheels[p.wheel].x + 1 - p.x; dx = cx > 0.05 ? 0.05 : cx < -0.05 ? -0.05 : cx; }
-      const hx = this.moveX(p, dx, null);
+      let hx = this.moveX(p, dx, null);
+      // 棉棉衝刺撞到雪堆：整欄雪堆崩掉，照原本的速度繼續衝
+      if (hx && hx.kind === 'w' && p.dash > 0) {
+        const cc = hx.ref % this.cols;
+        for (let rr = 0; rr < this.rows; rr++) if (this.tiles[rr * this.cols + cc] === 'w' && Math.abs(rr - Math.floor(hx.ref / this.cols)) <= 3) { this.tiles[rr * this.cols + cc] = '.'; this.emit('smash', { x: cc, y: rr }); }
+        p.x = x0; hx = this.moveX(p, dx, null);
+      }
       if (hx && hx.kind === 'crate') {
         const k = this.crates[hx.ref];
         if (p.d.heavy && p.grounded) {
@@ -288,6 +307,7 @@ export class CoopSim {
           this.emit('push', { p: i });
         } else if (!p.d.heavy) this.emit('strain', { p: i });
       }
+      if (hx && p.dash > 0) { p.dash = 0; p.dashCd = p.d.dashCooldownTicks; p.vx = 0; this.emit('bonk', { p: i }); }
       if (hx && Math.abs(p.x - x0 - dx) > EPS && p.roll === 0 && p.lock === 0) p.vx = 0;
       if (hx && (p.roll > 0 || p.lock > 0)) { p.vx = 0; p.pull = 0; if (p.roll > 0) { p.roll = 0; p.rollCd = p.d.rollCooldownTicks; this.emit('bonk', { p: i }); } p.lock = 0; }
       const vyBefore = p.vy;
@@ -456,6 +476,13 @@ export class CoopSim {
   }
 
   // 挖掉一格軟沙：回傳挖了幾格
+  // 腳下（身體底下那幾欄）有冰
+  onIce(p) {
+    const r = Math.floor(p.y + EPS);
+    for (let c = Math.floor(p.x - p.w / 2 + EPS); c <= Math.floor(p.x + p.w / 2 - EPS); c++) if (this.tileAt(c, r) === 'i') return true;
+    return false;
+  }
+
   dig(p) {
     let n = 0;
     // 面前：身體前緣往前 0.3 格那欄，沒有就再往前 0.6 格（不用貼著牆也挖得到）
@@ -484,7 +511,7 @@ export class CoopSim {
     const n = Math.floor(d.tongueRange * 4);
     for (let k = 1; k <= n; k++) {
       const c = Math.floor(p.x + f * (k * 0.25)), t = this.tileAt(c, r);
-      let block = t === '#' || t === 'x' || t === 's';
+      let block = t === '#' || t === 'x' || t === 's' || t === 'w' || t === 'i';
       for (const g of this.gates) if (!g.open && c === g.x && r >= g.y && r < g.y + g.h) block = true;
       if (block) { reach = (k - 1) * 0.25; break; }
     }
@@ -623,7 +650,7 @@ export class CoopSim {
       const drown = p.state === 'play' && !p.carried && !p.d.swim && this.tileAt(Math.floor(p.x), Math.floor(p.y - 0.3)) === '~';
       if (drown) this.emit('splash', { p: p.i, x: p.x, y: Math.floor(p.y - 0.3) });
       if (p.state === 'play' && (p.y - p.h > this.rows + 1 || drown)) {
-        p.state = 'gone'; p.timer = this.T.bubbleDelayTicks; p.vx = 0; p.vy = 0; p.roll = 0; p.lock = 0;
+        p.state = 'gone'; p.timer = this.T.bubbleDelayTicks; p.vx = 0; p.vy = 0; p.roll = 0; p.lock = 0; p.dash = 0;
         if (p.carrying) { p.carrying = false; q.carried = false; }
         if (p.item !== '') { p.item = ''; this.emit('drop', { p: p.i }); }
         this.emit('fall', { p: p.i });
@@ -664,7 +691,7 @@ export class CoopSim {
     const f = k >= 0 ? this.flags[k] : null;
     for (const p of this.players) {
       if (f) { p.y = f.y + 1; p.x = this.freeSpot(p, f.x + 0.5 + (p.i === 0 ? -0.6 : 0.6), p.y); } else { p.x = this.spawn[p.i][0]; p.y = this.spawn[p.i][1]; }
-      p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0;
+      p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0; p.dash = 0;
       p.grounded = false; p.groundRef = -1; p.jumping = false; p.cut = true; p.rollReady = true; p.item = ''; p.pull = 0; p.pullN = 0;
     }
     const bx = f ? f.x : -1;
@@ -742,6 +769,7 @@ export class CoopSim {
     for (const L of this.lifts) parts.push(L.t);
     for (const w of this.wheels) parts.push(w.charge);
     if (this.softTotal > 0) { let soft = 0; for (const t of this.tiles) if (t === 's') soft++; parts.push(soft); }
+    if (this.snowTotal > 0) { let snow = 0; for (const t of this.tiles) if (t === 'w') snow++; parts.push(snow); for (const p of this.players) parts.push(p.dash); }
     let broken = 0; for (const t of this.tiles) if (t === 'x') broken++;
     parts.push(broken);
     if (this.shop) {
