@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>沙沙小店營業公告包（試作）</title>
+<meta name="description" content="讓沙沙當你小店的臨時店員：輸入店名，一鍵做出剛出爐、今日完售、明日店休等 IG 限時動態公告圖。">
+<link rel="icon" href="art/sasa_hi.webp">
+<link rel="stylesheet" href="shop.css">
+</head>
+<body>
+<header class="hero">
+  <img src="art/sasa_hi.webp" alt="" class="hero-sasa">
+  <div>
+    <h1>沙沙小店營業公告包</h1>
+    <p>讓沙沙當你小店的臨時店員。輸入店名，馬上做出 IG／LINE 限時動態公告圖。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel form">
+    <label>店名<input id="shop-name" maxlength="14" value="小麥日常烘焙" autocomplete="off"></label>
+    <label>小字（營業時間、地址或一句話，可留空）<input id="shop-sub" maxlength="24" value="今日 11:00 開門" autocomplete="off"></label>
+    <div class="row">
+      <span class="lbl">店型</span>
+      <div class="seg" id="kind">
+        <button data-k="bakery" class="on">麵包店</button>
+        <button data-k="cafe">咖啡廳</button>
+        <button data-k="dessert">甜點店</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="lbl">主色</span>
+      <div class="swatches" id="swatches"></div>
+    </div>
+    <p class="hint">試用版圖片右下角有「試用」字樣；購買授權後提供無浮水印版本與原始檔。</p>
+  </section>
+
+  <section class="grid" id="grid"></section>
+
+  <section class="panel plans">
+    <h2>方案（試作定價，尚未開賣）</h2>
+    <div class="plan-row">
+      <div class="plan"><b>單季授權</b><span class="price">NT$790</span><span>90 天・1 間店・全部主題</span></div>
+      <div class="plan best"><b>年度授權</b><span class="price">NT$1,990</span><span>365 天・1 間店・每季新增主題</span></div>
+    </div>
+    <p class="hint">授權範圍：限你自己店家的社群、LINE 官方帳號、店內海報使用；不可轉售、不可改成其他角色商品。</p>
+    <a class="btn primary" id="btn-interest" href="mailto:sasastudio.tw@gmail.com?subject=%E6%B2%99%E6%B2%99%E5%B0%8F%E5%BA%97%E5%85%AC%E5%91%8A%E5%8C%85%20%E6%83%B3%E8%B3%BC%E8%B2%B7">我有興趣，通知我開賣</a>
+  </section>
+</main>
+<footer class="foot">沙漏工作室・沙沙與朋友　·　試作版，圖片只在你的瀏覽器產生</footer>
+<script src="shop.js"></script>
+</body>
+</html>

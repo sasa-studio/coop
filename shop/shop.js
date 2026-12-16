@@ -1,0 +1,163 @@
+// 沙沙小店營業公告包（試作）：店家輸入店名 → 產出 1080×1920 限時動態公告圖。
+// 全部在瀏覽器用 canvas 畫，不上傳任何資料。主題與台詞放在 THEMES 資料表，之後擴充只改資料。
+'use strict';
+
+const W = 1080, H = 1920;
+const LINE = '#3a2a1e', PAPER = '#fffaf0';
+
+// {item}＝招牌品項、{machine}＝店裡的機器，依店型替換
+const KINDS = {
+  bakery: { item: '麵包', machine: '烤箱' },
+  cafe: { item: '咖啡', machine: '咖啡機' },
+  dessert: { item: '蛋糕', machine: '烤箱' },
+};
+// 台詞由 ChatGPT（品牌創意與產品總監）撰寫，Claude 驗收；每句 ≤14 字、沙沙口吻
+const THEMES = [
+  { key: 'fresh', title: '剛出爐', line: '{item}還燙，沙沙先退三步。', face: 'wow', bg: 'warm' },
+  { key: 'soldout', title: '今日完售', line: '最後一個也跟人回家了。', face: 'bye', bg: 'dusk' },
+  { key: 'preorder', title: '開始預訂', line: '沙沙的那份也要排隊。', face: 'ok', bg: 'mint' },
+  { key: 'closed', title: '明日店休', line: '{machine}放假，沙沙補眠。', face: 'sleep', bg: 'night' },
+  { key: 'rain', title: '雨天照常營業', line: '你撐傘，我顧{item}。', face: 'tea', bg: 'rain' },
+  { key: 'full', title: '預訂已額滿', line: '小本本真的寫滿了。', face: 'think', bg: 'pink' },
+];
+const BGS = {
+  warm: ['#ffe6b0', '#ffc977'], dusk: ['#ffd1a8', '#f59f86'], mint: ['#dff5e8', '#9ad8b4'],
+  night: ['#4d5c96', '#2d3a6a'], rain: ['#cfdbe4', '#8fa6b8'], pink: ['#ffe1e8', '#f7a8b8'],
+};
+const ACCENTS = ['#ffd66b', '#f7a8b8', '#9ad8b4', '#8ec5e8', '#d9a066'];
+
+const $ = (s) => document.querySelector(s);
+const state = { kind: 'bakery', accent: ACCENTS[0] };
+const faces = {};
+const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+
+// 有 Gemini 畫好的背景圖（bg/<主題>_<店型>.webp）就用，沒有就用程式畫的簡潔背景
+const bgCache = {};
+async function getBg(theme) {
+  const k = `${theme.key}_${state.kind}`;
+  if (!(k in bgCache)) bgCache[k] = await loadImg(`bg/${k}.webp`);
+  return bgCache[k];
+}
+
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+function stickerText(c, text, x, y, size, fill, { stroke = LINE, white = true, align = 'center', weight = 900 } = {}) {
+  c.font = `${weight} ${size}px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+  c.textAlign = align; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  if (white) {
+    c.lineWidth = size * 0.42; c.strokeStyle = '#fff'; c.strokeText(text, x, y);
+    c.lineWidth = size * 0.24; c.strokeStyle = stroke; c.strokeText(text, x, y);
+  }
+  c.fillStyle = fill; c.fillText(text, x, y);
+}
+// 字太長就縮小，確保不超出畫面
+function fitSize(c, text, max, base) {
+  let s = base;
+  c.font = `900 ${s}px "PingFang TC","Noto Sans TC",sans-serif`;
+  while (c.measureText(text).width > max && s > 30) { s -= 4; c.font = `900 ${s}px "PingFang TC","Noto Sans TC",sans-serif`; }
+  return s;
+}
+
+function drawFallbackBg(c, theme) {
+  const [a, b] = BGS[theme.bg];
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // 遮雨棚條紋
+  const stripe = 90;
+  for (let i = 0; i < W / stripe + 1; i++) {
+    c.fillStyle = i % 2 ? PAPER : state.accent;
+    c.beginPath(); c.moveTo(i * stripe, 0); c.lineTo(i * stripe + stripe, 0); c.lineTo(i * stripe + stripe, 150);
+    c.quadraticCurveTo(i * stripe + stripe / 2, 200, i * stripe, 150); c.closePath(); c.fill();
+    c.lineWidth = 8; c.strokeStyle = LINE; c.stroke();
+  }
+  // 雨／星星點綴
+  if (theme.bg === 'rain') {
+    c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 6; c.lineCap = 'round';
+    for (let i = 0; i < 46; i++) { const x = (i * 137) % W, y = 260 + ((i * 263) % 1100); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 14, y + 46); c.stroke(); }
+  }
+  if (theme.bg === 'night') {
+    c.fillStyle = '#fff3c4';
+    for (let i = 0; i < 28; i++) { const x = (i * 211) % W, y = 260 + ((i * 97) % 700); c.beginPath(); c.arc(x, y, 5 + (i % 3) * 2, 0, Math.PI * 2); c.fill(); }
+  }
+  // 櫃台
+  c.fillStyle = '#d9a066'; roundRect(c, -20, H - 420, W + 40, 460, 0); c.fill();
+  c.lineWidth = 10; c.strokeStyle = LINE; c.beginPath(); c.moveTo(0, H - 420); c.lineTo(W, H - 420); c.stroke();
+  c.fillStyle = 'rgba(185,122,62,.55)'; c.fillRect(0, H - 400, W, 18);
+}
+
+async function render(canvas, theme) {
+  const c = canvas.getContext('2d');
+  const kind = KINDS[state.kind];
+  const fill = (s) => s.replaceAll('{item}', kind.item).replaceAll('{machine}', kind.machine);
+  const bg = await getBg(theme);
+  if (bg) c.drawImage(bg, 0, 0, W, H); else drawFallbackBg(c, theme);
+
+  const name = $('#shop-name').value.trim() || '你的店名', sub = $('#shop-sub').value.trim();
+  // 店名牌
+  c.font = '900 54px "PingFang TC","Noto Sans TC",sans-serif';
+  const nw = Math.min(W - 160, c.measureText(name).width + 110);
+  c.fillStyle = PAPER; c.lineWidth = 10; c.strokeStyle = LINE; roundRect(c, (W - nw) / 2, 250, nw, 100, 50); c.fill(); c.stroke();
+  const ns = fitSize(c, name, nw - 70, 54);
+  stickerText(c, name, W / 2, 302, ns, LINE, { white: false, weight: 900 }); // 店名用實心字
+  // 大標題
+  const title = theme.title, ts = fitSize(c, title, W - 140, 190);
+  stickerText(c, title, W / 2, 520, ts, theme.bg === 'night' ? '#ffd66b' : PAPER);
+  // 小字
+  if (sub) {
+    const ss = fitSize(c, sub, W - 200, 52);
+    c.fillStyle = 'rgba(255,250,240,.92)'; c.font = `900 ${ss}px sans-serif`;
+    const sw = c.measureText(sub).width + 70;
+    roundRect(c, (W - sw) / 2, 660, sw, 88, 44); c.fill(); c.lineWidth = 7; c.strokeStyle = LINE; c.stroke();
+    stickerText(c, sub, W / 2, 706, ss, LINE, { white: false, weight: 800 });
+  }
+  // 對話框
+  const line = fill(theme.line), ls = fitSize(c, line, W - 260, 64);
+  const by = 900, bw = Math.min(W - 140, c.measureText(line).width + 120), bh = 150;
+  c.fillStyle = '#fff'; c.lineWidth = 10; c.strokeStyle = LINE;
+  roundRect(c, (W - bw) / 2, by, bw, bh, 60); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(W / 2 - 34, by + bh - 4); c.lineTo(W / 2, by + bh + 50); c.lineTo(W / 2 + 34, by + bh - 4); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#fff'; c.fillRect(W / 2 - 30, by + bh - 12, 60, 12);
+  stickerText(c, line, W / 2, by + bh / 2 + 2, ls, LINE, { white: false, weight: 900 });
+  // 沙沙
+  const img = faces[theme.face];
+  if (img) c.drawImage(img, (W - 760) / 2, H - 840, 760, 760);
+  // 試用浮水印
+  c.save(); c.globalAlpha = 0.55; stickerText(c, '試用', W - 120, H - 70, 52, '#fff', { white: false }); c.restore();
+}
+
+function buildCards() {
+  const grid = $('#grid'); grid.innerHTML = '';
+  for (const t of THEMES) {
+    const card = document.createElement('div'); card.className = 'card';
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.setAttribute('aria-label', t.title);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const b = document.createElement('b'); b.textContent = t.title;
+    const dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = '下載';
+    dl.addEventListener('click', () => cv.toBlob((blob) => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `${($('#shop-name').value.trim() || '小店')}_${t.title}.png`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png'));
+    meta.append(b, dl); card.append(cv, meta); grid.appendChild(card);
+    t.canvas = cv;
+  }
+}
+let timer = 0;
+const renderAll = () => { clearTimeout(timer); timer = setTimeout(() => THEMES.forEach((t) => render(t.canvas, t)), 120); };
+
+async function init() {
+  await Promise.all([...new Set(THEMES.map((t) => t.face))].map(async (f) => { faces[f] = await loadImg(`art/sasa_${f}.webp`); }));
+  const sw = $('#swatches');
+  ACCENTS.forEach((col, i) => {
+    const b = document.createElement('button'); b.style.background = col; b.setAttribute('aria-label', `主色 ${i + 1}`);
+    if (i === 0) b.classList.add('on');
+    b.addEventListener('click', () => { state.accent = col; [...sw.children].forEach((x) => x.classList.toggle('on', x === b)); renderAll(); });
+    sw.appendChild(b);
+  });
+  document.querySelectorAll('#kind button').forEach((b) => b.addEventListener('click', () => {
+    state.kind = b.dataset.k; document.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x === b)); renderAll();
+  }));
+  $('#shop-name').addEventListener('input', renderAll); $('#shop-sub').addEventListener('input', renderAll);
+  buildCards(); await document.fonts.ready; renderAll();
+}
+init();
+window.__shop = { THEMES, state, renderAll };
