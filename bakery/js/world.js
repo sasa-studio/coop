@@ -83,7 +83,10 @@ export class World {
     for (const x of [-0.2, W + 0.2]) for (const z of [-0.3, H + 0.2]) for (const y of [0, 1.3]) pts.push(new THREE.Vector3(x, y, z));
     const fits = (d) => {
       cam.position.set(cx, Math.sin(pitch) * d, cz + Math.cos(pitch) * d); cam.lookAt(cx, 0.3, cz); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-      const top = this.camera.aspect < 1 ? 0.5 : 0.64; // 上方留給點餐單（12/11 稽查 P1-05：原 0.45／0.52 留太多，廚房被縮太小）
+      // 上方留給點餐單（12/11 稽查 P1-05：原 0.45／0.52 留太多，廚房被縮太小）
+      // 手機橫拿（矮於 500px）：點餐單是扁卡約 66px 高（含上邊距），依像素換算，免得卡片蓋到後排名牌
+      const ih = innerHeight, short = this.camera.aspect >= 1 && ih <= 500;
+      const top = this.camera.aspect < 1 ? 0.5 : short ? Math.min(0.64, 1 - 2 * 78 / ih) : 0.64;
       return pts.every((p) => { const v = p.clone().project(cam); return Math.abs(v.x) < 0.97 && v.y < top && v.y > -0.97; });
     };
     let lo = 4, hi = 80;
