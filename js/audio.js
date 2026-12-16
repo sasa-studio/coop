@@ -14,7 +14,7 @@ const MUSIC_VOL = 0.42;
 // 手機震動回饋（2026-12-12 稽查 P3-01）：只在觸控裝置、短短一下；不支援的瀏覽器（iPhone Safari）自動略過
 const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 function buzz(p) { if (!coarse || !p) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* 無妨 */ } }
-const BUZZ = { plateDown: 15, gateOpen: 25, bridgeOn: 25, fall: 50, bonk: 20, checkpoint: 20, clear: 60, serve: 30, star: 20 };
+const BUZZ = { splash: 30, plateDown: 15, gateOpen: 25, bridgeOn: 25, fall: 50, bonk: 20, checkpoint: 20, clear: 60, serve: 30, star: 20 };
 
 export class Sfx {
   constructor() {
@@ -95,6 +95,21 @@ export class Sfx {
       case 'pop': this.tone(900, t, 0.05, { type: 'sine', slide: 0.5, vol: 0.2 }); this.hiss(t, 0.05, { freq: 5000, vol: 0.1 }); break;
       case 'respawn': this.tone(midi(67), t, 0.15, { type: 'triangle', vol: 0.12 }); this.tone(midi(72), t + 0.1, 0.2, { type: 'triangle', vol: 0.12 }); break;
       case 'checkpoint': [72, 79].forEach((n, i) => this.tone(midi(n), t + i * 0.09, 0.4, { type: 'sine', vol: 0.15 })); break;
+      // 米米挖軟沙：沙沙的一鏟（高、短）＋碎沙落下的細響
+      case 'dig': this.hiss(t, 0.14, { freq: 2200, q: 1.2, vol: 0.2, sweep: 0.45 }); this.tone(330, t, 0.08, { type: 'triangle', slide: 0.7, vol: 0.08 }); break;
+      case 'dug': this.hiss(t + 0.04, 0.2, { freq: 900, q: 0.6, vol: 0.07, type: 'lowpass', sweep: 0.5 }); break;
+      // 呱滴吐舌頭：「啾」一聲往外伸；黏到東西多一個「啵」，什麼都沒黏到就只有咻
+      case 'tongue':
+        this.tone(260, t, 0.1, { type: 'sine', slide: 2.6, vol: 0.2 });
+        if (arg.hit) this.tone(arg.hit === 'partner' ? 520 : 880, t + 0.09, 0.09, { type: 'sine', slide: 0.6, vol: 0.18 });
+        else this.hiss(t + 0.05, 0.08, { freq: 2400, vol: 0.05 });
+        break;
+      // 水花：低通的「嘩」＋兩顆小氣泡（呱滴下水輕、沙沙掉水重一點）
+      case 'splash':
+        this.hiss(t, big ? 0.3 : 0.38, { freq: 1400, q: 0.5, vol: big ? 0.16 : 0.22, type: 'lowpass', sweep: 0.4 });
+        this.tone(big ? 300 : 420, t + 0.06, 0.1, { type: 'sine', slide: 1.8, vol: 0.09 });
+        this.tone(big ? 380 : 540, t + 0.15, 0.08, { type: 'sine', slide: 1.8, vol: 0.07 });
+        break;
       case 'crack': this.hiss(t, 0.25, { freq: 600, q: 0.7, vol: 0.25 }); this.tone(90, t, 0.25, { type: 'square', slide: 0.5, vol: 0.12, q: 600 }); break;
       case 'regrow': case 'crateBack': this.tone(midi(76), t, 0.08, { type: 'triangle', vol: 0.1 }); this.tone(midi(83), t + 0.06, 0.1, { type: 'triangle', vol: 0.08 }); break;
       case 'crateLand': this.tone(120, t, 0.1, { type: 'square', vol: 0.08, q: 600 }); break;
