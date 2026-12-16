@@ -15,15 +15,15 @@ const KINDS = {
 // plan：season＝季方案就有，year＝年方案才有
 const THEMES = [
   { key: 'fresh', title: '剛出爐', line: '{item}還燙，沙沙先退三步。', face: 'wow', bg: 'warm', plan: 'season' },
-  { key: 'soldout', title: '今日完售', line: '最後一{unit}也跟人回家了。', face: 'congrats', bg: 'dusk', plan: 'season' },
+  { key: 'soldout', title: '今日完售', line: '最後一{unit}也跟人回家了。', face: 'congrats', bg: 'dusk', plan: 'season', altSub: '明天請早' },
   { key: 'preorder', title: '開始預訂', line: '沙沙的那份也要排隊。', face: 'ok', bg: 'mint', plan: 'season' },
-  { key: 'closed', title: '明日店休', line: '{machine}放假，沙沙補眠。', face: 'sleep', bg: 'night', plan: 'season' },
+  { key: 'closed', title: '明日店休', line: '{machine}放假，沙沙補眠。', face: 'sleep', bg: 'night', plan: 'season', altSub: '後天照常營業' },
   { key: 'rain', title: '雨天照常營業', line: '你撐傘，我顧{item}。', face: 'tea', bg: 'rain', plan: 'season' },
   { key: 'full', title: '預訂已額滿', line: '小本本真的寫滿了。', face: 'think', bg: 'pink', plan: 'season' },
-  { key: 'dayoff', title: '今日公休', line: '今天店休，沙浴照常。', face: 'great', bg: 'mint', plan: 'year' },
+  { key: 'dayoff', title: '今日公休', line: '今天店休，沙浴照常。', face: 'great', bg: 'mint', plan: 'year', altSub: '明天照常營業' },
   { key: 'new', title: '新品上市', line: '沙沙說好只吃一口的。', face: 'hungry', bg: 'warm', plan: 'year' },
   { key: 'limited', title: '今日限量', line: '沙沙也只敢拿一個。', face: 'hero', bg: 'pink', plan: 'year' },
-  { key: 'typhoon', title: '颱風停業', line: '今天先別跑一趟，平安最重要。', face: 'bye', bg: 'rain', plan: 'year' },
+  { key: 'typhoon', title: '颱風停業', line: '今天先別跑一趟，平安最重要。', face: 'bye', bg: 'rain', plan: 'year', altSub: '復業時間另行公告' },
   { key: 'queue', title: '排隊中', line: '久等了，沙沙陪你等。', face: 'hi', bg: 'warm', plan: 'year' },
   { key: 'thanks', title: '感謝光臨', line: '謝謝你來，尾巴還在搖。', face: 'love', bg: 'pink', plan: 'year' },
 ];
@@ -101,7 +101,10 @@ async function render(canvas, theme) {
   const bg = await getBg(theme);
   if (bg) c.drawImage(bg, 0, 0, W, H); else drawFallbackBg(c, theme);
 
-  const name = $('#shop-name').value.trim() || '你的店名', sub = $('#shop-sub').value.trim();
+  const name = $('#shop-name').value.trim() || '你的店名';
+  let sub = $('#shop-sub').value.trim();
+  // 店休、完售這類公告不能印「今日開門／營業」，自動換成合適的小字（GPT 店家稽查 P0）
+  if (theme.altSub && /開門|營業|開店/.test(sub)) sub = theme.altSub;
   // 店名牌
   c.font = '900 54px "PingFang TC","Noto Sans TC",sans-serif';
   const nw = Math.min(W - 160, c.measureText(name).width + 110);
@@ -143,16 +146,29 @@ function buildCards() {
     const b = document.createElement('b'); b.textContent = t.title;
     const tag = document.createElement('span'); tag.className = `tag ${t.plan}`; tag.textContent = t.plan === 'year' ? '年方案' : '季方案'; b.appendChild(tag);
     const dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = '下載';
-    dl.addEventListener('click', () => cv.toBlob((blob) => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = `${($('#shop-name').value.trim() || '小店')}_${t.title}.png`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    }, 'image/png'));
+    // 下載前一定用「現在的」店名重畫這張，避免檔名是新店名、圖裡還是舊店名（GPT 店家稽查 P0）
+    dl.addEventListener('click', async () => {
+      const name = $('#shop-name').value.trim();
+      if (!name) { $('#shop-name').focus(); flash('先填店名，圖上才不會印「你的店名」'); return; }
+      clearTimeout(timer); await render(cv, t);
+      cv.toBlob((blob) => {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = `${name}_${t.title}.png`; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }, 'image/png');
+    });
     meta.append(b, dl); card.append(cv, meta); grid.appendChild(card);
     t.canvas = cv;
   }
 }
 let timer = 0;
+// 畫面上方的小提示（不用 alert，避免擋住操作）
+function flash(msg) {
+  let el = $('#flash');
+  if (!el) { el = document.createElement('div'); el.id = 'flash'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = msg; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(flash.t); flash.t = setTimeout(() => el.classList.remove('show'), 2600);
+}
 const renderAll = () => { clearTimeout(timer); timer = setTimeout(() => THEMES.forEach((t) => render(t.canvas, t)), 120); };
 
 async function init() {
