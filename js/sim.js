@@ -35,7 +35,7 @@ export class CoopSim {
         else if (ch === '*') this.bottles.push({ x: c, y: r, got: false });
         else if (ch === 'S') spawn[0] = [c + 0.5, r + 1];
         else if (ch === 'H') spawn[1] = [c + 0.5, r + 1];
-        else if (ch === 'B') this.crates.push({ x: c + 0.5, y: r + 1, w: 1, h: 1, vy: 0, dxLast: 0, grounded: false, sx: c + 0.5, sy: r + 1 });
+        else if (ch === 'B') this.crates.push({ x: c + 0.5, y: r + 1, w: 1, h: 1, vx: 0, vy: 0, dxLast: 0, grounded: false, sx: c + 0.5, sy: r + 1 });
         this.tiles.push(t);
       }
     }
@@ -298,7 +298,12 @@ export class CoopSim {
       }
       if (hx && hx.kind === 'crate') {
         const k = this.crates[hx.ref];
-        if (p.d.heavy && p.grounded) {
+        if (p.dash > 0) {
+          // 棉棉衝刺撞到木箱：木箱被撞飛滑出去（冰上滑很遠），棉棉停下來
+          k.vx = p.face * T.crateKick;
+          p.dash = 0; p.dashCd = p.d.dashCooldownTicks; p.vx = 0;
+          this.emit('kick', { p: i, x: k.x, y: k.y });
+        } else if (p.d.heavy && p.grounded) {
           // 呼嚕推箱：箱子先走剩下的距離，呼嚕再重走一次
           const push = dx - (p.x - x0);
           this.moveX(k, push, k);
@@ -326,8 +331,25 @@ export class CoopSim {
       // 抱著的人跟著走
       if (p.carrying) { q.x = p.x; q.y = p.y - p.h; q.face = p.face; }
     }
-    // 3) 木箱：重力
+    // 3) 木箱：被撞飛的往旁邊滑（地上很快停、冰上滑很遠；撞到牆或人就停），再算重力
     for (const k of this.crates) {
+      if (k.vx !== 0) {
+        const x0 = k.x;
+        let hit = !!this.moveX(k, k.vx * DT, k);
+        for (const p of this.players) {
+          if (p.state !== 'play' || p.carried) continue;
+          if (p.x + p.w / 2 > k.x - 0.5 + EPS && p.x - p.w / 2 < k.x + 0.5 - EPS && p.y > k.y - 1 + EPS && p.y - p.h < k.y - EPS) {
+            let nx = k.vx > 0 ? p.x - p.w / 2 - 0.5 : p.x + p.w / 2 + 0.5;
+            if ((k.vx > 0 && nx < x0) || (k.vx < 0 && nx > x0)) nx = x0;
+            k.x = nx; hit = true;
+          }
+        }
+        if (hit) { if (Math.abs(k.vx) > 2) this.emit('crateBump', { x: k.x, y: k.y }); k.vx = 0; }
+        else if (k.grounded) {
+          const dec = T.crateDec * (this.onIce(k) ? T.iceGrip : 1) * DT;
+          k.vx = k.vx > 0 ? Math.max(0, k.vx - dec) : Math.min(0, k.vx + dec);
+        }
+      }
       k.vy = Math.min(k.vy + T.gravity * DT, T.fallMax);
       const h = this.moveY(k, k.vy * DT, k, null);
       if (h && k.vy > 0) { if (k.vy > 4) this.emit('crateLand', { x: k.x, y: k.y }); k.vy = 0; k.grounded = true; }
@@ -679,7 +701,7 @@ export class CoopSim {
       let busy = false;
       for (const p of P) if (p.state === 'play' && p.x + p.w / 2 > nx - 0.5 + EPS && p.x - p.w / 2 < nx + 0.5 - EPS && p.y > ny - 1 + EPS && p.y - p.h < ny - EPS) busy = true;
       for (const o of this.crates) if (o !== k && Math.abs(o.x - nx) < 1 - EPS && Math.abs(o.y - ny) < 1 - EPS) busy = true;
-      if (!busy) { k.x = nx; k.y = ny; k.vy = 0; k.grounded = false; this.emit('crateBack', { x: nx, y: ny }); }
+      if (!busy) { k.x = nx; k.y = ny; k.vx = 0; k.vy = 0; k.grounded = false; this.emit('crateBack', { x: nx, y: ny }); }
     }
   }
 
@@ -700,7 +722,7 @@ export class CoopSim {
       let busy = false;
       for (const p of this.players) if (p.x + p.w / 2 > k2.sx - 0.5 + EPS && p.x - p.w / 2 < k2.sx + 0.5 - EPS && p.y > k2.sy - 1 + EPS && p.y - p.h < k2.sy - EPS) busy = true;
       for (const o of this.crates) if (o !== k2 && o.sx < bx && Math.abs(o.x - k2.sx) < 1 - EPS && Math.abs(o.y - k2.sy) < 1 - EPS) busy = true;
-      if (!busy) { k2.x = k2.sx; k2.y = k2.sy; k2.vy = 0; k2.grounded = false; }
+      if (!busy) { k2.x = k2.sx; k2.y = k2.sy; k2.vx = 0; k2.vy = 0; k2.grounded = false; }
     }
     // 滾輪停下來（電量歸零），升降台會自己慢慢降回原位
     for (const w of this.wheels) w.charge = 0;

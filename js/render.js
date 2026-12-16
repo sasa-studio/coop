@@ -533,6 +533,9 @@ export class Renderer {
       case 'wheelOn': { const k = sim.wheels.findIndex((q) => q.x === e.x && q.y === e.y); if (k >= 0) this.sparkle(e.x + 1, e.y - 0.6, 8, CH_COLOR[sim.wheels[k].ch] || YELLOW); break; }
       case 'regrow': this.bakeTerrain(); this.sparkle(e.x + 0.5, e.y + 0.5, 6, '#ffe9a8'); break;
       case 'crateBack': this.sparkle(e.x, e.y - 0.5, 10, '#ffffff'); break;
+      // 棉棉衝刺撞飛木箱：棉棉壓扁、木箱那邊噴雪粉、「砰！」
+      case 'kick': f.sq.value = 0.7; f.sq.kick(6); this.dust(e.x, e.y, 10, 1.4); this.sparkle(e.x, e.y - 0.5, 6, '#ffffff'); this.textPop(e.x + 0.3, e.y - 2.4, '砰！'); this.shake = Math.max(this.shake, 5); break;
+      case 'crateBump': this.dust(e.x, e.y, 8, 1.1); this.shake = Math.max(this.shake, 3); break;
       case 'clear': this.sparkle(sim.door.x + 1, sim.door.y + 1, 30, YELLOW); break;
       case 'splash': this.splash(e.x, e.y); if (p && !p.d.swim) this.textPop(e.x, e.y - 1.2, '噗通'); break;
       case 'tongue': f.tongue = { t: 0, x: e.x, y: e.y, hit: e.hit }; f.sq.value = 0.86; f.sq.kick(3);
@@ -1384,6 +1387,10 @@ const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   ridedash: [['沙沙站到棉棉背上'], ['一起衝過深坑']],
   snowswitch: [['沙沙踩住踏板'], ['棉棉撞開雪堆碰開關']],
   liftmian: [['棉棉踩住踏板'], ['升降台送沙沙上去']],
+  kickcrate: [['棉棉衝刺撞木箱'], ['冰上會滑好遠']],
+  cratefill: [['木箱掉進溝裡'], ['壓住踏板也變成路']],
+  lowgate: [['沙沙踩住踏板'], ['矮門打開，木箱才過得去']],
+  snowbridge: [['開關藏在雪堆裡'], ['撞開就有橋']],
   lowroof: [['洞口太矮'], ['呱滴游過去再拉沙沙']],
   needpull: [['開關上鎖了'], ['踩住踏板才黏得動']],
 };

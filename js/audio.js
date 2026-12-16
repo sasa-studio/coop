@@ -14,7 +14,7 @@ const MUSIC_VOL = 0.42;
 // 手機震動回饋（2026-12-12 稽查 P3-01）：只在觸控裝置、短短一下；不支援的瀏覽器（iPhone Safari）自動略過
 const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 function buzz(p) { if (!coarse || !p) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* 無妨 */ } }
-const BUZZ = { smash: 25, splash: 30, plateDown: 15, gateOpen: 25, bridgeOn: 25, fall: 50, bonk: 20, checkpoint: 20, clear: 60, serve: 30, star: 20 };
+const BUZZ = { smash: 25, kick: 30, splash: 30, plateDown: 15, gateOpen: 25, bridgeOn: 25, fall: 50, bonk: 20, checkpoint: 20, clear: 60, serve: 30, star: 20 };
 
 export class Sfx {
   constructor() {
@@ -119,6 +119,9 @@ export class Sfx {
       case 'crack': this.hiss(t, 0.25, { freq: 600, q: 0.7, vol: 0.25 }); this.tone(90, t, 0.25, { type: 'square', slide: 0.5, vol: 0.12, q: 600 }); break;
       case 'regrow': case 'crateBack': this.tone(midi(76), t, 0.08, { type: 'triangle', vol: 0.1 }); this.tone(midi(83), t + 0.06, 0.1, { type: 'triangle', vol: 0.08 }); break;
       case 'crateLand': this.tone(120, t, 0.1, { type: 'square', vol: 0.08, q: 600 }); break;
+      // 棉棉撞飛木箱：低沉的「砰」＋木頭響；木箱滑去撞牆：短短的「叩」
+      case 'kick': this.tone(90, t, 0.16, { type: 'square', slide: 0.6, vol: 0.16, q: 500 }); this.tone(330, t + 0.02, 0.07, { type: 'triangle', vol: 0.1 }); this.hiss(t, 0.18, { freq: 1500, vol: 0.06, sweep: 1.4 }); break;
+      case 'crateBump': this.tone(140, t, 0.09, { type: 'square', vol: 0.1, q: 700 }); break;
       case 'door': this.tone(midi(arg.both ? 79 : 74), t, 0.25, { type: 'sine', vol: 0.12 }); break;
       case 'clear': [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => this.tone(midi(n), t + i * 0.09, i === 6 ? 0.7 : 0.18, { type: 'triangle', vol: 0.18 })); break;
       case 'join': this.tone(big ? 220 : 520, t, 0.14, { type: 'triangle', slide: 1.5, vol: 0.2 }); this.tone(big ? 330 : 780, t + 0.08, 0.18, { type: 'sine', vol: 0.14 }); break;
