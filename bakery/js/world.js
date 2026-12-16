@@ -1,6 +1,7 @@
 // 3D 世界：場景、鏡頭、燈光；每幀依「快照」擺角色、食材、烤箱、火……（主機與連線端共用）
 import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
+import { setSkinnedOutlineResolution } from './friends3d.js';
 import { buildKitchen, COUNTER_H, THEMES, beltTexture } from './kitchen.js';
 import { buildItem, itemKey } from './items.js';
 import { Character } from './chars.js';
@@ -38,6 +39,7 @@ export class World {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     setOutlineResolution(w, h, this.renderer.getPixelRatio());
+    setSkinnedOutlineResolution(w, h, this.renderer.getPixelRatio());
     if (this.level) this.fitCamera();
   }
 
@@ -309,7 +311,7 @@ export class World {
         case 'fire': this.shake.kick(8); this.fx.puff(cpos.x, 1.0, cpos.z, { color: '#ff8a3d', n: 8, power: 1.3 }); break;
         case 'sand': this.fx.sand(cpos.x, 1.1, cpos.z); break;
         case 'fireOut': this.fx.puff(cpos.x, 1.0, cpos.z, { color: '#f1d9a6', n: 12, power: 1.4 }); break;
-        case 'served': this.fx.sparkle(cpos.x, 1.3, cpos.z, '#ffd84d', 12); break;
+        case 'served': this.fx.sparkle(cpos.x, 1.3, cpos.z, '#ffd84d', 12); if (this.chars[e.p]) this.chars[e.p].cheer('Jump'); break;
         case 'bump': if (pl) { this.fx.dizzy(this.chars[e.p].root, 0.7); this.fx.puff(pl.x, 0.5, pl.z, { color: '#ffffff', n: 6 }); this.shake.kick(5); } break;
         case 'thud': if (pl) this.fx.dust(pl.x, pl.z, 1.4); break;
         case 'dash': if (pl) this.fx.dust(pl.x, pl.z, 1.2); break;

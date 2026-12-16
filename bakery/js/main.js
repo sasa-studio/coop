@@ -571,7 +571,7 @@ function updateHud(S, dt, locals) {
     let tag = G.markEls.get('n' + i);
     if (!tag) { tag = document.createElement('div'); tag.className = 'mk nametag'; tag.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(tag); G.markEls.set('n' + i, tag); }
     tag.textContent = `${i + 1}P ${charName(G.chars[i])}` + (G.solo && i === G.soloActive ? ' ◀' : '');
-    const pp = world.project(p[0], 1.42, p[1]);
+    const pp = world.project(p[0], (world.chars[i] && world.chars[i].top) || 1.42, p[1]);
     tag.style.left = pp.x + 'px'; tag.style.top = pp.y + 'px';
     tag.style.opacity = G.solo && i !== G.soloActive ? 0.55 : 1;
   });
@@ -677,6 +677,7 @@ function endLevel(S) {
   save.hi = save.hi || {}; const prevHi = save.hi[lv.id] || 0; if (S.s > prevHi) save.hi[lv.id] = S.s; // 最高分（速通玩家要看）
   save.plays = save.plays || {}; save.plays[lv.id] = (save.plays[lv.id] || 0) + 1; persist();
   sfx.play('timeUp'); sfx.music(true, 0.12);
+  if (stars > 0) world.chars.forEach((c) => c.cheer('Wave')); // 有星星：大家揮手（綁骨 3D 朋友）
   banner('打烊！', 1.1);
   setTimeout(() => {
     $('scr-result').classList.remove('hidden');
@@ -727,7 +728,7 @@ const rotateTip = () => {
 $('rt-skip').addEventListener('click', () => { try { sessionStorage.setItem('sasa-bakery-portrait', '1'); } catch (e) { /* 無妨 */ } unlockAudio(); sfx.play('ui'); rotateTip(); });
 addEventListener('resize', rotateTip); addEventListener('orientationchange', rotateTip);
 rotateTip();
-if (Q.has('test')) window.__G = G;
+if (Q.has('test')) { window.__G = G; window.__world = world; }
 // 測試用：?shot&level=1-2&players=sasa,hulu&t=秒 直接進關並快轉（電腦玩家代打）
 if (Q.has('demo')) {
   window.__demo = (levelId, chars, seconds) => {

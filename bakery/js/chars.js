@@ -1,21 +1,28 @@
-// 角色：有定案 3D 模型的用「預先拍好的 3D」（定案模型從遊戲鏡頭俯角拍 16 個方向，跟定案版同一套材質與外框）；
-// 還沒有的先用 2.5D 紙偶（原立繪整張，不分件）
+// 角色：沙沙用「預先拍好的 3D」（定案模型從遊戲鏡頭俯角拍 16 個方向，跟定案版同一套材質與外框）；
+// 朋友用定案的 Tripo 綁骨 3D（老闆 12/16 定案，跟小鎮同一套模型與外框，會走路、跳、揮手；models/<id>.glb，copy_assets.py 產生）；
+// 模型讀不到時才退回 2.5D 紙偶（原立繪整張，不分件），遊戲照常
 // 動作一律用彈簧／緩動：走路彈跳＋左右搖擺、轉身彈簧、衝刺拉長、被撞轉圈圈、揉麵上下壓、拿東西 Q 彈
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { toonifyGLB, toon, INK } from './toon.js';
 import { Spring } from './feel.js';
+import { Friend3D, loadFriendGLB } from './friends3d.js';
+import { pickAnim } from './anim_rules.js';
 
 export const ROSTER = [
   { id: 'sasa', name: '沙沙', dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.8356,
     // 每格最低的不透明像素（從上緣算）：20 度俯角拍的前腳尖畫在 anchor 下面，直立板子會插進地板 → 換格時抬到最低點貼地（老闆 12/11）
     bottoms: [0.8906, 0.9089, 0.9167, 0.9167, 0.9062, 0.888, 0.8698, 0.875, 0.8854, 0.8828, 0.8724, 0.8698, 0.888, 0.8984, 0.9036, 0.901] }, art: 'art/sasa.webp', color: '#f08a7e' },
-  { id: 'mimi', name: '米米', art: 'art/mimi.webp', color: '#f2b84b' },
-  { id: 'guadi', name: '呱滴', art: 'art/guadi.webp', color: '#6cc08b' },
-  { id: 'shaishai', name: '曬曬', art: 'art/shaishai.webp', color: '#e9a25f' },
-  { id: 'hulu', name: '呼嚕', art: 'art/hulu.webp', color: '#7d6b5d' },
-  { id: 'gaga', name: '嘎嘎', art: 'art/gaga.webp', color: '#4f8fd6' },
-  { id: 'shishi', name: '石石', art: 'art/shishi.webp', color: '#c8a26b' },
+  // rig＝身高（世界單位，沙沙約 1.4；跟小鎮同比例 ×0.66：再矮會被前排櫃檯擋住，小鎮 data/town.json）
+  { id: 'mimi', name: '米米', art: 'art/mimi.webp', color: '#f2b84b', rig: 1.25 },
+  { id: 'guadi', name: '呱滴', art: 'art/guadi.webp', color: '#6cc08b', rig: 1.31 },
+  { id: 'shaishai', name: '曬曬', art: 'art/shaishai.webp', color: '#e9a25f', rig: 1.43 },
+  { id: 'hulu', name: '呼嚕', art: 'art/hulu.webp', color: '#7d6b5d', rig: 1.55 },
+  { id: 'gaga', name: '嘎嘎', art: 'art/gaga.webp', color: '#4f8fd6', rig: 1.37 },
+  { id: 'shishi', name: '石石', art: 'art/shishi.webp', color: '#c8a26b', rig: 1.43 },
+  { id: 'dangdang', name: '噹噹', art: 'art/dangdang.webp', color: '#5b5b6b', rig: 1.43 },
+  { id: 'lili', name: '栗栗', art: 'art/lili.webp', color: '#b07a4f', rig: 1.31 },
+  { id: 'mianmian', name: '棉棉', art: 'art/mianmian.webp', color: '#9ec9ef', rig: 1.43 },
 ];
 export const PLAYER_COLORS = ['#ff7a6b', '#4fb3ff', '#5ccf8e', '#ffc94d'];
 const HEIGHT = 1.3;
@@ -26,7 +33,7 @@ async function loadModel(loader, url) {
   const bin = Uint8Array.from(atob(txt.trim()), (c) => c.charCodeAt(0));
   return loader.parseAsync(bin.buffer, '');
 }
-const cache = { glb: new Map(), tex: new Map(), dirs: new Map() };
+const cache = { glb: new Map(), tex: new Map(), dirs: new Map(), rig: new Map() };
 export async function preloadChars(ids, onProgress) {
   const loader = new GLTFLoader();
   const tl = new THREE.TextureLoader();
@@ -34,13 +41,14 @@ export async function preloadChars(ids, onProgress) {
   for (const id of ids) {
     const r = ROSTER.find((x) => x.id === id); if (!r) continue;
     if (r.model && !cache.glb.has(id)) all.push(loadModel(loader, r.model).then((g) => cache.glb.set(id, g.scene)).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
+    if (r.rig && !cache.rig.has(id)) all.push(loadFriendGLB(id, 'models').then((g) => cache.rig.set(id, g)).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
     if (r.dirs && !cache.dirs.has(id)) all.push(tl.loadAsync(r.dirs.src).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.dirs.set(id, t); }).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
     if (!cache.tex.has(id)) all.push(tl.loadAsync(r.art).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.tex.set(id, t); }).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
   }
   await Promise.all(all);
 }
 export const charTexture = (id) => cache.tex.get(id);
-export const has3D = (id) => cache.glb.has(id) || cache.dirs.has(id);
+export const has3D = (id) => cache.glb.has(id) || cache.dirs.has(id) || cache.rig.has(id);
 
 // 鬍鬚：細細的深色線（沙沙的 3D 模型減面後鬍鬚會不見，在這裡補畫）
 function addWhiskers(model) {
@@ -77,7 +85,13 @@ export class Character {
     this.holdPop = new Spring(1, 500, 13);
     const r = ROSTER.find((x) => x.id === id);
     this.is3D = cache.glb.has(id) && !cache.dirs.has(id);
-    if (cache.dirs.has(id)) {
+    this.rig = cache.rig.has(id) && !cache.dirs.has(id) ? new Friend3D(cache.rig.get(id), { height: r.rig }) : null;
+    if (this.rig) {
+      // 綁骨 3D 朋友：模型面向 +z，跟著 yawG 轉；身體的壓扁拉長、搖擺照舊疊在骨架動作上
+      this.body.add(this.rig.root);
+      this.handY = r.rig * 0.42; this.handZ = 0.34;
+      this.top = Math.max(1.42, r.rig + 0.12); // 名牌高度：比頭高一點
+    } else if (cache.dirs.has(id)) {
       // 預先拍好的 3D：16 個方向的圖集，永遠正對鏡頭，依角色朝向換格
       const D = r.dirs; this.dirs = D;
       const tex = cache.dirs.get(id).clone(); tex.needsUpdate = true;
@@ -123,6 +137,12 @@ export class Character {
     this.name = r ? r.name : id;
   }
 
+  // 出餐成功跳一下、過關揮手（只有綁骨 3D 有動作；其他角色用身體彈一下）
+  cheer(kind = 'Jump') {
+    if (this.rig) this.rig.play(kind, 0.08, true);
+    else { this.squash.value = 0.8; this.squash.kick && this.squash.kick(4); }
+  }
+
   setHeld(mesh, key) {
     if (key === this.heldKey) return;
     if (this.heldMesh) this.hand.remove(this.heldMesh);
@@ -144,7 +164,7 @@ export class Character {
     // 走路：彈跳＋左右搖擺（不是線性：abs(sin) 會在落地時有個頓點）
     if (sp > 0.3) this.walkPhase += dt * (6 + sp * 1.6);
     const moving = Math.min(1, sp / 3);
-    const bounce = Math.abs(Math.sin(this.walkPhase)) * 0.09 * moving;
+    const bounce = this.rig ? 0 : Math.abs(Math.sin(this.walkPhase)) * 0.09 * moving; // 綁骨的走路動作自己會跳
     this.tilt.target = Math.sin(this.walkPhase) * 0.12 * moving;
     this.lean.target = Math.min(0.22, sp * 0.035) + (dash ? 0.25 : 0);
     // 動作
@@ -178,6 +198,13 @@ export class Character {
         this.sprite.scale.set(1, 1 / Math.cos(pitch), 1);
       }
       this.hand.position.set(Math.cos(face) * 0.3, this.handY, Math.sin(face) * 0.3 + 0.05);
+    } else if (this.rig) {
+      this.yawG.rotation.y = this.yaw.value + this.spin;
+      this.body.rotation.set(this.lean.value * 0.5, 0, this.tilt.value * 0.35);
+      const a = pickAnim(sp, !!dash, this.rig.busy);
+      if (a.name) this.rig.play(a.name, 0.15);
+      this.rig.setWalkRate(a.rate);
+      this.rig.update(dt);
     } else if (this.is3D) {
       this.yawG.rotation.y = this.yaw.value + this.spin;
       this.body.rotation.set(this.lean.value, 0, this.tilt.value);
