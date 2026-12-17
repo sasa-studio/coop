@@ -21,7 +21,14 @@ loadBar(0.1, '正在畫街道…'); await frame();
 
 // ---- 場景 ----
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: Q.has('shot') });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: Q.has('shot') }); }
+catch (e) {
+  // 沒有 WebGL（舊瀏覽器或關了硬體加速）：說清楚怎麼辦，不要卡在載入畫面
+  document.querySelector('.load').innerHTML = '<b>颱風假</b><span>這個瀏覽器現在開不了 3D 畫面。<br>請換 Chrome、Edge 或 Safari 新版，<br>或打開瀏覽器設定裡的「硬體加速」。</span>';
+  document.querySelector('.load span').style.textAlign = 'center';
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
