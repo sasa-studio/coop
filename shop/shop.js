@@ -193,45 +193,73 @@ async function init() {
 }
 init();
 
-// 下單：沒有後端，組成一封已填好的 email（mailto）。訂單編號＝日期＋4 碼，方便回信對帳。
+// 下單：資料直接存進 Firebase（js/order_store.js），不用開 email App；失敗才退回 email。
+// 訂單編號＝日期＋4 碼，方便回信對帳。
 const KIND_NAMES = { bakery: '麵包店', cafe: '咖啡廳', dessert: '甜點店' };
 function buildOrderMail(o) {
   const subject = `【公告包訂單 ${o.id}】${o.plan}｜${o.shop}`;
   const body = [
     `訂單編號：${o.id}`, `方案：${o.plan}`, `店名：${o.shop}`, `小字：${o.sub || '（無）'}`,
-    `店型：${o.kind}`, `試用時選的主色：${o.accent}`, `想說的話：${o.note || '（無）'}`,
-    '已勾選：了解客製數位內容寄出後不適用七天解除權，寄出前可全額取消。', '',
-    '（請直接按傳送，我們一天內回信告訴你付款方式。）',
+    `店型：${o.store}`, `主色：${o.accent}`, `回覆 Email：${o.email}`, `想說的話：${o.note || '（無）'}`,
+    '已勾選：了解客製數位內容寄出後不適用七天解除權，寄出前可全額取消。',
   ].join('\n');
   return `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 function orderId(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
-  const r = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = '';
+  for (let i = 0; i < 4; i++) r += A[Math.floor(Math.random() * A.length)];
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${r}`;
+}
+const okEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim());
+
+// 試做區 → 訂單欄位：客人沒在訂單區自己改過，就跟著試做區同步（GPT 稽查 P0-02）
+const edited = new Set();
+function syncOrder() {
+  if (!$('#order')) return;
+  if (!edited.has('o-shop')) $('#o-shop').value = $('#shop-name').value.trim();
+  if (!edited.has('o-sub')) $('#o-sub').value = $('#shop-sub').value.trim();
+  if (!edited.has('o-kind')) $('#o-kind').value = KIND_NAMES[state.kind] || '麵包店';
+  $('#o-accent').style.background = state.accent; $('#o-accent-txt').textContent = state.accent;
 }
 const orderForm = $('#order');
 if (orderForm) {
-  // 試用區填過的店名、小字、店型直接帶進訂單
-  let synced = false;
-  const syncFromTrial = () => {
-    if (synced) return; synced = true;
-    if (!$('#o-shop').value) $('#o-shop').value = $('#shop-name').value.trim();
-    if (!$('#o-sub').value) $('#o-sub').value = $('#shop-sub').value.trim();
-    $('#o-kind').value = KIND_NAMES[state.kind] || '麵包店';
-  };
-  orderForm.addEventListener('focusin', syncFromTrial);
+  ['o-shop', 'o-sub', 'o-kind'].forEach((id) => $('#' + id).addEventListener('input', () => edited.add(id)));
+  ['#shop-name', '#shop-sub'].forEach((q) => $(q).addEventListener('input', syncOrder));
+  document.addEventListener('click', (e) => { if (e.target.closest('#kind button, #swatches button')) setTimeout(syncOrder, 0); });
+  document.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
+    $('#o-plan').value = b.dataset.buy; syncOrder();
+    orderForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('#o-email').focus({ preventScroll: true }), 600);
+  }));
   orderForm.addEventListener('input', () => { $('#o-msg').textContent = ''; });
-  orderForm.addEventListener('submit', (e) => {
-    e.preventDefault(); syncFromTrial();
-    const msg = $('#o-msg'); const shop = $('#o-shop').value.trim();
+  let sending = false;
+  orderForm.addEventListener('submit', async (e) => {
+    e.preventDefault(); if (sending) return;
+    const msg = $('#o-msg'); const shop = $('#o-shop').value.trim(); const email = $('#o-email').value.trim();
     if (!shop) { msg.textContent = '店名還沒填喔。'; $('#o-shop').focus(); return; }
+    if (!okEmail(email)) { msg.textContent = 'Email 好像不太對，我們要用它回覆你。'; $('#o-email').focus(); return; }
     if (!$('#o-agree').checked) { msg.textContent = '請先勾選同意事項。'; return; }
-    msg.textContent = '';
-    location.href = buildOrderMail({
-      id: orderId(), plan: $('#o-plan').value, shop, sub: $('#o-sub').value.trim(), kind: $('#o-kind').value,
-      accent: state.accent, note: $('#o-note').value.trim(),
-    });
+    const o = { id: orderId(), plan: $('#o-plan').value, shop, sub: $('#o-sub').value.trim(), store: $('#o-kind').value,
+      accent: state.accent, email, note: $('#o-note').value.trim() };
+    sending = true; const btn = $('#o-send'); btn.disabled = true; btn.textContent = '送出中…';
+    try {
+      const { sendOrder } = await import('../js/order_store.js');
+      await sendOrder(o.id, { src: 'shop', plan: o.plan, shop: o.shop, sub: o.sub, store: o.store, accent: o.accent, email: o.email, note: o.note });
+      orderForm.innerHTML = `<h3>收到了！訂單編號 ${o.id}</h3><p>我們會在一個工作天內寄信到 <b></b>，告訴你付款方式。現在不用付款。</p><p class="hint">沒收到信的話，看一下垃圾信件匣，或寫信到 sasastudio.tw@gmail.com 並附上訂單編號。</p>`;
+      orderForm.querySelector('b').textContent = o.email;
+    } catch (err) {
+      // 網路或額度出問題：資料留著，改用 email 寄
+      msg.textContent = '網路有點問題，改用 email 寄出（內容已幫你填好）。';
+      btn.disabled = false; btn.textContent = '送出訂單'; sending = false;
+      location.href = buildOrderMail(o);
+    }
   });
+  syncOrder();
 }
-window.__shop = { THEMES, state, renderAll, buildOrderMail, orderId };
+// 手機上先顯示 6 款，按「看全部」再展開（GPT 稽查 P0-03）
+const more = $('#more');
+if (more) {
+  const grid = $('#grid'); grid.classList.add('collapsed');
+  more.addEventListener('click', () => { grid.classList.remove('collapsed'); more.remove(); });
+}
+window.__shop = { THEMES, state, renderAll, buildOrderMail, orderId, syncOrder };

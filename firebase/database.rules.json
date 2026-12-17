@@ -84,6 +84,47 @@
           }
         }
       }
+    },
+    "orders": {
+      "$uid": {
+        "$oid": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && $oid.matches(/^[0-9]{8}-[A-Z0-9]{4}$/)",
+          ".validate": "newData.hasChildren(['src','email','at'])",
+          "plan": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "shop": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "sub": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "store": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "accent": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "email": {
+            ".validate": "newData.isString() && newData.val().length <= 100 && newData.val().matches(/^[^ @]+@[^ @]+[.][^ @]+$/)"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 600"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "src": {
+            ".validate": "newData.isString() && newData.val().matches(/^(shop|studio)$/)"
+          }
+        }
+      }
     }
   }
 }

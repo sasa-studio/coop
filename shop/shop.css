@@ -68,3 +68,11 @@ button, input { font-family: var(--font); color: var(--text); }
 .order input, .order select, .order textarea { width: 100%; min-width: 0; }
 .plans .plan-row { width: 100%; }
 .plans .plan { flex: 1 1 210px; }
+/* 首屏與試做區的購買入口 */
+.cta-line { font-size: 15px; }
+.cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.more { justify-self: center; }
+.grid.collapsed .card:nth-child(n+7) { display: none; }
+.accent-show { display: flex; align-items: center; gap: 8px; font-weight: 800; padding: 8px 0; }
+.accent-show i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--line); display: inline-block; }
+.order button[disabled] { opacity: .6; }
