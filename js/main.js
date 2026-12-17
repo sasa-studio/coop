@@ -49,6 +49,9 @@ const HINTS = {   // 文案：GPT 席位審稿（#28）改寫；第二句是卡�
   '4-8': [{ p: 1, text: '雪牆後面就是木箱，衝一次兩個一起撞。' }, { p: 0, text: '我踩住踏板，矮門開了木箱才過得去。' }],
   '4-9': [{ p: 0, text: '我們兩個都先站上升降台。' }, { p: 1, text: '我往左撞木箱，木箱壓住踏板，升降台就會上去。' }],
   '4-10': [{ p: 1, text: '先撞木箱開大門，再把第二個木箱撞到雪崖邊。' }, { p: 0, text: '最後的深坑，我站到棉棉背上一起衝。' }],
+  '5-1': [{ p: 1, text: '我按 ↓ 背起沙沙，走進風裡按住 ↑，風會把我們吹上去。' }, { p: 0, text: '峽谷太寬，讓嘎嘎背著我從崖邊滑翔過去。' }],
+  '5-2': [{ p: 1, text: '開關太高，我跳起來在半空再拍兩下翅膀。' }, { p: 0, text: '峽谷中間有風，嘎嘎先停在風裡飛高，再滑過去。' }],
+  '5-3': [{ p: 1, text: '我站到沙沙頭上再起飛，才拿得到最高的瓶子。' }, { p: 0, text: '升降台送我上平台，嘎嘎幫我踩踏板。' }],
   '2-9': [{ p: 1, text: '橋的開關在地底下，我挖下去碰一下。' }, { p: 0, text: '我在高架上踩住踏板，米米趁門開著衝過去碰開關。' }],
   '2-10': [{ p: 0, text: '我踩踏板，米米搭升降台上去挖。' }, { p: 1, text: '我跑滾輪放橋，沙沙過橋踩住對面的踏板。' }],
   '3-9': [{ p: 1, text: '我先游過去碰開關，橋就會放下來。' }, { p: 0, text: '我踩踏板送呱滴上高台，舌頭黏得到對面的開關。' }],
@@ -90,7 +93,7 @@ const STATE_HINTS = {
 };
 const STATE_HINT_T = 12;
 // 提示出現的秒數 [第一句, 第二句]；新機制的關卡早一點給（GPT 席位審稿建議的起始值，等真人試玩再調）
-const HINT_TIME = { '4-1': [15, 35], '4-4': [20, 40], '4-5': [20, 40], '4-6': [20, 40], '4-7': [20, 40], '4-8': [20, 40], '4-9': [20, 40], '4-10': [20, 40], '4-2': [20, 40], '4-3': [20, 40], '2-9': [20, 40], '2-10': [20, 40], '3-9': [20, 40], '3-10': [20, 40], '2-6': [20, 40], '2-7': [20, 40], '2-8': [20, 40], '3-6': [20, 40], '3-7': [20, 40], '3-8': [20, 40], '3-1': [15, 35], '3-2': [15, 35], '3-3': [20, 40], '3-4': [20, 40], '3-5': [20, 40], '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '2-5': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
+const HINT_TIME = { '5-1': [15, 35], '5-2': [20, 40], '5-3': [20, 40], '4-1': [15, 35], '4-4': [20, 40], '4-5': [20, 40], '4-6': [20, 40], '4-7': [20, 40], '4-8': [20, 40], '4-9': [20, 40], '4-10': [20, 40], '4-2': [20, 40], '4-3': [20, 40], '2-9': [20, 40], '2-10': [20, 40], '3-9': [20, 40], '3-10': [20, 40], '2-6': [20, 40], '2-7': [20, 40], '2-8': [20, 40], '3-6': [20, 40], '3-7': [20, 40], '3-8': [20, 40], '3-1': [15, 35], '3-2': [15, 35], '3-3': [20, 40], '3-4': [20, 40], '3-5': [20, 40], '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '2-5': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
 
 // ---------- 存檔 ----------
 const SAVE_KEY = 'sasa-coop-save-v1';
@@ -101,16 +104,16 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 const unlocked = (i) => (NET.on && NET.role === 'guest' && NET.connected ? i < NET.hostN : i === 0 || !!save.best[LEVELS[i - 1].id] || (/-1$/.test(LEVELS[i].id) && !!save.best['1-1']));
 // 世界：關卡編號的第一個數字。第二世界起 2P 換朋友（關卡的 partner）
 const worldOf = (lv) => Number(String(lv.id).split('-')[0]);
-const PARTNER = { hulu: { name: '呼嚕', act: '抱／丟', face: 'hulu_head_win' }, mimi: { name: '米米', act: '挖', face: 'mimi_head_win' }, guadi: { name: '呱滴', act: '吐舌頭', face: 'guadi_head_win' }, mianmian: { name: '棉棉', act: '衝刺', face: 'mianmian_head_win' } };
+const PARTNER = { hulu: { name: '呼嚕', act: '抱／丟', face: 'hulu_head_win' }, mimi: { name: '米米', act: '挖', face: 'mimi_head_win' }, guadi: { name: '呱滴', act: '吐舌頭', face: 'guadi_head_win' }, mianmian: { name: '棉棉', act: '衝刺', face: 'mianmian_head_win' }, gaga: { name: '嘎嘎', act: '背／放', face: 'gaga_head_win' } };
 const partnerOf = (lv) => PARTNER[(lv && lv.partner) || 'hulu'] || PARTNER.hulu;
-const WORLDS = { 1: '第一世界　沙丘鎮郊外', 2: '第二世界　米米的穀倉田', 3: '第三世界　呱滴的荷花池', 4: '第四世界　棉棉的雪原' };
+const WORLDS = { 1: '第一世界　沙丘鎮郊外', 2: '第二世界　米米的穀倉田', 3: '第三世界　呱滴的荷花池', 4: '第四世界　棉棉的雪原', 5: '第五世界　嘎嘎的風之山谷' };
 
 // ---------- 圖片 ----------
 async function loadArt() {
   const names = new Set();
   for (const rig of Object.values(VISUALS.rigs)) { rig.parts.forEach((p) => names.add(p.img)); Object.values(rig.faces || {}).forEach((n) => names.add(n)); }
   // 沒有紙偶零件、整張立繪的朋友（第三世界呱滴）
-  for (const f of ['guadi', 'mianmian']) for (const n of ['stand', 'laugh', 'surprised', 'head_win']) names.add(f + '_' + n);
+  for (const f of ['guadi', 'mianmian', 'gaga']) for (const n of ['stand', 'laugh', 'surprised', 'head_win']) names.add(f + '_' + n);
   const art = {};
   await Promise.all([...names].map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { art[n] = im; res(); }; im.onerror = res; im.src = `art/${n}.webp`; })));
   return art;
@@ -137,7 +140,7 @@ function startLevel(i) {
 }
 
 // ---------- 故事：一句一句講，Enter／跳鍵／點一下換下一句；講完才開始動（或接過關畫面） ----------
-const SPEAKER = { sasa: { name: '沙沙', face: 'sasa_head_win' }, mimi: { name: '米米', face: 'mimi_head_win' }, hulu: { name: '呼嚕', face: 'hulu_head_win' }, guadi: { name: '呱滴', face: 'guadi_head_win' }, mianmian: { name: '棉棉', face: 'mianmian_head_win' } };
+const SPEAKER = { sasa: { name: '沙沙', face: 'sasa_head_win' }, mimi: { name: '米米', face: 'mimi_head_win' }, hulu: { name: '呼嚕', face: 'hulu_head_win' }, guadi: { name: '呱滴', face: 'guadi_head_win' }, mianmian: { name: '棉棉', face: 'mianmian_head_win' }, gaga: { name: '嘎嘎', face: 'gaga_head_win' } };
 function showStory(lines, after) {
   G.story = { lines, i: 0, after, prev: G.mode };
   G.mode = 'story';

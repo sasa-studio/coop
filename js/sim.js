@@ -30,7 +30,7 @@ export class CoopSim {
       for (let c = 0; c < this.cols; c++) {
         const ch = c < line.length ? line[c] : '.';
         let t = '.';
-        if (ch === '#' || ch === '-' || ch === 'x' || ch === 's' || ch === '~' || ch === 'w' || ch === 'i') t = ch;   // ~＝水（第三世界）；w＝雪堆、i＝冰（第四世界）
+        if (ch === '#' || ch === '-' || ch === 'x' || ch === 's' || ch === '~' || ch === 'w' || ch === 'i' || ch === 'u') t = ch;   // ~＝水（第三世界）；w＝雪堆、i＝冰（第四世界）；u＝上升氣流（第五世界，不擋人）
         else if (ch === 'o') this.golds.push({ x: c, y: r, got: false });
         else if (ch === '*') this.bottles.push({ x: c, y: r, got: false });
         else if (ch === 'S') spawn[0] = [c + 0.5, r + 1];
@@ -71,7 +71,7 @@ export class CoopSim {
         i, d, x: spawn[i][0], y: spawn[i][1], w: d.w, h: d.h, vx: 0, vy: 0, face: 1,
         grounded: false, groundRef: -1, coyote: 0, buf: 0, jumping: false, cut: false,
         prev: 0, state: 'play', timer: 0, dxLast: 0, dyLast: 0,
-        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0, pullN: 0, pullD: 0, dash: 0, dashCd: 0,
+        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0, pullN: 0, pullD: 0, dash: 0, dashCd: 0, flaps: d.flaps || 0, glide: false,
         // 自己走到過的最近檢查點：掉坑後回這裡（不回夥伴身邊，不能靠掉坑跳過機關）
         cpi: -1, cpx: spawn[i][0], cpy: spawn[i][1], rx: spawn[i][0],
       });
@@ -210,6 +210,18 @@ export class CoopSim {
             p.carrying = true; q.carried = true; q.vx = 0; q.vy = 0; q.lock = 0; q.grounded = false; q.groundRef = -1;
             this.emit('grab', { p: i });
           } else this.emit('nope', { p: i });
+        } else if (d.fly) {
+          // 嘎嘎：抓起沙沙放在背上一起飛（按住跳鍵滑翔）；再按一次輕輕放下（不是丟）
+          if (p.carrying) {
+            q.carried = false; p.carrying = false;
+            q.vx = p.vx; q.vy = Math.max(0, p.vy); q.face = p.face;
+            q.jumping = false; q.cut = true; q.rollReady = true; q.grounded = false; q.groundRef = -1;
+            if (this.overlapsSolid(q, null)) { q.x = p.x; q.y = p.y; }
+            this.emit('release', { p: i });
+          } else if (q.state === 'play' && q.roll === 0 && Math.abs(q.x - p.x) < d.grabRangeX && q.y > p.y - p.h - 0.35 && q.y - q.h < p.y + 0.1) {
+            p.carrying = true; q.carried = true; q.vx = 0; q.vy = 0; q.lock = 0; q.grounded = false; q.groundRef = -1;
+            this.emit('grab', { p: i });
+          } else this.emit('nope', { p: i });
         } else if (d.tongue) {
           // 呱滴吐舌頭：往面向的方向黏住最近的夥伴／金沙／瓶子／開關
           this.tongue(p, q);
@@ -251,9 +263,14 @@ export class CoopSim {
       if (p.dashCd > 0) p.dashCd--;
       // 跳：土狼時間＋預輸入
       if (p.grounded || (p.swim && p.y > wt + d.floatDepth - 0.3)) p.coyote = T.coyoteTicks; else if (p.coyote > 0) p.coyote--;
+      if (d.fly && p.grounded) p.flaps = d.flaps;
       if (p.buf > 0 && p.coyote > 0 && p.roll === 0 && p.dash === 0) {
-        p.vy = -d.jump; p.buf = 0; p.coyote = 0; p.jumping = true; p.cut = false; p.grounded = false; p.groundRef = -1;
+        p.vy = -(p.carrying && d.fly ? d.jumpCarry : d.jump); p.buf = 0; p.coyote = 0; p.jumping = true; p.cut = false; p.grounded = false; p.groundRef = -1;
         this.emit('jump', { p: i });
+      } else if (d.fly && p.buf > 0 && !p.grounded && p.flaps > 0 && !p.carrying) {
+        // 嘎嘎空中拍翅膀：再往上飛一小段（背著沙沙太重拍不起來）
+        p.vy = -d.flapV; p.buf = 0; p.flaps--; p.jumping = true; p.cut = true;
+        this.emit('flap', { p: i });
       }
       if (p.jumping && !p.cut && (b & BTN.J) === 0 && p.vy < 0) { p.vy *= T.jumpCut; p.cut = true; }
       // 重力（翻滾中不受重力；最高點按住跳鍵會滯空一下）
@@ -270,6 +287,12 @@ export class CoopSim {
         let g = T.gravity;
         if ((b & BTN.J) !== 0 && p.vy > -T.apexBand && p.vy < T.apexBand) g = g * T.apexGravity;
         p.vy = Math.min(p.vy + g * DT, T.fallMax);
+        // 嘎嘎按住跳鍵：往下掉時張開翅膀慢慢滑；碰到上升氣流（u）會被往上托
+        p.glide = false;
+        if (d.fly && (b & BTN.J) !== 0 && !p.grounded) {
+          if (this.inWind(p)) { p.vy = approach(p.vy, -d.windRise, (d.windAcc + T.gravity) * DT); p.glide = true; }
+          else if (p.vy > 0) { p.vy = Math.min(p.vy, p.carrying ? d.glideFallCarry : d.glideFall); p.glide = true; }
+        }
       }
     }
     // 2) 移動：先動腳下沒站人的，再動站在別人頭上的
@@ -289,6 +312,9 @@ export class CoopSim {
       // 在滾輪裡跑：不往前走，慢慢滑到滾輪正中間
       let dx = p.vx * DT + ride;
       if (p.spin) { p.vx = 0; const cx = this.wheels[p.wheel].x + 1 - p.x; dx = cx > 0.05 ? 0.05 : cx < -0.05 ? -0.05 : cx; }
+      // 嘎嘎背著沙沙飛：碰撞高度把沙沙算進去，不會把沙沙塞進天花板
+      const hCarry = p.carrying && p.d.fly ? q.h : 0;
+      p.h += hCarry;
       let hx = this.moveX(p, dx, null);
       // 棉棉衝刺撞到雪堆：整欄雪堆崩掉，照原本的速度繼續衝
       if (hx && hx.kind === 'w' && p.dash > 0) {
@@ -327,6 +353,7 @@ export class CoopSim {
         } else if (p.vy < 0) this.emit('bump', { p: i });
         p.vy = 0;
       }
+      p.h -= hCarry;
       p.dxLast = p.x - x0; p.dyLast = p.y - y0;
       // 抱著的人跟著走
       if (p.carrying) { q.x = p.x; q.y = p.y - p.h; q.face = p.face; }
@@ -504,6 +531,9 @@ export class CoopSim {
     for (let c = Math.floor(p.x - p.w / 2 + EPS); c <= Math.floor(p.x + p.w / 2 - EPS); c++) if (this.tileAt(c, r) === 'i') return true;
     return false;
   }
+
+  // 身體中間那格是上升氣流
+  inWind(p) { return this.tileAt(Math.floor(p.x), Math.floor(p.y - p.h * 0.5)) === 'u'; }
 
   dig(p) {
     let n = 0;
@@ -713,7 +743,7 @@ export class CoopSim {
     const f = k >= 0 ? this.flags[k] : null;
     for (const p of this.players) {
       if (f) { p.y = f.y + 1; p.x = this.freeSpot(p, f.x + 0.5 + (p.i === 0 ? -0.6 : 0.6), p.y); } else { p.x = this.spawn[p.i][0]; p.y = this.spawn[p.i][1]; }
-      p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0; p.dash = 0;
+      p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0; p.dash = 0; p.flaps = p.d.flaps || 0; p.glide = false;
       p.grounded = false; p.groundRef = -1; p.jumping = false; p.cut = true; p.rollReady = true; p.item = ''; p.pull = 0; p.pullN = 0;
     }
     const bx = f ? f.x : -1;
@@ -792,6 +822,7 @@ export class CoopSim {
     for (const w of this.wheels) parts.push(w.charge);
     if (this.softTotal > 0) { let soft = 0; for (const t of this.tiles) if (t === 's') soft++; parts.push(soft); }
     if (this.snowTotal > 0) { let snow = 0; for (const t of this.tiles) if (t === 'w') snow++; parts.push(snow); for (const p of this.players) parts.push(p.dash); }
+    if (this.players[1].d.fly) for (const p of this.players) parts.push(p.flaps);
     let broken = 0; for (const t of this.tiles) if (t === 'x') broken++;
     parts.push(broken);
     if (this.shop) {
