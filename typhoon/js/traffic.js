@@ -224,7 +224,8 @@ export class Pedestrians {
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.sc = new THREE.Vector3();
     this.umbS = 0;
   }
-  update(dt, t, w) {
+  update(dt, t, w, player) {
+    let scared = false;
     this.umbS = damp(this.umbS, w.rain > 0.15 ? 1 : 0, 3, dt);
     const inset = 1.7;
     this.p.forEach((o, k) => {
@@ -238,7 +239,10 @@ export class Pedestrians {
       else if ((s -= H) < W) { x = bl.x1 - inset - s; z = bl.z1 - inset; h = -Math.PI / 2; }
       else { s -= W; x = bl.x0 + inset; z = bl.z1 - inset - s; h = Math.PI; }
       if (o.sp < 0) h += Math.PI;
-      const bob = Math.abs(Math.sin(t * 7 + o.ph)) * 0.06;
+      // 被騎太快的機車擦過：嚇一跳往上跳
+      o.hop = Math.max(0, (o.hop || 0) - dt * 2.2); o.cd = Math.max(0, (o.cd || 0) - dt);
+      if (player && o.cd <= 0 && o.vis > 0.5 && Math.abs(player.speed) > 4 && Math.hypot(player.x - x, player.z - z) < 1.9) { o.hop = 1; o.cd = 3; scared = true; }
+      const bob = Math.abs(Math.sin(t * 7 + o.ph)) * 0.06 + Math.sin(o.hop * Math.PI) * 0.45;
       this.e.set(0, h, Math.sin(t * 7 + o.ph) * 0.04); this.q.setFromEuler(this.e);
       const vs = Math.max(0.0001, o.vis);
       this.m.compose(this.v.set(x, 0.16 + bob, z), this.q, this.sc.set(vs, vs, vs)); this.body.setMatrixAt(k, this.m);
@@ -247,6 +251,7 @@ export class Pedestrians {
       this.m.compose(this.v.set(x, 0.16 + bob, z), this.q, this.sc.set(us, us, us)); this.umb.setMatrixAt(k, this.m);
     });
     this.body.instanceMatrix.needsUpdate = true; this.umb.instanceMatrix.needsUpdate = true;
+    return scared;
   }
 }
 
