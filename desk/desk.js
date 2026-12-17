@@ -64,6 +64,8 @@ const S = Object.assign({
   day: today(), todayCount: 0, todayMin: 0, streak: 0, lastFocusDay: null, unlocked: [],
 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (S.day !== today()) { S.day = today(); S.todayCount = 0; S.todayMin = 0; save(); }
+// 成就用的累計值（舊玩家第一次載入時從現有金沙補起）
+if (!S.ach) Object.assign(S, { ach: [], earned: S.sand, focusSessions: S.sand, breaks: 0, focusMinTotal: S.sand * 25, focusDays: S.lastFocusDay ? [S.lastFocusDay] : [], weatherChanged: false });
 
 // ---------- 彈簧（Q 彈的縮放；不用線性） ----------
 class Spring {
@@ -220,7 +222,9 @@ function finish() {
   if (T.mode === 'focus') {
     T.focusDone++;
     S.sand++; S.todayCount++; S.todayMin += S.focusMin;
+    S.earned++; S.focusSessions++; S.focusMinTotal += S.focusMin;
     const d = today();
+    if (!S.focusDays.includes(d)) S.focusDays.push(d);
     if (S.lastFocusDay !== d) {
       const y = new Date(Date.now() - 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
       S.streak = S.lastFocusDay === y ? S.streak + 1 : 1; S.lastFocusDay = d;
@@ -228,9 +232,10 @@ function finish() {
     save(); sfx.done(); burst(); setPose('congrats', 6000);
     say(`完成！得到一顆金沙（共 ${S.sand} 顆）`); doneUntil = performance.now() + 12000;
     notify('專注完成！', `得到一顆金沙，休息 ${MODES[T.focusDone % 4 === 0 ? 'long' : 'short'].min} 分鐘吧`);
-    checkUnlock(); renderStats();
+    checkUnlock(); renderStats(); checkAchieve();
     setTimeout(() => setMode(T.focusDone % 4 === 0 ? 'long' : 'short'), 2600);
   } else {
+    S.breaks++; save(); checkAchieve();
     sfx.start(); notify('休息結束', '回來繼續吧，沙沙在等你'); say('休息好了，回來繼續吧'); setPose('ok', 4000);
     setTimeout(() => setMode('focus'), 1800);
   }
@@ -264,10 +269,21 @@ function renderFriends() {
     box.appendChild(el); friendEls.push({ el, s, phase: i * 1.3 });
   });
 }
+// 成就：網頁版只記錄並小聲提示；Steam 版另外回報給 Steamworks
+function checkAchieve() {
+  if (!window.SasaAchieve) return;
+  const st = { focusSessions: S.focusSessions, breaks: S.breaks, friends: S.unlocked.length, weatherChanged: S.weatherChanged,
+    todayCount: S.todayCount, focusMinTotal: S.focusMinTotal, days: S.focusDays.length, earned: S.earned };
+  const got = SasaAchieve.newlyUnlocked(st, S.ach);
+  if (!got.length) return;
+  got.forEach((a) => { S.ach.push(a.id); if (APP && APP.unlockAchievement) APP.unlockAchievement(a.id); });
+  save();
+  setTimeout(() => toast(`🏅 成就：${got.map((a) => a.name).join('、')}`), 3200); // 錯開金沙與朋友的提示
+}
 function checkUnlock() {
   const f = FRIENDS.find((x) => S.sand >= x.need && !S.unlocked.includes(x.id));
   if (!f) return;
-  S.unlocked.push(f.id); save();
+  S.unlocked.push(f.id); save(); checkAchieve();
   setTimeout(() => {
     renderFriends(); sfx.unlock();
     const last = friendEls[friendEls.length - 1]; if (last) { last.s.x = 0; last.s.kick(8); }
@@ -397,7 +413,7 @@ function init() {
   $('#btn-reset').addEventListener('click', () => { sfx.pop(); guarded('reset', '再按一次「重來」，這一輪就會清掉', () => { setMode(T.mode); say('重新開始，沒關係'); }); });
   if (APP) { // 桌面版：本身就是常駐小窗，不需要子母畫面；選單改天氣時即時套用
     document.body.classList.add('app'); $('#btn-pip').classList.add('hidden');
-    if (APP.onWeather) APP.onWeather(() => applyAppWeather());
+    if (APP.onWeather) APP.onWeather(() => { applyAppWeather(); S.weatherChanged = true; save(); checkAchieve(); });
   } else if ('documentPictureInPicture' in window) $('#btn-pip').addEventListener('click', openPip);
   else $('#btn-pip').classList.add('hidden'); // 手機與 Safari 沒有小窗，乾脆不顯示
   const sb = $('#btn-sound');
