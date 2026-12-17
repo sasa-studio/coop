@@ -53,3 +53,18 @@ button, input { font-family: var(--font); color: var(--text); }
 /* 下載前的提示（從上方彈出，Q 彈的 cubic-bezier 回彈，不用線性） */
 #flash { position: fixed; left: 50%; top: 16px; z-index: 50; padding: 12px 20px; border-radius: 999px; background: #fffaf0; color: #3a2a1e; border: 4px solid #3a2a1e; font-weight: 800; box-shadow: 0 6px 0 #3a2a1e; transform: translate(-50%, -140%); transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); pointer-events: none; }
 #flash.show { transform: translate(-50%, 0); }
+/* 方案與下單表單 */
+.plan span { font-weight: 700; }
+.terms { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; font-weight: 700; }
+.order { width: 100%; display: grid; gap: 10px; background: #fff; border: 3px solid var(--line); border-radius: 22px; padding: 14px 16px; }
+.order h3 { margin: 0; font-weight: 900; }
+.order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.order label { display: grid; gap: 4px; font-weight: 900; font-size: 14px; }
+.order .wide { grid-column: 1 / -1; }
+.order input, .order select, .order textarea { font: 800 16px var(--font); color: var(--text); border: 3px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--paper); }
+.order .agree { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.order .agree input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+#o-msg { color: #b23a2a; opacity: 1; }
+.order input, .order select, .order textarea { width: 100%; min-width: 0; }
+.plans .plan-row { width: 100%; }
+.plans .plan { flex: 1 1 210px; }
