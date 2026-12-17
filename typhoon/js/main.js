@@ -7,6 +7,7 @@ import { lightState, weatherAt, makeJob, settle, enteredOnRed, phaseStart } from
 import { Scooter } from './scooter.js';
 import { Traffic, Pedestrians, buildPolice } from './traffic.js';
 import { WeatherFx } from './weather.js';
+import { Extras, loadSave, writeSave } from './extras.js';
 import { Sfx } from './audio.js';
 import { Spring, Ease, pressBounce, tween } from './ease.js';
 import { rng, clamp, damp, angleDiff } from './util.js';
@@ -51,6 +52,8 @@ const traffic = new Traffic(scene, city, T.traffic);
 const peds = new Pedestrians(scene, city, T.traffic.pedestrians);
 const police = buildPolice(); police.visible = false; scene.add(police);
 const sfx = new Sfx();
+const save = loadSave();
+const extras = new Extras(scene, city, save);
 loadBar(0.85, '看一下天氣預報…'); await frame();
 
 // 出發點：舊城區的路上
@@ -93,9 +96,9 @@ const G = {
   state: 'title', t: Q.has('phase') ? phaseStart(Math.max(0, T.weather.phases.findIndex((p) => p.id === Q.get('phase'))), T.weather) + 12 : 5,
   money: 0, ratings: [], job: null, jobCooldown: 2, rnd: rng(Date.now() & 0xffff),
   chase: null, lastWx: null, shake: new Spring(0, 260, 10), fov: new Spring(58, 90, 14), camYaw: start.h, shakeOn: true,
-  arcadeWarn: 0, paused: false, delivered: 0,
+  arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
-window.__game = { G, T, player, city, traffic };
+window.__game = { G, T, player, city, traffic, extras, save };
 
 // ---- 輸入 ----
 const keys = new Set(), touch = { x: 0, y: 0, gas: false, brake: false };
@@ -218,6 +221,7 @@ function newJob(w) {
   $('job').classList.remove('hidden');
   sfx.pickup();
   toast(`新單：${G.job.item}　$${G.job.pay}${G.job.mult > 1 ? '（加成 ×' + G.job.mult + '）' : ''}`, 'info');
+  if (!save.tutorial && G.delivered === 0) setTimeout(() => toast('跟著頭上的黃箭頭和地圖上的橘點去取餐', 'info', 4.5), 1500);
   tween(0.5, Ease.outBack, (k) => { $('job').style.transform = `translateX(${(1 - k) * -280}px)`; });
 }
 function updateJob(dt, w) {
@@ -233,12 +237,16 @@ function updateJob(dt, w) {
     if (j.stage === 'pickup') {
       j.stage = 'drop'; player.heavy = j.heavy; sfx.pickup();
       toast(j.heavy ? '沙包上車，好重！' : `${j.item} 取好了，送去 ${j.to.addr}`, 'good');
+      if (!save.tutorial) setTimeout(() => toast('跟著綠色光柱送過去，越快、越少碰撞，小費越多', 'info', 4.5), 1800);
     } else {
       const res = settle(j, j.left, T.jobs);
+      if (extras.luck && res.onTime) { res.tip = Math.round(res.tip * T.jobs.luckTip) + 10; extras.luck = 0; }
       addMoney(res.pay + res.tip); G.ratings.push(res.stars); G.delivered++;
       sfx.ding();
       toast(`${res.onTime ? '送達' : '遲到了'}　+$${res.pay}${res.tip ? '　小費 $' + res.tip : ''}　${'★'.repeat(res.stars)}${'☆'.repeat(5 - res.stars)}`, res.onTime ? 'good' : 'bad', 3.2);
       G.job = null; G.jobCooldown = 2.2; player.heavy = false;
+      save.delivered++; writeSave(save);
+      if (!save.tutorial) { save.tutorial = true; writeSave(save); setTimeout(() => toast(document.body.classList.contains('touchmode') ? '暫停選單可以快轉天氣，去颱風天看看' : '按 T 可以快轉天氣，去颱風天看看', 'info', 4.5), 3400); setTimeout(() => toast('城市裡躲著 8 隻貓，慢慢騎過去就能摸', 'info', 4.5), 8200); }
       tween(0.35, Ease.inBack, (k) => { $('job').style.transform = `translateX(${k * -300}px)`; }).then(() => { if (!G.job) $('job').classList.add('hidden'); });
     }
   }
@@ -282,8 +290,10 @@ function updateChase(dt, t) {
   if (d < 3.0) c.caught += dt; else c.caught = Math.max(0, c.caught - dt * 0.5);
   $('chase-bar').style.width = Math.round(clamp(c.caught / T.police.catchTime, 0, 1) * 100) + '%';
   if (c.caught >= T.police.catchTime) {
-    addMoney(-T.police.fine); sfx.bad();
-    banner('違規被攔下', `罰款 $${T.police.fine}`, 2.4);
+    G.offenses++;
+    const fine = Math.round(T.police.fine * Math.min(T.police.fineMax, 1 + T.police.fineStep * (G.offenses - 1)));
+    addMoney(-fine); sfx.bad();
+    banner(G.offenses > 1 ? `第 ${G.offenses} 次違規，罰得更重` : '違規被攔下', `罰款 $${fine}`, 2.4);
     endChase();
   } else if (d > T.police.escapeDist || c.time > T.police.chaseMax) {
     toast('甩掉警察了…下次乖乖等紅燈', 'info', 3);
@@ -411,6 +421,10 @@ function step(dt) {
       G.arcadeWarn -= dt;
       if (G.arcadeWarn <= 0) { G.arcadeWarn = 6; if (!G.chase && G.rnd() < 0.35) startChase('騎樓不能騎車'); else toast('騎樓是走路的地方！', 'bad', 2); }
     }
+    const ev = extras.update(dt, G.t, player);
+    if (ev && ev.cat) { sfx.ding(); toast(`摸到${ev.cat.look.name}了　貓 ${extras.catCount}/8`, 'good', 3); }
+    if (ev && ev.fortune) { sfx.pickup(); banner(`廟口求籤　${ev.fortune.lv}`, ev.fortune.a, 3.2); toast(ev.fortune.b, 'good', 3.6); }
+    $('collect').textContent = `貓 ${extras.catCount}/8　·　求籤 ${save.fortunes} 次`;
     tgt = updateJob(dt, w);
     updateChase(dt, G.t);
     sfx.update(player.speed, inp.throttle, w.rain, w.wind, wind.strength);
@@ -436,7 +450,8 @@ function step(dt) {
   // 世界
   player.sync(G.t, { wind: w.wind, night: w.night, rain: w.rain });
   traffic.update(dt, G.t, lightFn, player, w); traffic.render();
-  peds.update(dt, G.t, w);
+  G.scareCd = Math.max(0, G.scareCd - dt);
+  if (peds.update(dt, G.t, w, G.state === 'play' ? player : null) && G.scareCd <= 0) { G.scareCd = 8; toast(['路人：騎慢一點啦！', '路人：嚇死我了！', '阿伯：人行道是走路的啦'][Math.floor(Math.random() * 3)], 'bad', 2); }
   cm.updateLights(lightFn);
   cm.setNight(w.night, w.wet);
   cm.shutterUniform.value = damp(cm.shutterUniform.value, w.id === 'typhoon' ? 1 : w.id === 'pre' ? 0.55 : 0, 0.6, dt);
@@ -451,13 +466,14 @@ function step(dt) {
 function startGame() {
   if (G.state !== 'title') return;
   sfx.start();
-  G.state = 'play';
+  G.state = 'play'; document.body.classList.add('playing');
   $('scr-title').classList.add('hidden'); $('hud').classList.remove('hidden');
   camera.position.set(player.x - 8, 6, player.z); G.camYaw = player.h;
   banner('浪港市　' + weatherAt(G.t, T.weather).name, '開始跑單', 2.2);
   G.lastWx = weatherAt(G.t, T.weather).id;
 }
 $('btn-start').addEventListener('click', startGame);
+$('btn-rotate-ok').addEventListener('click', () => document.body.classList.add('rotate-ok'));
 
 loadBar(1, '好了！');
 $('scr-load').classList.add('hidden'); $('scr-title').classList.remove('hidden');

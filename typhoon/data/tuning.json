@@ -100,7 +100,8 @@
     "bumpLoss": 0.12,
     "typhoonPay": 2.2,
     "rainPay": 1.4,
-    "signBonus": 120
+    "signBonus": 120,
+    "luckTip": 1.3
   },
   "police": {
     "redLightMinSpeed": 4,
@@ -110,6 +111,8 @@
     "escapeDist": 70,
     "chaseMax": 28,
     "speed": 17.5,
-    "escapeBonus": 0
+    "escapeBonus": 0,
+    "fineStep": 0.5,
+    "fineMax": 3
   }
 }

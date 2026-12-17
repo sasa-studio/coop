@@ -35,6 +35,13 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.waitForFunction(() => __game.G.chase, null, { timeout: 30000 }).catch(() => {});
   await p.keyboard.up('KeyW');
   check('紅燈直衝路口會被警察追', await p.evaluate(() => !!__game.G.chase));
+  // 4. 摸貓、廟口求籤（停在旁邊）
+  await p.evaluate(() => { const g = __game; g.G.chase = null; const c = g.extras.cats.find((q) => !q.got); g.player.reset(c.x + 1.2, c.z, 0); });
+  await p.waitForFunction(() => __game.extras.catCount >= 1, null, { timeout: 20000 }).catch(() => {});
+  check('慢慢靠近貓就能摸到', await p.evaluate(() => __game.extras.catCount >= 1));
+  await p.evaluate(() => { const g = __game, B = g.city.special.burner; g.player.reset(B.x, B.z + 2.6, 0); });
+  await p.waitForFunction(() => __game.save.fortunes >= 1, null, { timeout: 20000 }).catch(() => {});
+  check('停在廟口香爐前會求籤', await p.evaluate(() => __game.save.fortunes >= 1));
   check('沒有程式錯誤', errs.length === 0, errs.join(' | '));
   await b.close();
   process.exit(fail ? 1 : 0);
