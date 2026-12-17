@@ -104,6 +104,9 @@ export class Sfx {
         if (arg.hit) this.tone(arg.hit === 'partner' ? 520 : 880, t + 0.09, 0.09, { type: 'sine', slide: 0.6, vol: 0.18 });
         else this.hiss(t + 0.05, 0.08, { freq: 2400, vol: 0.05 });
         break;
+      // 嘎嘎拍翅膀：短促的「撲」風聲＋往上滑的輕音；放下沙沙：往下的小音
+      case 'flap': this.hiss(t, 0.12, { freq: 1100, q: 0.6, vol: 0.14, type: 'lowpass', sweep: 1.8 }); this.tone(440, t + 0.02, 0.1, { type: 'triangle', slide: 1.5, vol: 0.1 }); break;
+      case 'release': this.tone(495, t, 0.1, { type: 'triangle', slide: 0.7, vol: 0.14 }); break;
       // 棉棉衝刺：腳步「噠噠」加速＋風聲；撞開雪堆：鬆軟的「噗沙」
       case 'dash':
         [0, 0.05, 0.1].forEach((d, k) => this.tone(220 + k * 70, t + d, 0.05, { type: 'triangle', vol: 0.1 }));

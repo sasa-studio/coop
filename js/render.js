@@ -54,7 +54,7 @@ export class Renderer {
     this.hud.bottles.forEach((s) => { s.value = 0; s.target = 0; s.velocity = 0; });
     this.hud.banner = 0;
     this.shopV = sim.shop ? new ShopView(this, sim) : null;
-    this.waterSpans = null; this.ripples = [];
+    this.waterSpans = null; this.ripples = []; this.windSpans = null;
     this.bakeTerrain();
     this.bakeBackground(level.id);
     const [a, b] = sim.players;
@@ -66,7 +66,7 @@ export class Renderer {
   solidAt(c, r) { const t = this.sim.tileAt(c, r); return t === '#' || t === 'x'; }
 
   bakeTerrain() {
-    const sim = this.sim, P = TERRAIN_PX, snowy = /^4-/.test(String(sim.lv.id)), W = sim.cols * P, H = (sim.rows + 2) * P, pad = P;
+    const sim = this.sim, P = TERRAIN_PX, snowy = /^4-/.test(String(sim.lv.id)), grassy = /^5-/.test(String(sim.lv.id)), W = sim.cols * P, H = (sim.rows + 2) * P, pad = P;
     const mask = document.createElement('canvas'); mask.width = W + pad * 2; mask.height = H + pad;
     const m = mask.getContext('2d');
     m.fillStyle = '#000';
@@ -101,13 +101,13 @@ export class Renderer {
       for (let k = 0; k < 3; k++) { const px = x + R() * P, py = y + (topOpen ? 0.4 : 0.1) * P + R() * P * 0.55; d.beginPath(); d.ellipse(px, py, P * (0.06 + R() * 0.05), P * 0.035, 0, 0, 7); d.fill(); }
       if (topOpen) {
         // 表層亮沙＋波浪邊
-        d.fillStyle = snowy ? '#fbfdff' : SAND_TOP; d.beginPath(); d.moveTo(x - 1, y);
+        d.fillStyle = snowy ? '#fbfdff' : grassy ? '#b5dc8a' : SAND_TOP; d.beginPath(); d.moveTo(x - 1, y);
         d.lineTo(x + P + 1, y); d.lineTo(x + P + 1, y + P * 0.2);
         // 雪原：積雪厚一點、邊緣圓圓垂下來
-        const cap = snowy ? 0.32 : 0.2;
+        const cap = snowy ? 0.32 : grassy ? 0.26 : 0.2;
         for (let k = 4; k >= 0; k--) d.lineTo(x + k / 4 * P, y + P * (cap + 0.06 * Math.sin(c * 2.1 + k * 1.7)));
         d.closePath(); d.fill();
-        d.strokeStyle = snowy ? 'rgba(110,150,190,.35)' : 'rgba(58,42,30,.18)'; d.lineWidth = P * 0.03; d.lineCap = 'round';
+        d.strokeStyle = snowy ? 'rgba(110,150,190,.35)' : grassy ? 'rgba(70,120,60,.35)' : 'rgba(58,42,30,.18)'; d.lineWidth = P * 0.03; d.lineCap = 'round';
         d.beginPath(); for (let k = 0; k <= 4; k++) { const px = x + k / 4 * P, py = y + P * (cap + 0.06 * Math.sin(c * 2.1 + k * 1.7)); k ? d.lineTo(px, py) : d.moveTo(px, py); } d.stroke();
         // 頂面亮邊：站得上去的邊緣一眼看得出來（Gemini #27 建議）
         // 12/7 Gemini 審稿：亮邊加粗（約 5px）、用暖白，落點更清楚
@@ -257,14 +257,15 @@ export class Renderer {
       for (let x = 0; x <= 2400; x += 20) d.lineTo(x, base - amp * (Math.sin(x * f * Math.PI * 2 / (f * 2400) * 2) * 0.6 + Math.sin(x * f * 3) * 0.4));
       d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
     }
-    this.theme = /^2-/.test(String(seed)) ? 'farm' : /^3-/.test(String(seed)) ? 'pond' : /^4-/.test(String(seed)) ? 'snow' : 'town';
+    this.theme = /^2-/.test(String(seed)) ? 'farm' : /^3-/.test(String(seed)) ? 'pond' : /^4-/.test(String(seed)) ? 'snow' : /^5-/.test(String(seed)) ? 'valley' : 'town';
     // 第一世界依關卡換時段（稽查 P2-03：11 關背景都一樣）：1-1～1-4 早上、1-5～1-8 黃昏、1-9 起燈節夜
     const lvN = Number(String(seed).split('-')[1]) || 1;
-    this.tod = this.theme === 'farm' ? 'dusk' : this.theme === 'pond' || this.theme === 'snow' ? 'day' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
+    this.tod = this.theme === 'farm' ? 'dusk' : this.theme === 'pond' || this.theme === 'snow' || this.theme === 'valley' ? 'day' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
     this.stars = Array.from({ length: 40 }, () => [R() * VW, R() * VH * 0.5, 1 + R() * 2, R() * 6]);
     if (this.theme === 'farm') { this.bakeFarm(R, mk, dunes); return; }
     if (this.theme === 'pond') { this.bakePond(R, mk, dunes); return; }
     if (this.theme === 'snow') { this.bakeSnow(R, mk); return; }
+    if (this.theme === 'valley') { this.bakeValley(R, mk); return; }
     // 中：沙丘鎮的房子與鐘樓
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -416,6 +417,78 @@ export class Renderer {
     this.bg = { dunes, town, near, clouds: Array.from({ length: 6 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 4 + R() * 8, k: i })) };
   }
 
+  // 第五世界：嘎嘎的風之山谷（層層青山、茶園梯田、竹林、紅瓦小屋；近景是垂下來的藤葉）
+  bakeValley(R, mk) {
+    const [dunes, d] = mk(2400, 360);
+    d.lineWidth = 3; d.strokeStyle = INK_BG; d.lineJoin = 'round';
+    for (const [col, base, amp, per] of [['#bfe0d6', 120, 100, 260], ['#a6d4bf', 200, 80, 340]]) {
+      d.fillStyle = col; d.beginPath(); d.moveTo(0, 360);
+      for (let x = 0; x <= 2400; x += 20) { const u = (x / per) % 2, k = u < 1 ? u : 2 - u; d.lineTo(x, base + amp * (1 - k * k * (3 - 2 * k)) * 0.9 + 10 * Math.sin(x * 0.013)); }
+      d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
+    }
+    // 山腰飄著幾朵雲霧
+    d.fillStyle = 'rgba(255,255,255,.7)';
+    for (let k = 0; k < 6; k++) { const x = 200 + k * 400 + R() * 80, y = 210 + R() * 40; d.beginPath(); d.ellipse(x, y, 110, 18, 0, 0, 7); d.fill(); }
+    const [town, t] = mk(3300, 420);
+    t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
+    for (const [col, base, amp] of [['#c4e6a4', 318, 30], ['#b1dc92', 372, 16]]) {
+      t.fillStyle = col; t.beginPath(); t.moveTo(0, 420);
+      for (let x = 0; x <= 3300; x += 30) t.lineTo(x, base - amp * Math.sin(x * 0.0035 + base));
+      t.lineTo(3300, 420); t.closePath(); t.fill(); t.stroke();
+    }
+    const tree = (cx, base, h) => {   // 圓圓的闊葉樹
+      t.fillStyle = '#b08458'; t.beginPath(); t.roundRect(cx - 8, base - h * 0.5, 16, h * 0.5 + 10, 5); t.fill(); t.stroke();
+      t.fillStyle = '#86c77e';
+      t.beginPath(); t.arc(cx - h * 0.18, base - h * 0.55, h * 0.24, 0, 7); t.arc(cx + h * 0.2, base - h * 0.58, h * 0.22, 0, 7); t.fill(); t.stroke();
+      t.beginPath(); t.arc(cx, base - h * 0.78, h * 0.28, 0, 7); t.fill(); t.stroke();
+      t.fillStyle = 'rgba(255,255,255,.35)'; t.beginPath(); t.arc(cx - h * 0.08, base - h * 0.88, h * 0.09, 0, 7); t.fill();
+    };
+    const bamboo = (cx, base, h) => {
+      for (let k = 0; k < 3; k++) {
+        const x0 = cx + k * 16, hh = h * (0.8 + 0.2 * ((k * 7) % 3) / 2);
+        t.fillStyle = '#9ccf7a'; t.beginPath(); t.roundRect(x0 - 5, base - hh, 10, hh + 10, 4); t.fill(); t.stroke();
+        for (let j = 1; j < 5; j++) { t.beginPath(); t.moveTo(x0 - 5, base - hh * j / 5); t.lineTo(x0 + 5, base - hh * j / 5); t.stroke(); }
+        t.fillStyle = '#8cc56c'; t.beginPath(); t.ellipse(x0 + 14, base - hh + 10, 16, 6, -0.5, 0, 7); t.fill(); t.stroke();
+      }
+    };
+    let x = 60;
+    while (x < 3200) {
+      const kind = R();
+      if (kind < 0.35) { const n = 1 + Math.floor(R() * 2); for (let k = 0; k < n; k++) tree(x + k * 90, 380, 150 + R() * 60); x += n * 90 + 70 + R() * 60; }
+      else if (kind < 0.55) { bamboo(x, 380, 170 + R() * 50); x += 120 + R() * 60; }
+      else if (kind < 0.8) {   // 茶園梯田：一排排圓滾滾的茶樹
+        for (let row = 0; row < 3; row++) {
+          const y = 380 - row * 26, w = 220 - row * 40, x0 = x + row * 20;
+          t.fillStyle = '#d9c08f'; t.beginPath(); t.roundRect(x0, y - 6, w, 14, 5); t.fill(); t.stroke();
+          t.fillStyle = '#7dbb6b';
+          for (let k = 0; k < w / 34; k++) { t.beginPath(); t.arc(x0 + 17 + k * 34, y - 10, 15, Math.PI, 0); t.closePath(); t.fill(); t.stroke(); }
+        }
+        x += 270 + R() * 60;
+      } else {   // 紅瓦小屋
+        const w = 150, h = 92, y = 380 - h;
+        t.fillStyle = '#f4e4c6'; t.beginPath(); t.roundRect(x, y, w, h + 10, 6); t.fill(); t.stroke();
+        t.fillStyle = '#d9735a'; t.beginPath(); t.moveTo(x - 16, y + 8); t.quadraticCurveTo(x + w / 2, y - 30, x + w + 16, y + 8); t.lineTo(x + w + 6, y + 18); t.lineTo(x - 6, y + 18); t.closePath(); t.fill(); t.stroke();
+        t.fillStyle = '#ffe9a0'; t.beginPath(); t.roundRect(x + 20, y + 36, 32, 28, 5); t.fill(); t.stroke();
+        t.fillStyle = '#a8724a'; t.beginPath(); t.roundRect(x + 90, y + 40, 34, h - 30, [12, 12, 0, 0]); t.fill(); t.stroke();
+        x += w + 90 + R() * 60;
+      }
+    }
+    // 近：從畫面上緣垂下來的藤葉
+    const [near, n] = mk(1800, 300);
+    n.lineJoin = 'round'; n.lineCap = 'round';
+    for (let k = 0; k < 10; k++) {
+      const x0 = k * 180 + R() * 60, len = 40 + R() * 80;
+      n.strokeStyle = '#6fa95f'; n.lineWidth = 4; n.beginPath(); n.moveTo(x0, -4); n.quadraticCurveTo(x0 + 14, len * 0.5, x0 + 4, len); n.stroke();
+      for (let j = 0; j < 4; j++) {
+        const u = (j + 0.6) / 4, lx = x0 + 10 * Math.sin(u * 3), ly = len * u;
+        n.fillStyle = j % 2 ? '#9fd486' : '#8cc977'; n.strokeStyle = INK; n.lineWidth = 2.5;
+        n.beginPath(); n.ellipse(lx + (j % 2 ? 9 : -9), ly, 11, 6, j % 2 ? 0.5 : -0.5, 0, 7); n.fill(); n.stroke();
+      }
+    }
+    this.leaves = Array.from({ length: 22 }, () => [R() * VW, R() * VH, 3 + R() * 3, 30 + R() * 50, R() * 6, R() < 0.5 ? '#9fd486' : '#f2c46b']);
+    this.bg = { dunes, town, near, clouds: Array.from({ length: 6 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 4 + R() * 8, k: i })) };
+  }
+
   bakePond(R, mk, dunes) {
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -535,6 +608,9 @@ export class Renderer {
       case 'crateBack': this.sparkle(e.x, e.y - 0.5, 10, '#ffffff'); break;
       // 棉棉衝刺撞飛木箱：棉棉壓扁、木箱那邊噴雪粉、「砰！」
       case 'kick': f.sq.value = 0.7; f.sq.kick(6); this.dust(e.x, e.y, 10, 1.4); this.sparkle(e.x, e.y - 0.5, 6, '#ffffff'); this.textPop(e.x + 0.3, e.y - 2.4, '砰！'); this.shake = Math.max(this.shake, 5); break;
+      // 嘎嘎在半空拍翅膀：身體一縮一伸、兩側噴出白色羽毛
+      case 'flap': f.sq.value = 0.78; f.sq.kick(5); this.sparkle(p.x - 0.35, p.y - p.h * 0.5, 3, '#ffffff'); this.sparkle(p.x + 0.35, p.y - p.h * 0.5, 3, '#cfe3ff'); this.textPop(p.x, p.y - p.h - 0.6, '啪噠'); break;
+      case 'release': this.fx[0].sq.value = 0.8; this.fx[0].sq.kick(3); break;
       case 'crateBump': this.dust(e.x, e.y, 8, 1.1); this.shake = Math.max(this.shake, 3); break;
       case 'clear': this.sparkle(sim.door.x + 1, sim.door.y + 1, 30, YELLOW); break;
       case 'splash': this.splash(e.x, e.y); if (p && !p.d.swim) this.textPop(e.x, e.y - 1.2, '噗通'); break;
@@ -598,6 +674,7 @@ export class Renderer {
     this.drawMarks(c);
     this.drawBridges(c, dt);
     this.drawLifts(c, dt);
+    this.drawWind(c, dt);
     this.drawGates(c, dt);
     this.drawPlates(c, dt);
     this.drawSwitches(c, dt);
@@ -623,6 +700,7 @@ export class Renderer {
     if (this.theme === 'farm') { g.addColorStop(0, '#ffc9a3'); g.addColorStop(0.55, '#fde6c4'); g.addColorStop(1, '#ffe0ae'); }
     else if (this.theme === 'pond') { g.addColorStop(0, '#a9e2f0'); g.addColorStop(0.6, '#e6f6e6'); g.addColorStop(1, '#f3f9de'); }
     else if (this.theme === 'snow') { g.addColorStop(0, '#b9d8f0'); g.addColorStop(0.6, '#e8f2fa'); g.addColorStop(1, '#f6f3ec'); }
+    else if (this.theme === 'valley') { g.addColorStop(0, '#8fd0ee'); g.addColorStop(0.6, '#def3ea'); g.addColorStop(1, '#f5f2d6'); }
     else if (tod === 'dusk') { g.addColorStop(0, '#f7a98a'); g.addColorStop(0.5, '#fcd3a1'); g.addColorStop(1, '#ffe2b0'); }
     else if (tod === 'night') { g.addColorStop(0, '#2b3566'); g.addColorStop(0.6, '#5a5f93'); g.addColorStop(1, '#8f7fa6'); }
     else { g.addColorStop(0, '#9fdcf2'); g.addColorStop(0.62, '#fdf0d2'); g.addColorStop(1, '#ffe4b8'); }
@@ -678,6 +756,15 @@ export class Renderer {
         const y = ((y0 + this.time * v - cy * 20) % (VH + 20) + VH + 20) % (VH + 20) - 10;
         const x = ((x0 + Math.sin(this.time * 0.8 + ph) * 14 - cx * 30) % VW + VW) % VW;
         c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
+    }
+    // 山谷：被風吹著往右飄的小葉子（一邊轉一邊上下飄）
+    if (this.theme === 'valley' && this.leaves) {
+      for (const [x0, y0, r, v, ph, col] of this.leaves) {
+        const x = ((x0 + this.time * v - cx * 30) % (VW + 40) + VW + 40) % (VW + 40) - 20;
+        const y = ((y0 + Math.sin(this.time * 1.3 + ph) * 22 - cy * 20) % VH + VH) % VH;
+        c.save(); c.translate(x, y); c.rotate(this.time * 2 + ph); c.fillStyle = col; c.strokeStyle = INK_BG; c.lineWidth = 1.5;
+        c.beginPath(); c.ellipse(0, 0, r * 1.7, r * 0.8, 0, 0, 7); c.fill(); c.stroke(); c.restore();
       }
     }
   }
@@ -895,11 +982,12 @@ export class Renderer {
         c.save(); c.globalAlpha = q.on ? 1 : 0.45; this.emblem(c, q.ch, ex, ey, S * 0.26); c.restore();
       });
     }
-    // 兩盞小燈籠掛在橫樑下：左＝沙沙、右＝呼嚕，誰進門誰的亮（進門時晃一下）
+    // 兩盞小燈籠掛在橫樑下：左＝沙沙、右＝2P（呼嚕／米米／呱滴／棉棉／嘎嘎），誰進門誰的亮（進門時晃一下）
+    const p2 = { hulu: '呼', mimi: '米', guadi: '呱', mianmian: '棉', gaga: '嘎' }[this.sim.players[1].d.id] || '呼';
     for (let i = 0; i < 2; i++) {
       const K = this.doorK[i], k = K.value, lx = x + (i ? w + S * 0.12 : -S * 0.12);
       const sw = Math.sin(this.time * 2.2 + i * 1.7) * 0.05 + K.velocity * 0.02 * (i ? -1 : 1);
-      this.paperLantern(c, lx, y + S * 0.82, S * 0.17, S * 0.21, k > 0.05 ? k : 0, sw, i ? '呼' : '沙');
+      this.paperLantern(c, lx, y + S * 0.82, S * 0.17, S * 0.21, k > 0.05 ? k : 0, sw, i ? p2 : '沙');
     }
     // 中間大燈籠：兩人都進來就亮，外圈是倒數
     const both = this.doorK[0].value * this.doorK[1].value, cx2 = x + w / 2, cy2 = y + S * 0.95;
@@ -1013,6 +1101,44 @@ export class Renderer {
   }
 
   // ---------- 水（第三世界）：畫在角色前面，浮在水裡的呱滴只露出上半身 ----------
+  // 上升氣流（'u'）：淡淡的薄荷色光柱，裡面一條條白色的風往上捲
+  drawWind(c, dt) {
+    const sim = this.sim;
+    if (!this.windSpans) {
+      this.windSpans = [];
+      for (let r = 0; r < sim.rows; r++) for (let c0 = 0; c0 < sim.cols; c0++) {
+        if (sim.tileAt(c0, r) !== 'u' || sim.tileAt(c0 - 1, r) === 'u' || sim.tileAt(c0, r - 1) === 'u') continue;
+        let c1 = c0; while (sim.tileAt(c1 + 1, r) === 'u') c1++;
+        let r1 = r; while (sim.tileAt(c0, r1 + 1) === 'u') r1++;
+        this.windSpans.push({ r, r1, c0, c1: c1 + 1 });
+      }
+    }
+    if (!this.windSpans.length) return;
+    const S = this.cam.s.value, t = this.time;
+    for (const w of this.windSpans) {
+      const [x0, y0] = this.toScreen(w.c0, w.r), [x1, y1] = this.toScreen(w.c1, w.r1 + 1);
+      c.save();
+      const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(190, 240, 220, 0)'); g.addColorStop(0.25, 'rgba(170, 236, 214, .42)'); g.addColorStop(1, 'rgba(150, 226, 204, .58)');
+      c.fillStyle = g; c.beginPath(); c.roundRect(x0 + S * 0.08, y0, x1 - x0 - S * 0.16, y1 - y0, S * 0.4); c.fill();
+      c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip();
+      // 風線：每條從下往上跑，左右輕輕擺，越往上越淡
+      c.lineCap = 'round'; c.lineWidth = S * 0.07;
+      const n = Math.max(2, Math.round((w.c1 - w.c0) * 1.6)), hh = w.r1 + 1 - w.r;
+      for (let k = 0; k < n * 3; k++) {
+        const lane = (k % n + 0.5) / n, ph = (k * 0.37) % 1, u = 1 - ((t * 0.55 + ph) % 1);
+        const yy = w.r + u * hh, xx = w.c0 + lane * (w.c1 - w.c0) + 0.12 * Math.sin(t * 3 + k);
+        const [sx, sy] = this.toScreen(xx, yy);
+        c.strokeStyle = `rgba(255,255,255,${(0.25 + 0.6 * u).toFixed(2)})`;
+        c.beginPath(); c.moveTo(sx, sy + S * 0.5); c.quadraticCurveTo(sx + S * 0.14, sy + S * 0.2, sx, sy); c.stroke();
+      }
+      c.restore();
+      // 底部的小旋風記號：一看就知道這裡會往上吹
+      const [bx, by] = this.toScreen((w.c0 + w.c1) / 2, w.r1 + 1);
+      c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = S * 0.08; c.lineCap = 'round';
+      for (let k = 0; k < 2; k++) { const r0 = S * (0.18 + k * 0.14); c.beginPath(); c.arc(bx, by - S * 0.25, r0, t * 4 + k * 2, t * 4 + k * 2 + 4.2); c.stroke(); }
+    }
+  }
+
   drawWater(c, dt) {
     const sim = this.sim;
     if (!this.waterSpans) {
@@ -1093,6 +1219,8 @@ export class Renderer {
     const sim = this.sim, p = sim.players[i], f = this.fx[i], id = p.d.id;
     f.sq.step(dt); f.tilt.step(dt); f.tilt.target = 0; f.poseT -= dt; f.bubbleWob.step(dt); f.laughT = Math.max(0, f.laughT - dt);
     f.flip.target = p.face; f.flip.step(dt);
+    // 嘎嘎滑翔：身體往前傾，偶爾掉一點白色羽毛
+    if (p.glide && !p.grounded && p.state === 'play') { f.tilt.target = 9 * p.face; if (Math.random() < dt * 6) this.parts.push({ k: 'spark', x: p.x - p.face * 0.3, y: p.y - p.h * 0.4, vx: -p.face * 1.5, vy: 0.6, r: 0.07, t: 0, dur: 0.6, col: '#ffffff' }); }
     if (p.state === 'gone') return;
     const moving = p.grounded && (Math.abs(p.vx) > 0.5 || p.spin);
     // 在滾輪裡原地跑：腳步比平常快
@@ -1395,6 +1523,10 @@ const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   liftcrate: [['兩人站上升降台'], ['讓木箱去壓踏板']],
   lowroof: [['洞口太矮'], ['呱滴游過去再拉沙沙']],
   needpull: [['開關上鎖了'], ['踩住踏板才黏得動']],
+  carrygaga: [['嘎嘎按 ↓ 背起沙沙'], ['再按一次放下']],
+  flywind: [['按住 ↑ 張開翅膀滑翔'], ['風會把嘎嘎往上吹']],
+  flap: [['半空中再按 ↑'], ['嘎嘎能多拍兩下翅膀']],
+  standgaga: [['嘎嘎站到沙沙頭上'], ['再起飛就更高']],
 };
 
 function pill(c, x, y, w, h, fill = PAPER) {
