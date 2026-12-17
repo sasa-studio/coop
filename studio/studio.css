@@ -29,3 +29,5 @@
 .pet-points p { margin: 0; }
 .pet-points b { display: block; font-weight: 900; font-size: 17px; }
 @media (max-width: 700px) { .pet-row { grid-template-columns: 1fr; } }
+.avatar-demo { width: 120px; height: 120px; margin: 0 0 8px; }
+.pet-faq { margin-top: 4px; }
