@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>沙沙的交換禮物池｜不會抽到自己的交換禮物抽籤</title>
+<meta name="description" content="交換禮物抽籤：一台手機主持，保證不會抽到自己。沙沙鑽進沙浴池幫你挖出禮物。4 人免費試玩，正式聚會一場 NT$99。">
+<link rel="stylesheet" href="../shop/shop.css?v=20261218a">
+<link rel="stylesheet" href="gift.css?v=20261218a">
+</head>
+<body>
+<header class="hero">
+  <img class="hero-sasa" src="../shop/art/sasa_hi.webp" alt="沙沙" width="110" height="110">
+  <div>
+    <h1>沙沙的交換禮物池</h1>
+    <p>交換禮物最怕抽到自己。沙沙已經在沙子裡幫你洗好牌了。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 1. 設定 -->
+  <section class="panel form step" id="setup">
+    <h2>先告訴沙沙有誰</h2>
+    <label>活動名稱（會印在紀念圖上）<input id="g-title" maxlength="20" value="交換禮物大會" autocomplete="off"></label>
+    <div class="row">
+      <span class="lbl">人數</span>
+      <div class="stepper"><button type="button" id="minus" aria-label="少一人">－</button><b id="count">4</b><button type="button" id="plus" aria-label="多一人">＋</button></div>
+      <span class="hint" id="limit-hint">免費試玩最多 4 人</span>
+    </div>
+    <label>名字（一行一個，可留空，留空就用號碼）<textarea id="g-names" rows="5" placeholder="小明&#10;阿華&#10;佳佳&#10;Kevin"></textarea></label>
+    <p class="hint">每個人帶來的禮物用跟自己一樣的號碼，例如 3 號帶來的禮物就是「3 號禮物」。</p>
+    <div class="cta"><button class="btn primary" type="button" id="to-confirm">下一步</button></div>
+  </section>
+
+  <!-- 2. 確認 -->
+  <section class="panel form step" id="confirm" hidden>
+    <h2>沙沙洗好牌了</h2>
+    <p>配對已經藏在沙子裡：每個人都不會抽到自己的禮物。開始前有人缺席，可以回上一步改人數，或按「重新配對」。</p>
+    <ol class="people" id="people"></ol>
+    <div class="cta">
+      <button class="btn primary" type="button" id="start">開始抽！</button>
+      <button class="btn" type="button" id="reshuffle">重新配對</button>
+      <button class="btn" type="button" id="back">回上一步</button>
+    </div>
+    <p class="hint"><button class="linkish" type="button" id="backup">下載主辦人備用結果表</button>（萬一手機沒電，照表發禮物；先別給大家看）</p>
+  </section>
+
+  <!-- 3. 抽 -->
+  <section class="panel step" id="draw" hidden>
+    <p class="turn" id="turn" aria-live="polite"></p>
+    <div class="stage" id="stage">
+      <div class="pool-back"></div>
+      <div class="clip">
+        <img class="sasa" id="sasa" src="../shop/art/sasa_hi.webp" alt="沙沙" width="220" height="220">
+        <div class="gift" id="gift" aria-hidden="true"><span class="lid"></span><span class="box"></span><span class="tag" id="tag">?</span></div>
+      </div>
+      <div class="pool-front"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="grains" id="grains"></div>
+    </div>
+    <p class="result" id="result" aria-live="polite"></p>
+    <div class="cta center"><button class="btn primary big" type="button" id="dig">挖！</button><button class="btn" type="button" id="next" hidden>下一位</button></div>
+    <p class="hint center" id="progress"></p>
+  </section>
+
+  <!-- 4. 全部抽完 -->
+  <section class="panel step" id="done" hidden>
+    <h2>全部抽完了！</h2>
+    <ol class="pairs" id="pairs"></ol>
+    <div class="cta">
+      <button class="btn primary" type="button" id="memo">下載紀念圖</button>
+      <button class="btn" type="button" id="again">再辦一場</button>
+    </div>
+  </section>
+
+  <!-- 付費 -->
+  <section class="panel plans" id="buy">
+    <h2>正式聚會：一場 NT$99</h2>
+    <div class="plan-row">
+      <div class="plan"><b>免費試玩</b><span>最多 4 人、完整挖沙流程</span><span>紀念圖有「試用」字樣</span></div>
+      <div class="plan best"><b>正式場 NT$99</b><span>最多 40 人（部門、社團、尾牙都夠）</span><span>無浮水印紀念圖、主辦人備用結果表</span></div>
+    </div>
+    <form class="form order" id="order" novalidate>
+      <label>活動名稱<input id="o-title" maxlength="30" autocomplete="off"></label>
+      <label>大約幾人<input id="o-count" type="number" min="5" max="40" value="12"></label>
+      <label>Email（寄付款方式與解鎖碼）<input id="o-email" type="email" maxlength="100" required autocomplete="email"></label>
+      <label>想說的話（活動日期等，可留空）<textarea id="o-note" rows="2" maxlength="300"></textarea></label>
+      <label class="agree"><input type="checkbox" id="o-agree"> 我了解：解鎖碼是數位內容，寄出後不適用七天解除權；寄出前可全額取消。</label>
+      <p class="msg" id="o-msg" role="status"></p>
+      <button class="btn primary" type="submit" id="o-send">送出，現在不用付款</button>
+      <p class="hint">送出後我們寄付款方式給你，付款確認後寄解鎖碼。12/24 前的活動，請至少提早一天下單。</p>
+    </form>
+    <form class="row unlock" id="unlock">
+      <label class="lbl" for="code">已經有解鎖碼？</label>
+      <input id="code" maxlength="14" placeholder="GIFT-XXXX-XX" autocomplete="off">
+      <button class="btn" type="submit">解鎖</button>
+      <span class="hint" id="code-msg" role="status"></span>
+    </form>
+  </section>
+</main>
+<footer class="foot">沙漏工作室・沙沙與朋友　·　抽籤只在你的手機上進行，名字不會上傳　·　<a href="../shop/" style="color:inherit">小店營業公告包</a>　·　客服 sasastudio.tw@gmail.com</footer>
+<script src="gift.js?v=20261218a"></script>
+</body>
+</html>
