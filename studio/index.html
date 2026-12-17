@@ -16,6 +16,7 @@
     <h1>沙漏工作室</h1>
     <p class="lead">小店需要的圖和網站，我們做。</p>
     <p>沙沙與朋友的貼圖、小遊戲和公告工具，都是我們自己做的。現在也幫你做：價格先寫清楚，確認報價後才付款。</p>
+    <div class="cta"><a class="btn primary" href="#ask">免費詢價</a><a class="btn" href="#works">看作品</a></div>
   </div>
 </header>
 
@@ -31,6 +32,7 @@
         <dt>修改</dt><dd>上線前 2 次</dd>
         <dt>另計</dt><dd>網域每年約 NT$400～900，由你自己持有</dd>
       </dl>
+      <button class="btn primary ask-btn" type="button" data-svc="店家一頁式網站">詢價這個</button>
     </article>
     <article class="panel svc">
       <h2>客製 LINE 貼圖</h2>
@@ -42,6 +44,7 @@
         <dt>修改</dt><dd>角色定稿前 2 次、單張 1 次</dd>
         <dt>價格</dt><dd>16 張 NT$3,200、24 張 NT$4,500</dd>
       </dl>
+      <button class="btn primary ask-btn" type="button" data-svc="客製 LINE 貼圖">詢價這個</button>
     </article>
     <article class="panel svc">
       <h2>Q 版頭像</h2>
@@ -52,10 +55,11 @@
         <dt>天數</dt><dd>3 個工作天</dd>
         <dt>修改</dt><dd>2 次</dd>
       </dl>
+      <button class="btn primary ask-btn" type="button" data-svc="Q 版頭像">詢價這個</button>
     </article>
   </section>
 
-  <section class="panel works">
+  <section class="panel works" id="works">
     <h2>我們做過的東西</h2>
     <figure>
       <img src="art/stickers.webp" alt="沙沙的 LINE 貼圖：吃貨日常與淡定回覆" loading="lazy">
@@ -71,7 +75,7 @@
   <section class="panel flow">
     <h2>怎麼下單</h2>
     <ol>
-      <li>填下面的表單，寫你想做什麼。</li>
+      <li>填下面的詢價表單，寫你想做什麼（不用付錢）。</li>
       <li>我們一天內回信：報價、天數、需要你準備的資料。</li>
       <li>你確認報價後付款（目前用轉帳，信用卡付款即將開通）。</li>
       <li>我們先給草稿，你看過再修改。</li>
@@ -103,12 +107,13 @@
           </select>
         </label>
         <label>怎麼稱呼你<input id="a-name" maxlength="20" autocomplete="name"></label>
+        <label>你的 Email（回覆報價用）<input id="a-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
         <label>店名或品牌（可留空）<input id="a-shop" maxlength="30" autocomplete="organization"></label>
         <label class="wide">想做的內容（張數、風格、希望完成日、參考的 IG 或網址）<textarea id="a-note" rows="4" maxlength="600"></textarea></label>
       </div>
       <p class="hint" id="a-msg" role="status"></p>
-      <button class="btn primary" type="submit">打開 email 寄出詢價</button>
-      <p class="hint">會打開你的 email，內容已幫你填好。也可以直接寫信到 <b>sasastudio.tw@gmail.com</b>。照片請在回信時附上。</p>
+      <button class="btn primary" type="submit" id="a-send">送出詢價</button>
+      <p class="hint">我們一個工作天內回信給你報價。照片可以在回信時附上。也可以直接寫信到 <b>sasastudio.tw@gmail.com</b>。</p>
     </form>
   </section>
 </main>

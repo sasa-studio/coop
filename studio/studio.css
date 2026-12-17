@@ -14,3 +14,6 @@
 .faq details { border-top: 2px dashed #d9c6a8; padding: 10px 0; }
 .faq summary { font-weight: 900; cursor: pointer; }
 .faq p { margin: 8px 0 0; font-weight: 700; font-size: 15px; line-height: 1.6; }
+.svc { display: grid; align-content: start; gap: 4px; }
+.svc .ask-btn { justify-self: start; margin-top: 12px; }
+.cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
