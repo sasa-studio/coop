@@ -129,3 +129,22 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .sun, .stars, .cloud, .rain { animation: none; }
 }
+
+/* ---------- Steam 桌面版（body.app）：透明常駐小窗，只留沙沙、朋友和精簡計時器 ---------- */
+html:has(body.app), body.app { background: transparent !important; overflow: hidden; }
+body.app { min-height: 0; -webkit-app-region: drag; } /* 空白處可拖曳整個視窗 */
+body.app button, body.app .sasa, body.app .friend, body.app select { -webkit-app-region: no-drag; }
+body.app #app { max-width: none; padding: 0 14px 18px; gap: 6px; }
+body.app .top, body.app .stats-card, body.app .foot, body.app .window, body.app .desk, body.app .len-row { display: none !important; }
+body.app .scene { height: 250px; border: none; box-shadow: none; background: transparent; border-radius: 0; overflow: visible; }
+body.app .scene::before { display: none; }
+body.app .sasa { bottom: 8px; width: 160px; height: 160px; margin-left: -80px; filter: drop-shadow(0 4px 0 rgba(58,42,30,.25)); }
+body.app .bubble { bottom: 172px; font-size: 14px; padding: 5px 12px; }
+body.app .weather-tag { font-size: 12px; padding: 2px 8px; top: 4px; left: 4px; opacity: .9; }
+body.app .friends { bottom: 0; }
+body.app .timer-card { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; border-radius: 999px; }
+body.app .timer-card .modes { display: none; }
+body.app .ring-wrap { width: 64px; height: 64px; }
+body.app .ring-wrap .time { font-size: 17px; }
+body.app .ctrl { margin: 0; gap: 6px; }
+body.app .btn.big { font-size: 16px; padding: 8px 16px; min-width: 0; }

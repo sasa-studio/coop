@@ -146,7 +146,22 @@ function weatherLine() {
   if (weather.night) return '夜貓子模式啟動，我最清醒了';
   return '天氣不錯，今天也一起加油吧';
 }
+// Steam 桌面版（window.sasaApp 由 Electron 提供）：天氣改由玩家在選單選擇，不連線。
+// 原因：免費天氣 API 限非商業用途，付費版不能用。
+const APP = window.sasaApp || null;
+const APP_WEATHER = { clear: [0, 25, '晴天'], cloudy: [3, 22, '陰天'], rain: [61, 20, '下雨'], hot: [0, 33, '好熱'], cold: [3, 12, '好冷'] };
+function applyAppWeather() {
+  const pick = APP.getWeather ? APP.getWeather() : 'clear';
+  const [code, temp, label] = APP_WEATHER[pick] || APP_WEATHER.clear;
+  const h = new Date().getHours(), night = h < 6 || h >= 18;
+  const kind = weatherKind(code)[1];
+  Object.assign(weather, { ok: true, temp, code, night, rain: kind === 'rain' });
+  scene.className = `scene ${night ? 'night' : 'day'} ${kind}${temp >= 31 && kind === 'clear' && !night ? ' hot' : ''}`;
+  $('#weather-tag').textContent = `${label}　${temp}°C`;
+  if (!T.running) say(weatherLine());
+}
 async function loadWeather() {
+  if (APP) { applyAppWeather(); return; }
   const c = CITIES.find((x) => x[0] === S.city) || CITIES[0];
   $('#weather-tag').textContent = `${c[0]}　讀取中…`;
   try {
@@ -380,7 +395,10 @@ function init() {
   });
   $('#btn-go').addEventListener('click', startPause);
   $('#btn-reset').addEventListener('click', () => { sfx.pop(); guarded('reset', '再按一次「重來」，這一輪就會清掉', () => { setMode(T.mode); say('重新開始，沒關係'); }); });
-  if ('documentPictureInPicture' in window) $('#btn-pip').addEventListener('click', openPip);
+  if (APP) { // 桌面版：本身就是常駐小窗，不需要子母畫面；選單改天氣時即時套用
+    document.body.classList.add('app'); $('#btn-pip').classList.add('hidden');
+    if (APP.onWeather) APP.onWeather(() => applyAppWeather());
+  } else if ('documentPictureInPicture' in window) $('#btn-pip').addEventListener('click', openPip);
   else $('#btn-pip').classList.add('hidden'); // 手機與 Safari 沒有小窗，乾脆不顯示
   const sb = $('#btn-sound');
   const syncSound = () => { sb.classList.toggle('off', !S.sound); sb.textContent = S.sound ? '🔔' : '🔕'; };
