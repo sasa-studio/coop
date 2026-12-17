@@ -99,7 +99,12 @@ async function render(canvas, theme) {
   const kind = KINDS[state.kind];
   const fill = (s) => s.replaceAll('{item}', kind.item).replaceAll('{machine}', kind.machine).replaceAll('{unit}', kind.unit);
   const bg = await getBg(theme);
-  if (bg) c.drawImage(bg, 0, 0, W, H); else drawFallbackBg(c, theme);
+  if (bg) {
+    c.drawImage(bg, 0, 0, W, H);
+    // 有背景圖時主色看不出來（GPT 店家稽查 P1）：外框與店名牌改用主色，換色一眼就看得到
+    c.lineWidth = 34; c.strokeStyle = state.accent; roundRect(c, 17, 17, W - 34, H - 34, 48); c.stroke();
+    c.lineWidth = 8; c.strokeStyle = LINE; roundRect(c, 34, 34, W - 68, H - 68, 36); c.stroke();
+  } else drawFallbackBg(c, theme);
 
   const name = $('#shop-name').value.trim() || '你的店名';
   let sub = $('#shop-sub').value.trim();
@@ -108,7 +113,7 @@ async function render(canvas, theme) {
   // 店名牌
   c.font = '900 54px "PingFang TC","Noto Sans TC",sans-serif';
   const nw = Math.min(W - 160, c.measureText(name).width + 110);
-  c.fillStyle = PAPER; c.lineWidth = 10; c.strokeStyle = LINE; roundRect(c, (W - nw) / 2, 250, nw, 100, 50); c.fill(); c.stroke();
+  c.fillStyle = state.accent; c.lineWidth = 10; c.strokeStyle = LINE; roundRect(c, (W - nw) / 2, 250, nw, 100, 50); c.fill(); c.stroke();
   const ns = fitSize(c, name, nw - 70, 54);
   stickerText(c, name, W / 2, 302, ns, LINE, { white: false, weight: 900 }); // 店名用實心字
   // 大標題
