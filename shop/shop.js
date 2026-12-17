@@ -12,7 +12,7 @@ const KINDS = {
   dessert: { item: '蛋糕', machine: '烤箱', unit: '個' },
 };
 // 台詞由 ChatGPT（品牌創意與產品總監）撰寫、Claude 驗收；每句 ≤14 字、沙沙口吻。
-// plan：season＝季方案就有，year＝年方案才有
+// plan：season＝創始店家包（NT$499，6 款）就有，year＝完整版（NT$990，12 款）才有
 const THEMES = [
   { key: 'fresh', title: '剛出爐', line: '{item}還燙，沙沙先退三步。', face: 'wow', bg: 'warm', plan: 'season' },
   { key: 'soldout', title: '今日完售', line: '最後一{unit}也跟人回家了。', face: 'congrats', bg: 'dusk', plan: 'season', altSub: '明天請早' },
@@ -149,7 +149,7 @@ function buildCards() {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.setAttribute('aria-label', t.title);
     const meta = document.createElement('div'); meta.className = 'meta';
     const b = document.createElement('b'); b.textContent = t.title;
-    const tag = document.createElement('span'); tag.className = `tag ${t.plan}`; tag.textContent = t.plan === 'year' ? '年方案' : '季方案'; b.appendChild(tag);
+    const tag = document.createElement('span'); tag.className = `tag ${t.plan}`; tag.textContent = t.plan === 'year' ? '完整版' : '創始包'; b.appendChild(tag);
     const dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = '下載';
     // 下載前一定用「現在的」店名重畫這張，避免檔名是新店名、圖裡還是舊店名（GPT 店家稽查 P0）
     dl.addEventListener('click', async () => {
@@ -192,4 +192,46 @@ async function init() {
   buildCards(); await document.fonts.ready; renderAll();
 }
 init();
-window.__shop = { THEMES, state, renderAll };
+
+// 下單：沒有後端，組成一封已填好的 email（mailto）。訂單編號＝日期＋4 碼，方便回信對帳。
+const KIND_NAMES = { bakery: '麵包店', cafe: '咖啡廳', dessert: '甜點店' };
+function buildOrderMail(o) {
+  const subject = `【公告包訂單 ${o.id}】${o.plan}｜${o.shop}`;
+  const body = [
+    `訂單編號：${o.id}`, `方案：${o.plan}`, `店名：${o.shop}`, `小字：${o.sub || '（無）'}`,
+    `店型：${o.kind}`, `試用時選的主色：${o.accent}`, `想說的話：${o.note || '（無）'}`,
+    '已勾選：了解客製數位內容寄出後不適用七天解除權，寄出前可全額取消。', '',
+    '（請直接按傳送，我們一天內回信告訴你付款方式。）',
+  ].join('\n');
+  return `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+function orderId(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  const r = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${r}`;
+}
+const orderForm = $('#order');
+if (orderForm) {
+  // 試用區填過的店名、小字、店型直接帶進訂單
+  let synced = false;
+  const syncFromTrial = () => {
+    if (synced) return; synced = true;
+    if (!$('#o-shop').value) $('#o-shop').value = $('#shop-name').value.trim();
+    if (!$('#o-sub').value) $('#o-sub').value = $('#shop-sub').value.trim();
+    $('#o-kind').value = KIND_NAMES[state.kind] || '麵包店';
+  };
+  orderForm.addEventListener('focusin', syncFromTrial);
+  orderForm.addEventListener('input', () => { $('#o-msg').textContent = ''; });
+  orderForm.addEventListener('submit', (e) => {
+    e.preventDefault(); syncFromTrial();
+    const msg = $('#o-msg'); const shop = $('#o-shop').value.trim();
+    if (!shop) { msg.textContent = '店名還沒填喔。'; $('#o-shop').focus(); return; }
+    if (!$('#o-agree').checked) { msg.textContent = '請先勾選同意事項。'; return; }
+    msg.textContent = '';
+    location.href = buildOrderMail({
+      id: orderId(), plan: $('#o-plan').value, shop, sub: $('#o-sub').value.trim(), kind: $('#o-kind').value,
+      accent: state.accent, note: $('#o-note').value.trim(),
+    });
+  });
+}
+window.__shop = { THEMES, state, renderAll, buildOrderMail, orderId };

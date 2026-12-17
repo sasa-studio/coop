@@ -1,0 +1,16 @@
+/* 接案服務頁：沿用公告包的貼紙風（shop.css），這裡只放本頁的排版 */
+.services { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; }
+.svc h2, .works h2, .flow h2, .faq h2 { margin: 0 0 6px; font-weight: 900; }
+.svc .price { margin: 0 0 10px; font-size: 28px; font-weight: 900; }
+.svc dl { margin: 0; display: grid; grid-template-columns: 3.2em 1fr; gap: 6px 10px; font-size: 15px; }
+.svc dt { font-weight: 900; }
+.svc dd { margin: 0; font-weight: 700; }
+.works { display: grid; gap: 14px; }
+.works figure { margin: 0; display: grid; gap: 6px; }
+.works img { width: 100%; height: auto; border: 3px solid var(--line); border-radius: 16px; background: #fff; display: block; }
+.works figcaption, .works .links { font-weight: 800; font-size: 14px; margin: 0; }
+.works a { color: var(--text); }
+.flow ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-weight: 700; }
+.faq details { border-top: 2px dashed #d9c6a8; padding: 10px 0; }
+.faq summary { font-weight: 900; cursor: pointer; }
+.faq p { margin: 8px 0 0; font-weight: 700; font-size: 15px; line-height: 1.6; }
