@@ -1,0 +1,115 @@
+{
+  "_說明": "《颱風假》雛型的可調數值。改動超過 2 倍要在 PR 逐條列出。距離單位公尺、時間單位秒。",
+  "city": {
+    "seed": 20261217,
+    "grid": 5,
+    "block": 44,
+    "road": 14,
+    "sidewalk": 3.2,
+    "arcadeDepth": 2.6
+  },
+  "scooter": {
+    "maxSpeed": 17,
+    "boostSpeed": 21,
+    "accel": 9,
+    "brake": 22,
+    "drag": 0.9,
+    "turnRate": 2.5,
+    "turnAtSpeed": 1.25,
+    "grip": 7.5,
+    "wetGrip": 3.4,
+    "radius": 0.75,
+    "bounce": 0.35,
+    "leanMax": 0.42,
+    "puddleDrag": 0.9,
+    "windPush": 3.2
+  },
+  "traffic": {
+    "cars": 26,
+    "scooters": 34,
+    "carSpeed": 9,
+    "scooterSpeed": 10,
+    "green": 12,
+    "yellow": 3,
+    "pedestrians": 70
+  },
+  "weather": {
+    "blend": 7,
+    "phases": [
+      {
+        "id": "morning",
+        "name": "晴朗早晨",
+        "dur": 100,
+        "rain": 0,
+        "wind": 0.1,
+        "wet": 0,
+        "night": 0
+      },
+      {
+        "id": "shower",
+        "name": "午後雷陣雨",
+        "dur": 80,
+        "rain": 0.85,
+        "wind": 0.35,
+        "wet": 0.9,
+        "night": 0.1
+      },
+      {
+        "id": "evening",
+        "name": "傍晚放晴",
+        "dur": 60,
+        "rain": 0,
+        "wind": 0.15,
+        "wet": 0.5,
+        "night": 0.55
+      },
+      {
+        "id": "pre",
+        "name": "颱風前夜",
+        "dur": 80,
+        "rain": 0.15,
+        "wind": 0.55,
+        "wet": 0.3,
+        "night": 0.85
+      },
+      {
+        "id": "typhoon",
+        "name": "颱風來了",
+        "dur": 130,
+        "rain": 1,
+        "wind": 1,
+        "wet": 1,
+        "night": 1
+      },
+      {
+        "id": "after",
+        "name": "颱風過後",
+        "dur": 70,
+        "rain": 0,
+        "wind": 0.12,
+        "wet": 0.6,
+        "night": 0.05
+      }
+    ]
+  },
+  "jobs": {
+    "base": 45,
+    "perMeter": 0.32,
+    "timeBase": 22,
+    "timePerMeter": 0.13,
+    "bumpLoss": 0.12,
+    "typhoonPay": 2.2,
+    "rainPay": 1.4,
+    "signBonus": 120
+  },
+  "police": {
+    "redLightMinSpeed": 4,
+    "noticeChance": 0.75,
+    "fine": 300,
+    "catchTime": 1.3,
+    "escapeDist": 70,
+    "chaseMax": 28,
+    "speed": 17.5,
+    "escapeBonus": 0
+  }
+}
