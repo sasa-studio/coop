@@ -33,10 +33,18 @@
       </div>
     </div>
     <div class="row">
+      <span class="lbl">風格</span>
+      <div class="seg" id="style">
+        <button data-s="sasa" class="on">沙沙插畫</button>
+        <button data-s="kraft">牛皮紙手繪</button>
+        <button data-s="cream">米白簡約</button>
+      </div>
+    </div>
+    <div class="row">
       <span class="lbl">主色</span>
       <div class="swatches" id="swatches"></div>
     </div>
-    <p class="hint">免費體驗的圖片右下角有「試用」字樣，可以先發看看客人反應；購買後我們用你的店名與配色做好無浮水印版本寄給你。</p>
+    <p class="hint">不想用卡通角色？「風格」選牛皮紙手繪或米白簡約，就是只有店名與公告的質感版。免費體驗的圖片有「試用」字樣，可以先發看看客人反應；購買後我們用你的店名與配色做好無浮水印版本寄給你。</p>
     <div class="cta"><button class="btn primary" type="button" data-buy="創始店家包 NT$499">用這個設定買 6 款 NT$499</button><button class="btn" type="button" data-buy="完整版 NT$990">買 12 款 NT$990</button></div>
   </section>
 
@@ -79,6 +87,7 @@
         <label>小字（營業時間、地址或一句話）<input id="o-sub" maxlength="24"></label>
         <label>店型<select id="o-kind"><option>麵包店</option><option>咖啡廳</option><option>甜點店</option><option>其他（備註寫）</option></select></label>
         <label>你的 Email（回覆報價用）<input id="o-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
+        <label>風格<select id="o-style"><option>沙沙插畫</option><option>牛皮紙手繪</option><option>米白簡約</option></select></label>
         <label>主色（試做區選的）<span class="accent-show"><i id="o-accent"></i><span id="o-accent-txt"></span></span></label>
         <label class="wide">想說的話（可留空：品牌色色號、想加的公告…）<textarea id="o-note" rows="3" maxlength="300"></textarea></label>
       </div>
