@@ -17,3 +17,15 @@
 .svc { display: grid; align-content: start; gap: 4px; }
 .svc .ask-btn { justify-self: start; margin-top: 12px; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+/* 毛孩貼圖區 */
+.pets { display: grid; gap: 12px; }
+.pets h2 { margin: 0; font-weight: 900; }
+.lead2 { margin: 0; font-weight: 800; }
+.pet-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+.pet-row figure { margin: 0; display: grid; gap: 6px; }
+.pet-row img, .pet-strip { width: 100%; height: auto; border: 3px solid var(--line); border-radius: 16px; background: #fff; display: block; }
+.pet-row figcaption { font-size: 13px; font-weight: 800; opacity: .8; }
+.pet-points { display: grid; gap: 10px; font-weight: 700; }
+.pet-points p { margin: 0; }
+.pet-points b { display: block; font-weight: 900; font-size: 17px; }
+@media (max-width: 700px) { .pet-row { grid-template-columns: 1fr; } }
