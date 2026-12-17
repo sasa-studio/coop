@@ -1,5 +1,6 @@
 // 《颱風假》瀏覽器試玩檢查（Playwright）：跑單一輪、闖紅燈會被追、車流 3 分鐘不卡死
 // 用法：在 coop 根目錄 python3 -m http.server 8765，然後 node typhoon/tests/playtest.cjs
+// 自訂角色：URL='http://127.0.0.1:8765/typhoon/?play&fixed&vrm=你的.vrm' node typhoon/tests/playtest.cjs
 const { chromium } = require('playwright');
 const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
 (async () => {
@@ -42,6 +43,7 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.evaluate(() => { const g = __game, B = g.city.special.burner; g.player.reset(B.x, B.z + 2.6, 0); });
   await p.waitForFunction(() => __game.save.fortunes >= 1, null, { timeout: 20000 }).catch(() => {});
   check('停在廟口香爐前會求籤', await p.evaluate(() => __game.save.fortunes >= 1));
+  if (URL.includes('vrm=')) check('自訂角色（.vrm）有坐上機車', await p.evaluate(() => !!(__game.vrm && __game.player.custom && __game.player.custom.parent)));
   check('沒有程式錯誤', errs.length === 0, errs.join(' | '));
   await b.close();
   process.exit(fail ? 1 : 0);

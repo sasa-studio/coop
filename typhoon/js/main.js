@@ -9,6 +9,7 @@ import { Traffic, Pedestrians, buildPolice } from './traffic.js';
 import { WeatherFx } from './weather.js';
 import { Extras, loadSave, writeSave } from './extras.js';
 import { Sfx } from './audio.js';
+import { parseVrm, poseForRide, saveVrm, loadSavedVrm, clearVrm } from './vrmrider.js';
 import { Spring, Ease, pressBounce, tween } from './ease.js';
 import { rng, clamp, damp, angleDiff } from './util.js';
 
@@ -474,6 +475,24 @@ function startGame() {
 }
 $('btn-start').addEventListener('click', startGame);
 $('btn-rotate-ok').addEventListener('click', () => document.body.classList.add('rotate-ok'));
+
+// ---- 用我自己的角色（.vrm，例如 VRoid Studio 匯出）----
+async function useVrm(buf, { keep = true } = {}) {
+  const msg = $('vrm-msg'); msg.textContent = '角色上車中…';
+  try {
+    const { vrm, meta } = await parseVrm(buf);
+    player.setCustomRider(poseForRide(vrm), vrm);
+    if (keep) await saveVrm(buf).catch(() => {});
+    msg.textContent = '騎士：' + meta.name + (meta.author ? '（作者 ' + meta.author + '）' : '') + (meta.onlyAuthor ? '　這個角色的作者只允許本人使用' : '');
+    $('btn-vrm-clear').classList.remove('hidden');
+    window.__game && (window.__game.vrm = vrm);
+  } catch (e) { msg.textContent = '讀不了這個檔案：' + (e.message || e); }
+}
+$('btn-vrm').addEventListener('click', () => $('vrm-file').click());
+$('vrm-file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) await useVrm(await f.arrayBuffer()); e.target.value = ''; });
+$('btn-vrm-clear').addEventListener('click', async () => { player.setCustomRider(null); await clearVrm(); $('vrm-msg').textContent = ''; $('btn-vrm-clear').classList.add('hidden'); });
+if (Q.get('vrm')) await useVrm(await (await fetch(Q.get('vrm'))).arrayBuffer(), { keep: false });
+else { const saved = await loadSavedVrm(); if (saved) await useVrm(saved, { keep: false }); }
 
 loadBar(1, '好了！');
 $('scr-load').classList.add('hidden'); $('scr-title').classList.remove('hidden');

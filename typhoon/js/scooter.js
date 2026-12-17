@@ -86,6 +86,14 @@ export class Scooter {
     this.coatS = new Spring(0, 260, 12);
     this.wheelSpin = 0;
   }
+  // 換成玩家自己的角色（vrmrider.js 擺好姿勢的 Group）；null 換回原本的騎士
+  setCustomRider(group, vrm) {
+    if (this.custom) this.tilt.remove(this.custom);
+    this.custom = group; this.vrm = vrm || null;
+    const u = this.rider.userData;
+    for (const c of this.rider.children) if (c !== u.coat) c.visible = !group;
+    if (group) this.tilt.add(group);
+  }
   reset(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = 0; this.vz = 0; this.yawRate = 0; this.speed = 0; this.heavy = false; }
   get fwd() { return [Math.sin(this.h), Math.cos(this.h)]; }
 
@@ -152,6 +160,11 @@ export class Scooter {
     const flap = Math.sin(t * 14) * 0.06 * (0.3 + env.wind) + Math.min(0.5, Math.abs(this.speed) * 0.02);
     u.cape.rotation.x = -flap - 0.1; u.cape.rotation.z = Math.sin(t * 9) * 0.05 * env.wind;
     u.head.rotation.y = clamp(this.yawRate * 0.25, -0.4, 0.4);
+    if (this.vrm) {   // 自訂角色：轉頭看彎道、頭髮衣服的彈簧骨跟著晃
+      const nk = this.vrm.humanoid.getNormalizedBoneNode('neck');
+      if (nk) nk.rotation.y = u.head.rotation.y;
+      this.vrm.update(Math.min(0.05, Math.max(0, t - (this._vt ?? t)))); this._vt = t;
+    }
     this.headlight.intensity = env.night > 0.25 || env.rain > 0.5 ? 40 * Math.max(env.night, env.rain * 0.6) : 0;
   }
 }
