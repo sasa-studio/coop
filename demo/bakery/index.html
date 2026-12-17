@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小麥日常烘焙｜示範網站</title>
+<meta name="description" content="沙漏工作室製作的店家一頁式網站示範。店家與內容皆為虛構。">
+<meta name="robots" content="noindex">
+<style>
+  :root { --ink: #2f2620; --soft: #6b5a4d; --paper: #faf6ef; --line: #e3d8c8; --wheat: #c98a3c; --wheat-d: #9b6424;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif; --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.75 var(--sans); }
+  a { color: inherit; }
+  .demo-bar { background: var(--ink); color: #f3eadc; font-size: 13px; text-align: center; padding: 6px 12px; }
+  .demo-bar a { color: #f3c98a; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(250,246,239,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  .nav { max-width: 1040px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; gap: 12px; }
+  .logo { font: 700 20px/1 var(--serif); letter-spacing: .12em; text-decoration: none; }
+  .nav ul { list-style: none; display: flex; gap: 18px; margin: 0; padding: 0; font-size: 15px; }
+  .nav ul a { text-decoration: none; color: var(--soft); }
+  .nav ul a:hover { color: var(--ink); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; padding: 56px 0 48px; }
+  .hero h1 { font: 700 clamp(32px, 5vw, 48px)/1.3 var(--serif); margin: 0 0 16px; letter-spacing: .04em; }
+  .hero p { color: var(--soft); margin: 0 0 24px; max-width: 30em; }
+  .hero img { width: 100%; height: auto; border-radius: 6px; display: block; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 15px; border: 1.5px solid var(--ink); transition: transform .25s cubic-bezier(.34,1.56,.64,1), background .2s; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.solid { background: var(--ink); color: var(--paper); }
+  .today { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 0; display: flex; gap: 10px 26px; flex-wrap: wrap; font-size: 15px; }
+  .today b { color: var(--wheat-d); }
+  section { padding: 56px 0 8px; }
+  h2 { font: 700 26px/1.4 var(--serif); margin: 0 0 6px; letter-spacing: .06em; }
+  .sub { color: var(--soft); margin: 0 0 24px; }
+  .menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 40px; }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 16px 0; border-bottom: 1px dashed var(--line); }
+  .item b { font-weight: 700; }
+  .item span { color: var(--wheat-d); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .item small { grid-column: 1 / -1; color: var(--soft); font-size: 14px; }
+  .tag { font-size: 12px; border: 1px solid var(--wheat); color: var(--wheat-d); border-radius: 999px; padding: 0 8px; margin-left: 6px; font-weight: 700; }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .steps li { counter-increment: s; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  .steps li::before { content: "0" counter(s); display: block; font: 700 22px/1 var(--serif); color: var(--wheat); margin-bottom: 8px; }
+  .info { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  td { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .closed td { color: #a0907f; }
+  .now { font-size: 14px; font-weight: 700; color: var(--wheat-d); margin: 0 0 8px; }
+  address { font-style: normal; }
+  footer { margin-top: 64px; border-top: 1px solid var(--line); padding: 28px 20px 40px; text-align: center; color: var(--soft); font-size: 14px; }
+  @media (max-width: 760px) {
+    .nav ul { display: none; }
+    .hero { grid-template-columns: 1fr; padding-top: 28px; gap: 24px; }
+    .hero img { order: -1; }
+    .info { grid-template-columns: 1fr; gap: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="demo-bar">這是 <a href="../../studio/">沙漏工作室</a> 做的示範網站，店家、地址、價格都是虛構的。想要一個像這樣的網站？<a href="../../studio/#ask">免費詢價</a></div>
+<header><nav class="nav">
+  <a class="logo" href="#">小麥日常</a>
+  <ul><li><a href="#menu">今日麵包</a></li><li><a href="#order">預訂</a></li><li><a href="#visit">營業時間</a></li></ul>
+  <a class="btn solid" href="#order" style="padding:8px 16px">預訂麵包</a>
+</nav></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>每天早上七點，<br>第一爐剛好出來。</h1>
+      <p>巷口的小烘焙坊，用台灣小麥和自己養的酸種，做每天會想吃的麵包。不做太多款，每一款都做到你會回來買第二次。</p>
+      <div class="btns"><a class="btn solid" href="#menu">看今天有什麼</a><a class="btn" href="#visit">怎麼來</a></div>
+    </div>
+    <img src="hero.webp" alt="店內木架上擺滿剛出爐的麵包（插畫）" width="960" height="720">
+  </div>
+
+  <div class="today" aria-live="polite">
+    <span id="status">營業中</span>
+    <span>今日出爐：<b>07:00</b> 吐司・<b>11:00</b> 歐包・<b>15:00</b> 可頌</span>
+    <span>賣完就提早休息，限動會先說</span>
+  </div>
+
+  <section id="menu">
+    <h2>今日麵包</h2>
+    <p class="sub">價格含稅。標「預訂」的品項當天現場數量少，建議先預訂。</p>
+    <div class="menu">
+      <div class="item"><b>台灣小麥生吐司</b><span>$120</span><small>整條，不加奶油也很香，切片隔天烤一下最好吃</small></div>
+      <div class="item"><b>酸種鄉村<em class="tag">預訂</em></b><span>$220</span><small>外皮脆、內裡濕潤，放三天也不乾</small></div>
+      <div class="item"><b>肉桂捲</b><span>$75</span><small>錫蘭肉桂、不死甜，週末容易下午就賣完</small></div>
+      <div class="item"><b>可頌</b><span>$65</span><small>法國發酵奶油，15:00 出爐</small></div>
+      <div class="item"><b>紅豆麻糬軟歐</b><span>$85</span><small>屏東紅豆自己煮，麻糬每天現做</small></div>
+      <div class="item"><b>伯爵奶茶貝果<em class="tag">週三限定</em></b><span>$60</span><small>只在週三出現，每週一做</small></div>
+    </div>
+  </section>
+
+  <section id="order">
+    <h2>預訂怎麼做</h2>
+    <p class="sub">前一天 18:00 前預訂，隔天到店取。</p>
+    <ol class="steps">
+      <li>加 LINE 官方帳號，傳「品項＋數量＋取貨時間」。</li>
+      <li>我們回覆確認，額滿會直接告訴你。</li>
+      <li>到店報名字取貨，現場付款即可。</li>
+    </ol>
+    <p style="margin-top:20px"><a class="btn solid" href="#order" id="line-btn">用 LINE 預訂</a> <small id="line-note" class="sub" hidden>示範網站：正式版這裡會直接打開店家的 LINE 官方帳號。</small></p>
+  </section>
+
+  <section id="visit">
+    <h2>營業時間與位置</h2>
+    <div class="info">
+      <div>
+        <p class="now" id="now"></p>
+        <table id="hours">
+          <tr data-d="1"><td>週一</td><td>07:00 – 18:00</td></tr>
+          <tr data-d="2" class="closed"><td>週二</td><td>公休</td></tr>
+          <tr data-d="3"><td>週三</td><td>07:00 – 18:00</td></tr>
+          <tr data-d="4"><td>週四</td><td>07:00 – 18:00</td></tr>
+          <tr data-d="5"><td>週五</td><td>07:00 – 18:00</td></tr>
+          <tr data-d="6"><td>週六</td><td>08:00 – 17:00</td></tr>
+          <tr data-d="0"><td>週日</td><td>08:00 – 17:00</td></tr>
+        </table>
+      </div>
+      <div>
+        <address>（示範地址）台中市西區示範路 123 號<br>捷運示範站 2 號出口走路 5 分鐘<br>附近有機車停車格，汽車請停示範路停車場</address>
+        <p class="sub" style="margin-top:12px">電話：（示範）04-0000-0000<br>Instagram：@xiaomai.daily（示範）</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>© 小麥日常烘焙（虛構店家）・網站製作 <a href="../../studio/">沙漏工作室</a></footer>
+<script>
+document.getElementById('line-btn').addEventListener('click', (e) => { e.preventDefault(); document.getElementById('line-note').hidden = false; });
+// 依今天星期標出營業時間，並顯示現在是否營業（台灣時間）
+(function () {
+  const tw = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
+  const d = tw.getDay(), m = tw.getHours() * 60 + tw.getMinutes();
+  const row = document.querySelector('#hours tr[data-d="' + d + '"]');
+  if (row) row.style.fontWeight = '700';
+  const txt = row ? row.lastElementChild.textContent : '';
+  const mm = txt.match(/(\d\d):(\d\d) – (\d\d):(\d\d)/);
+  const open = mm && m >= +mm[1] * 60 + +mm[2] && m < +mm[3] * 60 + +mm[4];
+  const label = open ? '現在營業中，今天開到 ' + mm[3] + ':' + mm[4] : (mm ? '現在休息中，今天營業 ' + mm[0] : '今天公休');
+  document.getElementById('now').textContent = label;
+  document.getElementById('status').textContent = open ? '● 營業中' : '○ 休息中';
+})();
+</script>
+</body>
+</html>
