@@ -59,6 +59,16 @@ const HINTS = {   // 文案：GPT 席位審稿（#28）改寫；第二句是卡�
   '5-8': [{ p: 0, text: '開關上了鎖，我先踩住踏板，嘎嘎再飛上去碰。' }, { p: 1, text: '過了門，我乘風上平台碰開關，門就一直開著。' }],
   '5-9': [{ p: 1, text: '從高台出發一路滑翔，飛低了就先停在石柱上。' }, { p: 0, text: '第二道風在峽谷中間，進去多停一下再往前。' }],
   '5-10': [{ p: 1, text: '我站沙沙頭上拿瓶子，再到風裡碰上鎖的開關。' }, { p: 0, text: '到小島上空放我下去，我踩踏板幫嘎嘎開門。' }],
+  '6-1': [{ p: 1, text: '我跳起來碰到牆就會黏住，按住 ↑ 一直往上爬。' }, { p: 0, text: '牆太高跳不上去，就等曬曬黏在牆上，我踩曬曬的頭上去。' }],
+  '6-2': [{ p: 1, text: '門打不開，我從門上面的牆爬過去，碰對面的開關。' }, { p: 0, text: '騎樓台階太高，曬曬黏在牆上當我的踏板。' }],
+  '6-3': [{ p: 1, text: '開關在懸空的招牌樓頂，跳起來黏住它往上爬。' }, { p: 0, text: '兩層樓：先踩曬曬上矮牆，曬曬再黏上高牆讓我踩。' }],
+  '6-4': [{ p: 1, text: '我爬上樓頂站在踏板上，門就會開著。' }, { p: 0, text: '我過了門就踩住門後的踏板，換曬曬過來。' }],
+  '6-5': [{ p: 1, text: '一樓和三樓我黏在牆上給沙沙踩，二樓沙沙自己跳得上。' }, { p: 1, text: '開關在懸空樓的牆面上：退後一步再跳，才黏得住、不會鑽到下面。' }],
+  '6-6': [{ p: 0, text: '我先踩住踏板，樓頂上鎖的開關才碰得動。' }, { p: 1, text: '最高的瓶子在閣樓上：我黏在閣樓的牆上讓沙沙踩。' }],
+  '6-7': [{ p: 1, text: '我翻過第一道門，站在踏板上撐住門。' }, { p: 0, text: '第二道門：我踩住這邊的踏板，曬曬翻過去碰開關。' }],
+  '6-8': [{ p: 1, text: '從招牌頂往右跑著跳，碰到下一塊招牌就黏住。' }, { p: 0, text: '我在坑邊等，曬曬碰到最後一塊的開關，橋就出來了。' }],
+  '6-9': [{ p: 0, text: '我先站上升降台，曬曬再去樓頂踩踏板。' }, { p: 1, text: '升降台降下來以後，我站上去黏住高台的牆爬上去。' }],
+  '6-10': [{ p: 1, text: '樓頂踏板撐門、兩層樓踩頭、牆面開關放橋，學過的全部用上。' }, { p: 0, text: '卡住就想想：這面牆是曬曬爬，還是我踩曬曬上去？' }],
   '2-9': [{ p: 1, text: '橋的開關在地底下，我挖下去碰一下。' }, { p: 0, text: '我在高架上踩住踏板，米米趁門開著衝過去碰開關。' }],
   '2-10': [{ p: 0, text: '我踩踏板，米米搭升降台上去挖。' }, { p: 1, text: '我跑滾輪放橋，沙沙過橋踩住對面的踏板。' }],
   '3-9': [{ p: 1, text: '我先游過去碰開關，橋就會放下來。' }, { p: 0, text: '我踩踏板送呱滴上高台，舌頭黏得到對面的開關。' }],
@@ -100,7 +110,7 @@ const STATE_HINTS = {
 };
 const STATE_HINT_T = 12;
 // 提示出現的秒數 [第一句, 第二句]；新機制的關卡早一點給（GPT 席位審稿建議的起始值，等真人試玩再調）
-const HINT_TIME = { '5-1': [15, 35], '5-2': [20, 40], '5-3': [20, 40], '5-4': [20, 40], '5-5': [20, 40], '5-6': [20, 40], '5-7': [20, 40], '5-8': [20, 40], '5-9': [20, 40], '5-10': [20, 40], '4-1': [15, 35], '4-4': [20, 40], '4-5': [20, 40], '4-6': [20, 40], '4-7': [20, 40], '4-8': [20, 40], '4-9': [20, 40], '4-10': [20, 40], '4-2': [20, 40], '4-3': [20, 40], '2-9': [20, 40], '2-10': [20, 40], '3-9': [20, 40], '3-10': [20, 40], '2-6': [20, 40], '2-7': [20, 40], '2-8': [20, 40], '3-6': [20, 40], '3-7': [20, 40], '3-8': [20, 40], '3-1': [15, 35], '3-2': [15, 35], '3-3': [20, 40], '3-4': [20, 40], '3-5': [20, 40], '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '2-5': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
+const HINT_TIME = { '6-1': [15, 35], '6-2': [20, 40], '6-3': [20, 40], '6-4': [20, 40], '6-5': [20, 40], '6-6': [20, 40], '6-7': [20, 40], '6-8': [20, 40], '6-9': [20, 40], '6-10': [20, 40], '5-1': [15, 35], '5-2': [20, 40], '5-3': [20, 40], '5-4': [20, 40], '5-5': [20, 40], '5-6': [20, 40], '5-7': [20, 40], '5-8': [20, 40], '5-9': [20, 40], '5-10': [20, 40], '4-1': [15, 35], '4-4': [20, 40], '4-5': [20, 40], '4-6': [20, 40], '4-7': [20, 40], '4-8': [20, 40], '4-9': [20, 40], '4-10': [20, 40], '4-2': [20, 40], '4-3': [20, 40], '2-9': [20, 40], '2-10': [20, 40], '3-9': [20, 40], '3-10': [20, 40], '2-6': [20, 40], '2-7': [20, 40], '2-8': [20, 40], '3-6': [20, 40], '3-7': [20, 40], '3-8': [20, 40], '3-1': [15, 35], '3-2': [15, 35], '3-3': [20, 40], '3-4': [20, 40], '3-5': [20, 40], '2-1': [15, 35], '2-2': [15, 35], '2-3': [20, 40], '2-4': [20, 40], '2-5': [20, 40], '1-8': [20, 40], '1-9': [20, 40], '1-10': [15, 35], '1-11': [20, 40] };
 
 // ---------- 存檔 ----------
 const SAVE_KEY = 'sasa-coop-save-v1';
@@ -111,16 +121,16 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 const unlocked = (i) => (NET.on && NET.role === 'guest' && NET.connected ? i < NET.hostN : i === 0 || !!save.best[LEVELS[i - 1].id] || (/-1$/.test(LEVELS[i].id) && !!save.best['1-1']));
 // 世界：關卡編號的第一個數字。第二世界起 2P 換朋友（關卡的 partner）
 const worldOf = (lv) => Number(String(lv.id).split('-')[0]);
-const PARTNER = { hulu: { name: '呼嚕', act: '抱／丟', face: 'hulu_head_win' }, mimi: { name: '米米', act: '挖', face: 'mimi_head_win' }, guadi: { name: '呱滴', act: '吐舌頭', face: 'guadi_head_win' }, mianmian: { name: '棉棉', act: '衝刺', face: 'mianmian_head_win' }, gaga: { name: '嘎嘎', act: '背／放', face: 'gaga_head_win' } };
+const PARTNER = { hulu: { name: '呼嚕', act: '抱／丟', face: 'hulu_head_win' }, mimi: { name: '米米', act: '挖', face: 'mimi_head_win' }, guadi: { name: '呱滴', act: '吐舌頭', face: 'guadi_head_win' }, mianmian: { name: '棉棉', act: '衝刺', face: 'mianmian_head_win' }, gaga: { name: '嘎嘎', act: '背／放', face: 'gaga_head_win' }, shaishai: { name: '曬曬', act: '放手', face: 'shaishai_head_win' } };
 const partnerOf = (lv) => PARTNER[(lv && lv.partner) || 'hulu'] || PARTNER.hulu;
-const WORLDS = { 1: '第一世界　沙丘鎮郊外', 2: '第二世界　米米的穀倉田', 3: '第三世界　呱滴的荷花池', 4: '第四世界　棉棉的雪原', 5: '第五世界　嘎嘎的風之山谷' };
+const WORLDS = { 1: '第一世界　沙丘鎮郊外', 2: '第二世界　米米的穀倉田', 3: '第三世界　呱滴的荷花池', 4: '第四世界　棉棉的雪原', 5: '第五世界　嘎嘎的風之山谷', 6: '第六世界　曬曬的老街' };
 
 // ---------- 圖片 ----------
 async function loadArt() {
   const names = new Set();
   for (const rig of Object.values(VISUALS.rigs)) { rig.parts.forEach((p) => names.add(p.img)); Object.values(rig.faces || {}).forEach((n) => names.add(n)); }
   // 沒有紙偶零件、整張立繪的朋友（第三世界呱滴）
-  for (const f of ['guadi', 'mianmian', 'gaga']) for (const n of ['stand', 'laugh', 'surprised', 'head_win']) names.add(f + '_' + n);
+  for (const f of ['guadi', 'mianmian', 'gaga', 'shaishai']) for (const n of ['stand', 'laugh', 'surprised', 'head_win']) names.add(f + '_' + n);
   const art = {};
   await Promise.all([...names].map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { art[n] = im; res(); }; im.onerror = res; im.src = `art/${n}.webp`; })));
   return art;
@@ -147,7 +157,7 @@ function startLevel(i) {
 }
 
 // ---------- 故事：一句一句講，Enter／跳鍵／點一下換下一句；講完才開始動（或接過關畫面） ----------
-const SPEAKER = { sasa: { name: '沙沙', face: 'sasa_head_win' }, mimi: { name: '米米', face: 'mimi_head_win' }, hulu: { name: '呼嚕', face: 'hulu_head_win' }, guadi: { name: '呱滴', face: 'guadi_head_win' }, mianmian: { name: '棉棉', face: 'mianmian_head_win' }, gaga: { name: '嘎嘎', face: 'gaga_head_win' } };
+const SPEAKER = { sasa: { name: '沙沙', face: 'sasa_head_win' }, mimi: { name: '米米', face: 'mimi_head_win' }, hulu: { name: '呼嚕', face: 'hulu_head_win' }, guadi: { name: '呱滴', face: 'guadi_head_win' }, mianmian: { name: '棉棉', face: 'mianmian_head_win' }, gaga: { name: '嘎嘎', face: 'gaga_head_win' }, shaishai: { name: '曬曬', face: 'shaishai_head_win' } };
 function showStory(lines, after) {
   G.story = { lines, i: 0, after, prev: G.mode };
   G.mode = 'story';
