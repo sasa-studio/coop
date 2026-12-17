@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- 檢查自訂角色（.vrm）騎車坐姿：側面、斜前方、背面三張。用法：tests/vrm-pose.html?vrm=../你的.vrm -->
+<meta charset="utf-8"><style>body{margin:0;background:#bfe3f2}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../../bakery/vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { buildScooterModel, buildRider } from '../js/scooter.js';
+import { parseVrm, poseForRide } from '../js/vrmrider.js';
+const Q = new URLSearchParams(location.search);
+const W = 1200, H = 420, r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.setScissorTest(true); document.body.append(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#bfe3f2');
+sc.add(new THREE.HemisphereLight('#fff', '#8a9', 1.6)); const d = new THREE.DirectionalLight('#fff', 2.2); d.position.set(3, 6, 4); sc.add(d);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshLambertMaterial({ color: '#8a8a8a' })); ground.rotation.x = -Math.PI / 2; sc.add(ground);
+const bike = new THREE.Group(); bike.position.y = 0.16; sc.add(bike);
+bike.add(buildScooterModel({ box: Q.has('box') }));
+const { vrm } = await parseVrm(await (await fetch(Q.get('vrm'))).arrayBuffer());
+bike.add(poseForRide(vrm)); vrm.update(0);
+const cam = new THREE.PerspectiveCamera(30, (W / 3) / H, 0.1, 50);
+const views = [[4.5, 1.3, 0], [2.6, 1.8, 3.4], [0, 1.6, -4.5]];
+views.forEach(([x, y, z], i) => { cam.position.set(x, y, z); cam.lookAt(0, 1.0, 0); r.setViewport(i * W / 3, 0, W / 3, H); r.setScissor(i * W / 3, 0, W / 3, H); r.render(sc, cam); });
+window.__done = true;
+</script>
