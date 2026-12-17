@@ -71,7 +71,7 @@ export class CoopSim {
         i, d, x: spawn[i][0], y: spawn[i][1], w: d.w, h: d.h, vx: 0, vy: 0, face: 1,
         grounded: false, groundRef: -1, coyote: 0, buf: 0, jumping: false, cut: false,
         prev: 0, state: 'play', timer: 0, dxLast: 0, dyLast: 0,
-        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0, pullN: 0, pullD: 0, dash: 0, dashCd: 0, flaps: d.flaps || 0, glide: false,
+        roll: 0, rollReady: true, rollCd: 0, lock: 0, carrying: false, carried: false, pushing: false, item: '', wheel: -1, spin: false, swim: false, pull: 0, pullN: 0, pullD: 0, dash: 0, dashCd: 0, flaps: d.flaps || 0, glide: false, cling: 0,
         // 自己走到過的最近檢查點：掉坑後回這裡（不回夥伴身邊，不能靠掉坑跳過機關）
         cpi: -1, cpx: spawn[i][0], cpy: spawn[i][1], rx: spawn[i][0],
       });
@@ -163,6 +163,9 @@ export class CoopSim {
     return hit;
   }
 
+  // 曬曬身邊（dir 那一側）是不是牆：身體往旁邊挪一點點會不會碰到實心的東西（上下各留一點，站在地上的腳不算）
+  wallAt(p, dir) { return this.overlapsSolid({ x: p.x + dir * 0.12, y: p.y - 0.2, w: p.w, h: Math.max(0.2, p.h - 0.4) }, null); }
+
   overlapsSolid(b, self) {
     let any = false;
     this.solids(b.x - b.w / 2, b.y - b.h, b.x + b.w / 2, b.y, self, () => { any = true; });
@@ -222,6 +225,10 @@ export class CoopSim {
             p.carrying = true; q.carried = true; q.vx = 0; q.vy = 0; q.lock = 0; q.grounded = false; q.groundRef = -1;
             this.emit('grab', { p: i });
           } else this.emit('nope', { p: i });
+        } else if (d.climb) {
+          // 曬曬：貼在牆上時按 A 放手往下掉；沒貼牆就沒反應
+          if (p.cling !== 0) { p.cling = 0; p.vx = -p.face * 1.5; this.emit('unstick', { p: i }); }
+          else this.emit('nope', { p: i });
         } else if (d.tongue) {
           // 呱滴吐舌頭：往面向的方向黏住最近的夥伴／金沙／瓶子／開關
           this.tongue(p, q);
@@ -264,6 +271,21 @@ export class CoopSim {
       // 跳：土狼時間＋預輸入
       if (p.grounded || (p.swim && p.y > wt + d.floatDepth - 0.3)) p.coyote = T.coyoteTicks; else if (p.coyote > 0) p.coyote--;
       if (d.fly && p.grounded) p.flaps = d.flaps;
+      // 曬曬（守宮）貼牆：在半空中按著方向鍵靠到牆就黏住（不會往下滑），按住跳鍵往上爬，爬到牆頂自動翻上去；
+      // 按反方向或 A 放手。黏在牆上的曬曬頭頂可以給沙沙踩
+      if (d.climb) {
+        if (p.cling !== 0) {
+          if (!this.wallAt(p, p.cling)) {
+            if ((b & BTN.J) !== 0) {
+              // 腳還卡在牆頂那一格裡：先把腳抬到牆頂高度，才翻得過去
+              const ny = Math.floor(p.y - EPS), y1 = p.y; if (p.y - ny < 0.5) { p.y = ny; if (this.overlapsSolid(p, null)) p.y = y1; }
+              p.vy = -d.climbHop; p.vx = p.cling * d.climbHopX; p.lock = d.climbHopTicks; this.emit('mantle', { p: i }); }
+            p.cling = 0;
+          } else if (dir === -p.cling) { p.cling = 0; this.emit('unstick', { p: i }); }
+        } else if (!p.grounded && dir !== 0 && this.wallAt(p, dir)) { p.cling = dir; p.face = dir; p.jumping = false; this.emit('stick', { p: i }); }
+        // 沙沙踩在頭上時曬曬爬不動（只能撐著當踏板）
+        if (p.cling !== 0) { p.vx = 0; p.vy = (b & BTN.J) !== 0 && !(q.grounded && q.groundRef === p.i) ? -d.climbSpeed : 0; p.coyote = 0; p.buf = 0; p.jumping = false; }
+      }
       if (p.buf > 0 && p.coyote > 0 && p.roll === 0 && p.dash === 0) {
         p.vy = -(p.carrying && d.fly ? d.jumpCarry : d.jump); p.buf = 0; p.coyote = 0; p.jumping = true; p.cut = false; p.grounded = false; p.groundRef = -1;
         this.emit('jump', { p: i });
@@ -283,7 +305,7 @@ export class CoopSim {
       else if (p.roll === 0 && p.swim && !(p.jumping && p.vy < 0)) {
         // 浮力：像彈簧一樣把腳拉回水面下 floatDepth，會輕輕上下晃
         p.vy = p.vy + ((wt + d.floatDepth - p.y) * d.buoy - p.vy * d.waterDrag) * DT;
-      } else if (p.roll === 0 && p.dash === 0) {
+      } else if (p.roll === 0 && p.dash === 0 && p.cling === 0) {
         let g = T.gravity;
         if ((b & BTN.J) !== 0 && p.vy > -T.apexBand && p.vy < T.apexBand) g = g * T.apexGravity;
         p.vy = Math.min(p.vy + g * DT, T.fallMax);
@@ -306,7 +328,7 @@ export class CoopSim {
         ride = q.dxLast;
         // 站在水裡呱滴的頭上：跟著她上下浮（先移過去再落地，才不會穿過頭頂掉下去）
         // 站在棉棉背上：棉棉跳起來也會把沙沙一起背上去（一起跳遠過大坑）
-        if (q.swim || q.d.dash) { const y1 = p.y, top = q.y - q.h; if (Math.abs(top - p.y) < (q.swim ? 0.1 : 0.6)) { p.y = top; if (this.overlapsSolid(p, null)) p.y = y1; } }
+        if (q.swim || q.d.dash || q.d.climb) { const y1 = p.y, top = q.y - q.h; if (Math.abs(top - p.y) < (q.swim ? 0.1 : 0.6)) { p.y = top; if (this.overlapsSolid(p, null)) p.y = y1; } }
       }
       p.pushing = false;
       // 在滾輪裡跑：不往前走，慢慢滑到滾輪正中間
@@ -743,7 +765,7 @@ export class CoopSim {
     const f = k >= 0 ? this.flags[k] : null;
     for (const p of this.players) {
       if (f) { p.y = f.y + 1; p.x = this.freeSpot(p, f.x + 0.5 + (p.i === 0 ? -0.6 : 0.6), p.y); } else { p.x = this.spawn[p.i][0]; p.y = this.spawn[p.i][1]; }
-      p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0; p.dash = 0; p.flaps = p.d.flaps || 0; p.glide = false;
+      p.state = 'play'; p.vx = 0; p.vy = 0; p.timer = 0; p.carried = false; p.carrying = false; p.roll = 0; p.lock = 0; p.dash = 0; p.flaps = p.d.flaps || 0; p.glide = false; p.cling = 0;
       p.grounded = false; p.groundRef = -1; p.jumping = false; p.cut = true; p.rollReady = true; p.item = ''; p.pull = 0; p.pullN = 0;
     }
     const bx = f ? f.x : -1;
@@ -823,6 +845,7 @@ export class CoopSim {
     if (this.softTotal > 0) { let soft = 0; for (const t of this.tiles) if (t === 's') soft++; parts.push(soft); }
     if (this.snowTotal > 0) { let snow = 0; for (const t of this.tiles) if (t === 'w') snow++; parts.push(snow); for (const p of this.players) parts.push(p.dash); }
     if (this.players[1].d.fly) for (const p of this.players) parts.push(p.flaps);
+    if (this.players[1].d.climb) for (const p of this.players) parts.push(p.cling);
     let broken = 0; for (const t of this.tiles) if (t === 'x') broken++;
     parts.push(broken);
     if (this.shop) {

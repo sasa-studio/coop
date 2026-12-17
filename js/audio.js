@@ -106,6 +106,9 @@ export class Sfx {
         break;
       // 嘎嘎拍翅膀：短促的「撲」風聲＋往上滑的輕音；放下沙沙：往下的小音
       case 'flap': this.hiss(t, 0.12, { freq: 1100, q: 0.6, vol: 0.14, type: 'lowpass', sweep: 1.8 }); this.tone(440, t + 0.02, 0.1, { type: 'triangle', slide: 1.5, vol: 0.1 }); break;
+      case 'stick': this.tone(620, t, 0.05, { type: 'triangle', vol: 0.12 }); this.hiss(t, 0.05, { freq: 2400, q: 1, vol: 0.08, type: 'bandpass' }); break;
+      case 'mantle': this.tone(523, t, 0.07, { type: 'triangle', slide: 1.4, vol: 0.13 }); this.tone(784, t + 0.06, 0.08, { type: 'triangle', vol: 0.1 }); break;
+      case 'unstick': this.tone(440, t, 0.07, { type: 'triangle', slide: 0.8, vol: 0.1 }); break;
       case 'release': this.tone(495, t, 0.1, { type: 'triangle', slide: 0.7, vol: 0.14 }); break;
       // 棉棉衝刺：腳步「噠噠」加速＋風聲；撞開雪堆：鬆軟的「噗沙」
       case 'dash':

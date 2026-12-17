@@ -37,7 +37,7 @@ export class Renderer {
   setLevel(sim, level) {
     this.sim = sim; this.level = level;
     this.fx = [0, 1].map(() => ({
-      sq: new Spring(1, 420, 13), tilt: new Spring(0, 260, 14), flip: new Spring(1, 320, 20), walk: 0, poseT: 0, pose: '', spin: 0,
+      sq: new Spring(1, 420, 13), tilt: new Spring(0, 260, 14), wall: new Spring(0, 300, 18), flip: new Spring(1, 320, 20), walk: 0, poseT: 0, pose: '', spin: 0,
       bones: null, blink: 0, bubbleWob: new Spring(1, 200, 6), tag: new Spring(0, 260, 16), visible: 1, laughT: 0,
     }));
     this.fallCount = [0, 0];
@@ -66,7 +66,7 @@ export class Renderer {
   solidAt(c, r) { const t = this.sim.tileAt(c, r); return t === '#' || t === 'x'; }
 
   bakeTerrain() {
-    const sim = this.sim, P = TERRAIN_PX, snowy = /^4-/.test(String(sim.lv.id)), grassy = /^5-/.test(String(sim.lv.id)), W = sim.cols * P, H = (sim.rows + 2) * P, pad = P;
+    const sim = this.sim, P = TERRAIN_PX, snowy = /^4-/.test(String(sim.lv.id)), grassy = /^5-/.test(String(sim.lv.id)), brick = /^6-/.test(String(sim.lv.id)), W = sim.cols * P, H = (sim.rows + 2) * P, pad = P;
     const mask = document.createElement('canvas'); mask.width = W + pad * 2; mask.height = H + pad;
     const m = mask.getContext('2d');
     m.fillStyle = '#000';
@@ -88,7 +88,7 @@ export class Renderer {
     // 外框：把形狀往 16 個方向偏移畫深色，再蓋上沙色 → 粗細一致、轉角圓
     const ink = tint(mask, INK), lw = P * 0.075;
     for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; o.drawImage(ink, Math.cos(a) * lw, Math.sin(a) * lw); }
-    o.drawImage(tint(mask, SAND), 0, 0);
+    o.drawImage(tint(mask, brick ? '#e3a283' : SAND), 0, 0);
     // 細節（只畫在形狀裡面）
     const det = document.createElement('canvas'); det.width = out.width; det.height = out.height;
     const d = det.getContext('2d'), R = rng(7);
@@ -96,15 +96,25 @@ export class Renderer {
       const rr = Math.min(r, sim.rows - 1);
       if (!this.solidAt(c, rr) || sim.tileAt(c, rr) === 'x') continue;
       const x = pad + c * P, y = r * P, topOpen = r < sim.rows && (!this.solidAt(c, rr - 1) || sim.tileAt(c, rr - 1) === 'x');
+      if (brick) {
+        // 老街紅磚：每格兩層磚、上下錯開半塊，灰縫用淡米色
+        d.strokeStyle = 'rgba(250,232,210,.75)'; d.lineWidth = P * 0.05; d.lineCap = 'butt';
+        d.beginPath(); d.moveTo(x, y + P * 0.5); d.lineTo(x + P, y + P * 0.5); d.moveTo(x, y + P); d.lineTo(x + P, y + P);
+        const off = (r % 2) * 0.5;
+        d.moveTo(x + P * off, y); d.lineTo(x + P * off, y + P * 0.5); d.moveTo(x + P * (0.5 - off), y + P * 0.5); d.lineTo(x + P * (0.5 - off), y + P);
+        d.stroke();
+        d.fillStyle = 'rgba(160,70,50,.18)';
+        for (let k = 0; k < 2; k++) { d.beginPath(); d.roundRect(x + R() * P * 0.6, y + k * P * 0.5 + P * 0.12, P * 0.3, P * 0.22, P * 0.05); d.fill(); }
+      }
       // 地層：深一點的橫向小石子
       d.fillStyle = SAND_D;
-      for (let k = 0; k < 3; k++) { const px = x + R() * P, py = y + (topOpen ? 0.4 : 0.1) * P + R() * P * 0.55; d.beginPath(); d.ellipse(px, py, P * (0.06 + R() * 0.05), P * 0.035, 0, 0, 7); d.fill(); }
+      for (let k = 0; k < (brick ? 0 : 3); k++) { const px = x + R() * P, py = y + (topOpen ? 0.4 : 0.1) * P + R() * P * 0.55; d.beginPath(); d.ellipse(px, py, P * (0.06 + R() * 0.05), P * 0.035, 0, 0, 7); d.fill(); }
       if (topOpen) {
         // 表層亮沙＋波浪邊
-        d.fillStyle = snowy ? '#fbfdff' : grassy ? '#b5dc8a' : SAND_TOP; d.beginPath(); d.moveTo(x - 1, y);
+        d.fillStyle = snowy ? '#fbfdff' : grassy ? '#b5dc8a' : brick ? '#ece2d2' : SAND_TOP; d.beginPath(); d.moveTo(x - 1, y);
         d.lineTo(x + P + 1, y); d.lineTo(x + P + 1, y + P * 0.2);
         // 雪原：積雪厚一點、邊緣圓圓垂下來
-        const cap = snowy ? 0.32 : grassy ? 0.26 : 0.2;
+        const cap = snowy ? 0.32 : grassy ? 0.26 : brick ? 0.22 : 0.2;
         for (let k = 4; k >= 0; k--) d.lineTo(x + k / 4 * P, y + P * (cap + 0.06 * Math.sin(c * 2.1 + k * 1.7)));
         d.closePath(); d.fill();
         d.strokeStyle = snowy ? 'rgba(110,150,190,.35)' : grassy ? 'rgba(70,120,60,.35)' : 'rgba(58,42,30,.18)'; d.lineWidth = P * 0.03; d.lineCap = 'round';
@@ -257,15 +267,16 @@ export class Renderer {
       for (let x = 0; x <= 2400; x += 20) d.lineTo(x, base - amp * (Math.sin(x * f * Math.PI * 2 / (f * 2400) * 2) * 0.6 + Math.sin(x * f * 3) * 0.4));
       d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
     }
-    this.theme = /^2-/.test(String(seed)) ? 'farm' : /^3-/.test(String(seed)) ? 'pond' : /^4-/.test(String(seed)) ? 'snow' : /^5-/.test(String(seed)) ? 'valley' : 'town';
+    this.theme = /^2-/.test(String(seed)) ? 'farm' : /^3-/.test(String(seed)) ? 'pond' : /^4-/.test(String(seed)) ? 'snow' : /^5-/.test(String(seed)) ? 'valley' : /^6-/.test(String(seed)) ? 'street' : 'town';
     // 第一世界依關卡換時段（稽查 P2-03：11 關背景都一樣）：1-1～1-4 早上、1-5～1-8 黃昏、1-9 起燈節夜
     const lvN = Number(String(seed).split('-')[1]) || 1;
-    this.tod = this.theme === 'farm' ? 'dusk' : this.theme === 'pond' || this.theme === 'snow' || this.theme === 'valley' ? 'day' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
+    this.tod = this.theme === 'farm' ? 'dusk' : this.theme === 'pond' || this.theme === 'snow' || this.theme === 'valley' || this.theme === 'street' ? 'day' : lvN <= 4 ? 'day' : lvN <= 8 ? 'dusk' : 'night';
     this.stars = Array.from({ length: 40 }, () => [R() * VW, R() * VH * 0.5, 1 + R() * 2, R() * 6]);
     if (this.theme === 'farm') { this.bakeFarm(R, mk, dunes); return; }
     if (this.theme === 'pond') { this.bakePond(R, mk, dunes); return; }
     if (this.theme === 'snow') { this.bakeSnow(R, mk); return; }
     if (this.theme === 'valley') { this.bakeValley(R, mk); return; }
+    if (this.theme === 'street') { this.bakeStreet(R, mk); return; }
     // 中：沙丘鎮的房子與鐘樓
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -489,6 +500,65 @@ export class Renderer {
     this.bg = { dunes, town, near, clouds: Array.from({ length: 6 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 160, s: 0.6 + R() * 0.7, v: 4 + R() * 8, k: i })) };
   }
 
+  // 第六世界：曬曬的老街（紅磚騎樓、直立招牌、紅燈籠、電線）
+  bakeStreet(R, mk) {
+    const [dunes, d] = mk(2400, 360);
+    d.lineWidth = 3; d.strokeStyle = INK_BG; d.lineJoin = 'round';
+    // 遠處：一排高高低低的屋頂剪影
+    for (const [col, base] of [['#e9d3c2', 170], ['#dcbfa9', 230]]) {
+      d.fillStyle = col; d.beginPath(); d.moveTo(0, 360);
+      let x = 0;
+      while (x < 2400) { const w = 90 + R() * 120, h = base - R() * 60; d.lineTo(x, h); d.lineTo(x + w * 0.1, h - 18); d.lineTo(x + w * 0.9, h - 18); d.lineTo(x + w, h); x += w; }
+      d.lineTo(2400, 360); d.closePath(); d.fill(); d.stroke();
+    }
+    const [town, t] = mk(3300, 420);
+    t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
+    const walls = ['#f1d9c4', '#f6e6cf', '#ead2bd', '#f3dcc0'], signs = ['#d9534f', '#3f8f6b', '#e8a33d', '#4f7fb8'];
+    const words = ['米店', '茶行', '布莊', '餅舖', '中藥', '雜貨', '冰果', '鐘錶'];
+    let x = 20;
+    while (x < 3200) {
+      const w = 170 + Math.floor(R() * 3) * 20, h = 210 + R() * 60, y = 390 - h;
+      // 牆面＋頂上的女兒牆
+      t.fillStyle = walls[Math.floor(R() * walls.length)]; t.beginPath(); t.roundRect(x, y, w, h + 20, 6); t.fill(); t.stroke();
+      t.fillStyle = '#e3a283'; t.beginPath(); t.roundRect(x - 6, y - 22, w + 12, 26, [10, 10, 2, 2]); t.fill(); t.stroke();
+      // 二樓窗戶（綠色木窗）
+      for (let k = 0; k < 2; k++) {
+        const wx = x + 26 + k * (w - 90), wy = y + 30;
+        t.fillStyle = '#ffe9a0'; t.beginPath(); t.roundRect(wx, wy, 38, 46, [16, 16, 3, 3]); t.fill(); t.stroke();
+        t.fillStyle = '#7fb59a'; t.beginPath(); t.roundRect(wx - 10, wy, 10, 46, 3); t.fill(); t.stroke(); t.beginPath(); t.roundRect(wx + 38, wy, 10, 46, 3); t.fill(); t.stroke();
+      }
+      // 一樓騎樓：一排拱門
+      const n = 2, aw = (w - 24) / n;
+      for (let k = 0; k < n; k++) {
+        const ax = x + 12 + k * aw;
+        t.fillStyle = '#b9876a'; t.beginPath(); t.moveTo(ax + 8, 392); t.lineTo(ax + 8, 330); t.quadraticCurveTo(ax + aw / 2, 290, ax + aw - 8, 330); t.lineTo(ax + aw - 8, 392); t.closePath(); t.fill(); t.stroke();
+      }
+      // 直立招牌（兩個字）
+      if (R() < 0.75) {
+        const sx = x + w - 26, sy = y + 10, col = signs[Math.floor(R() * signs.length)], wd = words[Math.floor(R() * words.length)];
+        t.fillStyle = col; t.beginPath(); t.roundRect(sx, sy, 34, 92, 6); t.fill(); t.stroke();
+        t.fillStyle = '#fff8e6'; t.font = `bold 24px ${FONT}`; t.textAlign = 'center'; t.textBaseline = 'middle';
+        t.fillText(wd[0], sx + 17, sy + 26); t.fillText(wd[1], sx + 17, sy + 64);
+      }
+      x += w + 6 + R() * 30;
+    }
+    // 近：從畫面上緣橫過去的電線，掛著紅燈籠
+    const [near, n] = mk(1800, 300);
+    n.lineJoin = 'round'; n.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {
+      const x0 = k * 450, y0 = 10 + R() * 20;
+      n.strokeStyle = '#5a4636'; n.lineWidth = 3; n.beginPath(); n.moveTo(x0, y0); n.quadraticCurveTo(x0 + 225, y0 + 90, x0 + 450, y0); n.stroke();
+      for (let j = 1; j < 5; j++) {
+        const u = j / 5, lx = x0 + 450 * u, ly = y0 + 180 * u * (1 - u) * 0.5 + 14;
+        n.strokeStyle = INK; n.lineWidth = 2.5; n.fillStyle = '#e2564a';
+        n.beginPath(); n.ellipse(lx, ly + 12, 13, 15, 0, 0, 7); n.fill(); n.stroke();
+        n.fillStyle = '#f6c453'; n.beginPath(); n.roundRect(lx - 7, ly - 6, 14, 6, 2); n.fill(); n.stroke(); n.beginPath(); n.roundRect(lx - 7, ly + 26, 14, 5, 2); n.fill(); n.stroke();
+        n.fillStyle = 'rgba(255,255,255,.4)'; n.beginPath(); n.ellipse(lx - 5, ly + 6, 3, 6, 0, 0, 7); n.fill();
+      }
+    }
+    this.bg = { dunes, town, near, clouds: Array.from({ length: 5 }, (_, i) => ({ x: R() * 3000, y: 40 + R() * 120, s: 0.6 + R() * 0.6, v: 4 + R() * 6, k: i })) };
+  }
+
   bakePond(R, mk, dunes) {
     const [town, t] = mk(3300, 420);
     t.lineWidth = 3.5; t.strokeStyle = INK_BG; t.lineJoin = 'round';
@@ -611,6 +681,9 @@ export class Renderer {
       // 嘎嘎在半空拍翅膀：身體一縮一伸、兩側噴出白色羽毛
       case 'flap': f.sq.value = 0.78; f.sq.kick(5); this.sparkle(p.x - 0.35, p.y - p.h * 0.5, 3, '#ffffff'); this.sparkle(p.x + 0.35, p.y - p.h * 0.5, 3, '#cfe3ff'); this.textPop(p.x, p.y - p.h - 0.6, '啪噠'); break;
       case 'release': this.fx[0].sq.value = 0.8; this.fx[0].sq.kick(3); break;
+      case 'stick': f.sq.value = 0.74; f.sq.kick(4); this.sparkle(p.x + p.cling * 0.4, p.y - p.h * 0.5, 3, '#fff3c4'); this.textPop(p.x, p.y - p.h - 0.6, '啪'); break;
+      case 'mantle': f.sq.value = 1.25; f.sq.kick(-4); this.dust(p.x, p.y, 4, 0.5); break;
+      case 'unstick': f.sq.value = 0.85; f.sq.kick(3); break;
       case 'crateBump': this.dust(e.x, e.y, 8, 1.1); this.shake = Math.max(this.shake, 3); break;
       case 'clear': this.sparkle(sim.door.x + 1, sim.door.y + 1, 30, YELLOW); break;
       case 'splash': this.splash(e.x, e.y); if (p && !p.d.swim) this.textPop(e.x, e.y - 1.2, '噗通'); break;
@@ -700,6 +773,7 @@ export class Renderer {
     if (this.theme === 'farm') { g.addColorStop(0, '#ffc9a3'); g.addColorStop(0.55, '#fde6c4'); g.addColorStop(1, '#ffe0ae'); }
     else if (this.theme === 'pond') { g.addColorStop(0, '#a9e2f0'); g.addColorStop(0.6, '#e6f6e6'); g.addColorStop(1, '#f3f9de'); }
     else if (this.theme === 'snow') { g.addColorStop(0, '#b9d8f0'); g.addColorStop(0.6, '#e8f2fa'); g.addColorStop(1, '#f6f3ec'); }
+    else if (this.theme === 'street') { g.addColorStop(0, '#9fd3ea'); g.addColorStop(0.55, '#fbe9cf'); g.addColorStop(1, '#f8d6a8'); }
     else if (this.theme === 'valley') { g.addColorStop(0, '#8fd0ee'); g.addColorStop(0.6, '#def3ea'); g.addColorStop(1, '#f5f2d6'); }
     else if (tod === 'dusk') { g.addColorStop(0, '#f7a98a'); g.addColorStop(0.5, '#fcd3a1'); g.addColorStop(1, '#ffe2b0'); }
     else if (tod === 'night') { g.addColorStop(0, '#2b3566'); g.addColorStop(0.6, '#5a5f93'); g.addColorStop(1, '#8f7fa6'); }
@@ -983,7 +1057,7 @@ export class Renderer {
       });
     }
     // 兩盞小燈籠掛在橫樑下：左＝沙沙、右＝2P（呼嚕／米米／呱滴／棉棉／嘎嘎），誰進門誰的亮（進門時晃一下）
-    const p2 = { hulu: '呼', mimi: '米', guadi: '呱', mianmian: '棉', gaga: '嘎' }[this.sim.players[1].d.id] || '呼';
+    const p2 = { hulu: '呼', mimi: '米', guadi: '呱', mianmian: '棉', gaga: '嘎', shaishai: '曬' }[this.sim.players[1].d.id] || '呼';
     for (let i = 0; i < 2; i++) {
       const K = this.doorK[i], k = K.value, lx = x + (i ? w + S * 0.12 : -S * 0.12);
       const sw = Math.sin(this.time * 2.2 + i * 1.7) * 0.05 + K.velocity * 0.02 * (i ? -1 : 1);
@@ -1268,6 +1342,12 @@ export class Renderer {
       const sqv = f.sq.value + breathe, sxs = 1 / Math.sqrt(Math.max(0.35, sqv));
       let rot = f.tilt.value * Math.PI / 180 + (moving ? Math.sin(f.walk) * 0.05 : 0);
       if (pose === 'roll') { c.translate(0, -hpx * 0.4); c.rotate(f.spin); c.translate(0, hpx * 0.4); }
+      // 曬曬黏在牆上：立繪本來就是站著的，只要以身體中心往牆那邊靠 12 度、貼住牆；往上爬時身體左右扭
+      f.wall.target = p.cling ? 12 * p.cling : 0; f.wall.step(dt);
+      if (Math.abs(f.wall.value) > 0.5) {
+        const climbing = p.cling && p.vy < -0.1, wig = climbing ? Math.sin(this.time * 16) * 0.1 : 0;
+        c.translate(0, -p.h * S * 0.5); c.rotate(f.wall.value * Math.PI / 180 + wig); c.translate(0, p.h * S * 0.5);
+      }
       c.rotate(rot);
       c.scale(sxs, sqv);
     }
@@ -1535,6 +1615,19 @@ const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   twowind: [['風一道接一道'], ['飛高了再滑過去']],
   lockwind: [['開關上了鎖'], ['沙沙踩住踏板才碰得動']],
   glidelong: [['從高台出發'], ['飛低了可以在石柱上歇腳']],
+  climb: [['曬曬跳起來碰到牆就黏住'], ['按住跳往上爬']],
+  stepgecko: [['牆太高？'], ['曬曬黏在牆上，沙沙踩頭上去']],
+  overwallgecko: [['門打不開'], ['曬曬翻過牆，碰對面的開關']],
+  climbswitch: [['開關在屋頂上'], ['只有曬曬爬得上去']],
+  twofloor: [['先上矮牆'], ['曬曬再黏上高牆當踏板']],
+  roofplate: [['樓頂有踏板'], ['曬曬站著，門才開']],
+  threefloor: [['三層樓'], ['二樓沙沙自己跳得上']],
+  wallswitch: [['開關在牆面上'], ['曬曬爬過去就碰到']],
+  lockroof: [['樓頂的開關上鎖了'], ['沙沙先踩住踏板']],
+  holdgate: [['曬曬站在踏板上'], ['門才會一直開著']],
+  lockgate: [['沙沙踩住踏板'], ['曬曬才碰得動開關']],
+  jumpstick: [['從招牌跳過去'], ['碰到下一塊就黏住']],
+  roofliftgecko: [['曬曬站樓頂踏板'], ['升降台送沙沙上去']],
 };
 
 function pill(c, x, y, w, h, fill = PAPER) {
