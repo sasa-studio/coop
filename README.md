@@ -21,7 +21,7 @@
 ## 沙沙拔拔樂（baba/）
 拔插銷沙流解謎，網址 https://sasa-studio.github.io/coop/baba/ 。單人、13 關（米米、嘎嘎、呼嚕篇）。程式正本在 `sasa-game` 的 `web/`，art/ 來自 Claude 試玩頁 artifact（2026-12-12 稽查搬上公開站）。
 
-## 颱風假（typhoon/，原創開放世界城市試玩雛型）
+## 颱風假 Typhoon Day Off: Harbor Run（typhoon/，原創開放世界城市試玩雛型）
 網址 https://sasa-studio.github.io/coop/typhoon/ 。虛構台灣港都「浪港市」騎機車跑外送，天氣從晴天、午後雷陣雨一路變到颱風天（鐵捲門拉下、招牌被吹飛、警察抓闖紅燈）。不是沙沙品牌，正本就放這裡（不從 sasa-game 同步）。three.js 與 RoundedBoxGeometry 借用 `bakery/vendor/`。
 - 數值：`typhoon/data/tuning.json`（改超過 2 倍要在 PR 列出）。
 - 測試：`node typhoon/tests/test.mjs`（規則）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node typhoon/tests/playtest.cjs`（瀏覽器試玩：跑單、車流、警察）。
