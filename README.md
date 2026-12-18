@@ -39,3 +39,6 @@
 （氣象站守護隊的公開版就是 `survive/`。）正本在 Claude 專案檔 `games/`；改 `games/shared/sasa_net.js` 後跑 `games/shared/sync.py` 內嵌，再複製過來。
 
 星燼紀元：前哨（非沙沙品牌）2026-12-11 已從公開站移下，原檔備份在私人 repo `sasa-game` 的 `archive/slg-outpost/`。
+
+## LINE 貼圖宣傳小卡（js/line_promo.js）
+老闆 2026-12-18 規則：沙沙所有曝光點都要宣傳 LINE 貼圖並附上架連結。所有沙沙遊戲與網頁在 `</body>` 前都要有一行 `<script src="../js/line_promo.js" …>`（放進標題畫面用 `data-into`，浮動按鈕用 `data-when`／`data-pos`，用法寫在檔案開頭）。連結與文案只改 `js/line_promo.js` 一處。新增沙沙遊戲頁時記得加；`typhoon/` 不是沙沙品牌所以不放。
