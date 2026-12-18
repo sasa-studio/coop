@@ -36,6 +36,6 @@
 跟麵包坊、沙沙生存同一套：即時連線用 PeerJS＋`js/net_config.js` 的 TURN；排行榜、好友、送禮、聊天、世界首領等存 `js/cloud_config.js` 的 Firebase（匿名身分，不用登入），資料在 `sasanet/<遊戲>/<集合>/<匿名 id>/`，規則見 `firebase/database.rules.json` 的 `sasanet` 區塊（只能寫自己的格子）。
 共用連線層 `js/sasa_net.js` 內嵌在 index.html 裡：同一個房號的人連成一組（預設「公開大廳」），點遊戲裡的「已連線」小牌子可開 4 碼私人房、複製邀請網址 `?room=XXXX`。Firebase 規則沒發布或連不上時，自動改成在線玩家互相同步。在 Claude 試玩頁打開時仍走 Claude 的 db／room／user。
 - 沙沙的微光菇森：消消樂 https://sasa-studio.github.io/coop/match3/
-（氣象站守護隊的公開版就是 `survive/`。）正本在 Claude 專案檔 `games/`；改 `games/shared/sasa_net.js` 後跑 `games/shared/sync.py` 內嵌，再複製過來。
+（氣象站守護隊的公開版就是 `survive/`。）正本在私人 repo `sasa-game` 的 `match3-web/`（2026-12-18 從 Claude 專案檔搬過去）；改 `match3-web/net/sasa_net.js` 後跑 `match3-web/tools/sync.py` 內嵌，再複製過來。
 
 星燼紀元：前哨（非沙沙品牌）2026-12-11 已從公開站移下，原檔備份在私人 repo `sasa-game` 的 `archive/slg-outpost/`。
