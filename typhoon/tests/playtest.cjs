@@ -43,6 +43,35 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.evaluate(() => { const g = __game, B = g.city.special.burner; g.player.reset(B.x, B.z + 2.6, 0); });
   await p.waitForFunction(() => __game.save.fortunes >= 1, null, { timeout: 20000 }).catch(() => {});
   check('停在廟口香爐前會求籤', await p.evaluate(() => __game.save.fortunes >= 1));
+  // 5. 稽查 P0-1：全速撞牆後按住油門，0.8 秒（遊戲時間）內不再倒退、退後不超過 3 公尺
+  const res5 = [];
+  for (let k = 0; k < 6; k++) {
+    await p.evaluate((k) => {
+      const g = __game, l = g.city.lots.filter((q) => !q.big)[k * 17 + 3];
+      g.G.chase = null; g.G.wall = l;
+      g.player.reset(l.fx + l.dir[0] * 7, l.fz + l.dir[1] * 7, Math.atan2(-l.dir[0], -l.dir[1]));
+      g.player.vx = -l.dir[0] * 16; g.player.vz = -l.dir[1] * 16; g.G.t0 = g.G.t;
+    }, k);
+    await p.keyboard.down('KeyW');
+    const smp = [];
+    while (true) {
+      await p.waitForTimeout(40);
+      const s = await p.evaluate(() => { const g = __game, l = g.G.wall; return [g.G.t - g.G.t0, (g.player.x - l.fx) * l.dir[0] + (g.player.z - l.fz) * l.dir[1], g.player.speed]; });
+      smp.push(s); if (s[0] > 3) break;
+    }
+    await p.keyboard.up('KeyW');
+    const hi = smp.findIndex((q) => q[2] < -0.5);
+    if (hi < 0) { res5.push({ hit: false }); continue; }
+    const after = smp.slice(hi), base = Math.min(...after.map((q) => q[1]));
+    const rec = after.find((q) => q[2] > -0.5);
+    res5.push({ back: +(Math.max(...after.map((q) => q[1])) - base).toFixed(2), rec: rec ? +(rec[0] - smp[hi][0]).toFixed(2) : 99 });
+  }
+  check('撞牆後按住油門：0.8 秒內不再倒退、退不到 3 公尺', res5.every((r) => r.hit !== false && r.back < 3 && r.rec < 0.8), JSON.stringify(res5));
+  // 6. 颱風互助任務會出現
+  await p.evaluate(() => { const g = __game; g.G.t = 100; g.G.rnd0 = g.G.rnd; g.G.rnd = () => 0.1; g.G.job = null; g.G.jobCooldown = 0; });
+  await p.waitForFunction(() => __game.G.job, null, { timeout: 20000 }).catch(() => {});
+  const tk = await p.evaluate(() => { const g = __game; g.G.rnd = g.G.rnd0; return g.G.job && g.G.job.task; });
+  check('颱風天會接到互助任務', !!tk, tk);
   if (URL.includes('vrm=')) check('自訂角色（.vrm）有坐上機車', await p.evaluate(() => !!(__game.vrm && __game.player.custom && __game.player.custom.parent)));
   check('沒有程式錯誤', errs.length === 0, errs.join(' | '));
   await b.close();

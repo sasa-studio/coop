@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCity, ColliderGrid, addressOf } from '../js/citydata.js';
-import { lightState, weatherAt, makeJob, settle, enteredOnRed, phaseStart } from '../js/sim.js';
+import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext } from '../js/sim.js';
+import { Story } from '../js/story.js';
 import { rng } from '../js/util.js';
 
 const T = JSON.parse(readFileSync(new URL('../data/tuning.json', import.meta.url)));
@@ -88,4 +89,47 @@ ok('闖紅燈判定：紅燈進路口會抓到、綠燈不會', () => {
   assert.ok(step(red)); assert.equal(step(green), null);
 });
 ok('地址會對到路名', () => { assert.match(addressOf(city, city.P(1), 30), /街/); assert.match(addressOf(city, 30, city.P(2)), /路/); });
+
+ok('首玩節奏：不快轉 2 分鐘內進颱風，之後接回正常時間軸且不跳', () => {
+  const W = T.weather; let first = -1, prev = weatherAt(0, W, true);
+  for (let t = 0; t < 700; t += 0.25) {
+    const w = weatherAt(t, W, true);
+    if (first < 0 && w.id === 'typhoon') first = t;
+    for (const k of ['rain', 'wind', 'wet', 'night']) assert.ok(Math.abs(w[k] - prev[k]) < 0.1, `${k} 在 ${t} 秒跳了`);
+    prev = w;
+  }
+  assert.ok(first > 60 && first <= 120, '颱風在 ' + first + ' 秒');
+  assert.equal(weatherAt(phaseStart(4, W) + 20, W).id, 'typhoon');   // 不帶 intro 時照舊
+});
+ok('導航：路線只走道路格線，最後到目標；箭頭不會指向建築物裡', () => {
+  const r = rng(7), grid = new ColliderGrid(city.colliders);
+  const onRoad = (p) => [p.x, p.z].some((v) => Math.abs(v / city.S - Math.round(v / city.S)) < 1e-6);
+  for (let k = 0; k < 200; k++) {
+    const a = city.shops[Math.floor(r() * city.shops.length)], b = city.lots[Math.floor(r() * city.lots.length)];
+    const tx = b.fx + b.dir[0] * 1.8, tz = b.fz + b.dir[1] * 1.8;
+    const route = navRoute(city, a.x, a.z, tx, tz);
+    const last = route[route.length - 1]; assert.ok(last.x === tx && last.z === tz);
+    for (let i = 1; i < route.length - 1; i++) assert.ok(onRoad(route[i]), '路線點不在路上');
+    for (let i = 2; i < route.length - 1; i++) {   // 路上的每一段都是直線、且中間沒有撞牆
+      const p = route[i - 1], q = route[i]; assert.ok(p.x === q.x || p.z === q.z, '斜線');
+      const L = Math.hypot(q.x - p.x, q.z - p.z);
+      for (let s = 0; s <= L; s += 2) { const o = { x: p.x + (q.x - p.x) * s / (L || 1), z: p.z + (q.z - p.z) * s / (L || 1) }; assert.equal(grid.resolve(o, 0.75), null); }
+    }
+    const nx = navNext(route, route[0].x, route[0].z, 6); assert.ok(nx);
+  }
+});
+ok('台詞與互助任務：12 種店都有台詞，颱風任務能生成且起訖點不同', () => {
+  const text = JSON.parse(readFileSync(new URL('../data/text.json', import.meta.url)));
+  const st = new Story(text), types = new Set(city.shops.map((s) => s.name));
+  for (const t of types) assert.ok(st.shop(t), '缺台詞 ' + t);
+  for (const s of text.shopLines) for (const k of ['accept', 'pickup', 'typhoon', 'thanks']) assert.ok(s[k].length <= 16, s.name + k);
+  let k, cnt = 0;
+  while ((k = st.nextTask('typhoon', types))) {
+    const j = makeTaskJob(city, rng(3), city.P(2), city.P(2), k, T.jobs);
+    assert.ok(j.dist > 20, k.title + ' 太近'); st.done.add(k.title); cnt++;
+  }
+  assert.ok(cnt >= 5, '颱風任務 ' + cnt);
+  assert.equal(st.nextTask('after', types).title, '這一趟換你收餐');
+  assert.ok(st.pushFor(0, 0, 'weather')); assert.equal(st.pushFor(0, 0, 'weather'), null);
+});
 console.log(`\n全部 ${n} 項通過`);

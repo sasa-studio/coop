@@ -22,7 +22,8 @@
     "bounce": 0.35,
     "leanMax": 0.42,
     "puddleDrag": 0.9,
-    "windPush": 3.2
+    "windPush": 3.2,
+    "reverseMax": 3
   },
   "traffic": {
     "cars": 26,
@@ -90,6 +91,12 @@
         "wet": 0.6,
         "night": 0.05
       }
+    ],
+    "intro": [
+      35,
+      30,
+      10,
+      20
     ]
   },
   "jobs": {
