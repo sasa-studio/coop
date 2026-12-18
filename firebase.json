@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "site": "sasa-games",
+    "public": ".",
+    "ignore": ["firebase.json", ".firebaserc", "**/.*", "**/node_modules/**", "firebase/**", "README.md"],
+    "cleanUrls": false,
+    "headers": [
+      { "source": "**/*.@(js|css|html)", "headers": [{ "key": "Cache-Control", "value": "max-age=300" }] },
+      { "source": "**/*.@(webp|png|jpg|mp3|ogg|glb)", "headers": [{ "key": "Cache-Control", "value": "max-age=86400" }] }
+    ]
+  }
+}
