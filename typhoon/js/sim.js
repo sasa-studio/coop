@@ -13,7 +13,13 @@ export function lightState(inter, t, tr) {
 
 // 天氣：依時間找出現在的階段，換階段時用 inOutCubic 混合（不線性）
 const KEYS = ['rain', 'wind', 'wet', 'night'];
-export function weatherAt(t, W) {
+// intro=true：第一輪用 W.intro 的短秒數（首玩 2 分鐘內就進颱風），之後接回正常時間軸
+export function weatherAt(t, W, intro = false) {
+  if (intro && W.intro) {
+    const n = W.intro.length, sum = W.intro.reduce((a, b) => a + b, 0);
+    if (t < sum) return weatherAt(t, { ...W, phases: W.phases.map((p, i) => (i < n ? { ...p, dur: W.intro[i] } : p)) });
+    return weatherAt(t - sum + phaseStart(n, W), W);
+  }
   const ph = W.phases, total = ph.reduce((s, p) => s + p.dur, 0);
   let k = ((t % total) + total) % total, i = 0;
   while (k >= ph[i].dur) { k -= ph[i].dur; i++; }
@@ -73,4 +79,75 @@ export function enteredOnRed(city, lights, x0, z0, x1, z1) {
     if ((viaX ? st.x : st.z) === 'r') return it;
   }
   return null;
+}
+
+// 導航：沿道路格線找最短路，回傳路徑點（起點在玩家所在道路上，終點是目標）
+// 道路是 x = i*S 與 z = j*S 的格線（i、j = 0..G）
+export function roadSnap(city, x, z) {
+  const S = city.S, G = city.G, cl = (v) => Math.max(0, Math.min(G, v));
+  const i = cl(Math.round(x / S)), j = cl(Math.round(z / S));
+  const dx = Math.abs(x - i * S), dz = Math.abs(z - j * S);
+  if (dx <= dz) { const zz = Math.max(0, Math.min(G * S, z)); return { x: i * S, z: zz, axis: 'v', line: i, a: Math.min(G - 1, Math.floor(zz / S)) }; }
+  const xx = Math.max(0, Math.min(G * S, x)); return { x: xx, z: j * S, axis: 'h', line: j, a: Math.min(G - 1, Math.floor(xx / S)) };
+}
+export function navRoute(city, px, pz, tx, tz) {
+  const S = city.S, G = city.G, N = G + 1;
+  const P = roadSnap(city, px, pz), Q = roadSnap(city, tx, tz);
+  const ends = (r) => (r.axis === 'v' ? [r.a * N + r.line, (r.a + 1) * N + r.line] : [r.line * N + r.a, r.line * N + r.a + 1]);
+  const node = (k) => ({ x: (k % N) * S, z: Math.floor(k / N) * S });
+  const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
+  // 同一段路：直接過去
+  if (P.axis === Q.axis && P.line === Q.line && P.a === Q.a) return [{ x: P.x, z: P.z }, { x: Q.x, z: Q.z }, { x: tx, z: tz }];
+  const d = new Array(N * N).fill(Infinity), prev = new Array(N * N).fill(-1), done = new Array(N * N).fill(false);
+  for (const k of ends(P)) d[k] = Math.min(d[k], dist(P, node(k)));
+  for (;;) {
+    let u = -1; for (let k = 0; k < N * N; k++) if (!done[k] && d[k] < Infinity && (u < 0 || d[k] < d[u])) u = k;
+    if (u < 0) break; done[u] = true;
+    const ui = u % N, uj = Math.floor(u / N);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const vi = ui + di, vj = uj + dj; if (vi < 0 || vj < 0 || vi > G || vj > G) continue;
+      const v = vj * N + vi; if (d[u] + S < d[v]) { d[v] = d[u] + S; prev[v] = u; }
+    }
+  }
+  let best = -1, bd = Infinity;
+  for (const k of ends(Q)) { const c = d[k] + dist(node(k), Q); if (c < bd) { bd = c; best = k; } }
+  const path = []; for (let k = best; k >= 0; k = prev[k]) path.unshift(node(k));
+  return [{ x: P.x, z: P.z }, ...path, { x: Q.x, z: Q.z }, { x: tx, z: tz }];
+}
+// 箭頭要指的下一個點：跳過已經很近（< reach 公尺）的點
+export function navNext(route, px, pz, reach = 7) {
+  for (let i = 1; i < route.length; i++) {
+    const p = route[i]; if (Math.hypot(p.x - px, p.z - pz) > reach) return p;
+  }
+  return route[route.length - 1];
+}
+
+// 颱風互助任務 → 外送單格式（task 來自 story.nextTask）
+export function makeTaskJob(city, rnd, px, pz, task, J) {
+  const near = (list) => list.slice().sort((a, b) => (Math.abs(a.x - px) + Math.abs(a.z - pz)) - (Math.abs(b.x - px) + Math.abs(b.z - pz)));
+  const pickList = task.pick === '沙包站' ? city.shops : city.shops.filter((s) => s.name === task.pick);
+  const shop = near(pickList.filter((s) => Math.abs(s.x - px) + Math.abs(s.z - pz) > 25))[0] || near(pickList)[0];
+  let to;
+  if (task.oneStop) to = { x: shop.x, z: shop.z, addr: shop.name };
+  else if (task.drop !== 'home') {
+    const d = near(city.shops.filter((s) => s.name === task.drop && s !== shop))[0];
+    to = { x: d.x, z: d.z, addr: d.name };
+  } else {
+    const cands = city.lots.filter((l) => !l.big).map((l) => ({ l, d: Math.abs(l.fx - shop.x) + Math.abs(l.fz - shop.z) })).filter((o) => o.d > 60 && o.d < 200);
+    if (task.to && task.to.includes('港') && cands.length) cands.sort((a, b) => b.l.fz - a.l.fz).splice(4);   // 港邊：挑最靠海的幾棟
+    const lot = (cands.length ? cands[Math.floor(rnd() * cands.length)] : { l: city.lots[0] }).l;
+    to = { x: lot.fx + lot.dir[0] * 1.8, z: lot.fz + lot.dir[1] * 1.8 };
+    to.addr = task.to || addressOf(city, to.x, to.z);
+  }
+  const dist = Math.abs(to.x - shop.x) + Math.abs(to.z - shop.z);
+  const mult = J.typhoonPay;
+  return {
+    task: task.title, desc: task.desc, oneStop: !!task.oneStop,
+    item: task.heavy ? '沙包' : task.title, heavy: !!task.heavy,
+    shop: { x: shop.x, z: shop.z, name: task.pick === '沙包站' ? '區公所沙包站' : shop.name, type: task.pick },
+    to, dist, mult,
+    time: Math.round(J.timeBase + dist * J.timePerMeter + 12),
+    pay: Math.round((J.base + dist * J.perMeter) * mult),
+    stage: 'pickup', bumps: 0,
+  };
 }

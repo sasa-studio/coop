@@ -95,6 +95,11 @@ export class Scooter {
     if (group) this.tilt.add(group);
   }
   reset(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = 0; this.vz = 0; this.yawRate = 0; this.speed = 0; this.heavy = false; }
+  // 撞到東西後倒退速度不超過 reverseMax
+  clampReverse() {
+    const [fx, fz] = this.fwd, bf = this.vx * fx + this.vz * fz, rm = this.T.reverseMax ?? 3;
+    if (bf < -rm) { this.vx -= (bf + rm) * fx; this.vz -= (bf + rm) * fz; }
+  }
   get fwd() { return [Math.sin(this.h), Math.cos(this.h)]; }
 
   // inp: {throttle, brake, steer, boost}; env: {grip(0..1 濕), windX, windZ, puddle, sheltered}
@@ -104,7 +109,9 @@ export class Scooter {
     const rx = fz, rz = -fx;                                   // 右手方向
     let vf = this.vx * fx + this.vz * fz, vl = this.vx * rx + this.vz * rz;
     const maxV = (inp.boost ? T.boostSpeed : T.maxSpeed) * (this.heavy ? 0.82 : 1);
-    if (inp.throttle > 0 && vf > -0.5) vf += T.accel * inp.throttle * (1 - clamp(vf / maxV, 0, 1.2)) * (this.heavy ? 0.75 : 1) * dt * (vf < 4 ? 1.35 : 1);
+    // 倒退中按油門：先用煞車力道抵銷倒退，再正常加速（稽查 P0-1：撞車後油門救不回）
+    if (inp.throttle > 0 && vf < 0) vf = Math.min(0, vf + T.brake * inp.throttle * dt);
+    if (inp.throttle > 0 && vf >= 0) vf += T.accel * inp.throttle * (1 - clamp(vf / maxV, 0, 1.2)) * (this.heavy ? 0.75 : 1) * dt * (vf < 4 ? 1.35 : 1);
     if (inp.brake > 0) { if (vf > 0.3) vf = Math.max(0, vf - T.brake * inp.brake * dt); else vf = Math.max(-4, vf - 6 * inp.brake * dt); }
     vf -= vf * T.drag * 0.08 * dt;
     if (!inp.throttle && !inp.brake) vf = damp(vf, 0, 0.35, dt);
@@ -132,7 +139,10 @@ export class Scooter {
     if (hit) {
       this.x = p.x; this.z = p.z;
       const vn = this.vx * hit.nx + this.vz * hit.nz;
-      if (vn < 0) { this.vx -= (1 + T.bounce) * vn * hit.nx; this.vz -= (1 + T.bounce) * vn * hit.nz; impact = -vn; this.vx *= 0.85; this.vz *= 0.85; }
+      if (vn < 0) { this.vx -= (1 + T.bounce) * vn * hit.nx; this.vz -= (1 + T.bounce) * vn * hit.nz; impact = -vn; this.vx *= 0.85; this.vz *= 0.85;
+        // 反彈最多往後 reverseMax m/s，不會一路倒退
+        const bf = this.vx * nfx + this.vz * nfz, rm = T.reverseMax ?? 3;
+        if (bf < -rm) { this.vx -= (bf + rm) * nfx; this.vz -= (bf + rm) * nfz; } }
     }
     this.speed = this.vx * nfx + this.vz * nfz;
     // 視覺彈簧

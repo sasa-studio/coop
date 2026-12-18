@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
 import { buildCity, ColliderGrid, addressOf, inArcade } from './citydata.js';
 import { buildCityMesh } from './citymesh.js';
-import { lightState, weatherAt, makeJob, settle, enteredOnRed, phaseStart } from './sim.js';
+import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext } from './sim.js';
+import { Story } from './story.js';
 import { Scooter } from './scooter.js';
 import { Traffic, Pedestrians, buildPolice } from './traffic.js';
 import { WeatherFx } from './weather.js';
@@ -19,6 +20,7 @@ const loadBar = (k, msg) => { $('load-bar').style.width = Math.round(k * 100) + 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 const T = await (await fetch('data/tuning.json')).json();
+const story = new Story(await (await fetch('data/text.json')).json());
 loadBar(0.1, '正在畫街道…'); await frame();
 
 // ---- 場景 ----
@@ -43,6 +45,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 const city = buildCity(T.city);
+const shopTypes = new Set(city.shops.map((s) => s.name));
 const grid = new ColliderGrid(city.colliders);
 loadBar(0.3, '正在蓋樓…'); await frame();
 const cm = buildCityMesh(city, scene);
@@ -97,6 +100,7 @@ const G = {
   state: 'title', t: Q.has('phase') ? phaseStart(Math.max(0, T.weather.phases.findIndex((p) => p.id === Q.get('phase'))), T.weather) + 12 : 5,
   money: 0, ratings: [], job: null, jobCooldown: 2, rnd: rng(Date.now() & 0xffff),
   chase: null, lastWx: null, shake: new Spring(0, 260, 10), fov: new Spring(58, 90, 14), camYaw: start.h, shakeOn: true,
+  intro: !Q.has('phase'), route: null,
   arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
 window.__game = { G, T, player, city, traffic, extras, save };
@@ -199,7 +203,7 @@ function onPhase(w) {
   if (w.id === 'typhoon') { toast(`颱風天外送加成 ×${T.jobs.typhoonPay}，追到飛走的招牌有獎金`, 'good', 4); }
 }
 function skipWeather() {
-  const w = weatherAt(G.t, T.weather);
+  const w = weatherAt(G.t, T.weather, G.intro);
   G.t += w.left + 0.01;
   toast('天氣快轉：' + w.next.name, 'info', 2);
 }
@@ -216,12 +220,25 @@ $('btn-shake').addEventListener('click', (e) => { G.shakeOn = !G.shakeOn; e.targ
 
 // ---- 外送 ----
 function newJob(w) {
-  G.job = makeJob(city, G.rnd, player.x, player.z, w.id, T.jobs);
-  G.job.left = G.job.time;
+  const task = (w.id === 'typhoon' || w.id === 'after') && G.rnd() < 0.6 ? story.nextTask(w.id, shopTypes) : null;
+  G.job = task ? makeTaskJob(city, G.rnd, player.x, player.z, task, T.jobs) : makeJob(city, G.rnd, player.x, player.z, w.id, T.jobs);
+  const j = G.job;
+  if (!j.shop.type) j.shop.type = j.item === '沙包' ? '' : j.shop.name;
+  const sh = story.shop(j.shop.type);
+  if (sh && j.shop.name !== '區公所沙包站') j.shop.name = sh.name;
+  if (j.to.type === undefined) { const d = story.shop(j.to.addr); if (d) { j.to.type = j.to.addr; j.to.addr = d.name; } }
+  j.left = j.time;
   player.heavy = false;
   $('job').classList.remove('hidden');
   sfx.pickup();
-  toast(`新單：${G.job.item}　$${G.job.pay}${G.job.mult > 1 ? '（加成 ×' + G.job.mult + '）' : ''}`, 'info');
+  if (task) {
+    banner('互助任務', task.title, 3.2);
+    toast(task.desc, 'good', 5);
+  } else {
+    toast(`新單：${j.item}　$${j.pay}${j.mult > 1 ? '（加成 ×' + j.mult + '）' : ''}`, 'info');
+    const line = story.acceptLine(j.shop.type, w.id);
+    if (line) setTimeout(() => toast(line, 'say', 3.4), 900);
+  }
   if (!save.tutorial && G.delivered === 0) setTimeout(() => toast('跟著頭上的黃箭頭和地圖上的橘點去取餐', 'info', 4.5), 1500);
   tween(0.5, Ease.outBack, (k) => { $('job').style.transform = `translateX(${(1 - k) * -280}px)`; });
 }
@@ -234,16 +251,29 @@ function updateJob(dt, w) {
   const mk = j.stage === 'pickup' ? markPick : markDrop;
   mk.position.set(tgt.x, 0.16, tgt.z);
   const d = Math.hypot(player.x - tgt.x, player.z - tgt.z);
+  if (j.stage === 'pickup' && d < 22 && Math.abs(player.speed) > 9 && !j.slowHint) { j.slowHint = true; toast('快到了，放慢速度取餐', 'info', 2.4); }
   if (d < 3.4 && Math.abs(player.speed) < 9) {
+    if (j.stage === 'pickup' && j.oneStop) {
+      sfx.ding(); story.done.add(j.task);
+      banner(j.task, '颱風假，辛苦了', 4.2);
+      const sl = story.thanksLine(j.shop.type); if (sl) toast(sl, 'say', 4);
+      addMoney(60); G.job = null; G.jobCooldown = 6; markPick.visible = false;
+      tween(0.35, Ease.inBack, (k) => { $('job').style.transform = `translateX(${k * -300}px)`; }).then(() => { if (!G.job) $('job').classList.add('hidden'); });
+      return null;
+    }
     if (j.stage === 'pickup') {
       j.stage = 'drop'; player.heavy = j.heavy; sfx.pickup();
-      toast(j.heavy ? '沙包上車，好重！' : `${j.item} 取好了，送去 ${j.to.addr}`, 'good');
+      toast(j.heavy ? '沙包上車，好重！' : `${j.task ? '拿好了' : j.item + ' 取好了'}，送去 ${j.to.addr}`, 'good');
+      const pl = !j.task && story.pickupLine(j.shop.type); if (pl) setTimeout(() => toast(pl, 'say', 3.2), 700);
       if (!save.tutorial) setTimeout(() => toast('跟著綠色光柱送過去，越快、越少碰撞，小費越多', 'info', 4.5), 1800);
     } else {
       const res = settle(j, j.left, T.jobs);
       if (extras.luck && res.onTime) { res.tip = Math.round(res.tip * T.jobs.luckTip) + 10; extras.luck = 0; }
       addMoney(res.pay + res.tip); G.ratings.push(res.stars); G.delivered++;
       sfx.ding();
+      if (j.task) story.done.add(j.task);
+      const cl = j.to.type ? story.thanksLine(j.to.type) : story.customerLine(res.onTime, w.id, G.rnd);
+      if (cl) setTimeout(() => toast(j.to.type ? cl : `客人｜${cl}`, 'say', 3.4), 900);
       toast(`${res.onTime ? '送達' : '遲到了'}　+$${res.pay}${res.tip ? '　小費 $' + res.tip : ''}　${'★'.repeat(res.stars)}${'☆'.repeat(5 - res.stars)}`, res.onTime ? 'good' : 'bad', 3.2);
       G.job = null; G.jobCooldown = 2.2; player.heavy = false;
       save.delivered++; writeSave(save);
@@ -253,7 +283,7 @@ function updateJob(dt, w) {
   }
   // 介面
   $('job-step').textContent = j.stage === 'pickup' ? `去 ${j.shop.name} 取${j.heavy ? '沙包' : '餐'}` : `送到 ${j.to.addr}`;
-  $('job-detail').textContent = `${j.item}　·　還有 ${Math.round(d)} 公尺`;
+  $('job-detail').textContent = `${j.task || j.item}　·　還有 ${Math.round(d)} 公尺`;
   const s = Math.max(0, Math.ceil(j.left));
   $('job-timer').textContent = j.stage === 'pickup' ? '取貨中' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   $('job-timer').classList.toggle('hurry', j.stage === 'drop' && j.left < 12);
@@ -331,6 +361,11 @@ function drawMinimap(tgt) {
   mm.translate(cx, cy); mm.rotate(Math.PI + player.h);
   mm.drawImage(mapBase.c, -mapBase.X(player.x), -mapBase.X(player.z));
   const dot = (x, z, col, r) => { mm.fillStyle = '#3a2a1e'; mm.beginPath(); mm.arc(mapBase.X(x) - mapBase.X(player.x), mapBase.X(z) - mapBase.X(player.z), r + 3, 0, 7); mm.fill(); mm.fillStyle = col; mm.beginPath(); mm.arc(mapBase.X(x) - mapBase.X(player.x), mapBase.X(z) - mapBase.X(player.z), r, 0, 7); mm.fill(); };
+  if (G.route && tgt) {
+    mm.strokeStyle = 'rgba(58,42,30,0.9)'; mm.lineWidth = 9; mm.lineJoin = mm.lineCap = 'round';
+    const line = () => { mm.beginPath(); G.route.forEach((p, i) => { const X = mapBase.X(p.x) - mapBase.X(player.x), Z = mapBase.X(p.z) - mapBase.X(player.z); if (i) mm.lineTo(X, Z); else mm.moveTo(0, 0); }); mm.stroke(); };
+    line(); mm.strokeStyle = G.job && G.job.stage === 'pickup' ? '#f08a3c' : '#3ec27a'; mm.lineWidth = 5; line();
+  }
   if (G.chase) dot(G.chase.x, G.chase.z, Math.sin(G.t * 16) > 0 ? '#ff3b30' : '#2f7bff', 6);
   mm.restore();
   // 目標在圈外時畫在邊上
@@ -383,7 +418,12 @@ function loop(now) {
 }
 function step(dt) {
   G.t += dt;
-  const w = weatherAt(G.t, T.weather);
+  const w = weatherAt(G.t, T.weather, G.intro);
+  if (G.state === 'play') {
+    const slots = [['weather', 4, 0], ['shop', 24, 0], ['police', 48, 0]];
+    if (w.id === 'after') slots.push(['weather', 40, 1], ['shop', 58, 1]);
+    for (const [slot, at, k] of slots) if (w.t > at) { const m = story.pushFor(w.index, k, slot); if (m) toast('手機推播　' + m, 'push', 3.6); }
+  }
   if (G.state === 'play' && G.lastWx !== w.id) { if (G.lastWx !== null) onPhase(w); G.lastWx = w.id; }
   const wind = wfx.windAt(G.t, w);
   const sheltered = inArcade(city, player.x, player.z);
@@ -399,7 +439,7 @@ function step(dt) {
     if (hit) {
       player.x = p.x; player.z = p.z;
       const vn = player.vx * hit.nx + player.vz * hit.nz;
-      if (vn < 0) { player.vx -= 1.4 * vn * hit.nx; player.vz -= 1.4 * vn * hit.nz; impact = Math.max(impact, -vn + 2); }
+      if (vn < 0) { player.vx -= 1.4 * vn * hit.nx; player.vz -= 1.4 * vn * hit.nz; impact = Math.max(impact, -vn + 2); player.clampReverse(); }
       if (hit.v.honk <= 0) { hit.v.honk = 3; sfx.horn(); }
     }
     // 飛行物
@@ -439,10 +479,12 @@ function step(dt) {
     drawMinimap(tgt);
     // 導航箭頭
     if (tgt) {
-      const a = Math.atan2(tgt.x - player.x, tgt.z - player.z);
+      G.route = navRoute(city, player.x, player.z, tgt.x, tgt.z);
+      const nx = navNext(G.route, player.x, player.z, 6);
+      const a = Math.atan2(nx.x - player.x, nx.z - player.z);
       arrow.visible = Math.hypot(tgt.x - player.x, tgt.z - player.z) > 8;
       arrow.position.set(player.x + Math.sin(player.h) * 1.6, 2.55 + Math.sin(G.t * 4) * 0.08, player.z + Math.cos(player.h) * 1.6); arrow.rotation.y = a;
-    } else arrow.visible = false;
+    } else { arrow.visible = false; G.route = null; }
   }
   // 天氣介面
   const wxEl = $('wx'); $('wx-name').textContent = w.name; $('wx-icon').innerHTML = WX_ICON[w.id];
@@ -470,8 +512,8 @@ function startGame() {
   G.state = 'play'; document.body.classList.add('playing');
   $('scr-title').classList.add('hidden'); $('hud').classList.remove('hidden');
   camera.position.set(player.x - 8, 6, player.z); G.camYaw = player.h;
-  banner('浪港市　' + weatherAt(G.t, T.weather).name, '開始跑單', 2.2);
-  G.lastWx = weatherAt(G.t, T.weather).id;
+  banner('浪港市　' + weatherAt(G.t, T.weather, G.intro).name, '開始跑單', 2.2);
+  G.lastWx = weatherAt(G.t, T.weather, G.intro).id;
 }
 $('btn-start').addEventListener('click', startGame);
 $('btn-rotate-ok').addEventListener('click', () => document.body.classList.add('rotate-ok'));
