@@ -10,7 +10,8 @@
       "firebase/**",
       "README.md",
       "gha-creds-*.json",
-      "**/gha-creds-*.json"
+      "**/gha-creds-*.json",
+      ".github/**"
     ],
     "cleanUrls": false,
     "headers": [
