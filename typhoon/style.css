@@ -35,6 +35,7 @@ kbd { font: 900 14px var(--font); background: #fff; border: 2px solid var(--line
 #scr-title { background: linear-gradient(180deg, rgba(20,30,40,0) 35%, rgba(20,30,40,.45) 100%); align-items: end; padding-bottom: 6vh; }
 .title { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .logo { margin: 0; font-size: clamp(72px, 14vw, 150px); line-height: 1; letter-spacing: .12em; color: var(--paper); -webkit-text-stroke: .14em var(--line); paint-order: stroke fill; text-shadow: 0 .08em 0 var(--line); transform: rotate(-3deg); }
+.en { margin: 4px 0 0; padding: 3px 16px; font-size: clamp(13px, 1.7vw, 18px); font-weight: 800; letter-spacing: .14em; color: var(--line); background: var(--paper); border: 3px solid var(--line); border-radius: 999px; transform: rotate(-3deg); }
 .sub { margin: -4px 0 0; font-size: 20px; background: var(--orange); color: #fff; border: 3px solid var(--line); border-radius: 999px; padding: 5px 20px; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
 .pitch { margin: 4px 0 8px; font-size: 19px; text-align: center; background: rgba(255,250,240,.92); border: 3px solid var(--line); border-radius: 18px; padding: 10px 20px; line-height: 1.55; }
 .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 10px; font-size: 15px; background: rgba(255,250,240,.88); border: 3px solid var(--line); border-radius: 16px; padding: 8px 14px; max-width: 94vw; }
@@ -124,7 +125,7 @@ body.touchmode .keys { display: none; }
   .stick { width: 120px; height: 120px; left: 22px; bottom: 18px; } .stick i { width: 52px; height: 52px; margin: -26px; }
   .tb { width: 68px; height: 68px; font-size: 16px; } .tb.gas { width: 86px; height: 86px; } .tb.small { width: 52px; height: 52px; font-size: 13px; }
   .tbtns { bottom: 16px; right: 14px; }
-  .title { gap: 6px; } .logo { font-size: 64px; } .sub { font-size: 14px; } .pitch { font-size: 14px; padding: 6px 14px; } .btn.big { font-size: 22px; padding: 10px 44px; }
+  .title { gap: 6px; } .logo { font-size: 64px; } .en { font-size: 12px; } .sub { font-size: 14px; } .pitch { font-size: 14px; padding: 6px 14px; } .btn.big { font-size: 22px; padding: 10px 44px; }
 }
 
 /* 手機直拿提示 */
