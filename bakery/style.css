@@ -44,6 +44,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 #in-code { font: 900 26px var(--font); width: 140px; text-align: center; letter-spacing: 8px; text-transform: uppercase; border: 4px solid var(--line); border-radius: 999px; padding: 10px 6px; background: #fff; color: var(--text); }
 #in-code:focus { outline: 4px dashed var(--tomato); outline-offset: 4px; }
 
+/* 手機橫拿（矮螢幕）標題：招牌縮小，「加入」與 LINE 卡都要在畫面內（12/19 稽查：844×390「加入」被切掉、畫面又不能捲） */
+@media (max-height: 500px) and (orientation: landscape) {
+  #scr-title { overflow-y: auto; }
+  .title-wrap { gap: 8px; padding: 10px 24px 12px; border-radius: 28px; }
+  .logo { font-size: 44px; }
+  .tag { font-size: 14px; padding: 3px 14px; margin: 0; }
+  .menu { gap: 12px; }
+  .menu .btn { font-size: 18px; padding: 9px 22px; box-shadow: 0 0 0 4px #fff, 0 5px 0 4px var(--line); }
+  .menu .btn.big { font-size: 22px; padding: 10px 34px; }
+  #in-code { font-size: 18px; padding: 6px; width: 110px; letter-spacing: 6px; }
+  #title-note { display: none; }
+  .title-wrap .sasa-line { margin-top: 2px; }
+}
+
 /* 大廳 */
 .lobby { width: min(1100px, 96vw); max-height: 96vh; overflow: auto; background: rgba(255, 250, 240, .94); border: 5px solid var(--line); border-radius: 34px; box-shadow: 0 0 0 7px #fff, 0 12px 0 7px var(--line); padding: 16px 22px 22px; display: grid; gap: 14px; }
 .lobby-head { display: flex; align-items: center; gap: 14px; }

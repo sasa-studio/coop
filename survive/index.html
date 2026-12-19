@@ -126,6 +126,19 @@ table.res td:last-child{text-align:right;font-weight:700}
 .build{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .build .it{display:flex;align-items:center;gap:4px;background:#fff;border:2px solid var(--plum);border-radius:12px;padding:2px 8px 2px 2px;font-size:14px}
 .stickyBar{position:sticky;bottom:-18px;background:var(--cream);padding:10px 0 4px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+/* 手機橫拿（矮螢幕）主畫面：按鈕改一排三個、招牌縮小，全部功能都點得到（12/19 稽查：844×390 下面四顆鈕被切掉、不能捲） */
+@media (max-height:500px) and (orientation:landscape){
+ #screen.title{overflow-y:auto;justify-content:flex-start;gap:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ #screen.title .logo{margin-top:2px}
+ #screen.title .logo .t1{font-size:38px;letter-spacing:2px}
+ #screen.title .logo .t2{font-size:14px;margin-top:2px}
+ #screen.title .bubble{margin-bottom:8px;padding:4px 12px 4px 6px;font-size:14px}
+ #screen.title .menuBtns{grid-template-columns:repeat(3,1fr);gap:8px;width:min(620px,100%)}
+ #screen.title .menuBtns .wide{grid-column:1/4}
+ #screen.title .menuBtns .btn{min-height:40px;padding:6px 10px;font-size:16px}
+ #screen.title .menuBtns .btn.big{min-height:46px;font-size:20px}
+ #screen.title .hint{margin-bottom:6px !important}
+}
 @media (max-width:600px){
  .cards{flex-direction:column;align-items:stretch;gap:10px}
  .card{width:100%;min-height:0;flex-direction:row;text-align:left;padding:10px 12px;gap:12px}
