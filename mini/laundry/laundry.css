@@ -30,3 +30,20 @@ h2{margin:0 0 8px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;f
 .result img{display:block;width:100%;height:auto;border-radius:12px;border:2px solid var(--ink)}
 .result .btns{margin-top:6px}
 #promo:empty{display:none}
+
+/* 縣市大賽 */
+.rally{margin:14px 0 4px;padding:14px;border:3px solid var(--ink);border-radius:16px;background:#fff;text-align:left}
+.rally h3{margin:0 0 8px;font-size:16px}
+.rally p{margin:0 0 8px;font-size:14px;line-height:1.55}
+.rally select{width:100%;padding:10px;border:2px solid var(--ink);border-radius:12px;font:inherit;font-size:15px;background:#fffaf1}
+.rally .btn{margin-top:8px;padding:10px}
+.rally ol{margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+.rally li{display:flex;align-items:center;gap:8px;padding:3px 0}
+.rally li i{font-style:normal;width:22px;font-weight:800;text-align:right}
+.rally li span{width:56px}
+.rally li .bar{flex:1;height:10px;border-radius:5px;background:#f3e6cf;overflow:hidden}
+.rally li .bar b{display:block;height:100%;background:var(--accent);border-radius:5px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
+.rally li.me{font-weight:800}
+.rally li.me .bar b{background:var(--ok)}
+.rally .small{font-size:12px;opacity:.7;margin-top:8px}
+.rally a{color:inherit}

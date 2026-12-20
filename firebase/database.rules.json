@@ -125,6 +125,25 @@
           }
         }
       }
+    },
+    "mini": {
+      "rally": {
+        ".read": true,
+        "$week": {
+          "$county": {
+            ".write": "auth != null && $week.matches(/^[0-9]{4}w[0-9]{2}$/) && $county.matches(/^(klu|tpe|ntpc|tyn|hsz|hsq|mia|txg|cha|nan|yun|cyi|cyq|tnn|khh|pif|ila|hua|ttt|peh|kin|lie)$/)",
+            ".validate": "newData.isNumber() && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 20"
+          }
+        }
+      },
+      "plays": {
+        "$game": {
+          "$day": {
+            ".write": "auth != null && $game.matches(/^[a-z0-9]{1,16}$/) && $day.matches(/^[0-9]{8}$/)",
+            ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+          }
+        }
+      }
     }
   }
 }

@@ -48,4 +48,5 @@
 - `mini/laundry/`：午後雷陣雨收衣服檢定（三個下午，數值在 `laundry.js` 最上面的 `ROUNDS`、`KIND`）。
 - 角色圖 `mini/art/` 由 sasa-studio 的 `assets/characters/sasa/expressions/` 縮成 256px。
 - 試玩測試：在 coop 根目錄開 `python3 -m http.server 8765`，再跑 `node mini/tests/laundry_playtest.cjs 快手|慢手|亂點`。
+- 縣市大賽：`mini/rally.js`（mini/rally/<週>/<縣市> 每週積分、mini/plays/<作品>/<日> 遊玩次數，規則在 firebase/database.rules.json 的 mini 區塊）。
 - 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）。
