@@ -32,7 +32,7 @@ h2{font-size:14px;letter-spacing:.1em;color:var(--accent);margin:0 0 10px}
 .board{margin:0;padding:14px;list-style:none;background:#fffaf1;border:3px solid var(--ink);border-radius:18px;font-size:14px}
 .board li{display:flex;align-items:center;gap:8px;padding:3px 0}
 .board li i{font-style:normal;width:22px;font-weight:800;text-align:right}
-.board li span{width:56px}
+.board li span{width:64px}
 .board .bar{flex:1;height:10px;border-radius:5px;background:#f3e6cf;overflow:hidden}
 .board .bar b{display:block;height:100%;background:var(--accent);border-radius:5px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
 .board li.me{font-weight:800}.board li.me .bar b{background:#2f8f5b}
@@ -95,7 +95,7 @@ board().then((list) => {
   list.forEach((x, i) => {
     const li = document.createElement('li'); if (x.c === me) li.className = 'me';
     const n = document.createElement('i'); n.textContent = i + 1;
-    const sp = document.createElement('span'); sp.textContent = x.name.replace(/[縣市]$/, '');
+    const sp = document.createElement('span'); sp.textContent = x.name;
     const bar = document.createElement('div'); bar.className = 'bar'; const b = document.createElement('b'); b.style.width = '0%'; bar.appendChild(b);
     const sc = document.createElement('small'); sc.textContent = x.s;
     li.append(n, sp, bar, sc); ol.appendChild(li);

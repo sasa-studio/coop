@@ -679,7 +679,7 @@ async function sendRally(c, pts) {
     for (const x of show5) {
       const li = document.createElement('li'); if (x.c === c) li.className = 'me';
       const i = document.createElement('i'); i.textContent = list.indexOf(x) + 1;
-      const sp = document.createElement('span'); sp.textContent = x.name.replace(/[縣市]$/, '');
+      const sp = document.createElement('span'); sp.textContent = x.name;
       const bar = document.createElement('div'); bar.className = 'bar';
       const b = document.createElement('b'); b.style.width = '0%'; bar.appendChild(b);
       const n = document.createElement('small'); n.textContent = x.s;
