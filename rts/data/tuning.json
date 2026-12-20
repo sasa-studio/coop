@@ -1,0 +1,511 @@
+{
+  "_說明": "沙漏紀元 數值檔。改動超過 2 倍要在 PR 逐條列出。距離單位是世界像素（一格 40）。",
+  "map": {
+    "size": 72,
+    "tile": 40,
+    "seed": 20261220
+  },
+  "start": {
+    "food": 200,
+    "wood": 200,
+    "sand": 100,
+    "workers": 3
+  },
+  "popMax": 60,
+  "resources": {
+    "palm": {
+      "name": "棕櫚樹",
+      "res": "wood",
+      "amount": 100
+    },
+    "cactus": {
+      "name": "仙人掌果叢",
+      "res": "food",
+      "amount": 200
+    },
+    "dune": {
+      "name": "金沙堆",
+      "res": "sand",
+      "amount": 400
+    }
+  },
+  "gather": {
+    "carry": 10,
+    "wood": 0.62,
+    "food": 0.8,
+    "sand": 0.55,
+    "farm": 0.5
+  },
+  "ages": [
+    {
+      "id": 1,
+      "name": "細沙紀"
+    },
+    {
+      "id": 2,
+      "name": "琉璃紀",
+      "cost": {
+        "food": 400,
+        "sand": 150
+      },
+      "time": 40
+    },
+    {
+      "id": 3,
+      "name": "星砂紀",
+      "cost": {
+        "food": 600,
+        "wood": 200,
+        "sand": 350
+      },
+      "time": 55
+    }
+  ],
+  "units": {
+    "worker": {
+      "name": "倉鼠工",
+      "art": "mimi",
+      "team": 0,
+      "hp": 40,
+      "atk": 3,
+      "range": 0,
+      "cd": 1.5,
+      "speed": 72,
+      "armor": 0,
+      "sight": 170,
+      "r": 11,
+      "size": 38,
+      "cost": {
+        "food": 50
+      },
+      "time": 12,
+      "pop": 1,
+      "age": 1,
+      "desc": "採集、蓋房子。米米糧倉出身，囤東西最在行。"
+    },
+    "spiky": {
+      "name": "刺球兵",
+      "art": "lili",
+      "team": 0,
+      "hp": 75,
+      "atk": 7,
+      "range": 0,
+      "cd": 1.2,
+      "speed": 80,
+      "armor": 1,
+      "sight": 200,
+      "r": 12,
+      "size": 40,
+      "cost": {
+        "food": 50,
+        "wood": 25
+      },
+      "time": 14,
+      "pop": 1,
+      "age": 1,
+      "desc": "近戰。縮成刺球撞過去，霉球最怕它。",
+      "bonus": {
+        "blob": 1.5
+      }
+    },
+    "frog": {
+      "name": "水槍蛙",
+      "art": "guadi",
+      "team": 0,
+      "hp": 42,
+      "atk": 6,
+      "range": 175,
+      "cd": 1.6,
+      "speed": 74,
+      "armor": 0,
+      "sight": 230,
+      "r": 11,
+      "size": 38,
+      "cost": {
+        "food": 30,
+        "wood": 45
+      },
+      "time": 15,
+      "pop": 1,
+      "age": 1,
+      "desc": "遠程。站在後排噴水泡，噴孢菇打不過它。",
+      "projectile": "bubble",
+      "bonus": {
+        "shroom": 1.5
+      }
+    },
+    "bear": {
+      "name": "熊盾衛",
+      "art": "hulu",
+      "team": 0,
+      "hp": 230,
+      "atk": 14,
+      "range": 0,
+      "cd": 1.8,
+      "speed": 60,
+      "armor": 3,
+      "sight": 200,
+      "r": 16,
+      "size": 54,
+      "cost": {
+        "food": 90,
+        "sand": 60
+      },
+      "time": 22,
+      "pop": 2,
+      "age": 2,
+      "desc": "重裝。站最前面扛傷害，大泥怪推不動它。",
+      "bonus": {
+        "golem": 1.5
+      }
+    },
+    "magpie": {
+      "name": "藍鵲突擊",
+      "art": "gaga",
+      "team": 0,
+      "hp": 85,
+      "atk": 9,
+      "range": 0,
+      "cd": 1.0,
+      "speed": 132,
+      "armor": 0,
+      "sight": 260,
+      "r": 12,
+      "size": 46,
+      "cost": {
+        "food": 60,
+        "sand": 45
+      },
+      "time": 18,
+      "pop": 1,
+      "age": 2,
+      "desc": "快速。專拆建築，偵查也好用。",
+      "bonusBuilding": 2.2
+    },
+    "hero": {
+      "name": "沙沙",
+      "art": "sasa",
+      "team": 0,
+      "hp": 320,
+      "atk": 11,
+      "range": 0,
+      "cd": 1.1,
+      "speed": 86,
+      "armor": 2,
+      "sight": 260,
+      "r": 14,
+      "size": 52,
+      "pop": 0,
+      "desc": "英雄。身邊的朋友採集更快、慢慢回血。Q：沙浴旋風。",
+      "respawn": 45,
+      "auraR": 190,
+      "auraRegen": 2,
+      "auraGather": 1.25,
+      "skill": {
+        "name": "沙浴旋風",
+        "dmg": 34,
+        "r": 130,
+        "cd": 22,
+        "push": 46
+      }
+    },
+    "blob": {
+      "name": "霉球",
+      "team": 1,
+      "hp": 52,
+      "atk": 5,
+      "range": 0,
+      "cd": 1.2,
+      "speed": 70,
+      "armor": 0,
+      "sight": 200,
+      "r": 12,
+      "size": 38,
+      "desc": "黏糊糊的濕氣團，碰到沙就結塊。"
+    },
+    "shroom": {
+      "name": "噴孢菇",
+      "team": 1,
+      "hp": 38,
+      "atk": 5,
+      "range": 165,
+      "cd": 1.8,
+      "speed": 66,
+      "armor": 0,
+      "sight": 220,
+      "r": 11,
+      "size": 38,
+      "projectile": "spore",
+      "desc": "躲在後面噴潮濕孢子。"
+    },
+    "golem": {
+      "name": "大泥怪",
+      "team": 1,
+      "hp": 280,
+      "atk": 16,
+      "range": 0,
+      "cd": 2.0,
+      "speed": 50,
+      "armor": 2,
+      "sight": 200,
+      "r": 18,
+      "size": 60,
+      "bonusBuilding": 2.0,
+      "desc": "整團濕泥巴，專門把房子泡軟。"
+    }
+  },
+  "buildings": {
+    "tower": {
+      "name": "沙漏塔",
+      "team": 0,
+      "w": 4,
+      "h": 4,
+      "hp": 1800,
+      "sight": 390,
+      "pop": 5,
+      "drop": [
+        "food",
+        "wood",
+        "sand"
+      ],
+      "atk": 6,
+      "range": 230,
+      "cd": 2.0,
+      "trains": [
+        "worker",
+        "hero"
+      ],
+      "desc": "沙丘鎮的心臟。沙漏一停，時間就停。守住它。"
+    },
+    "house": {
+      "name": "小窩",
+      "team": 0,
+      "w": 2,
+      "h": 2,
+      "hp": 420,
+      "sight": 160,
+      "pop": 5,
+      "cost": {
+        "wood": 30
+      },
+      "time": 18,
+      "age": 1,
+      "desc": "人口 +5。圓圓的沙屋，晚上很涼。"
+    },
+    "barracks": {
+      "name": "營房",
+      "team": 0,
+      "w": 3,
+      "h": 3,
+      "hp": 900,
+      "sight": 200,
+      "cost": {
+        "wood": 150
+      },
+      "time": 32,
+      "age": 1,
+      "trains": [
+        "spiky",
+        "frog",
+        "bear",
+        "magpie"
+      ],
+      "research": [
+        "spikes",
+        "shell",
+        "longshot"
+      ],
+      "desc": "訓練朋友們的隊伍，也能研究強化。"
+    },
+    "storage": {
+      "name": "倉庫",
+      "team": 0,
+      "w": 2,
+      "h": 2,
+      "hp": 500,
+      "sight": 180,
+      "cost": {
+        "wood": 80
+      },
+      "time": 20,
+      "age": 1,
+      "drop": [
+        "food",
+        "wood",
+        "sand"
+      ],
+      "desc": "就近存放資源，工人少跑路。"
+    },
+    "farm": {
+      "name": "果園",
+      "team": 0,
+      "w": 2,
+      "h": 2,
+      "hp": 200,
+      "sight": 100,
+      "cost": {
+        "wood": 60
+      },
+      "time": 14,
+      "age": 1,
+      "farm": true,
+      "desc": "種仙人掌果，一個工人可以一直採。"
+    },
+    "castle": {
+      "name": "沙堡塔",
+      "team": 0,
+      "w": 2,
+      "h": 2,
+      "hp": 950,
+      "sight": 300,
+      "cost": {
+        "wood": 75,
+        "sand": 125
+      },
+      "time": 40,
+      "age": 2,
+      "atk": 10,
+      "range": 250,
+      "cd": 1.6,
+      "projectile": "sandball",
+      "desc": "會丟沙球的防禦塔。"
+    },
+    "hourglass": {
+      "name": "大沙漏",
+      "team": 0,
+      "w": 3,
+      "h": 3,
+      "hp": 2400,
+      "sight": 280,
+      "cost": {
+        "food": 400,
+        "wood": 400,
+        "sand": 600
+      },
+      "time": 100,
+      "age": 3,
+      "wonder": 120,
+      "desc": "蓋好後守住 2 分鐘，沙丘鎮的時間就重新流動（勝利）。"
+    },
+    "nest": {
+      "name": "霉霉大巢",
+      "team": 1,
+      "w": 4,
+      "h": 4,
+      "hp": 2200,
+      "sight": 260,
+      "atk": 7,
+      "range": 210,
+      "cd": 1.8,
+      "projectile": "spore",
+      "desc": "霉霉幫的老巢。打倒它，濕氣就會散。"
+    },
+    "spawner": {
+      "name": "菇菇窩",
+      "team": 1,
+      "w": 3,
+      "h": 3,
+      "hp": 760,
+      "sight": 200,
+      "desc": "一直冒出霉霉幫的小怪。"
+    },
+    "sporetower": {
+      "name": "孢子塔",
+      "team": 1,
+      "w": 2,
+      "h": 2,
+      "hp": 560,
+      "sight": 260,
+      "atk": 8,
+      "range": 225,
+      "cd": 1.7,
+      "projectile": "spore",
+      "desc": "守在巢穴旁的高塔。"
+    }
+  },
+  "research": {
+    "age2": {
+      "name": "前進琉璃紀",
+      "at": "tower",
+      "age": 1,
+      "desc": "解鎖熊盾衛、藍鵲突擊、沙堡塔、強化研究。"
+    },
+    "age3": {
+      "name": "前進星砂紀",
+      "at": "tower",
+      "age": 2,
+      "desc": "解鎖大沙漏。沙沙的旋風變大。"
+    },
+    "spikes": {
+      "name": "尖尖刺",
+      "at": "barracks",
+      "age": 2,
+      "cost": {
+        "food": 120,
+        "sand": 60
+      },
+      "time": 30,
+      "desc": "近戰單位攻擊 +2。"
+    },
+    "shell": {
+      "name": "硬硬殼",
+      "at": "barracks",
+      "age": 2,
+      "cost": {
+        "food": 150,
+        "wood": 75
+      },
+      "time": 35,
+      "desc": "所有朋友護甲 +1。"
+    },
+    "longshot": {
+      "name": "長長水槍",
+      "at": "barracks",
+      "age": 2,
+      "cost": {
+        "wood": 120,
+        "sand": 60
+      },
+      "time": 30,
+      "desc": "水槍蛙射程 +45。"
+    }
+  },
+  "ai": {
+    "difficulty": {
+      "easy": {
+        "name": "輕鬆",
+        "firstWave": 360,
+        "interval": 110,
+        "size": 0.55,
+        "hp": 0.85
+      },
+      "normal": {
+        "name": "普通",
+        "firstWave": 270,
+        "interval": 90,
+        "size": 1.0,
+        "hp": 1.0
+      },
+      "hard": {
+        "name": "困難",
+        "firstWave": 200,
+        "interval": 72,
+        "size": 1.35,
+        "hp": 1.15
+      }
+    },
+    "guards": {
+      "blob": 4,
+      "shroom": 2,
+      "golem": 0
+    },
+    "guardRefill": 45,
+    "aggroR": 420,
+    "scoutAt": 120
+  },
+  "feel": {
+    "accel": 9,
+    "sepForce": 60,
+    "corpse": 1.2
+  }
+}

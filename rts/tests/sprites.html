@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#f0d9a4">
+<canvas id="c" width="1400" height="900"></canvas>
+<script type="module">
+import { buildSprites, drawHourglass } from '../js/sprites.js';
+const sp = buildSprites(); const g = document.getElementById('c').getContext('2d');
+let x = 20, y = 20, rowH = 0;
+function put(s, label) {
+  const w = s.c.width / sp.S, h = s.c.height / sp.S;
+  if (x + w > 1380) { x = 20; y += rowH + 20; rowH = 0; }
+  g.drawImage(s.c, x, y, w, h); g.fillStyle='#000'; g.font='12px sans-serif'; g.fillText(label, x, y + h + 12);
+  if (s.top) drawHourglass(g, x + s.ax, y + s.top - 2, 1, 1);
+  x += w + 16; rowH = Math.max(rowH, h + 14);
+}
+for (const k in sp.B) put(sp.B[k], k);
+for (const k in sp.U) put(sp.U[k], k);
+sp.R.palm.forEach((s,i)=>put(s,'palm'+i)); put(sp.R.cactus[7],'cactus'); put(sp.R.cactus[2],'cactus2'); sp.R.dune.forEach((s,i)=>put(s,'dune'+i));
+window.done = true;
+</script>
