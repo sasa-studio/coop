@@ -1,0 +1,759 @@
+// 畫面：地形（先畫好一大張）、建築、角色、特效、迷霧、小地圖
+import { buildSprites, drawHourglass, whiteOf, iconCanvas, INK } from './sprites.js';
+import { ease, rng, clamp } from './util.js';
+import { T_WATER, T_ROCK } from './map.js';
+import { visibleToPlayer, exploredForPlayer } from './sim.js';
+
+const ART_UNITS = { worker: 'mimi', spiky: 'lili', frog: 'guadi', bear: 'hulu', magpie: 'gaga', hero: 'sasa' };
+
+export async function loadArt(base = 'art/') {
+  const names = ['sasa', 'mimi', 'lili', 'guadi', 'hulu', 'gaga'];
+  const out = {};
+  await Promise.all(names.map((n) => new Promise((res) => {
+    const im = new Image(); im.onload = () => { out[n] = im; res(); }; im.onerror = () => res(); im.src = base + n + '.webp';
+  })));
+  return out;
+}
+
+// 大圖縮小要分段縮，邊才不會鋸齒
+function downscale(img, h) {
+  let w0 = img.width, h0 = img.height, src = img;
+  while (h0 / 2 > h) {
+    const c = document.createElement('canvas'); c.width = Math.round(w0 / 2); c.height = Math.round(h0 / 2);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+    src = c; w0 = c.width; h0 = c.height;
+  }
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * h / h0); c.height = Math.round(h);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+export function createRenderer(G, art) {
+  const sp = buildSprites();
+  const tun = G.tuning;
+  // 角色貼圖：依單位大小縮好
+  const unitSpr = {};
+  for (const [type, key] of Object.entries(ART_UNITS)) {
+    const img = art[key]; if (!img) continue;
+    const size = tun.units[type].size;
+    const c = downscale(img, size * 2.6);
+    unitSpr[type] = { c, w: size * c.width / c.height, h: size, white: whiteOf(c) };
+  }
+  for (const type of ['blob', 'shroom', 'golem']) {
+    const s = sp.U[type];
+    const size = tun.units[type].size;
+    unitSpr[type] = { c: s.c, w: size * s.w / s.ay, h: size * s.h / s.ay, white: whiteOf(s.c), oy: size * (s.h - s.ay) / s.ay };
+  }
+  const bWhite = {};
+  for (const k in sp.B) bWhite[k] = whiteOf(sp.B[k].c);
+
+  const terrain = paintTerrain(G);
+  for (const k of ['food', 'wood', 'sand']) terrain.icons[k] = iconCanvas(k, 16);
+  const fogC = document.createElement('canvas'); fogC.width = G.N; fogC.height = G.N;
+  const fogG = fogC.getContext('2d');
+  const fogImg = fogG.createImageData(G.N, G.N);
+  const fogBig = document.createElement('canvas'); fogBig.width = G.N * 4; fogBig.height = G.N * 4;
+  const fogBigG = fogBig.getContext('2d');
+  const canBlur = 'filter' in fogBigG;
+  let fogStamp = -1;
+
+  const fx = [];        // 粒子與飄字
+  const marks = [];     // 指令標記
+  const corpses = [];
+  const R = rng(5);
+
+  function updateFog() {
+    if (fogStamp === G.visT) return;
+    fogStamp = G.visT;
+    const d = fogImg.data, N = G.N;
+    for (let i = 0; i < N * N; i++) {
+      const a = G.vis[i] ? 0 : G.explored[i] ? 96 : 255;
+      d[i * 4] = 34; d[i * 4 + 1] = 27; d[i * 4 + 2] = 40; d[i * 4 + 3] = a;
+    }
+    fogG.putImageData(fogImg, 0, 0);
+    fogBigG.clearRect(0, 0, fogBig.width, fogBig.height);
+    fogBigG.imageSmoothingEnabled = true;
+    if (canBlur) fogBigG.filter = 'blur(5px)';
+    fogBigG.drawImage(fogC, -0.5 * 4, -0.5 * 4, fogBig.width + 4, fogBig.height + 4);
+    if (canBlur) fogBigG.filter = 'none';
+  }
+
+  // ---------- 事件 → 特效 ----------
+  function onEvent(e, sel) {
+    const t = G.t;
+    switch (e.type) {
+      case 'hit':
+        for (let i = 0; i < 4; i++) fx.push({ k: 'spark', x: e.x + (R() - 0.5) * 12, y: e.y - 14 + (R() - 0.5) * 10, vx: (R() - 0.5) * 120, vy: -40 - R() * 80, life: 0.35, t0: t, c: e.team === 1 ? '#bfe8c8' : '#ffe9a0', s: 3 + R() * 2 });
+        break;
+      case 'melee':
+        fx.push({ k: 'pow', x: e.x + (R() - 0.5) * 8, y: e.y - 16, life: 0.22, t0: t, s: 12 });
+        break;
+      case 'splash': {
+        const c = e.ptype === 'bubble' ? '#bfe9ff' : e.ptype === 'spore' ? '#d7b8f0' : '#f6d38a';
+        for (let i = 0; i < 6; i++) fx.push({ k: 'dot', x: e.x, y: e.y, vx: (R() - 0.5) * 140, vy: -R() * 120, g: 260, life: 0.4, t0: t, c, s: 2.5 + R() * 2 });
+        break;
+      }
+      case 'die': {
+        if (e.kind === 'unit') {
+          corpses.push({ type: e.etype, x: e.x, y: e.y, t0: t, face: e.face || 1, team: e.team });
+          const c = e.team === 1 ? '#cfe8d6' : '#f3e2bf';
+          for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; fx.push({ k: 'puff', x: e.x + Math.cos(a) * 8, y: e.y - 8 + Math.sin(a) * 4, vx: Math.cos(a) * 40, vy: Math.sin(a) * 20 - 30, life: 0.7, t0: t, c, s: 7 + R() * 5 }); }
+        } else if (e.kind === 'building') {
+          for (let i = 0; i < 26; i++) { const a = R() * Math.PI * 2, d = R() * 50; fx.push({ k: 'puff', x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d * 0.5, vx: Math.cos(a) * 50, vy: -20 - R() * 50, life: 1.2 + R() * 0.6, t0: t, c: e.team === 1 ? '#b8a7c8' : '#e9d3a6', s: 12 + R() * 12 }); }
+          for (let i = 0; i < 14; i++) fx.push({ k: 'chip', x: e.x, y: e.y - 30, vx: (R() - 0.5) * 260, vy: -120 - R() * 160, g: 500, life: 0.9, t0: t, c: e.team === 1 ? '#8f67b8' : '#c99d63', s: 4 + R() * 3, rot: R() * 6 });
+        }
+        break;
+      }
+      case 'deposit':
+        fx.push({ k: 'text', x: e.x, y: e.y, life: 1.1, t0: t, txt: '+' + e.n, res: e.res });
+        break;
+      case 'built':
+        for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; fx.push({ k: 'star', x: e.x + Math.cos(a) * 30, y: e.y + Math.sin(a) * 16 - 20, vx: Math.cos(a) * 90, vy: Math.sin(a) * 45 - 40, life: 0.8, t0: t, c: '#fff4c2', s: 4 + R() * 3 }); }
+        break;
+      case 'trained':
+        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; fx.push({ k: 'star', x: e.x, y: e.y - 12, vx: Math.cos(a) * 70, vy: Math.sin(a) * 40 - 30, life: 0.6, t0: t, c: '#fff4c2', s: 3 + R() * 2 }); }
+        break;
+      case 'skill':
+        fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r, life: 0.7, t0: t });
+        for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; fx.push({ k: 'dot', x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 10, vx: Math.cos(a) * e.r * 2.2, vy: Math.sin(a) * e.r * 1.1 - 30, g: 120, life: 0.6, t0: t, c: i % 3 ? '#f6d38a' : '#fff3c9', s: 3 + R() * 3 }); }
+        break;
+      case 'cmdMove': case 'cmdAttack': case 'cmdWork': case 'cmdRally':
+        marks.push({ x: e.x, y: e.y, t0: t, k: e.type, id: e.id });
+        break;
+      case 'depleted':
+        for (let i = 0; i < 10; i++) fx.push({ k: 'puff', x: e.x + (R() - 0.5) * 20, y: e.y, vx: (R() - 0.5) * 60, vy: -30 - R() * 30, life: 0.8, t0: t, c: '#f3e2bf', s: 8 + R() * 6 });
+        break;
+      case 'heroBack': case 'research':
+        if (e.x) for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; fx.push({ k: 'star', x: e.x, y: e.y - 14, vx: Math.cos(a) * 110, vy: Math.sin(a) * 60 - 40, life: 0.9, t0: t, c: '#ffe27a', s: 4 + R() * 3 }); }
+        break;
+    }
+    void sel;
+  }
+
+  // 走路揚沙、採集碎屑（每格隨機一點）
+  function ambient(dt) {
+    const t = G.t;
+    for (const u of G.list) {
+      if (u.dead || u.kind !== 'unit') continue;
+      if (u.moving && R() < dt * 5) fx.push({ k: 'puff', x: u.x - u.vx * 0.05, y: u.y, vx: -u.vx * 0.15, vy: -10, life: 0.5, t0: t, c: u.team === 1 ? 'rgba(180,200,180,0.8)' : 'rgba(250,236,205,0.9)', s: 4 + R() * 3 });
+      if (u.working && t - u.working < 0.1 && R() < dt * 4) {
+        const o = u.order; const tg = o && G.ents.get(o.id);
+        const c = tg && tg.res === 'wood' ? '#c29462' : tg && tg.res === 'sand' ? '#ffd76a' : tg && tg.res === 'food' ? '#e5566e' : '#e9d3a6';
+        fx.push({ k: 'chip', x: u.x + u.face * 12, y: u.y - 14, vx: u.face * (20 + R() * 40), vy: -60 - R() * 50, g: 300, life: 0.5, t0: t, c, s: 2.5 + R() * 1.5, rot: R() * 6 });
+      }
+    }
+    for (const b of G.list) {
+      if (b.dead || b.kind !== 'building' || b.built < 1) continue;
+      if (b.hp < b.maxHp * 0.5 && R() < dt * 2.5) fx.push({ k: 'puff', x: b.x + (R() - 0.5) * b.w * 20, y: b.y - b.h * 18, vx: 8, vy: -26, life: 1.6, t0: t, c: b.team === 1 ? 'rgba(150,170,150,0.7)' : 'rgba(110,100,95,0.55)', s: 9 + R() * 6 });
+    }
+  }
+
+  // ---------- 主畫面 ----------
+  function draw(ctx, V, dt) {
+    const t = G.t, T = G.T, N = G.N, z = V.zoom;
+    ambient(dt);
+    updateFog();
+    ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+    ctx.fillStyle = '#2b2230'; ctx.fillRect(0, 0, V.w, V.h);
+    ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -V.x * z * V.dpr, -V.y * z * V.dpr);
+    const vx0 = V.x, vy0 = V.y, vx1 = V.x + V.w / z, vy1 = V.y + V.h / z;
+    // 地形
+    const sx = clamp(vx0, 0, N * T), sy = clamp(vy0, 0, N * T);
+    const ex = clamp(vx1, 0, N * T), ey = clamp(vy1, 0, N * T);
+    if (ex > sx && ey > sy) ctx.drawImage(terrain.c, sx * terrain.s, sy * terrain.s, (ex - sx) * terrain.s, (ey - sy) * terrain.s, sx, sy, ex - sx, ey - sy);
+    drawWater(ctx, t, vx0, vy0, vx1, vy1);
+
+    // 地上的東西：果園、地基、選取圈、標記
+    for (const b of G.list) {
+      if (b.dead || b.kind !== 'building') continue;
+      if (!inView(b.x, b.y, 220)) continue;
+      if (b.built < 1 && b.team === 0) drawFoundation(ctx, b);
+    }
+    for (const id of V.sel) {
+      const e = G.ents.get(id); if (!e || e.dead) continue;
+      drawSelRing(ctx, e, V.selAt.get(id) || 0, t);
+    }
+    if (V.hover && !V.sel.has(V.hover)) { const e = G.ents.get(V.hover); if (e && !e.dead && (e.team === 0 || visibleToPlayer(G, e) || e.kind !== 'unit')) drawSelRing(ctx, e, -1, t, true); }
+    drawMarks(ctx, t);
+    const hero = G.ents.get(G.heroId);
+    if (hero && !hero.dead) drawAura(ctx, hero, t);
+
+    // 依 y 排序畫
+    const items = [];
+    for (const e of G.list) {
+      if (e.dead) continue;
+      if (!inView(e.x, e.y, e.kind === 'building' ? 260 : 120)) continue;
+      if (e.kind === 'unit') { if (e.team === 1 && !visibleToPlayer(G, e)) continue; items.push([e.y, e]); }
+      else if (e.kind === 'building') { if (!exploredForPlayer(G, e)) continue; items.push([(e.ty + e.h) * T - (G.tuning.buildings[e.type].farm ? 80 : 0), e]); }
+      else if (e.kind === 'res') { if (!G.explored[e.ty * N + e.tx]) continue; items.push([e.y + 10, e]); }
+    }
+    for (const c of corpses) items.push([c.y, c]);
+    items.sort((a, b) => a[0] - b[0]);
+    for (const [, e] of items) {
+      if (e.kind === 'unit') drawUnit(ctx, e, t, V);
+      else if (e.kind === 'building') drawBuilding(ctx, e, t);
+      else if (e.kind === 'res') drawRes(ctx, e, t);
+      else drawCorpse(ctx, e, t);
+    }
+    for (let i = corpses.length - 1; i >= 0; i--) if (t - corpses[i].t0 > 0.9) corpses.splice(i, 1);
+
+    drawProj(ctx, t);
+    drawFx(ctx, t);
+
+    // 迷霧
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(fogBig, 0, 0, N * T, N * T);
+    // 地圖邊緣
+    ctx.strokeStyle = 'rgba(43,34,48,0.9)'; ctx.lineWidth = 30; ctx.strokeRect(-15, -15, N * T + 30, N * T + 30);
+
+    // 血條（迷霧之上）
+    for (const [, e] of items) if (e.kind === 'unit' || e.kind === 'building') drawHp(ctx, e, t, V);
+
+    // 建築預覽
+    if (V.ghost) drawGhost(ctx, V.ghost, t);
+    // 框選
+    if (V.box) {
+      ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+      const { x0, y0, x1, y1 } = V.box;
+      ctx.fillStyle = 'rgba(120,220,200,0.12)'; ctx.strokeStyle = 'rgba(160,250,230,0.9)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), 6); ctx.fill(); ctx.stroke();
+    }
+
+    function inView(x, y, pad) { return x > vx0 - pad && x < vx1 + pad && y > vy0 - pad && y < vy1 + pad * 1.6; }
+  }
+
+  function drawWater(ctx, t, vx0, vy0, vx1, vy1) {
+    // 水面亮光一閃一閃
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.6;
+    for (const w of terrain.glints) {
+      if (w.x < vx0 - 40 || w.x > vx1 + 40 || w.y < vy0 - 40 || w.y > vy1 + 40) continue;
+      const a = 0.5 + 0.5 * Math.sin(t * 1.6 + w.p);
+      ctx.globalAlpha = a * 0.8;
+      ctx.beginPath(); ctx.moveTo(w.x - 7, w.y); ctx.quadraticCurveTo(w.x, w.y - 2.5 * a, w.x + 7, w.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawFoundation(ctx, b) {
+    const T = G.T;
+    ctx.save();
+    ctx.fillStyle = 'rgba(160,110,60,0.22)';
+    ctx.beginPath(); ctx.roundRect(b.tx * T + 3, b.ty * T + 3, b.w * T - 6, b.h * T - 6, 8); ctx.fill();
+    ctx.setLineDash([8, 6]); ctx.strokeStyle = 'rgba(120,80,40,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSelRing(ctx, e, at, t, hover = false) {
+    const k = at < 0 ? 1 : ease.outBack(clamp((t - at) / 0.28, 0, 1));
+    ctx.save();
+    const col = e.team === 1 ? '#ff7a6b' : e.team === 0 ? '#7ff0d8' : '#fff1b0';
+    ctx.strokeStyle = col; ctx.lineWidth = hover ? 1.5 : 2.5;
+    ctx.globalAlpha = hover ? 0.6 : 1;
+    if (e.kind === 'building') {
+      const T = G.T;
+      const rx = e.w * T * 0.62 * k, ry = e.h * T * 0.34 * k;
+      ctx.beginPath(); ctx.ellipse(e.x, (e.ty + e.h) * T - e.h * T * 0.25, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      const r = (e.r || 14) * 1.35 * k;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y + 1, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+      if (!hover) { ctx.globalAlpha = 0.25; ctx.fillStyle = col; ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
+  function drawAura(ctx, h, t) {
+    const r = G.tuning.units.hero.auraR;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,226,140,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([10, 12]); ctx.lineDashOffset = -t * 14;
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMarks(ctx, t) {
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const m = marks[i], k = (t - m.t0) / 0.6;
+      if (k >= 1) { marks.splice(i, 1); continue; }
+      const e = ease.outCubic(k);
+      const col = m.k === 'cmdAttack' ? '#ff6b5b' : m.k === 'cmdWork' ? '#ffd76a' : m.k === 'cmdRally' ? '#ffffff' : '#7ff0d8';
+      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 3;
+      const r = 22 * (1 - e) + 6;
+      ctx.beginPath(); ctx.ellipse(m.x, m.y, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(m.x, m.y, r * 0.45, r * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawUnit(ctx, u, t, V) {
+    const s = unitSpr[u.type]; if (!s) return;
+    const born = clamp((t - u.born) / 0.45, 0, 1);
+    const pop = born < 1 ? ease.outBack(born) : 1;
+    let bob = 0, sx = 1, sy = 1, rot = 0, lx = 0;
+    const sp = Math.hypot(u.vx, u.vy);
+    if (u.moving) {
+      const ph = u.animT * (6 + sp * 0.03);
+      bob = Math.abs(Math.sin(ph)) * 4;
+      const sq = Math.cos(ph * 2) * 0.05;
+      sx = 1 + sq; sy = 1 - sq;
+      rot = clamp(u.vx / 900, -0.12, 0.12);
+    } else {
+      const br = Math.sin(u.animT * 2.2) * 0.022;
+      sx = 1 - br * 0.5; sy = 1 + br;
+    }
+    if (u.working && t - u.working < 0.15) { rot += Math.sin(t * 13) * 0.11; sy *= 1 + Math.sin(t * 13) * 0.03; }
+    const at = t - u.atkT;
+    if (at < 0.28) { const k = at / 0.28; const l = Math.sin(k * Math.PI); lx = u.face * l * 9; sx *= 1 + l * 0.12; sy *= 1 - l * 0.08; }
+    // 影子
+    ctx.save();
+    ctx.fillStyle = u.team === 1 ? 'rgba(40,50,40,0.28)' : 'rgba(80,50,20,0.25)';
+    ctx.beginPath(); ctx.ellipse(u.x + lx * 0.5, u.y + 1, u.r * 1.15 * (1 - bob * 0.03), u.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    if (u.team === 0) { ctx.strokeStyle = u.type === 'hero' ? 'rgba(255,214,90,0.9)' : 'rgba(80,200,185,0.75)'; ctx.lineWidth = u.type === 'hero' ? 2.2 : 1.6; ctx.stroke(); }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(u.x + lx, u.y - bob);
+    ctx.rotate(rot);
+    ctx.scale(u.face * sx * pop, sy * pop);
+    const oy = s.oy || 0;
+    ctx.drawImage(s.c, -s.w / 2, -s.h + oy, s.w, s.h);
+    const hk = t - u.hitT;
+    if (hk < 0.14) { ctx.globalAlpha = 0.75 * (1 - hk / 0.14); ctx.drawImage(s.white, -s.w / 2, -s.h + oy, s.w, s.h); }
+    ctx.restore();
+    // 背著的資源
+    if (u.carry && u.carry.n > 0) {
+      const ic = terrain.icons[u.carry.res];
+      if (ic) ctx.drawImage(ic, u.x - u.face * 14 - 7, u.y - s.h * 0.55 - bob, 14, 14);
+    }
+    // 英雄頭上的小星
+    if (u.type === 'hero') {
+      const y = u.y - s.h - 10 - bob + Math.sin(t * 3) * 1.5;
+      star(ctx, u.x, y, 5.5, '#ffd95a');
+    }
+    void V;
+  }
+
+  function drawCorpse(ctx, c, t) {
+    const s = unitSpr[c.type]; if (!s) return;
+    const k = clamp((t - c.t0) / 0.6, 0, 1);
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.globalAlpha = 1 - k;
+    ctx.scale(c.face * (1 + k * 0.4), 1 - ease.outCubic(k) * 0.85);
+    ctx.drawImage(s.white, -s.w / 2, -s.h + (s.oy || 0), s.w, s.h);
+    ctx.globalAlpha = (1 - k) * 0.6;
+    ctx.drawImage(s.c, -s.w / 2, -s.h + (s.oy || 0), s.w, s.h);
+    ctx.restore();
+  }
+
+  function drawBuilding(ctx, b, t) {
+    const T = G.T, s = sp.B[b.type], S = sp.S;
+    const bd = G.tuning.buildings[b.type];
+    const w = s.c.width / S, h = s.c.height / S;
+    const x = b.x - s.ax, y = (b.ty + b.h) * T - s.ay + (bd.farm ? 0 : 0);
+    // 影子
+    if (!bd.farm) {
+      ctx.save(); ctx.fillStyle = 'rgba(80,50,20,0.18)';
+      ctx.beginPath(); ctx.ellipse(b.x + 10, (b.ty + b.h) * T - 8, b.w * T * 0.52, b.h * T * 0.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    if (b.built < 1) {
+      // 從底下長上來＋鷹架
+      const p = b.built;
+      const hh = h * (0.15 + 0.85 * p);
+      ctx.save();
+      ctx.globalAlpha = 0.55 + 0.45 * p;
+      ctx.drawImage(s.c, 0, (h - hh) * S, s.c.width, hh * S, x, y + h - hh, w, hh);
+      ctx.restore();
+      scaffold(ctx, b, x, y, w, h, hh);
+      return;
+    }
+    const dk = t - b.doneAt;
+    let sx = 1, sy = 1;
+    if (dk < 0.6) { const e = ease.outElastic(clamp(dk / 0.6, 0, 1)); sy = 0.85 + 0.15 * e; sx = 1.08 - 0.08 * e; }
+    const hk = t - b.hitT;
+    let shake = 0;
+    if (hk < 0.18) shake = Math.sin(hk * 90) * 2 * (1 - hk / 0.18);
+    ctx.save();
+    ctx.translate(b.x + shake, y + h);
+    ctx.scale(sx, sy);
+    ctx.drawImage(s.c, -s.ax, -h, w, h);
+    if (hk < 0.12) { ctx.globalAlpha = 0.45 * (1 - hk / 0.12); ctx.drawImage(bWhite[b.type], -s.ax, -h, w, h); }
+    ctx.restore();
+    // 會動的部分
+    if (b.type === 'tower') drawHourglass(ctx, b.x + shake, y + s.top - 1, 1.25, t);
+    if (b.type === 'hourglass') {
+      const lv = G.wonderEnd > 0 ? 1 - clamp((G.wonderEnd - t) / bd.wonder, 0, 1) : 0.02;
+      drawHourglass(ctx, b.x, y + s.glassAt + 4, 2.6, t, lv);
+      if (G.wonderEnd > 0) { ctx.save(); ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 3); ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(b.x, y + s.glassAt - 50, 40, 60, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    }
+    if (bd.farm) {
+      const cs = sp.R.cactus[4];
+      const cw = cs.c.width / S * 0.5, ch = cs.c.height / S * 0.5;
+      for (let i = 0; i < 4; i++) {
+        const px = b.tx * T + 22 + (i % 2) * 38, py = b.ty * T + 30 + Math.floor(i / 2) * 36;
+        ctx.save(); ctx.translate(px, py); ctx.rotate(Math.sin(t * 1.3 + i) * 0.04);
+        ctx.drawImage(cs.c, -cw / 2, -ch * 0.85, cw, ch); ctx.restore();
+      }
+    }
+    if (b.team === 0 && b.queue.length) {
+      // 生產中：頭上冒出小沙漏
+      const q = b.queue[0];
+      const yy = b.ty * T + 4 + Math.sin(t * 2.4) * 2;
+      ctx.save(); ctx.globalAlpha = q.blocked ? 0.5 + 0.5 * Math.sin(t * 8) : 1;
+      ring(ctx, b.x + b.w * T * 0.42, yy, 10, q.t / q.total, q.blocked ? '#ff8a6b' : '#7ff0d8');
+      ctx.restore();
+    }
+  }
+
+  function scaffold(ctx, b, x, y, w, h, hh) {
+    const T = G.T;
+    ctx.save();
+    ctx.strokeStyle = '#8a6240'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    const top = y + h - hh - 6, bot = (b.ty + b.h) * T - 6;
+    const xs = [b.tx * T + 8, b.x, (b.tx + b.w) * T - 8];
+    for (const px of xs) { ctx.beginPath(); ctx.moveTo(px, bot); ctx.lineTo(px, top); ctx.stroke(); }
+    ctx.lineWidth = 2.4;
+    for (let yy = bot - 22; yy > top; yy -= 26) { ctx.beginPath(); ctx.moveTo(xs[0] - 4, yy); ctx.lineTo(xs[2] + 4, yy); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.globalAlpha = 0.4;
+    for (const px of xs) { ctx.beginPath(); ctx.moveTo(px + 1.5, bot); ctx.lineTo(px + 1.5, top); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  function drawRes(ctx, e, t) {
+    const S = sp.S;
+    let s;
+    const k = e.amount / e.max;
+    if (e.type === 'palm') s = sp.R.palm[Math.floor(e.v * 6) % 6];
+    else if (e.type === 'cactus') s = sp.R.cactus[Math.ceil(k * 7)];
+    else s = sp.R.dune[Math.ceil(k * 4)];
+    const w = s.c.width / S, h = s.c.height / S;
+    const hk = t - e.hitT;
+    const wob = hk < 0.25 ? Math.sin(hk * 50) * 0.05 * (1 - hk / 0.25) : 0;
+    const sway = e.type === 'palm' ? Math.sin(t * 0.9 + e.v * 9) * 0.018 : 0;
+    const sc = e.type === 'palm' ? 0.82 + e.v * 0.22 : 1;
+    ctx.save();
+    if (e.type === 'palm') { ctx.fillStyle = 'rgba(80,60,20,0.16)'; ctx.beginPath(); ctx.ellipse(e.x + 14, e.y + 12, 30 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.translate(e.x + (e.type === 'palm' ? 0 : 0), e.y + (e.type === 'palm' ? 14 : 12));
+    ctx.rotate(wob + sway);
+    ctx.scale(sc, sc);
+    ctx.drawImage(s.c, -s.ax, -s.ay, w, h);
+    ctx.restore();
+    if (e.type === 'dune' && Math.sin(t * 2 + e.v * 20) > 0.97) star(ctx, e.x + (e.v - 0.5) * 30, e.y - 8, 3, '#fff');
+  }
+
+  function drawProj(ctx, t) {
+    for (const p of G.proj) {
+      const total = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1;
+      const done = clamp(1 - Math.hypot(p.tx - p.x, p.ty - p.y) / total, 0, 1);
+      const arc = p.type === 'spore' ? 10 : 28;
+      const y = p.y - Math.sin(done * Math.PI) * arc * Math.min(1, total / 200);
+      ctx.save();
+      if (p.type === 'bubble') {
+        ctx.fillStyle = 'rgba(190,235,255,0.85)'; ctx.strokeStyle = '#4a8fb0'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(p.x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x - 1.6, y - 1.8, 1.6, 0, Math.PI * 2); ctx.fill();
+      } else if (p.type === 'spore') {
+        for (let i = 0; i < 3; i++) { ctx.globalAlpha = 0.35 - i * 0.1; ctx.fillStyle = '#c69be6'; ctx.beginPath(); ctx.arc(p.x - (p.tx - p.x) / total * i * 8, y - (p.ty - p.y) / total * i * 8, 5 - i, 0, Math.PI * 2); ctx.fill(); }
+        ctx.globalAlpha = 1; ctx.fillStyle = '#b48ad6'; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(p.x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#f2c46a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(p.x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(p.x - 2, y - 2, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawFx(ctx, t) {
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i], age = t - f.t0, k = age / f.life;
+      if (k >= 1 || age < 0) { fx.splice(i, 1); continue; }
+      const x = f.x + (f.vx || 0) * age, y = f.y + (f.vy || 0) * age + 0.5 * (f.g || 0) * age * age;
+      ctx.save();
+      switch (f.k) {
+        case 'puff': ctx.globalAlpha = (1 - k) * 0.75; ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(x, y, f.s * (0.6 + ease.outCubic(k) * 0.8), 0, Math.PI * 2); ctx.fill(); break;
+        case 'dot': ctx.globalAlpha = 1 - k; ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(x, y, f.s * (1 - k * 0.5), 0, Math.PI * 2); ctx.fill(); break;
+        case 'spark': ctx.globalAlpha = 1 - k; star(ctx, x, y, f.s * (1 - k * 0.6), f.c); break;
+        case 'star': ctx.globalAlpha = 1 - k * k; star(ctx, x, y, f.s * (1 - k * 0.5), f.c); break;
+        case 'chip': ctx.globalAlpha = 1 - k; ctx.translate(x, y); ctx.rotate(f.rot + age * 10); ctx.fillStyle = f.c; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.fillRect(-f.s / 2, -f.s / 2, f.s, f.s * 0.7); ctx.strokeRect(-f.s / 2, -f.s / 2, f.s, f.s * 0.7); break;
+        case 'pow': { const e = ease.outBack(clamp(k * 1.6, 0, 1)); ctx.globalAlpha = 1 - k; ctx.translate(x, y); ctx.scale(e, e); burst(ctx, f.s); break; }
+        case 'ring': { const e = ease.outCubic(k); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(x, y, f.r * e, f.r * e * 0.55, 0, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, f.r * e * 0.8, f.r * e * 0.44, 0, 0, Math.PI * 2); ctx.stroke(); break; }
+        case 'text': {
+          const yy = f.y - ease.outCubic(Math.min(1, k * 1.5)) * 26;
+          ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+          const ic = terrain.icons[f.res];
+          ctx.font = '700 14px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.lineWidth = 4; ctx.strokeStyle = '#fffaf0'; ctx.strokeText(f.txt, f.x + 2, yy);
+          ctx.fillStyle = INK; ctx.fillText(f.txt, f.x + 2, yy);
+          if (ic) ctx.drawImage(ic, f.x - 15, yy - 8, 16, 16);
+          break;
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawHp(ctx, e, t, V) {
+    const show = V.sel.has(e.id) || V.hover === e.id || (e.hp < e.maxHp && t - e.hitT < 4) || (e.kind === 'building' && e.built < 1 && e.team === 0);
+    if (!show) return;
+    if (e.team === 1 && e.kind === 'unit' && !visibleToPlayer(G, e)) return;
+    const T = G.T;
+    let w, x, y;
+    if (e.kind === 'building') { w = Math.min(90, e.w * T * 0.6); x = e.x - w / 2; y = (e.ty + e.h) * T + 4; }
+    else { const s = unitSpr[e.type]; w = Math.max(26, e.r * 2.4); x = e.x - w / 2; y = e.y - (s ? s.h : 30) - 9; }
+    const k = clamp(e.hp / e.maxHp, 0, 1);
+    ctx.save();
+    ctx.fillStyle = 'rgba(43,34,40,0.85)'; ctx.beginPath(); ctx.roundRect(x - 1.5, y - 1.5, w + 3, 7, 3.5); ctx.fill();
+    ctx.fillStyle = e.team === 1 ? (k > 0.5 ? '#ff8a6b' : '#ff5a4a') : (k > 0.5 ? '#7ee07a' : k > 0.25 ? '#ffd24a' : '#ff6b5b');
+    if (k > 0) { ctx.beginPath(); ctx.roundRect(x, y, w * k, 4, 2); ctx.fill(); }
+    if (e.kind === 'building' && e.built < 1) { ctx.fillStyle = '#7ff0d8'; ctx.beginPath(); ctx.roundRect(x, y + 6, w * e.built, 2.5, 1.2); ctx.fill(); }
+    ctx.restore();
+  }
+
+  function drawGhost(ctx, gh, t) {
+    const T = G.T, s = sp.B[gh.type], S = sp.S, d = G.tuning.buildings[gh.type];
+    ctx.save();
+    ctx.fillStyle = gh.ok ? 'rgba(127,240,216,0.25)' : 'rgba(255,107,91,0.3)';
+    ctx.strokeStyle = gh.ok ? '#7ff0d8' : '#ff6b5b'; ctx.lineWidth = 2;
+    for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) { ctx.beginPath(); ctx.roundRect((gh.tx + x) * T + 2, (gh.ty + y) * T + 2, T - 4, T - 4, 5); ctx.fill(); ctx.stroke(); }
+    ctx.globalAlpha = 0.62 + 0.08 * Math.sin(t * 6);
+    const w = s.c.width / S, h = s.c.height / S;
+    ctx.drawImage(s.c, (gh.tx + d.w / 2) * T - s.ax, (gh.ty + d.h) * T - s.ay, w, h);
+    ctx.restore();
+  }
+
+  // ---------- 小地圖 ----------
+  function drawMinimap(mctx, size, V) {
+    const N = G.N, T = G.T, k = size / (N * T);
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.drawImage(terrain.mini, 0, 0, size, size);
+    mctx.imageSmoothingEnabled = true;
+    mctx.drawImage(fogC, 0, 0, size, size);
+    for (const e of G.list) {
+      if (e.dead) continue;
+      if (e.kind === 'res') continue;
+      if (e.team === 1 && (e.kind === 'unit' ? !visibleToPlayer(G, e) : !exploredForPlayer(G, e))) continue;
+      const col = e.team === 0 ? (e.id === G.heroId ? '#ffd95a' : '#38c9b4') : '#ff5a4a';
+      mctx.fillStyle = col;
+      if (e.kind === 'building') { mctx.fillRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); mctx.strokeStyle = 'rgba(43,34,40,0.8)'; mctx.lineWidth = 1; mctx.strokeRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); }
+      else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, e.id === G.heroId ? 3 : 2, 0, Math.PI * 2); mctx.fill(); }
+    }
+    mctx.strokeStyle = '#fffaf0'; mctx.lineWidth = 1.5;
+    mctx.strokeRect(V.x * k, V.y * k, V.w / V.zoom * k, V.h / V.zoom * k);
+    for (const p of V.pings) {
+      const a = (G.t - p.t0) / 3; if (a > 1) continue;
+      mctx.strokeStyle = `rgba(255,90,74,${1 - a})`; mctx.lineWidth = 2;
+      mctx.beginPath(); mctx.arc(p.x * k, p.y * k, 4 + (a * 3 % 1) * 14, 0, Math.PI * 2); mctx.stroke();
+    }
+  }
+
+  return { draw, onEvent, drawMinimap, unitSpr, sp, terrain, icons: terrain.icons };
+}
+
+function star(ctx, x, y, r, c) {
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.38 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill();
+}
+function burst(ctx, r) {
+  ctx.fillStyle = '#fff6d0'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.8); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function ring(ctx, x, y, r, k, col) {
+  ctx.fillStyle = 'rgba(43,34,40,0.8)'; ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(x, y, r - 0.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(k, 0, 1)); ctx.stroke();
+}
+
+// ---------- 地形：先畫好一大張 ----------
+function paintTerrain(G) {
+  const N = G.N, T = G.T, W = N * T;
+  const s = 1;                                  // 每個世界像素 1 個畫素
+  const c = document.createElement('canvas'); c.width = W * s; c.height = W * s;
+  const g = c.getContext('2d');
+  const noise = G.map.noise;
+  const R = rng(77);
+  // 1. 底色（四分之一解析度算雜訊，再放大）
+  const q = 4, qw = Math.ceil(W / q);
+  const small = document.createElement('canvas'); small.width = qw; small.height = qw;
+  const sg = small.getContext('2d');
+  const img = sg.createImageData(qw, qw);
+  const wetAt = (x, y) => {
+    const fx = x / T - 0.5, fy = y / T - 0.5;
+    const x0 = clamp(Math.floor(fx), 0, N - 1), y0 = clamp(Math.floor(fy), 0, N - 1);
+    const x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1);
+    const tx = clamp(fx - x0, 0, 1), ty = clamp(fy - y0, 0, 1);
+    const w = G.map.wet;
+    return (w[y0 * N + x0] * (1 - tx) + w[y0 * N + x1] * tx) * (1 - ty) + (w[y1 * N + x0] * (1 - tx) + w[y1 * N + x1] * tx) * ty;
+  };
+  const sandA = [242, 219, 166], sandB = [229, 196, 136], sandC = [248, 232, 192];
+  const swA = [168, 176, 134], swB = [136, 150, 112];
+  for (let y = 0; y < qw; y++) for (let x = 0; x < qw; x++) {
+    const wx = x * q, wy = y * q;
+    const n1 = noise(wx * 0.006, wy * 0.006, 4), n2 = noise(wx * 0.03 + 50, wy * 0.03, 2);
+    const wv = wetAt(wx, wy);
+    let col = mix(sandB, sandA, clamp((n1 - 0.35) * 2.2, 0, 1));
+    col = mix(col, sandC, clamp((n2 - 0.62) * 3, 0, 0.6));
+    const sw = mix(swB, swA, clamp((n1 - 0.3) * 2, 0, 1));
+    col = mix(col, sw, ease.inOutSine(clamp((wv - 0.25) * 1.8, 0, 1)));
+    const i = (y * qw + x) * 4;
+    img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+  }
+  sg.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(small, 0, 0, W, W);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+
+  // 2. 沙紋
+  for (let i = 0; i < 2600; i++) {
+    const x = R() * W, y = R() * W;
+    if (wetAt(x, y) > 0.45) continue;
+    const L = 14 + R() * 26;
+    const a = -0.35 + (noise(x * 0.004, y * 0.004, 2) - 0.5) * 0.9;
+    const dx = Math.cos(a) * L, dy = Math.sin(a) * L;
+    g.strokeStyle = 'rgba(190,140,75,0.16)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2 + 1.5); g.quadraticCurveTo(x, y - 3 + 1.5, x + dx / 2, y + dy / 2 + 1.5); g.stroke();
+    g.strokeStyle = 'rgba(255,248,226,0.35)'; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2); g.quadraticCurveTo(x, y - 3, x + dx / 2, y + dy / 2); g.stroke();
+  }
+  // 3. 小石子、草叢、泥坑
+  for (let i = 0; i < 1400; i++) {
+    const x = R() * W, y = R() * W, wv = wetAt(x, y);
+    const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    if (G.map.terrain[ty * N + tx]) continue;
+    if (R() < 0.55) {
+      g.fillStyle = wv > 0.5 ? 'rgba(90,100,80,0.45)' : 'rgba(170,130,90,0.45)';
+      g.beginPath(); g.ellipse(x, y, 1.6 + R() * 2.2, 1.2 + R() * 1.4, 0, 0, Math.PI * 2); g.fill();
+    } else {
+      const col = wv > 0.5 ? `rgba(${70 + R() * 20},${110 + R() * 20},70,0.75)` : `rgba(${120 + R() * 30},${150 + R() * 20},80,0.7)`;
+      g.strokeStyle = col; g.lineWidth = 1.5;
+      for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * 1.6, y); g.quadraticCurveTo(x + k * 2.6, y - 5, x + k * 3.6, y - 7 - R() * 3); g.stroke(); }
+    }
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = R() * W, y = R() * W;
+    if (wetAt(x, y) < 0.6) continue;
+    const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    if (G.map.terrain[ty * N + tx]) continue;
+    const rx = 10 + R() * 18, ry = rx * 0.45;
+    g.fillStyle = 'rgba(96,120,110,0.55)'; g.beginPath(); g.ellipse(x, y, rx + 3, ry + 2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(150,190,185,0.65)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - rx * 0.4, y - ry * 0.2); g.lineTo(x, y - ry * 0.35); g.stroke();
+  }
+  // 水面：把水格先模糊一次，再逐點算等高線 → 圓滑的岸線
+  const sm = new Float32Array(N * N);
+  const isW = (x, y) => (x >= 0 && y >= 0 && x < N && y < N && G.map.terrain[y * N + x] === T_WATER ? 1 : 0);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0, wsum = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const w = (dx ? 1 : 2) * (dy ? 1 : 2); v += isW(x + dx, y + dy) * w; wsum += w; }
+    sm[y * N + x] = v / wsum;
+  }
+  { // 再模糊一次，岸線更圓
+    const s2 = new Float32Array(N * N);
+    const at = (x, y) => sm[clamp(y, 0, N - 1) * N + clamp(x, 0, N - 1)];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let v = 0, wsum = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const w = (dx ? 1 : 2) * (dy ? 1 : 2); v += at(x + dx, y + dy) * w; wsum += w; }
+      s2[y * N + x] = v / wsum;
+    }
+    sm.set(s2);
+  }
+  const LV = 0.42;
+  const ss = (t) => t * t * (3 - 2 * t);
+  const field = (px, py) => {
+    const fx = px / T - 0.5, fy = py / T - 0.5;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const tx = ss(fx - x0), ty = ss(fy - y0);
+    const at = (x, y) => (x >= 0 && y >= 0 && x < N && y < N ? sm[y * N + x] : 0);
+    return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+  };
+  // 找出每個池塘的範圍，逐塊處理
+  const seen = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) {
+    if (seen[i] || G.map.terrain[i] !== T_WATER) continue;
+    let minx = N, miny = N, maxx = 0, maxy = 0; const st = [i]; seen[i] = 1;
+    while (st.length) {
+      const c = st.pop(), cx = c % N, cy = (c / N) | 0;
+      minx = Math.min(minx, cx); maxx = Math.max(maxx, cx); miny = Math.min(miny, cy); maxy = Math.max(maxy, cy);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (isW(nx, ny) && !seen[ny * N + nx]) { seen[ny * N + nx] = 1; st.push(ny * N + nx); } }
+    }
+    const X0 = Math.max(0, (minx - 2) * T), Y0 = Math.max(0, (miny - 2) * T), X1 = Math.min(W, (maxx + 3) * T), Y1 = Math.min(W, (maxy + 3) * T);
+    const im = g.getImageData(X0, Y0, X1 - X0, Y1 - Y0), d = im.data;
+    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+      const f = field(x + 0.5, y + 0.5);
+      if (f < LV - 0.2) continue;
+      const gx = field(x + 1.5, y + 0.5) - field(x - 0.5, y + 0.5), gy = field(x + 0.5, y + 1.5) - field(x + 0.5, y - 0.5);
+      const gm = Math.hypot(gx, gy) / 2 || 1e-4;
+      const sd = (f - LV) / gm;               // 離岸線幾個像素（正＝水裡）
+      const k = ((y - Y0) * (X1 - X0) + (x - X0)) * 4;
+      let r = d[k], gg = d[k + 1], bb = d[k + 2];
+      const wv = clamp((wetAt(x, y) - 0.35) * 2.5, 0, 1);
+      if (sd < -1.2) { const a = clamp(1 + sd / 26, 0, 1) * 0.45; r += (196 - r) * a; gg += (164 - gg) * a; bb += (110 - bb) * a; }
+      else {
+        const q = clamp((f - LV) / 0.45, 0, 1);
+        let wr = 140 + (64 - 140) * q - wv * 22, wg = 215 + (148 - 215) * q - wv * 6, wb = 214 + (168 - 214) * q - wv * 40;
+        if (sd < 7) { const h = 1 - clamp(sd / 7, 0, 1); wr += (205 - wr) * h * 0.55; wg += (242 - wg) * h * 0.55; wb += (236 - wb) * h * 0.55; }
+        const ink = clamp(1 - Math.abs(sd - 0.6) / 1.8, 0, 1);
+        const inside = clamp((sd + 1.2) / 1.2, 0, 1);
+        r += (wr - r) * inside; gg += (wg - gg) * inside; bb += (wb - bb) * inside;
+        r += (61 - r) * ink; gg += (43 - gg) * ink; bb += (34 - bb) * ink;
+      }
+      d[k] = r; d[k + 1] = gg; d[k + 2] = bb;
+    }
+    g.putImageData(im, X0, Y0);
+  }
+  const water = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (G.map.terrain[y * N + x] === T_WATER && sm[y * N + x] > 0.62) water.push([(x + 0.5) * T, (y + 0.5) * T, wetAt((x + 0.5) * T, (y + 0.5) * T)]);
+  const glints = [];
+  for (const [x, y] of water) {
+    if (R() < 0.55) glints.push({ x: x + (R() - 0.5) * 20, y: y + (R() - 0.5) * 20, p: R() * 6 });
+  }
+  // 荷葉、蘆葦
+  for (const [x, y, wv] of water) {
+    if (R() < 0.12) {
+      g.fillStyle = wv > 0.5 ? '#7aa36a' : '#8fc27a'; g.strokeStyle = '#3d2b22'; g.lineWidth = 1.4;
+      g.beginPath(); g.ellipse(x + (R() - 0.5) * 14, y + (R() - 0.5) * 14, 8, 5, 0, 0.3, Math.PI * 2); g.lineTo(x, y); g.closePath(); g.fill(); g.stroke();
+    }
+  }
+  // 5. 岩石
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (G.map.terrain[y * N + x] !== T_ROCK) continue;
+    const cx = (x + 0.5) * T, cy = (y + 0.5) * T;
+    g.fillStyle = 'rgba(80,50,20,0.2)'; g.beginPath(); g.ellipse(cx + 4, cy + 12, 22, 8, 0, 0, Math.PI * 2); g.fill();
+    for (const [ox, oy, r] of [[-6, 2, 15], [8, 4, 11], [0, -6, 12]]) {
+      g.beginPath(); g.ellipse(cx + ox, cy + oy, r, r * 0.82, 0, 0, Math.PI * 2);
+      g.strokeStyle = '#fffaf0'; g.lineWidth = 5; g.stroke();
+    }
+    for (const [ox, oy, r] of [[-6, 2, 15], [8, 4, 11], [0, -6, 12]]) {
+      const gr = g.createLinearGradient(0, cy + oy - r, 0, cy + oy + r); gr.addColorStop(0, '#d6cbb8'); gr.addColorStop(1, '#a3937c');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(cx + ox, cy + oy, r, r * 0.82, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#3d2b22'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(cx + ox - r * 0.3, cy + oy - r * 0.35, r * 0.35, r * 0.18, -0.3, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // 6. 沙丘鎮廣場：石板小路
+  const pt = G.list.find((e) => e.type === 'tower' && e.team === 0);
+  if (pt) {
+    for (let i = 0; i < 70; i++) {
+      const a = R() * Math.PI * 2, d = 95 + R() * 70;
+      const x = pt.x + Math.cos(a) * d, y = pt.y + 20 + Math.sin(a) * d * 0.75;
+      g.fillStyle = 'rgba(235,220,190,0.9)'; g.strokeStyle = 'rgba(150,110,70,0.55)'; g.lineWidth = 1.2;
+      g.beginPath(); g.ellipse(x, y, 6 + R() * 4, 4 + R() * 2, R(), 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+  }
+  // 小地圖底圖
+  const mini = document.createElement('canvas'); mini.width = mini.height = 220;
+  const mg = mini.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, 220, 220);
+  // 資源點也畫在小地圖底圖上
+  for (const e of G.list) {
+    if (e.kind !== 'res') continue;
+    mg.fillStyle = e.type === 'palm' ? '#4f8a45' : e.type === 'cactus' ? '#d23c5a' : '#f2bd4e';
+    mg.fillRect(e.tx * 220 / N, e.ty * 220 / N, 3, 3);
+  }
+  const icons = {};
+  return { c, s, mini, glints, icons };
+}
+function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }

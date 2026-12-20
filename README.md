@@ -27,6 +27,12 @@
 - 測試：`node typhoon/tests/test.mjs`（規則）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node typhoon/tests/playtest.cjs`（瀏覽器試玩：跑單、車流、警察）。
 - 網址參數：`?play` 直接開始、`?phase=typhoon` 從某段天氣開始、`?fixed` 固定時間步（自動測試用）。
 
+## 沙漏紀元：沙丘鎮保衛戰（rts/，原創即時戰略）
+網址 https://sasa-studio.github.io/coop/rts/ 。沙沙與朋友們的單人即時戰略：採果子、砍棕櫚、挖金沙，蓋小窩、營房、沙堡塔，從細沙紀升到琉璃紀、星砂紀，擋住霧沼「霉霉幫」一波波來襲；打倒霉霉大巢或守住大沙漏 2 分鐘就贏。三種難度。正本就在這裡。
+- 數值：`rts/data/tuning.json`（改超過 2 倍要在 PR 列出）。建築、霉霉幫、資源都是程式手繪（`rts/js/sprites.js`），朋友們用官方角色圖（`rts/art/`）。
+- 測試：`node rts/tests/test.mjs`（規則 32 項）；`node rts/tests/bot.mjs normal 30`（機器人照一般開局玩，看難度曲線）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node rts/tests/playtest.cjs`（瀏覽器實際操作＋截圖）。
+- 網址參數：`?play` 跳過標題直接開始、`?reveal` 全圖亮（測試用）。
+
 ## 共用設定（所有遊戲同一套，不用登入）
 - `js/net_config.js`：TURN 中繼（Metered 免費方案）。
 - `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。
