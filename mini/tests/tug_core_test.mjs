@@ -1,0 +1,23 @@
+// 拔河規則測試：node mini/tests/tug_core_test.mjs
+import assert from 'node:assert/strict';
+import { roundIndex, roundKey, roundLeft, ropePos, comeback, tally, TapMeter, weatherNow, ROUNDS_PER_WEEK } from '../tug/tug_core.js';
+const tw = (s) => Date.parse(s + '+08:00');
+assert.equal(roundIndex(tw('2026-12-21T00:00:00')), 0, '週一 00:00 是第 0 回合');
+assert.equal(roundIndex(tw('2026-12-21T00:09:59')), 0);
+assert.equal(roundIndex(tw('2026-12-21T00:10:00')), 1);
+assert.equal(roundIndex(tw('2026-12-27T23:59:59')), ROUNDS_PER_WEEK - 1, '週日最後一回合 1007');
+assert.equal(roundKey(7), '0007');
+assert.ok(Math.abs(roundLeft(tw('2026-12-21T00:09:30')) - 30) < 0.01);
+assert.equal(ropePos({ a: 0, b: 0 }, {}), 0, '沒人拉在中間');
+assert.ok(ropePos({ a: 100, b: 0 }, {}) < -0.9, 'a 拉多繩子往 a');
+assert.ok(ropePos({ a: 0, b: 100 }, {}) > 0.9);
+assert.ok(Math.abs(ropePos({ a: 1000, b: 1000 }, {})) < 1e-9);
+assert.equal(comeback('a', -1), 1, '領先不加成');
+assert.equal(comeback('a', 1), 1.8, '大落後 1.8 倍');
+assert.equal(comeback('b', -0.5), 1.4);
+assert.deepEqual(tally({ '0000': { a: 5, b: 3 }, '0001': { a: 1, b: 9 }, '0002': { a: 4, b: 4 }, '0003': { a: 99 } }, 3), { a: 1, b: 1 }, '平手與本回合不算');
+const m = new TapMeter(); let ok = 0; for (let i = 0; i < 30; i++) if (m.tap(i * 10)) ok++;
+assert.equal(ok, 12, '一秒最多 12 下');
+let ev = 0; for (let m2 = 0; m2 < 60; m2++) if (weatherNow(tw(`2026-12-21T05:${String(m2).padStart(2, '0')}:00`))) ev++;
+assert.ok(ev === 0 || ev === 10, '突發天氣只在 20～29 分');
+console.log('拔河規則測試全部通過');
