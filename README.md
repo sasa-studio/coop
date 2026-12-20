@@ -42,3 +42,10 @@
 
 ## LINE 貼圖宣傳小卡（js/line_promo.js）
 老闆 2026-12-18 規則：沙沙所有曝光點都要宣傳 LINE 貼圖並附上架連結。所有沙沙遊戲與網頁在 `</body>` 前都要有一行 `<script src="../js/line_promo.js" …>`（放進標題畫面用 `data-into`，浮動按鈕用 `data-when`／`data-pos`，用法寫在檔案開頭）。連結與文案只改 `js/line_promo.js` 一處。新增沙沙遊戲頁時記得加；`typhoon/` 不是沙沙品牌所以不放。
+
+## 沙沙小檢定（mini/）
+學台灣詞洞的做法：一分鐘玩完、玩完拿一張可分享的成績單，題材是台灣日常＋天氣。目錄 https://sasa-games.web.app/mini/ 。正本就放這裡。
+- `mini/laundry/`：午後雷陣雨收衣服檢定（三個下午，數值在 `laundry.js` 最上面的 `ROUNDS`、`KIND`）。
+- 角色圖 `mini/art/` 由 sasa-studio 的 `assets/characters/sasa/expressions/` 縮成 256px。
+- 試玩測試：在 coop 根目錄開 `python3 -m http.server 8765`，再跑 `node mini/tests/laundry_playtest.cjs 快手|慢手|亂點`。
+- 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）。

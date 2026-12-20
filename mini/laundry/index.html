@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>午後雷陣雨收衣服檢定｜沙沙小檢定</title>
+<meta name="description" content="西北雨說來就來。三個下午，在雲飄到你家陽台前把衣服收完，看你是陽台閃電俠，還是明天穿濕制服。">
+<meta property="og:title" content="午後雷陣雨收衣服檢定｜沙沙小檢定">
+<meta property="og:description" content="西北雨說來就來。三個下午，在雲飄到你家陽台前把衣服收完。">
+<meta property="og:image" content="https://sasa-games.web.app/mini/laundry/og.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f6efe3">
+<link rel="stylesheet" href="laundry.css?v=20261220a">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="陽台與曬衣竿"></canvas>
+
+  <!-- 開場 -->
+  <section class="panel" id="scr-title">
+    <p class="kicker">沙沙小檢定・天氣系列</p>
+    <h1>午後雷陣雨<br>收衣服檢定</h1>
+    <p class="lead">三個下午，雲一個比一個快。點衣服把夾子拔掉，在雨落下來前收進籃子。</p>
+    <ol class="how">
+      <li>點一下拔一個夾子，夾子拔光衣服就進籃子</li>
+      <li>被單、牛仔褲夾子比較多</li>
+      <li>不是你家的衣服，別收</li>
+    </ol>
+    <button class="btn primary" id="btn-start" type="button">開始檢定（三個下午）</button>
+    <p class="fine"><a href="../">更多沙沙小檢定</a></p>
+  </section>
+
+  <!-- 每回合前 -->
+  <section class="panel slim" id="scr-round" hidden>
+    <p class="kicker" id="rd-day">週一 下午 3:12</p>
+    <h2 id="rd-title">第一個下午</h2>
+    <p class="lead" id="rd-desc"></p>
+    <button class="btn primary" id="btn-go" type="button">收衣服</button>
+  </section>
+
+  <!-- 結果 -->
+  <section class="panel result" id="scr-result" hidden>
+    <img id="res-img" alt="檢定結果卡">
+    <div class="btns">
+      <button class="btn primary" id="btn-share" type="button">分享結果卡</button>
+      <button class="btn" id="btn-save" type="button">存成圖片</button>
+      <button class="btn ghost" id="btn-again" type="button">再收一次</button>
+    </div>
+    <div id="promo"></div>
+    <p class="fine"><a href="../">更多沙沙小檢定</a></p>
+  </section>
+</div>
+<script type="module" src="laundry.js?v=20261220a"></script>
+<script src="../../js/line_promo.js?v=20261218" data-into="#promo"></script>
+</body>
+</html>
