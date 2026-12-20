@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>沙沙小檢定｜台灣日常的一分鐘小遊戲</title>
+<meta name="description" content="沙沙天氣台出題的一分鐘小檢定：收衣服、躲雨、颱風前一晚。免費、不用註冊，玩完拿一張成績單。">
+<meta property="og:title" content="沙沙小檢定｜台灣日常的一分鐘小遊戲">
+<meta property="og:image" content="https://sasa-games.web.app/mini/laundry/og.png">
+<meta name="theme-color" content="#f6efe3">
+<style>
+:root{--ink:#3b2a20;--paper:#f6efe3;--accent:#e8743b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:28px 18px 40px}
+header{display:flex;gap:14px;align-items:center;margin-bottom:22px}
+header img{width:84px;height:84px}
+h1{margin:0;font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;font-size:30px}
+header p{margin:4px 0 0;font-size:14px;line-height:1.55}
+.random{display:block;margin:0 0 22px;padding:14px;border:3px solid var(--ink);border-radius:999px;background:var(--accent);color:#fff;
+  text-align:center;font-weight:800;font-size:17px;text-decoration:none;box-shadow:0 4px 0 var(--ink)}
+.random:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+h2{font-size:14px;letter-spacing:.1em;color:var(--accent);margin:0 0 10px}
+.card{display:flex;gap:14px;align-items:flex-start;padding:16px;margin:0 0 12px;background:#fffaf1;border:3px solid var(--ink);border-radius:18px;
+  color:inherit;text-decoration:none;box-shadow:0 4px 0 var(--ink);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.card:hover{transform:translateY(-2px)}
+.card .no{font-family:"Noto Serif TC",serif;font-weight:900;font-size:26px;line-height:1;min-width:36px}
+.card b{display:block;font-size:18px;margin-bottom:4px}
+.card span{font-size:14px;line-height:1.6;opacity:.85}
+.card .new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;vertical-align:2px}
+.soon{opacity:.55;box-shadow:none;border-style:dashed}
+footer{margin-top:26px;font-size:13px;line-height:1.7;opacity:.8}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="art/sasa_hi2.webp" alt="沙沙">
+    <div>
+      <h1>沙沙小檢定</h1>
+      <p>沙沙天氣台出題。一分鐘玩完，拿一張成績單傳給朋友。免費、不用註冊。</p>
+    </div>
+  </header>
+  <a class="random" id="random" href="laundry/">無聊按這個：隨便抽一個</a>
+
+  <h2>天氣系列</h2>
+  <a class="card" href="laundry/">
+    <div class="no">01</div>
+    <div><b>午後雷陣雨收衣服檢定<i class="new">NEW</i></b>
+    <span>三個下午，雲一個比一個快。被單夾子特別多，隔壁阿伯的花襯衫別收。</span></div>
+  </a>
+  <div class="card soon">
+    <div class="no">02</div>
+    <div><b>紅燈 60 秒穿雨衣</b><span>製作中。兩件式雨衣、鞋套，綠燈亮之前穿好。</span></div>
+  </div>
+  <div class="card soon">
+    <div class="no">03</div>
+    <div><b>颱風前一晚的超市</b><span>製作中。高麗菜一直漲，預算內買齊三天的菜。</span></div>
+  </div>
+
+  <footer>
+    想幫你的店做一個會被分享的小檢定？<a href="../studio/">看沙漏工作室接案</a><br>
+    <a href="../">回沙沙遊戲首頁</a>
+  </footer>
+</div>
+<script>
+// 隨機抽一個已上線的小檢定（之後作品變多會自動派上用場）
+const LIVE = ['laundry/'];
+document.getElementById('random').href = LIVE[Math.floor(Math.random() * LIVE.length)];
+</script>
+<script src="../js/line_promo.js?v=20261218" data-into=".wrap > footer"></script>
+</body>
+</html>

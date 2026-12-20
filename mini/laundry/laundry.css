@@ -1,0 +1,32 @@
+/* 午後雷陣雨收衣服檢定：米白底、深咖啡粗線，跟沙沙貼圖同一套平塗風格 */
+:root{--ink:#3b2a20;--paper:#f6efe3;--accent:#e8743b;--ok:#2f8f5b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.panel{position:relative;z-index:2;width:min(92vw,380px);max-height:94vh;overflow:auto;padding:26px 22px 20px;
+  background:#fffaf1;border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);
+  text-align:center;animation:pop .45s cubic-bezier(.34,1.56,.64,1) both}
+.panel[hidden]{display:none}
+.panel.slim{padding:22px 20px 18px}
+@keyframes pop{from{transform:scale(.86) translateY(16px);opacity:0}to{transform:none;opacity:1}}
+.kicker{margin:0 0 6px;font-size:13px;letter-spacing:.08em;color:var(--accent);font-weight:700}
+h1{margin:0 0 10px;font-size:32px;line-height:1.18;font-family:"Noto Serif TC","Songti TC",serif;font-weight:900}
+h2{margin:0 0 8px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;font-weight:900}
+.lead{margin:0 0 14px;font-size:15px;line-height:1.6}
+.how{margin:0 auto 18px;padding:12px 14px 12px 34px;max-width:300px;text-align:left;font-size:14px;line-height:1.7;
+  background:#f3e6cf;border-radius:14px}
+.btn{display:block;width:100%;margin:8px 0 0;padding:13px 16px;border:3px solid var(--ink);border-radius:999px;
+  background:#fff;color:var(--ink);font:inherit;font-size:16px;font-weight:800;cursor:pointer;
+  box-shadow:0 4px 0 var(--ink);transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.ghost{background:transparent;box-shadow:none;border-color:transparent;text-decoration:underline}
+.fine{margin:14px 0 0;font-size:13px;opacity:.75}
+.fine a{color:inherit}
+.result{padding:14px 14px 16px;width:min(94vw,420px)}
+.result img{display:block;width:100%;height:auto;border-radius:12px;border:2px solid var(--ink)}
+.result .btns{margin-top:6px}
+#promo:empty{display:none}
