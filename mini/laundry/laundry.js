@@ -329,8 +329,9 @@ function draw() {
 
   // 遠方樓房剪影
   ctx.fillStyle = mix('#c7e4f3', '#7d8792', dark);
-  [[0, 470, 70, 250], [62, 430, 60, 290], [118, 500, 80, 220], [190, 450, 56, 270], [240, 490, 90, 230], [322, 420, 78, 300]]
-    .forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h));
+  [[-420, 440, 90, 330], [-330, 490, 110, 280], [-220, 420, 70, 350], [-150, 480, 150, 290], [400, 460, 100, 310], [500, 410, 80, 360], [580, 480, 130, 290], [710, 440, 90, 330],
+   [0, 470, 70, 250], [62, 430, 60, 290], [118, 500, 80, 220], [190, 450, 56, 270], [240, 490, 90, 230], [322, 420, 78, 300]]
+    .forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h + 400));
   // 雲
   drawCloud(G.cloudX, dark);
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,240,${G.flash * 0.7})`; ctx.fillRect(-200, -200, W + 400, H + 400); }
@@ -361,11 +362,11 @@ function draw() {
   for (const it of G.items) if (it.state === 'hang') drawItem(it, it.x, it.y, it.swing.value + it.jig.value * 0.12, 1);
   // 陽台牆
   ctx.fillStyle = mix('#efe0c4', '#a89c88', dark * 0.6);
-  ctx.fillRect(-200, 560, W + 400, 400);
-  ctx.beginPath(); ctx.moveTo(-200, 560); ctx.lineTo(W + 200, 560); stroke(3);
+  ctx.fillRect(-2000, 560, W + 4000, 600);
+  ctx.beginPath(); ctx.moveTo(-2000, 560); ctx.lineTo(W + 2000, 560); stroke(3);
   ctx.strokeStyle = 'rgba(59,42,32,.22)'; ctx.lineWidth = 1.5;
-  for (let y = 590; y < 760; y += 30) { ctx.beginPath(); ctx.moveTo(-200, y); ctx.lineTo(W + 200, y); ctx.stroke(); }
-  for (let y = 560, r = 0; y < 760; y += 30, r++) for (let x = -200 + (r % 2) * 22; x < W + 200; x += 44) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 30); ctx.stroke(); }
+  for (let y = 590; y < 1100; y += 30) { ctx.beginPath(); ctx.moveTo(-2000, y); ctx.lineTo(W + 2000, y); ctx.stroke(); }
+  for (let y = 560, r = 0; y < 1100; y += 30, r++) for (let x = -2002 + (r % 2) * 22; x < W + 2000; x += 44) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 30); ctx.stroke(); }
   drawBasket();
   for (const it of G.items) if (it.state === 'fly') {
     const f = it.fly, e = Ease.outCubic(f.t);
