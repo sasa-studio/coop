@@ -46,7 +46,7 @@ async function token(cfg = CLOUD_CONFIG) {
   return j.idToken;
 }
 const base = () => CLOUD_CONFIG.databaseURL.replace(/\/$/, '');
-async function increment(path, n) {
+export async function increment(path, n) {
   const tok = await token();
   const r = await fetch(`${base()}/${path}.json?auth=${encodeURIComponent(tok)}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ '.sv': { increment: n } }),
@@ -64,4 +64,10 @@ export async function board() {
   const r = await fetch(`${base()}/mini/rally/${weekKey()}.json`);
   const d = (r.ok && (await r.json())) || {};
   return COUNTIES.map(([c, name]) => ({ c, name, s: Number(d[c]) || 0 })).sort((a, b) => b.s - a.s);
+}
+// 讀任一公開路徑（mini/rally、mini/tug 可讀）；query 例如 'orderBy="$key"&startAt="0003"'
+export async function readPath(path, query = '') {
+  const r = await fetch(`${base()}/${path}.json${query ? '?' + query : ''}`);
+  if (!r.ok) throw new Error('read ' + r.status);
+  return r.json();
 }

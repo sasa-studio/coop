@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>沙沙世紀大拔河｜全台一起拉，每週一個吵不完的題目</title>
+<meta name="description" content="每週一個台灣人吵不完的題目，全台分兩隊在同一條繩子上拔河。每 10 分鐘一回合，贏最多回合的那一派拿冠軍。">
+<meta property="og:title" content="沙沙世紀大拔河：南部粽 vs 北部粽">
+<meta property="og:description" content="全台分兩隊在同一條繩子上拔河，你站哪一邊？">
+<meta property="og:image" content="https://sasa-games.web.app/mini/tug/og.png">
+<meta name="theme-color" content="#f6efe3">
+<link rel="stylesheet" href="tug.css?v=20261220a">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <p class="kicker">沙沙世紀大拔河・本週題目</p>
+    <h1 id="t-title">南部粽 vs 北部粽</h1>
+    <div class="score">
+      <span class="sa" id="s-a">0</span>
+      <span class="mid"><small>本週贏的回合</small><b id="r-left">--:--</b><small>這回合剩下</small></span>
+      <span class="sb" id="s-b">0</span>
+    </div>
+  </header>
+
+  <div id="weather" class="weather" hidden></div>
+  <canvas id="cv" aria-label="拔河場地"></canvas>
+
+  <footer class="bottom">
+    <p class="me" id="me-line"></p>
+    <button class="pull" id="btn-pull" type="button">拉！</button>
+    <div class="row">
+      <button class="btn" id="btn-map" type="button">各縣市站哪邊</button>
+      <button class="btn" id="btn-card" type="button">我的戰報卡</button>
+    </div>
+    <p class="net" id="net"></p>
+  </footer>
+
+  <!-- 選邊 -->
+  <section class="sheet" id="sh-join" hidden>
+    <div class="panel">
+      <p class="kicker">沙沙世紀大拔河</p>
+      <h2 id="j-ask">粽子到底是水煮的還是蒸的？</h2>
+      <p class="lead">選一邊，全台跟你同一派的人會拉同一條繩子。每 10 分鐘一回合，這週贏最多回合的那一派拿冠軍。這週選了就不能換。</p>
+      <div class="sides">
+        <button class="side" id="j-a" type="button"><img alt=""><b></b><span></span></button>
+        <button class="side" id="j-b" type="button"><img alt=""><b></b><span></span></button>
+      </div>
+      <label class="county">你在哪個縣市？（算進各縣市地圖）<select id="j-county"><option value="">選縣市</option></select></label>
+      <p class="fine">純屬好玩，不代表任何地方的優劣。不用註冊，你選的隊伍只存在這支手機上。</p>
+    </div>
+  </section>
+
+  <!-- 縣市地圖 -->
+  <section class="sheet" id="sh-map" hidden>
+    <div class="panel">
+      <h2>各縣市站哪邊</h2>
+      <p class="lead" id="m-lead"></p>
+      <ol class="cmap" id="m-list"></ol>
+      <button class="btn primary" data-close type="button">回到繩子</button>
+    </div>
+  </section>
+
+  <!-- 戰報卡 -->
+  <section class="sheet" id="sh-card" hidden>
+    <div class="panel">
+      <img id="c-img" alt="我的拔河戰報卡">
+      <button class="btn primary" id="btn-share" type="button">分享戰報卡</button>
+      <button class="btn" id="btn-save" type="button">存成圖片</button>
+      <button class="btn ghost" data-close type="button">回到繩子</button>
+      <div id="promo"></div>
+    </div>
+  </section>
+</div>
+<script type="module" src="tug.js?v=20261220a"></script>
+<script src="../../js/line_promo.js?v=20261218" data-into="#promo"></script>
+</body>
+</html>

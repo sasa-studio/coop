@@ -1,0 +1,9 @@
+{
+  "_說明": "每週題目。key 是週（台北時間週一起算，跟 mini/rally.js 的 weekKey 一樣）。a、b 兩隊：name 隊名、team 派別稱呼、desc 一句話、cap 隊長角色（mini/art/<cap>_*.webp）、color 隊色。找不到本週就用 default。",
+  "default": {
+    "title": "南部粽 vs 北部粽",
+    "ask": "粽子到底是水煮的還是蒸的？",
+    "a": { "name": "南部粽", "team": "南部粽派", "desc": "生米包好整顆下去水煮，軟糯、花生要夠多。", "cap": "hulu", "color": "#5f8f3e" },
+    "b": { "name": "北部粽", "team": "北部粽派", "desc": "先炒成油飯再包起來蒸，粒粒分明、香菇要大朵。", "cap": "dangdang", "color": "#c8402f" }
+  }
+}

@@ -51,6 +51,13 @@ footer a{color:inherit}
   </header>
   <a class="random" id="random" href="laundry/">無聊按這個：隨便抽一個</a>
 
+  <h2>全台對戰</h2>
+  <a class="card" href="tug/">
+    <div class="no">戰</div>
+    <div><b>沙沙世紀大拔河<i class="new">NEW</i></b>
+    <span>本週題目：南部粽 vs 北部粽。全台分兩隊拉同一條繩子，每 10 分鐘一回合，看各縣市站哪邊。</span></div>
+  </a>
+
   <h2>天氣系列</h2>
   <a class="card" href="laundry/">
     <div class="no">01</div>
@@ -83,7 +90,7 @@ footer a{color:inherit}
 </div>
 <script>
 // 隨機抽一個已上線的小檢定（之後作品變多會自動派上用場）
-const LIVE = ['laundry/'];
+const LIVE = ['laundry/', 'tug/'];
 document.getElementById('random').href = LIVE[Math.floor(Math.random() * LIVE.length)];
 </script>
 <script type="module">
