@@ -2,6 +2,7 @@
 // 玩法：點衣服拔夾子，夾子拔光衣服飛進籃子；雲到之後開始下雨，還掛著的衣服會越來越濕。
 // 三個下午難度遞增，結束開一張可分享的結果卡（1080×1350）。
 import { Ease, Spring } from '../../js/feel.js';
+import { COUNTIES, countyName, myCounty, setMyCounty, rallyPoints, addRally, board, logPlay } from '../rally.js';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
 // t：衣服種類；p：哪一根竹竿（0 上、1 下）；g：同一個章魚夾的襪子共用編號
@@ -552,9 +553,9 @@ function showRound(i) {
   G.round = i; G.items = layout(d); G.scene = 'between'; G.t = 0; G.cloudX = -420; G.drops = []; G.saidSoon = false;
   show('scr-round');
 }
-$('btn-start').onclick = () => { audio(); G.results = []; showRound(0); };
+$('btn-start').onclick = () => { audio(); G.results = []; logPlay('laundry'); showRound(0); };
 $('btn-go').onclick = () => { audio(); show(null); G.saidSoon = false; startRound(G.round); };
-$('btn-again').onclick = () => { G.results = []; showRound(0); };
+$('btn-again').onclick = () => { G.results = []; logPlay('laundry'); showRound(0); };
 
 // ───────── 結果卡 ─────────
 const GRADES = [
@@ -637,6 +638,68 @@ function showResult() {
   cardBlob = null; c.toBlob((b) => { cardBlob = b; }, 'image/png');
   show('scr-result');
   G.scene = 'result';
+  rallyBox();
+}
+
+// ───────── 縣市大賽 ─────────
+let rallyDone = false;
+function rallyBox() {
+  const box = $('rally'); rallyDone = false;
+  const pts = rallyPoints(summary().score);
+  const c = myCounty();
+  if (!c) {
+    box.innerHTML = '<h3>沙沙天氣台 縣市大賽</h3><p>這次可以替你的縣市加 <b></b> 分。每週一重新計分。</p><select id="rally-pick"><option value="">選你的縣市</option></select><button class="btn primary" id="rally-go" type="button">替這個縣市加分</button>';
+    box.querySelector('b').textContent = pts;
+    const sel = $('rally-pick');
+    for (const [k, n] of COUNTIES) { const o = document.createElement('option'); o.value = k; o.textContent = n; sel.appendChild(o); }
+    $('rally-go').onclick = () => { if (!sel.value) { sel.focus(); return; } setMyCounty(sel.value); sendRally(sel.value, pts); };
+  } else sendRally(c, pts);
+}
+async function sendRally(c, pts) {
+  const box = $('rally');
+  if (rallyDone) return; rallyDone = true;
+  box.innerHTML = '<h3>沙沙天氣台 縣市大賽</h3><p>正在替你的縣市加分……</p>';
+  let ok = true;
+  try { await addRally(c, pts); } catch { ok = false; }
+  let list = [];
+  try { list = await board(); } catch { /* 讀不到就只顯示文字 */ }
+  const rank = list.findIndex((x) => x.c === c) + 1;
+  box.innerHTML = '';
+  const h = document.createElement('h3'); h.textContent = '沙沙天氣台 縣市大賽'; box.appendChild(h);
+  const p = document.createElement('p');
+  p.textContent = ok
+    ? `你替${countyName(c)}加了 ${pts} 分。` + (rank ? `${countyName(c)}本週第 ${rank} 名。` : '')
+    : '天氣台今天連不上，分數先沒加到，晚點再玩一次。';
+  box.appendChild(p);
+  if (list.length) {
+    const top = list[0].s || 1;
+    const ol = document.createElement('ol');
+    const show5 = list.slice(0, 5);
+    if (rank > 5) show5.push(list[rank - 1]);
+    for (const x of show5) {
+      const li = document.createElement('li'); if (x.c === c) li.className = 'me';
+      const i = document.createElement('i'); i.textContent = list.indexOf(x) + 1;
+      const sp = document.createElement('span'); sp.textContent = x.name.replace(/[縣市]$/, '');
+      const bar = document.createElement('div'); bar.className = 'bar';
+      const b = document.createElement('b'); b.style.width = '0%'; bar.appendChild(b);
+      const n = document.createElement('small'); n.textContent = x.s;
+      li.append(i, sp, bar, n); ol.appendChild(li);
+      requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = `${Math.max(2, (x.s / top) * 100)}%`; }));
+    }
+    box.appendChild(ol);
+  }
+  const f = document.createElement('p'); f.className = 'small';
+  f.innerHTML = '<a href="../#rally">看全台 22 縣市排行</a>　·　<a href="#" id="rally-change">換縣市</a>';
+  box.appendChild(f);
+  $('rally-change').onclick = (e) => { e.preventDefault(); changeCounty(); };
+}
+// 換縣市：只記下來，下次玩才替新縣市加分（這次已經加過了）
+function changeCounty() {
+  const box = $('rally');
+  box.innerHTML = '<h3>換縣市</h3><p>這次的分數已經加過了，下次玩就替新的縣市加分。</p><select id="rally-pick"></select><button class="btn" id="rally-save" type="button">記住這個縣市</button>';
+  const sel = $('rally-pick');
+  for (const [k, n] of COUNTIES) { const o = document.createElement('option'); o.value = k; o.textContent = n; o.selected = k === myCounty(); sel.appendChild(o); }
+  $('rally-save').onclick = () => { setMyCounty(sel.value); box.querySelector('p').textContent = `好，下次替${countyName(sel.value)}加分。`; };
 }
 $('btn-save').onclick = () => {
   const a = document.createElement('a'); a.href = $('res-img').src; a.download = '收衣服檢定結果.png'; a.click();

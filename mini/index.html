@@ -29,6 +29,13 @@ h2{font-size:14px;letter-spacing:.1em;color:var(--accent);margin:0 0 10px}
 .card span{font-size:14px;line-height:1.6;opacity:.85}
 .card .new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;vertical-align:2px}
 .soon{opacity:.55;box-shadow:none;border-style:dashed}
+.board{margin:0;padding:14px;list-style:none;background:#fffaf1;border:3px solid var(--ink);border-radius:18px;font-size:14px}
+.board li{display:flex;align-items:center;gap:8px;padding:3px 0}
+.board li i{font-style:normal;width:22px;font-weight:800;text-align:right}
+.board li span{width:56px}
+.board .bar{flex:1;height:10px;border-radius:5px;background:#f3e6cf;overflow:hidden}
+.board .bar b{display:block;height:100%;background:var(--accent);border-radius:5px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
+.board li.me{font-weight:800}.board li.me .bar b{background:#2f8f5b}
 footer{margin-top:26px;font-size:13px;line-height:1.7;opacity:.8}
 footer a{color:inherit}
 </style>
@@ -59,6 +66,10 @@ footer a{color:inherit}
     <div><b>颱風前一晚的超市</b><span>製作中。高麗菜一直漲，預算內買齊三天的菜。</span></div>
   </div>
 
+  <h2 id="rally" style="margin-top:26px">沙沙天氣台 縣市大賽・本週排行</h2>
+  <p style="font-size:14px;line-height:1.6;margin:0 0 10px">玩任何一件小檢定，都替你選的縣市加分。每週一 00:00 重新計分。</p>
+  <ol class="board" id="board"><li>讀取中……</li></ol>
+
   <footer>
     想幫你的店做一個會被分享的小檢定？<a href="../studio/">看沙漏工作室接案</a><br>
     <a href="../">回沙沙遊戲首頁</a>
@@ -68,6 +79,23 @@ footer a{color:inherit}
 // 隨機抽一個已上線的小檢定（之後作品變多會自動派上用場）
 const LIVE = ['laundry/'];
 document.getElementById('random').href = LIVE[Math.floor(Math.random() * LIVE.length)];
+</script>
+<script type="module">
+import { board, myCounty } from './rally.js';
+const ol = document.getElementById('board');
+board().then((list) => {
+  const top = list[0].s || 1, me = myCounty();
+  ol.innerHTML = '';
+  list.forEach((x, i) => {
+    const li = document.createElement('li'); if (x.c === me) li.className = 'me';
+    const n = document.createElement('i'); n.textContent = i + 1;
+    const sp = document.createElement('span'); sp.textContent = x.name.replace(/[縣市]$/, '');
+    const bar = document.createElement('div'); bar.className = 'bar'; const b = document.createElement('b'); b.style.width = '0%'; bar.appendChild(b);
+    const sc = document.createElement('small'); sc.textContent = x.s;
+    li.append(n, sp, bar, sc); ol.appendChild(li);
+    requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = `${x.s ? Math.max(2, (x.s / top) * 100) : 0}%`; }));
+  });
+}).catch(() => { ol.innerHTML = '<li>天氣台暫時連不上，晚點再來看。</li>'; });
 </script>
 <script src="../js/line_promo.js?v=20261218" data-into=".wrap > footer"></script>
 </body>
