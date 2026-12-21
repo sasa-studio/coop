@@ -63,7 +63,8 @@
 - 電子賀卡：https://sasa-games.web.app/card/ 製作頁，`card/view.html#d=…` 看卡頁。卡片內容整包在網址 # 後面（base64url JSON，見 `card/lib.js`），不經伺服器。
 - 版型：拆一封信、對摺卡片（免費）；吹蠟燭、刮刮卡、星星連線、時光膠囊、限時動態、演唱會門票、特別快遞（互動版）。互動版解鎖：Gumroad 通行碼（NT$150／30 張，`card/lib.js` 的 `GUMROAD`，用 Gumroad licenses/verify API 驗證、產生連結時計次）或轉帳後寄的賀卡碼 `CARD-XXXX-YY`（演算法在 `checksum`／`makeCode`）。沒解鎖的互動版型顯示「預覽版」。特效 6 種、沙沙與朋友貼紙 9 款每種版型都能用。
 - 下單：買賀卡碼與客製詢價都進 Firebase `orders`（plan 開頭「電子賀卡」或「客製電子賀卡」），不送卡片內容。
-- 測試：`node card/tests/lib.test.mjs`；在 coop 根目錄 `python3 -m http.server 8765` 後 `node card/tests/view_playtest.cjs [截圖資料夾]`（每個版型手機＋電腦從頭玩到信紙、XSS、壞連結）。
+- 測試：`node card/tests/lib.test.mjs`、`node card/tests/secret.test.mjs`（加解密、錯密碼、竄改）；在 coop 根目錄 `python3 -m http.server 8765` 後 `node card/tests/view_playtest.cjs [截圖資料夾]`（每個版型手機＋電腦從頭玩到信紙、XSS、壞連結）。
+- 祕密內容（密碼鎖，互動版功能）：`card/secret.js` 在瀏覽器用 PBKDF2-SHA256 60 萬次＋AES-256-GCM 加密，密文放 `sx`、提示放 `sh`；明文與密碼不進網址、不進 localStorage。隱私權說明 `card/privacy.html`，改資料流程要一起改。
 - 參數：`&p=1` 製作頁預覽（膠囊可先偷看）、`&demo=1` 範例卡（顯示「範例」）。
 
 ## 生日氣象台（bday/）
@@ -76,3 +77,7 @@
 - https://sasa-games.web.app/stream/ 介紹頁，`stream/media/` 是加「樣品」字的 960×540 預覽（正式檔不放 repo）。
 - 收款：Gumroad「沙沙實況素材包 Vol.1」NT$150（sasastudio.gumroad.com/l/sasa-stream），付款後的內容是雲端硬碟「沙沙實況素材包 Vol.1（買家下載）」資料夾連結（12 檔＋使用說明）。
 - 影片由程式畫（角色只整張位移、旋轉、以腳底伸縮，不變形臉；動作都用緩動／彈簧），產生腳本在專案檔 `stream-pack/stream.py`。
+
+## 搜尋與分享預覽（2026-12-21）
+- 每個遊戲頁都有 `og:image`（同資料夾的 `og.jpg`，1200×630 遊戲畫面）、描述與 `canonical`（一律指向 https://sasa-games.web.app/ ），貼到 LINE、臉書、Threads 會出大圖預覽。從 `sasa-game` 同步 index.html 時不要把這些 meta 蓋掉；新遊戲頁照著加，並加進 `sitemap.xml`。
+- `robots.txt`、`sitemap.xml` 在根目錄；`google9b610e8bd6c8e8c8.html` 是 Google Search Console 驗證檔，不能刪。

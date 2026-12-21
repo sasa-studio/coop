@@ -31,6 +31,7 @@ function start(d) {
   fillSheet(d, o);
   if (d.fx) effects(d.fx, o.c);
   if (d.st) sticker(d.st);
+  if (d.sx) secretBox(d, o);
   if (!demo && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
   ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery })[tpl(d.t).id](d, o);
 }
@@ -57,6 +58,37 @@ async function showSheet({ typing = true } = {}) {
   const after = $('#after'); after.hidden = false; after.classList.add('enter');
 }
 $('#replay').addEventListener('click', () => location.reload());
+
+// ---- 祕密內容：密碼在這台手機上解開，不會送到任何地方 ----
+function secretBox(d, o) {
+  $('#secret').hidden = false;
+  $('#sec-hint').textContent = d.sh ? `提示：${d.sh}` : '';
+  const form = $('#sec-form'), msg = $('#sec-msg'), pw = $('#sec-pw'), go = $('#sec-go');
+  if (preview || d.sx === 'preview') { pw.disabled = go.disabled = true; msg.textContent = '預覽：對方輸入你設的密碼後才看得到。'; return; }
+  let tries = 0, busy = false;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); if (busy || !pw.value) return;
+    busy = true; go.disabled = true; msg.textContent = '解鎖中…';
+    const { unseal } = await import('./secret.js');
+    // 每猜錯一次多等一下，手動亂猜會越來越慢
+    if (tries) await wait(Math.min(4000, 400 * 2 ** (tries - 1)));
+    const text = await unseal(d.sx, pw.value);
+    busy = false; go.disabled = false;
+    if (text == null) {
+      tries++; msg.textContent = '密碼不對，再想想看。';
+      const box = $('#secret'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+      return;
+    }
+    pw.value = ''; form.hidden = true; msg.textContent = '';
+    const box = $('#secret'); box.classList.add('open');
+    $('.sec-t').textContent = '祕密打開了';
+    const out = $('#sec-text'); out.textContent = ''; out.hidden = false;
+    for (const line of text.split('\n')) out.appendChild(el('p', '', line));
+    const ps = [...out.querySelectorAll('p')];
+    for (const p of ps) { await wait(reduce ? 0 : 60); p.classList.add('on'); await wait(reduce ? 0 : Math.min(420, 160 + p.textContent.length * 12)); }
+    confetti([o.c.accent, o.c.accent2, '#fff'], { y: 0.6, n: 70, power: 0.8 });
+  });
+}
 
 // ---- 彩帶（有重力和空氣阻力的粒子，不是直線移動）----
 function confetti(colors, { x = 0.5, y = 0.35, n = 130, power = 1 } = {}) {

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>電子賀卡隱私權說明｜沙漏工作室</title>
+<meta name="description" content="沙漏工作室電子賀卡收集哪些資料、不收集哪些資料、祕密內容怎麼加密。">
+<meta name="theme-color" content="#f5efe6">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@600;900&display=swap">
+<link rel="stylesheet" href="maker.css?v=20261221d">
+<style>
+  .doc { max-width: 720px; margin: 0 auto; padding: 24px 20px 60px; line-height: 1.85; }
+  .doc h1 { font-family: 'Noto Serif TC', serif; font-size: 30px; margin: 10px 0 6px; }
+  .doc h2 { font-family: 'Noto Serif TC', serif; font-size: 21px; margin: 30px 0 6px; }
+  .doc .sum { background: var(--paper); border: 1.5px solid var(--line); border-radius: 18px; padding: 14px 20px; }
+  .doc .sum li { margin: 4px 0; }
+  .doc table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .doc th, .doc td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  .doc small { color: var(--soft); }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../store/">沙漏工作室</a>
+  <nav><a href="./">做卡片</a><a href="./#faq">問題</a></nav>
+</header>
+<main class="doc">
+  <h1>電子賀卡隱私權說明</h1>
+  <p><small>最後更新：2026 年 12 月 21 日　·　適用 sasa-games.web.app/card/</small></p>
+
+  <ul class="sum">
+    <li><b>你寫的卡片內容不會傳到我們的伺服器。</b>內容整包放在連結「#」後面，瀏覽器不會把這段送出去。</li>
+    <li><b>祕密內容在你的手機上加密</b>，連結裡只有亂碼；密碼從來不會離開你和對方的手機，我們也解不開。</li>
+    <li>我們只在你<b>主動下單或詢價</b>時收到你填的 email 和方案，用來聯絡你。</li>
+    <li>沒有會員、沒有廣告追蹤、不賣資料。</li>
+  </ul>
+
+  <h2>1. 卡片內容</h2>
+  <p>你寫的收件人、標題、心裡話、署名、聊天紀錄、測驗題目，都編碼在卡片連結的「#」之後。依照網頁的運作方式，「#」後面的內容只留在瀏覽器裡，打開連結時不會送到我們的主機（Firebase 託管），所以我們看不到、也沒有存。</p>
+  <p>要注意：<b>拿到連結的人都能看到內容</b>（祕密內容除外）。請只傳給你想給的人；如果你把連結貼在公開的地方，內容就等於公開了。連結被轉傳、被聊天軟體保存，是那些服務的範圍，我們管不到。</p>
+
+  <h2>2. 祕密內容（密碼鎖）</h2>
+  <p>你在製作頁輸入的祕密和密碼，會在你自己的瀏覽器裡用 Web Crypto 加密：密碼經 PBKDF2-SHA256 運算 60 萬次變成金鑰，再用 AES-256-GCM 加密。連結裡只放加密後的亂碼和隨機鹽值；<b>密碼不會放進連結、不會存進草稿、也不會傳給任何人</b>。對方輸入密碼時，一樣是在他自己的手機上解開。</p>
+  <p>所以：忘了密碼，我們也救不回來；密碼越長越難被猜中（建議 6 個字以上、別用生日這種好猜的）；請不要用你其他帳號的密碼。猜錯時會越等越久，但拿到連結的人仍可以在自己電腦上一直試，<b>請不要把真正重要的資料（帳號、證件、金錢相關）放進賀卡</b>。</p>
+
+  <h2>3. 存在你裝置上的資料</h2>
+  <p>製作頁會把草稿（版型、場合、內容、通行碼）存在你這台裝置的瀏覽器（localStorage），方便下次繼續寫。祕密內容和密碼不會存。換裝置就看不到；清除瀏覽器資料就會刪掉。</p>
+
+  <h2>4. 我們會收到的資料</h2>
+  <table>
+    <tr><th>什麼時候</th><th>收到什麼</th><th>用來做什麼</th></tr>
+    <tr><td>轉帳下單、客製詢價</td><td>你填的 email、方案、版型和場合名稱、你寫的備註、下單時間。<b>不含</b>卡片內容。</td><td>寄付款方式、賀卡碼、回覆詢價。存在 Google Firebase 資料庫，網頁端只能新增、不能讀取。</td></tr>
+    <tr><td>用 Gumroad 通行碼解鎖</td><td>通行碼會送到 Gumroad 查驗是否有效、用了幾次。</td><td>確認付款有效、計算剩餘張數。</td></tr>
+    <tr><td>在 Gumroad 付款</td><td>付款資料由 Gumroad 處理，我們只看得到 Gumroad 提供的訂單資訊（例如 email、金額）。</td><td>售後聯絡、退款。我們不會拿到你的信用卡號。</td></tr>
+  </table>
+  <p>你可以隨時寫信到 sasastudio.tw@gmail.com，要求查看或刪除你的訂單、詢價資料。</p>
+
+  <h2>5. 第三方服務</h2>
+  <p>網站放在 Google Firebase 託管；字型來自 Google Fonts；付款與通行碼由 Gumroad 處理；分享按鈕會開啟 LINE。這些服務在你使用時會看到你的連線資訊（例如 IP 位址），依它們自己的隱私權政策處理。我們沒有裝廣告或追蹤分析程式。</p>
+
+  <h2>6. 未成年人</h2>
+  <p>未滿 18 歲請在家長同意下付款或下單。</p>
+
+  <h2>7. 有問題</h2>
+  <p>寫信到 sasastudio.tw@gmail.com。這份說明有重要更動時，會更新上面的日期。</p>
+</main>
+<footer class="foot">
+  <p><a href="./">回電子賀卡</a>　·　<a href="../store/">沙漏工作室所有作品</a></p>
+</footer>
+</body>
+</html>

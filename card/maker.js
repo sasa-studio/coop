@@ -1,5 +1,6 @@
 // 賀卡製作頁：選版型、場合，寫字，右邊即時預覽，最後產生連結（付費版型要賀卡碼）。
 // 草稿只存在這台裝置的 localStorage；訂單只送張數與 email，不送卡片內容。
+import { SECRET_MAX, PW_MIN } from './secret.js';
 import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js';
 import { thumb } from './art.js';
 
@@ -7,10 +8,13 @@ const $ = (s) => document.querySelector(s);
 const KEY = 'sasa-card-draft-v1';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-const draft = Object.assign({ t: 'letter', o: 'bday', to: '', ti: '', m: '', f: '', n: 3, at: '', k: '', fx: 'none', st: 'none', ch: '', qq: '', qa: ['', '', ''] }, (() => {
+const draft = Object.assign({ t: 'letter', o: 'bday', to: '', ti: '', m: '', f: '', n: 3, at: '', k: '', fx: 'none', st: 'none', ch: '', qq: '', qa: ['', '', ''], sh: '' }, (() => {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
 })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(draft)); } catch { /* 無痕模式 */ } };
+// 祕密內容的文字和密碼只放在這個分頁的記憶體裡，不存進 localStorage，關掉就沒了
+const secret = { text: '', pw: '' };
+const hasSecret = () => !!secret.text.trim();
 
 // ---- 首頁三張疊起來的示意卡、範例 ----
 const SAMPLES = [
@@ -89,7 +93,7 @@ document.querySelectorAll('[data-idea]').forEach((b) => b.addEventListener('clic
 
 // ---- 預覽與狀態 ----
 let pvTimer = 0, pvN = 0;
-function refreshPreview() { $('#pv').src = `view.html?pv=${++pvN}#d=${encode(draft)}&p=1`; }
+function refreshPreview() { $('#pv').src = `view.html?pv=${++pvN}#d=${encode(hasSecret() ? { ...draft, sx: 'preview' } : draft)}&p=1`; }
 $('#replay').addEventListener('click', refreshPreview);
 function changed() {
   save();
@@ -100,23 +104,47 @@ function changed() {
   $('#x-capsule').hidden = t.id !== 'capsule';
   $('#x-delivery').hidden = t.id !== 'delivery';
   $('#page-tip').hidden = !['story', 'ticket'].includes(t.id);
-  const ok = t.free || validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
+  const ok = (t.free && !hasSecret()) || validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
   $('#send-free').hidden = !ok; $('#send-paid').hidden = ok;
-  $('#paid-name').textContent = `「${t.name}」`;
+  $('#paid-name').textContent = t.free ? '「祕密內容」' : `「${t.name}」`;
+  $('#paid-kind').textContent = t.free ? '是互動版功能' : '是互動版型';
+  $('#sx-count').textContent = `${secret.text.length} / ${SECRET_MAX}`;
   $('#result').hidden = true;
   clearTimeout(pvTimer); pvTimer = setTimeout(refreshPreview, 450);
 }
 
+// ---- 祕密內容欄位 ----
+$('#f-sx').addEventListener('input', (e) => { secret.text = e.target.value; $('#sx-msg').textContent = ''; changed(); });
+$('#f-pw').addEventListener('input', (e) => { secret.pw = e.target.value; $('#sx-msg').textContent = ''; });
+$('#f-sh').value = draft.sh || '';
+$('#f-sh').addEventListener('input', (e) => { draft.sh = e.target.value; changed(); });
+$('#pw-show').addEventListener('click', () => { const i = $('#f-pw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#pw-show').textContent = show ? '隱藏' : '顯示'; });
+
 // ---- 4 送出 ----
-const linkFor = () => new URL('view.html', location.href).href + '#d=' + encode(draft);
+async function linkFor() {
+  let d = draft;
+  if (hasSecret()) {
+    const { seal } = await import('./secret.js');
+    d = { ...draft, sx: await seal(secret.text, secret.pw) };
+  }
+  return new URL('view.html', location.href).href + '#d=' + encode(d);
+}
+function secretProblem() {
+  if (!hasSecret()) return '';
+  if (secret.pw.length < PW_MIN) return `祕密內容要設密碼，至少 ${PW_MIN} 個字。`;
+  if (draft.sh && draft.sh.includes(secret.pw)) return '提示裡不要直接寫出密碼喔。';
+  return '';
+}
 $('#make-link').addEventListener('click', async () => {
   if (!draft.m.trim()) { F.m.placeholder = '先寫一兩句吧，對方會很開心的。'; F.m.focus(); F.m.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-  if (!tpl(draft.t).free && isGumroadKey(draft.k) && !validCode(draft.k)) {
+  const sp = secretProblem();
+  if (sp) { $('#sx-msg').textContent = sp; $('#x-secret').open = true; $('#f-pw').focus(); $('#f-pw').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if ((!tpl(draft.t).free || hasSecret()) && isGumroadKey(draft.k) && !validCode(draft.k)) {
     const b = $('#make-link'); b.disabled = true;
     const g = await gumroad(draft.k, true); b.disabled = false;
     if (!g.ok) { keyOk = ''; changed(); $('#code-msg').textContent = g.why; $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   }
-  const url = linkFor(), r = $('#result');
+  const url = await linkFor(), r = $('#result');
   $('#r-link').value = url; $('#r-to').textContent = draft.to || '對方';
   const text = `${draft.to ? draft.to + '，' : ''}我寫了一張卡片給你，點開來看看：\n${url}`;
   $('#share-line').href = 'https://line.me/R/share?text=' + encodeURIComponent(text);
