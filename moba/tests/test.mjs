@@ -54,6 +54,19 @@ console.log('小兵與塔');
   ok(G.over && G.winner === 0, '大沙漏倒了就贏');
 }
 
+console.log('防偷拆');
+{
+  const G = game(); const h = G.me;
+  const t1 = G.ents.find((e) => e.kind === 'tower' && e.team === 1 && e.tier === 't1' && e.lane === 'top');
+  for (const c of G.ents) if (c.kind === 'creep') c.dead = true;
+  const a = damage(G, h, t1, 100, 'atk');
+  run(G, 10); // 等小兵出來
+  const mine = G.ents.find((e) => !e.dead && e.kind === 'creep' && e.team === 0);
+  mine.x = t1.x; mine.y = t1.y + 200;
+  const b = damage(G, h, t1, 100, 'atk');
+  ok(a > 0 && Math.abs(a / b - T.towers.noCreepMul) < 0.01, '旁邊沒有自己小兵時，英雄打塔傷害打折', a + ' / ' + b);
+}
+
 console.log('英雄成長');
 {
   const G = game(); const h = G.me;

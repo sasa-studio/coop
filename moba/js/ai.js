@@ -9,7 +9,8 @@ export function aiInit(G) {
   for (let team = 0; team < 2; team++) {
     const hs = G.heroes.filter((h) => h.team === team);
     // 玩家固定走中路以外的路會亂，所以電腦照順序補位：玩家當第一位
-    hs.forEach((h, i) => { if (!h.lane) h.lane = LANE_ORDER[i % 5]; h.ai = { next: 0.5 + i * 0.13, buildI: 0, mode: 'lane', last: null }; });
+    const cnt = {};
+    hs.forEach((h, i) => { if (!h.lane) h.lane = LANE_ORDER[i % 5]; cnt[h.lane] = (cnt[h.lane] || 0) + 1; h.ai = { next: 0.5 + i * 0.13, buildI: 0, mode: 'lane', side: cnt[h.lane] % 2, fight: null, fightUntil: 0, backUntil: 0, lx: h.x, ly: h.y, stillT: 0 }; });
   }
 }
 
@@ -41,8 +42,12 @@ function myHitOn(h, e) { const a = armorOf(e); return h.atk * (1 - (0.06 * a) / 
 export function aiStep(G, dt) {
   for (const h of G.heroes) {
     if (h.ctrl !== 'bot') continue;
-    h.ai.next -= dt;
-    if (h.ai.next > 0) continue;
+    const A = h.ai;
+    // 保險：有命令卻卡住 2.5 秒（沒走也沒出手）就重新想
+    if (h.order && h.respawnT <= 0 && h.wind <= 0 && (h.x - A.lx) ** 2 + (h.y - A.ly) ** 2 < 4) { A.stillT = (A.stillT || 0) + dt; if (A.stillT > 2.5) { A.stillT = 0; A.fight = null; A.backUntil = 0; cmd(G, h, { c: 'stop' }); A.next = 0; } }
+    else { A.stillT = 0; A.lx = h.x; A.ly = h.y; }
+    A.next -= dt;
+    if (A.next > 0) continue;
     const P = G.T.ai[G.diff];
     h.ai.next = P.react * (0.7 + G.rand() * 0.6);
     think(G, h, P);
@@ -50,49 +55,89 @@ export function aiStep(G, dt) {
 }
 
 function think(G, h, P) {
-  const T = G.T;
+  const T = G.T, A = h.ai;
   // 點技能、買東西（死了也可以）
   if (h.pts > 0) for (const k of ['R', 'Q', 'W', 'Q', 'W']) if (canLearn(G, h, k)) { cmd(G, h, { c: 'learn', k }); break; }
   shop(G, h);
-  if (h.respawnT > 0) return;
+  if (h.respawnT > 0) { A.mode = 'lane'; A.fight = null; return; }
   // 後期一起推
   const late = G.t > 10 * 60;
   const lane = late ? pushLane(G, h) : h.lane;
   const [fx, fy] = T.teams[h.team].fountain;
   const hp = h.hp / h.maxHp, atHome = (h.x - fx) ** 2 + (h.y - fy) ** 2 < 600 * 600;
-  // 在家補血
-  if (atHome && (hp < 0.92 || h.mp < h.maxMp * 0.5)) { moveIfFar(G, h, fx + (h.team ? -150 : 150), fy + (h.team ? 150 : -150)); return; }
+  // 在家補血：補到快滿才出門
+  if (atHome && (hp < 0.92 || h.mp < h.maxMp * 0.5)) { A.mode = 'lane'; moveIfFar(G, h, fx + (h.team ? -150 : 150), fy + (h.team ? 150 : -150)); return; }
   if (h.recallT > 0) {
     if (visibleEnemies(G, h, 700, ['hero']).length) cmd(G, h, { c: 'move', x: fx, y: fy });
     return;
   }
-  const foes = visibleEnemies(G, h, 1050, ['hero']);
-  // 該撤退了
-  if (hp < P.retreat || (h.mp < 40 && hp < 0.45)) {
-    if (!foes.length && !visibleEnemies(G, h, 650, ['creep', 'neutral']).length) { cmd(G, h, { c: 'recall' }); return; }
-    escape(G, h, P, fx, fy);
-    cmd(G, h, { c: 'move', x: fx, y: fy });
-    return;
+  const foes = visibleEnemies(G, h, 950, ['hero']);
+  // 撤退：一旦決定撤就撤到底（血回到一定程度才回頭），不要走兩步又回去
+  if (A.mode !== 'retreat' && (hp < P.retreat || (h.mp < 40 && hp < 0.45))) A.mode = 'retreat';
+  if (A.mode === 'retreat') {
+    if (hp > P.retreat + 0.4 && !foes.length) A.mode = 'lane';
+    else {
+      if (!foes.length && !visibleEnemies(G, h, 650, ['creep', 'neutral']).length) { cmd(G, h, { c: 'recall' }); return; }
+      escape(G, h, P, fx, fy);
+      moveIfFar(G, h, fx, fy, 200);
+      return;
+    }
   }
-  // 打架判斷
-  if (foes.length) {
-    const target = foes.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp + (DIST(h, a) - DIST(h, b)) / 2000)[0];
+  // 打架：決定打就至少打 2.5 秒，不要一直猶豫
+  let fight = A.fight ? get(G, A.fight) : null;
+  if (fight && (fight.respawnT > 0 || !G.vis[h.team].has(fight.id) || G.t > A.fightUntil || DIST(h, fight) > 1100)) fight = A.fight = null;
+  if (!fight && foes.length) {
+    const target = foes.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp + (DIST(h, a) - DIST(h, b)) / 1500)[0];
     const allies = G.heroes.filter((a) => a.team === h.team && a.respawnT <= 0 && D2(a, target) < 1000 * 1000);
     const enemies = G.heroes.filter((a) => a.team !== h.team && a.respawnT <= 0 && G.vis[h.team].has(a.id) && D2(a, target) < 900 * 900);
     const power = (L) => L.reduce((s, a) => s + a.hp * (1 + a.level * 0.08) + (a.atk || 0) * 8, 0);
     const tw = underEnemyTower(G, h, target.x, target.y, 30);
-    let good = power(allies) >= power(enemies) * 0.9 || (target.hp / target.maxHp < 0.3 && hp > 0.4);
+    const ratio = power(allies) / Math.max(1, power(enemies));
+    let good = ratio >= 1.05 || (target.hp / target.maxHp < 0.3 && hp > 0.4) || (ratio >= 0.85 && hp > 0.6 && target.hp / target.maxHp < 0.6);
     if (tw && !(target.hp / target.maxHp < 0.2 && hp > 0.6)) good = false;
-    if (good) {
-      useSkills(G, h, target, P);
-      attack(G, h, target);
-      return;
-    }
-    if (DIST(h, target) < 700 && (power(enemies) > power(allies) * 1.3 || hp < 0.5)) { escape(G, h, P, fx, fy); retreatToward(G, h, lane); return; }
+    if (good) { fight = target; A.fight = target.id; A.fightUntil = G.t + 2.5 + G.rand(); }
+    else if (DIST(h, target) < target.range + 260 && (ratio < 0.75 || hp < 0.5)) { A.backUntil = G.t + 1.5; }
   }
+  if (fight) {
+    useSkills(G, h, fight, P);
+    attack(G, h, fight);
+    return;
+  }
+  // 對面比較強：先退到自己塔附近一下
+  if (A.backUntil > G.t) { escape(G, h, P, fx, fy); const [x, y] = holdPoint(G, h, lane); moveIfFar(G, h, x, y, 120); return; }
   // 幫隊友補血、上護盾
   if (G.rand() < P.skill) supportSkills(G, h);
   laning(G, h, P, lane, late);
+}
+
+// 沿著路走了多遠（拿來比誰在前面）
+function along(pts, x, y) {
+  let best = Infinity, at = 0, acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (L * L)));
+    const d = (ax + dx * k - x) ** 2 + (ay + dy * k - y) ** 2;
+    if (d < best) { best = d; at = acc + k * L; }
+    acc += L;
+  }
+  return at;
+}
+function pointAt(pts, s) {
+  let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L = Math.hypot(bx - ax, by - ay) || 1;
+    if (acc + L >= s) { const k = (s - acc) / L; return [ax + (bx - ax) * k, ay + (by - ay) * k]; }
+    acc += L;
+  }
+  return pts[pts.length - 1];
+}
+// 等小兵的位置：自己這一路最前面還活著的塔後面一點
+function holdPoint(G, h, lane) {
+  const pts = lanePts(G.T, lane, h.team);
+  const tws = G.ents.filter((e) => !e.dead && e.kind === 'tower' && e.team === h.team && e.lane === lane);
+  let s = 500;
+  for (const t of tws) s = Math.max(s, along(pts, t.x, t.y) - 140);
+  return pointAt(pts, s);
 }
 
 function pushLane(G, h) {
@@ -104,15 +149,6 @@ function pushLane(G, h) {
     if (s < bs) { bs = s; best = l; }
   }
   return best;
-}
-
-function retreatToward(G, h, lane) {
-  const pts = lanePts(G.T, lane, h.team);
-  const back = pts[0];
-  // 退到自己最前面的塔
-  const tw = G.ents.filter((e) => !e.dead && e.kind === 'tower' && e.team === h.team && e.lane === lane).sort((a, b) => ((a.x - back[0]) ** 2 + (a.y - back[1]) ** 2) - ((b.x - back[0]) ** 2 + (b.y - back[1]) ** 2)).pop();
-  if (tw) moveIfFar(G, h, tw.x + (back[0] - tw.x) * 0.1, tw.y + (back[1] - tw.y) * 0.1);
-  else moveIfFar(G, h, back[0], back[1]);
 }
 
 function escape(G, h, P, fx, fy) {
@@ -169,16 +205,22 @@ function laning(G, h, P, lane, late) {
   const pts = lanePts(G.T, lane, h.team);
   // 我方這一路最前面的小兵
   const mine = G.ents.filter((e) => !e.dead && e.kind === 'creep' && e.team === h.team && e.lane === lane);
-  const prog = (e) => e.wp * 100000 - ((e.x - pts[Math.min(e.wp, pts.length - 1)][0]) ** 2 + (e.y - pts[Math.min(e.wp, pts.length - 1)][1]) ** 2) ** 0.5;
-  const front = mine.sort((a, b) => prog(b) - prog(a))[0];
+  const holdS = along(pts, ...holdPoint(G, h, lane));
+  const front = mine.map((c) => [c, along(pts, c.x, c.y)]).filter(([, s]) => s > holdS - 100).sort((a, b) => b[1] - a[1]).map(([c]) => c)[0];
   const foes = visibleEnemies(G, h, 750, ['creep']);
   // 正在打的小兵先打完
   const cur = h.order && h.order.t === 'attack' ? get(G, h.order.id) : null;
-  if (cur && cur.kind === 'creep' && D2(cur, h) < 800 * 800 && !underEnemyTower(G, h, cur.x, cur.y, 0)) return;
+  const canKill = (e) => e.hp <= myHitOn(h, e) * (1.3 + (h.range > 250 ? 0.2 : 0));
+  if (cur && cur.kind === 'creep' && D2(cur, h) < 800 * 800 && !underEnemyTower(G, h, cur.x, cur.y, 0)) {
+    // 打著的這隻還要很久，旁邊有一隻快死的就先去補
+    const other = canKill(cur) ? null : foes.find((e) => e !== cur && canKill(e) && D2(e, h) < (h.range + 200) ** 2 && !underEnemyTower(G, h, e.x, e.y, 0));
+    if (!other || G.rand() > P.lastHit) return;
+    attack(G, h, other); return;
+  }
   // 補刀優先；沒得補就打血最少的小兵（推線）
   if (foes.length) {
     const safe = foes.filter((e) => !underEnemyTower(G, h, e.x, e.y, 0) || late);
-    const kill = safe.filter((e) => e.hp <= myHitOn(h, e) * (1.3 + (h.range > 300 ? 0.2 : 0))).sort((a, b) => a.hp - b.hp)[0];
+    const kill = safe.filter(canKill).sort((a, b) => a.hp - b.hp)[0];
     if (kill && G.rand() < P.lastHit) { attack(G, h, kill); return; }
     const t = safe.sort((a, b) => a.hp - b.hp)[0];
     if (t && (G.diff !== 'easy' || G.rand() < 0.7)) { attack(G, h, t); return; }
@@ -194,8 +236,8 @@ function laning(G, h, P, lane, late) {
     // 站在最前面小兵後面一點
     const back = pts[0];
     const vx = back[0] - front.x, vy = back[1] - front.y, l = Math.hypot(vx, vy) || 1;
-    const stand = h.range > 300 ? 240 : 60;
-    let x = front.x + (vx / l) * stand + (h.slot % 2 ? 40 : -40), y = front.y + (vy / l) * stand;
+    const stand = h.range > 250 ? 170 : 60;
+    let x = front.x + (vx / l) * stand + (h.ai.side ? 40 : -40), y = front.y + (vy / l) * stand;
     const tw = underEnemyTower(G, h, x, y, 60);
     if (tw && mine.filter((c) => D2(c, tw) < tw.range ** 2).length < 2) { x = front.x + (vx / l) * (stand + 360); y = front.y + (vy / l) * (stand + 360); }
     moveIfFar(G, h, x, y, 110);
@@ -206,7 +248,8 @@ function laning(G, h, P, lane, late) {
     const camp = G.camps.find((c) => c.ids.some((id) => get(G, id)) && (c.x - h.x) ** 2 + (c.y - h.y) ** 2 < 1100 * 1100);
     if (camp) { const n = camp.ids.map((id) => get(G, id)).filter(Boolean).sort((a, b) => a.hp - b.hp)[0]; if (n) { attack(G, h, n); return; } }
   }
-  retreatToward(G, h, lane);
+  const [x, y] = holdPoint(G, h, lane);
+  moveIfFar(G, h, x + (h.ai.side ? 50 : -50), y, 140);
 }
 
 function shop(G, h) {

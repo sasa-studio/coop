@@ -293,3 +293,9 @@ input { font-family: inherit; font-size: 17px; font-weight: 800; border: 2.5px s
 .touch #banner { top: 34%; font-size: 18px; padding: 6px 16px; }
 .touch #banner img { height: 38px; }
 #t-item:disabled { visibility: hidden; }
+/* 商店按鈕：寫清楚「商店」，加一個小提袋 */
+.shopbtn { font-size: 15px; padding: 6px 12px 6px 9px; }
+.shopbtn .bag { position: relative; width: 20px; height: 18px; margin-top: 4px; background: #ffb347; border: 2.2px solid var(--ink); border-radius: 3px 3px 6px 6px; }
+.shopbtn .bag::before { content: ''; position: absolute; left: 3px; top: -8px; width: 9px; height: 8px; border: 2.2px solid var(--ink); border-bottom: none; border-radius: 7px 7px 0 0; }
+.shopbtn .coin { margin-left: 4px; }
+.touch .shopbtn { font-size: 13px; }

@@ -271,6 +271,8 @@ export function damage(G, src, tgt, amt, kind = 'atk', opts = {}) {
   if (tgt.kind === 'hero' && tgt.respawnT > 0) return 0;
   if ((tgt.kind === 'tower' || tgt.kind === 'core') && protectedBuilding(G, tgt)) { G.events.push({ e: 'immune', id: tgt.id, x: tgt.x, y: tgt.y }); return 0; }
   const sh = heroOf(G, src);
+  // 沙堡防偷拆：英雄打塔時，旁邊沒有自己的小兵幫忙扛，只打得出 40%
+  if (sh && kind !== 'pure' && (tgt.kind === 'tower' || tgt.kind === 'core') && !G.ents.some((c) => !c.dead && c.kind === 'creep' && c.team === sh.team && d2(c.x, c.y, tgt.x, tgt.y) < 700 * 700)) amt *= G.T.towers.noCreepMul;
   if (kind === 'atk') { const a = armorOf(tgt); amt *= a >= 0 ? 1 - (0.06 * a) / (1 + 0.06 * a) : 1.05; }
   if (kind === 'spell' && sh) amt *= 1 + (sh.spell || 0);
   if (sh && sh.team !== tgt.team && sh.ctrl === 'bot' && sh.kind === 'hero') amt *= G.T.ai[G.diff].dmg;

@@ -79,6 +79,33 @@ function plane() {
   return { c, w: W, h: H, ax: W / 2, ay: H - 6 };
 }
 
+// ---------- 泉水旁的雜貨店（買裝的地方，要一眼看得出來） ----------
+function stall(col) {
+  const W = 230, H = 230; const [c, g] = cv(W, H);
+  // 木頭櫃台
+  sticker(g, (g) => rr(g, 22, 120, 186, 84, 12), lin(g, 0, 120, 0, 204, [[0, '#e8b47a'], [1, '#b97d45']]), 3, 6);
+  g.strokeStyle = 'rgba(90,50,20,0.35)'; g.lineWidth = 2;
+  for (const y of [148, 176]) { g.beginPath(); g.moveTo(30, y); g.lineTo(200, y); g.stroke(); }
+  // 柱子
+  for (const x of [34, 196]) sticker(g, (g) => rr(g, x - 6, 44, 12, 82, 4), '#c58b52', 2.4, 0);
+  // 條紋遮陽棚
+  sticker(g, (g) => { g.beginPath(); g.moveTo(14, 58); g.lineTo(40, 26); g.lineTo(190, 26); g.lineTo(216, 58); g.closePath(); }, '#ffffff', 3, 6);
+  g.save(); g.beginPath(); g.moveTo(14, 58); g.lineTo(40, 26); g.lineTo(190, 26); g.lineTo(216, 58); g.closePath(); g.clip();
+  g.fillStyle = col; for (let i = 0; i < 8; i++) { const x = 14 + i * 26; if (i % 2) continue; g.beginPath(); g.moveTo(x, 58); g.lineTo(x + 20, 26); g.lineTo(x + 46, 26); g.lineTo(x + 26, 58); g.closePath(); g.fill(); }
+  g.restore();
+  // 遮陽棚下緣的波浪
+  g.fillStyle = '#ffffff'; g.strokeStyle = INK; g.lineWidth = 2.6;
+  g.beginPath(); g.moveTo(14, 58); for (let i = 0; i < 8; i++) { const x = 14 + i * 25.25; g.quadraticCurveTo(x + 12.6, 76, x + 25.25, 58); } g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = col; for (let i = 0; i < 8; i += 2) { const x = 14 + i * 25.25; g.beginPath(); g.moveTo(x, 58); g.quadraticCurveTo(x + 12.6, 76, x + 25.25, 58); g.closePath(); g.fill(); g.stroke(); }
+  // 招牌
+  sticker(g, (g) => rr(g, 62, 2, 106, 34, 10), '#fff3c8', 2.6, 5);
+  g.font = '900 21px "jf-openhuninn", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK; g.fillText('雜貨店', 115, 20);
+  // 櫃台上的商品
+  const put = (id, x, y, s) => { const ic = itemIcon(id, 20); g.drawImage(ic, x, y, s, s); };
+  put('fruit', 40, 92, 34); put('tea', 76, 90, 34); put('shoes', 112, 92, 34); put('bell', 150, 90, 32); put('seed', 178, 94, 28);
+  return { c, w: W, h: H, ax: W / 2, ay: 200 };
+}
+
 // ---------- 道具圖示 ----------
 const ICON = {
   fruit: (g) => { sticker(g, (g) => ell(g, 20, 22, 12, 12), lin(g, 0, 10, 0, 34, [[0, '#ff7a8a'], [1, '#d23c5a']]), 2, 3); sticker(g, (g) => { g.beginPath(); g.moveTo(20, 10); g.quadraticCurveTo(26, 3, 30, 6); g.quadraticCurveTo(25, 12, 20, 10); g.closePath(); }, '#7fbf6a', 1.6, 2); ell(g, 15, 17, 3, 2.2); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fill(); },
@@ -137,6 +164,7 @@ export function buildArt(T) {
   for (let team = 0; team < 2; team++) {
     const col = T.teams[team].color;
     A.towers[team] = { t1: towerArt(col, 't1'), t2: towerArt(col, 't2') };
+    A.stall = A.stall || []; A.stall[team] = stall(col);
     A.creeps[team] = {};
     for (const role of ['melee', 'ranged', 'heavy']) A.creeps[team][role] = minion(T.teams[team].creep, role, col);
   }

@@ -7,7 +7,7 @@ import { Sfx } from '../../rts/js/audio.js';
 import { clamp } from '../../rts/js/util.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 
-const V_ = '20261221b';
+const V_ = '20261222a';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DT = 1 / 30;
@@ -132,6 +132,7 @@ function startSession(sess, opts = {}) {
     $('#touch').hidden = !IS_TOUCH;
     buildPanel();
     app.sfx.start(); app.sfx.play('horn');
+    setTimeout(() => { if (app.sess === sess && !app.ended) toast(IS_TOUCH ? '先買裝備：點右上角「商店」或泉水旁的雜貨店' : '先買裝備：點右上角「商店」、泉水旁的雜貨店，或按 B', 'good', 4); }, 900);
     if (!localStorage.getItem('moba-helped')) { localStorage.setItem('moba-helped', '1'); $('#help').hidden = false; }
     run();
   };
@@ -338,7 +339,9 @@ function hud(V, me) {
     const cons = me.items.findIndex((it) => T.items[it.id].use);
     const tb = $('#t-item'); tb.style.backgroundImage = cons >= 0 ? `url(${iconUrl(me.items[cons].id)})` : 'none'; tb.disabled = cons < 0; tb.dataset.s = cons;
     // 有錢可以買推薦的下一件
-    const rec = nextRec(me); $('#b-shop').classList.toggle('glow', !!rec && me.gold >= priceFor(V, me, rec).cost && me.level <= 12);
+    const rec = nextRec(me), canBuy = !!rec && me.gold >= priceFor(V, me, rec).cost;
+    $('#b-shop').classList.toggle('glow', canBuy);
+    app.R.shopHint = canBuy && nearShop(V, me) && $('#shop').hidden;
   }
   // 復活
   if (me.respawnT > 0) { $('#dead').hidden = false; $('#dead-t').textContent = Math.ceil(me.respawnT); $('#dead-img').src = `art/${me.key}_sad.webp`; }
@@ -428,7 +431,9 @@ function bindDesktop() {
   document.addEventListener('pointerleave', () => { mouse.in = false; });
   document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) mouse.in = false; });
   cv.addEventListener('pointerdown', (e) => {
-    if (!app.sess || e.pointerType === 'touch') return;
+    if (!app.sess) return;
+    if (!app.aim && (e.pointerType === 'touch' || e.button === 0) && onStall(e)) { toggleShop(); return; }
+    if (e.pointerType === 'touch') return;
     app.sfx.start();
     const [x, y] = app.R.toWorld(e.clientX, e.clientY);
     if (e.button === 2) {
@@ -583,13 +588,18 @@ function autoAim(k) {
 
 // ================== 商店 ==================
 let shopSel = null;
+function onStall(e) {
+  const me = app.sess.me; if (!me) return false;
+  const [x, y] = app.R.toWorld(e.clientX, e.clientY), [sx, sy] = app.R.stallAt(me.team);
+  return x > sx - 115 && x < sx + 115 && y > sy - 250 && y < sy + 10;
+}
 function toggleShop() { const sh = $('#shop'); sh.hidden = !sh.hidden; if (!sh.hidden) { app.sfx.play('click'); renderShop(); } }
 function nextRec(me) { const T = app.T, list = T.builds[T.heroBuild[me.key]]; if (!list) return null; const have = me.items.concat(me.stash || []).map((i) => i.id); for (const id of list) { if (T.items[id].use) continue; const I = T.items[id]; if (have.includes(id)) continue; if (I.from) return id; const parentNeeds = list.find((p) => T.items[p].from && T.items[p].from.includes(id) && !have.includes(p)); if (parentNeeds) return parentNeeds; return id; } return null; }
 function renderShop(soft = false) {
   const T = app.T, V = app.sess.V, me = app.sess.me;
   $('#shop-gold').textContent = Math.floor(me.gold);
   const here = nearShop(V, me);
-  $('#shop-note').textContent = here ? '在沙浴池旁邊，買了馬上放進背包。' : '離商店有點遠：買了會由紙飛機快遞送過去。';
+  $('#shop-note').textContent = here ? '在雜貨店旁邊，買了馬上放進背包。' : '離商店有點遠：買了會由紙飛機快遞送過去。';
   const rec = nextRec(me);
   if (!shopSel) shopSel = rec || 'fruit';
   const groups = [['消耗品', (I) => I.use], ['基本', (I) => !I.use && !I.from], ['合成', (I) => I.from]];
