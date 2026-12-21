@@ -11,6 +11,7 @@
 // 網址加 ?mock 用假資料（自動測試、離線看畫面），假後端也照同一套規則擋。
 import { Ease, Spring } from '../../js/feel.js';
 import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, patch, myUid, readPath, logPlay } from '../rally.js';
+import { mountSupport } from '../support.js';
 import { roundIndex, roundKey, roundLeft, roundSec, ropePos, comeback, weatherNow, weatherMult, tally, Rhythm, beatPos, beatTime, clock, dataWeek, STAMINA, MAX_PER_SEND, SEND_GAP_MS, ROUND_CAP } from './tug_core.js';
 
 const $ = (id) => document.getElementById(id);
@@ -475,6 +476,7 @@ $('btn-share').onclick = async () => {
   await loadTopic();
   resize();
   for (const s of ['a', 'b']) for (const f of ['laugh', 'sad', 'stand']) loadImg(`${T[s].cap}_${f}`);
+  mountSupport($('support'));
   ensureRhythm(); paintMe(); paintWeather(); setInterval(paintWeather, 15000);
   await syncAll(); await syncRecent();
   if (!me.side) openJoin();
