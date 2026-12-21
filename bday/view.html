@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>生日氣象站｜今晚只為你播報</title>
+<meta name="description" content="有人替你開了一座生日氣象站。沙沙和米米今晚只為你播報。">
+<meta property="og:title" content="有人替你開了一座生日氣象站">
+<meta property="og:description" content="沙沙和米米今晚只為你播報。點開看看今天的天氣。">
+<meta property="og:image" content="https://sasa-games.web.app/bday/og.jpg">
+<meta name="theme-color" content="#1d2350">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap">
+<link rel="stylesheet" href="view.css?v=20261221a">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main id="stage">
+  <header class="sign" id="sign"><small>生日氣象台・LIVE</small><b id="stationName">生日氣象站</b></header>
+  <section id="scene" aria-live="polite"></section>
+  <div class="cast" id="cast">
+    <img class="who" id="who" alt="" src="art/sasa_hi2.webp">
+    <p class="bubble" id="bubble"></p>
+  </div>
+  <nav class="ctrl">
+    <span class="dots" id="dots"></span>
+    <button type="button" class="next" id="next" hidden>下一幕</button>
+  </nav>
+</main>
+<button type="button" class="music" id="music" aria-label="音樂" aria-pressed="false">♪</button>
+<div class="mark" id="mark" hidden>試看版</div>
+<script type="module" src="view.js?v=20261221a"></script>
+</body>
+</html>

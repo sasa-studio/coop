@@ -67,6 +67,17 @@
 - 祕密內容（密碼鎖，互動版功能）：`card/secret.js` 在瀏覽器用 PBKDF2-SHA256 60 萬次＋AES-256-GCM 加密，密文放 `sx`、提示放 `sh`；明文與密碼不進網址、不進 localStorage。隱私權說明 `card/privacy.html`，改資料流程要一起改。
 - 參數：`&p=1` 製作頁預覽（膠囊可先偷看）、`&demo=1` 範例卡（顯示「範例」）。
 
+## 生日氣象台（bday/）
+- https://sasa-games.web.app/bday/ 製作頁，`bday/view.html#d=…` 觀看頁（內容 base64url JSON 在 # 後面，不經伺服器；`bday/lib.js`）。沒帶內容＝範例（整套可看）；`?preview` 試看版只到第 2 幕；`?mute` 不自動開音樂。
+- 溫馨篇 7 幕：開台、零點倒數、今日生日天氣、撥雲找星星、點亮星星、私房特報、吹蠟燭，最後產生 1080×1350 紀念卡 PNG。音樂是 WebAudio 現場合成的原創音樂盒旋律（沒有音檔）。
+- 收款：Gumroad「生日氣象台通行碼」NT$99（sasastudio.gumroad.com/l/sasa-bday，可選數量），`GUMROAD.product_id` 在 `bday/lib.js`。一份可產生 3 次連結（licenses/verify 計次，數量 N 份＝3N 次），退款就擋；網路不通放行。搞笑篇、敬長輩篇在 `SCRIPTS` 先標「製作中」。
+- 測試：`node bday/tests/lib.test.mjs`；開 `python3 -m http.server 8765` 後 `node bday/tests/playtest.cjs [截圖資料夾]`（手機、小手機、電腦各跑範例整套、付費整套、試看版、無碼連結、製作頁產生連結、XSS）。
+
+## 沙沙實況素材包（stream/）
+- https://sasa-games.web.app/stream/ 介紹頁，`stream/media/` 是加「樣品」字的 960×540 預覽（正式檔不放 repo）。
+- 收款：Gumroad「沙沙實況素材包 Vol.1」NT$150（sasastudio.gumroad.com/l/sasa-stream），付款後的內容是雲端硬碟「沙沙實況素材包 Vol.1（買家下載）」資料夾連結（12 檔＋使用說明）。
+- 影片由程式畫（角色只整張位移、旋轉、以腳底伸縮，不變形臉；動作都用緩動／彈簧），產生腳本在專案檔 `stream-pack/stream.py`。
+
 ## 搜尋與分享預覽（2026-12-21）
 - 每個遊戲頁都有 `og:image`（同資料夾的 `og.jpg`，1200×630 遊戲畫面）、描述與 `canonical`（一律指向 https://sasa-games.web.app/ ），貼到 LINE、臉書、Threads 會出大圖預覽。從 `sasa-game` 同步 index.html 時不要把這些 meta 蓋掉；新遊戲頁照著加，並加進 `sitemap.xml`。
 - `robots.txt`、`sitemap.xml` 在根目錄；`google9b610e8bd6c8e8c8.html` 是 Google Search Console 驗證檔，不能刪。
