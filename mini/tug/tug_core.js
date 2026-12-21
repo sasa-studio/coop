@@ -4,11 +4,20 @@
 
 export const ROUND_MIN = 10;
 export const ROUNDS_PER_WEEK = 7 * 24 * 60 / ROUND_MIN; // 1008
-export const MAX_PER_SEND = 60;   // 一次最多送幾下（規則也擋）
-export const MAX_TAP_PER_SEC = 12; // 一秒最多算幾下
+export const MAX_PER_SEND = 30;    // 一次最多送多少力（規則也擋）
+export const SEND_GAP_MS = 2200;   // 兩次送出至少隔多久（規則擋 1.8 秒，留網路誤差）
+export const STAMINA = 120;        // 每回合每人力氣（按一下扣 1）
+export const ROUND_CAP = 900;      // 每人每回合最多出力（規則也擋）＝120 × 3 × 1.5 × 1.6 再取整
+
+// 伺服器時間校正：每次寫入成功後用伺服器回傳的時間更新（手機時鐘不準也不會寫錯回合、節拍全台同步）
+export const clock = { off: 0 };
+export const serverNow = () => Date.now() + clock.off;
+// 資料庫裡的「週」：1970 年起第幾個台北週（週一 00:00 起算）。規則用同一條公式算，所以只能寫進現在這一週。
+export function epochWeek(nowMs = serverNow()) { return Math.floor((nowMs + 8 * 3600e3 - 4 * 864e5) / (7 * 864e5)); }
+export const dataWeek = (nowMs = serverNow()) => 'w' + epochWeek(nowMs);
 
 // 台北時間：從本週一 00:00 起算第幾個回合（0～1007），key 補零成 4 碼方便照字串排序
-export function roundIndex(nowMs = Date.now()) {
+export function roundIndex(nowMs = serverNow()) {
   const d = new Date(nowMs + 8 * 3600e3);
   const day = (d.getUTCDay() + 6) % 7;
   const min = day * 1440 + d.getUTCHours() * 60 + d.getUTCMinutes();
@@ -16,7 +25,7 @@ export function roundIndex(nowMs = Date.now()) {
 }
 export const roundKey = (i) => String(i).padStart(4, '0');
 // 這回合還剩幾秒
-export function roundLeft(nowMs = Date.now()) {
+export function roundLeft(nowMs = serverNow()) {
   const d = new Date(nowMs + 8 * 3600e3);
   const sec = (d.getUTCMinutes() % ROUND_MIN) * 60 + d.getUTCSeconds() + d.getUTCMilliseconds() / 1000;
   return ROUND_MIN * 60 - sec;
@@ -42,7 +51,7 @@ const EVENTS = [
   { kind: 'wind', side: 'b', mult: 1.3, text: '順風往{b}吹：{b}拉起來更有力' },
   { kind: 'rain', side: null, mult: 0.8, text: '午後雷陣雨：繩子變滑，兩隊都拉不太動' },
 ];
-export function weatherNow(nowMs = Date.now()) {
+export function weatherNow(nowMs = serverNow()) {
   const d = new Date(nowMs + 8 * 3600e3);
   const m = d.getUTCMinutes();
   if (m < 20 || m >= 30) return null;
@@ -67,12 +76,43 @@ export function tally(rounds, curIdx) {
   return { a, b };
 }
 
-// 點擊節流：一秒最多 MAX_TAP_PER_SEC 下（連點外掛或手指亂拍都不會灌爆）
-export class TapMeter {
-  constructor() { this.times = []; }
-  tap(now) {
-    this.times = this.times.filter((t) => now - t < 1000);
-    if (this.times.length >= MAX_TAP_PER_SEC) return false;
-    this.times.push(now); return true;
+// ───────── 嘿咻節奏 ─────────
+// 拔河靠的是全隊一起喊「嘿、咻」同時出力，不是亂拉。節拍照手機時鐘算，同一派的人看到的節拍一樣。
+// 回合前 9 分鐘每拍 0.8 秒；最後 1 分鐘「最後衝刺」每拍 0.6 秒。
+export const BEAT = 0.8, SPRINT_BEAT = 0.6, SPRINT_AT = ROUND_MIN * 60 - 60;
+const SPRINT_K0 = SPRINT_AT / BEAT; // 衝刺開始時已經過了幾拍（675）
+export const PERFECT = 0.07, GOOD = 0.15; // 離節拍多近算完美／不錯（秒）
+export const RUSH_GAP = 0.28;             // 跟上一下隔不到這麼久＝太急了
+// 回合開始後第 sec 秒：第幾拍（小數）與這拍多長
+export function beatPos(sec) {
+  if (sec < SPRINT_AT) return { k: sec / BEAT, period: BEAT, sprint: false };
+  return { k: SPRINT_K0 + (sec - SPRINT_AT) / SPRINT_BEAT, period: SPRINT_BEAT, sprint: true };
+}
+// 第 k 拍在回合第幾秒
+export function beatTime(k) { return k <= SPRINT_K0 ? k * BEAT : SPRINT_AT + (k - SPRINT_K0) * SPRINT_BEAT; }
+export const roundSec = (nowMs = serverNow()) => ROUND_MIN * 60 - roundLeft(nowMs);
+export const BASE = { perfect: 3, good: 2, miss: 0.3 };
+export const comboMult = (combo) => 1 + Math.min(0.5, combo * 0.05);
+
+// 一位玩家的節奏判定。tap() 回傳 { kind, power, combo }：
+//   perfect／good：準，力氣大、連段加成；miss：偏了，力氣很小；
+//   rush：跟上一下太近（狂點），不給力也不扣力氣，連段歸零；tired：這回合力氣用完。
+// 狂點的人幾乎每下都是 rush；慢慢亂按的人多半是 miss，同樣 120 點力氣只換到準的人四分之一的力。
+export class Rhythm {
+  constructor(stamina = STAMINA) { this.stamina = stamina; this.combo = 0; this.cal = 0; this.last = -1e9; this.usedBeat = -1; }
+  // sec：回合第幾秒；env：落後加成×天氣（最多算 1.6）
+  tap(sec, env = 1) {
+    const gap = sec - this.last; this.last = sec;
+    if (gap < RUSH_GAP) { this.combo = 0; return { kind: 'rush', power: 0, combo: 0 }; }
+    if (this.stamina <= 0) return { kind: 'tired', power: 0, combo: this.combo };
+    const t = sec - this.cal; // 扣掉這支手機慣性的早按／晚按
+    const k = Math.round(beatPos(t).k);
+    const d = t - beatTime(k);
+    let kind = Math.abs(d) <= PERFECT ? 'perfect' : Math.abs(d) <= GOOD ? 'good' : 'miss';
+    if (kind !== 'miss' && k === this.usedBeat) kind = 'miss'; // 同一拍只有第一下算準
+    if (kind !== 'miss') { this.usedBeat = k; this.combo++; this.cal = Math.max(-0.1, Math.min(0.1, this.cal + 0.2 * d)); } else this.combo = 0;
+    this.stamina--;
+    const power = BASE[kind] * (kind === 'miss' ? 1 : comboMult(this.combo)) * Math.min(1.6, env);
+    return { kind, power, combo: this.combo };
   }
 }

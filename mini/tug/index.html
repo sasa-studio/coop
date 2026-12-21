@@ -9,7 +9,7 @@
 <meta property="og:description" content="全台分兩隊在同一條繩子上拔河，你站哪一邊？">
 <meta property="og:image" content="https://sasa-games.web.app/mini/tug/og.png">
 <meta name="theme-color" content="#f6efe3">
-<link rel="stylesheet" href="tug.css?v=20261220a">
+<link rel="stylesheet" href="tug.css?v=20261221a">
 </head>
 <body>
 <div id="app">
@@ -28,11 +28,13 @@
 
   <footer class="bottom">
     <p class="me" id="me-line"></p>
+    <div class="stam" aria-live="polite"><div class="st-bar"><i id="st-fill"></i></div><small id="st-num"></small></div>
     <button class="pull" id="btn-pull" type="button">拉！</button>
     <div class="row">
       <button class="btn" id="btn-map" type="button">各縣市站哪邊</button>
       <button class="btn" id="btn-card" type="button">我的戰報卡</button>
     </div>
+    <button class="btn ghost small" id="btn-sound" type="button">聲音：開</button>
     <p class="net" id="net"></p>
   </footer>
 
@@ -42,6 +44,7 @@
       <p class="kicker">沙沙世紀大拔河</p>
       <h2 id="j-ask">粽子到底是水煮的還是蒸的？</h2>
       <p class="lead">選一邊，全台跟你同一派的人會拉同一條繩子。每 10 分鐘一回合，這週贏最多回合的那一派拿冠軍。這週選了就不能換。</p>
+      <p class="how"><b>怎麼拉最有力？</b>跟著「嘿、咻」的節拍按：外圈縮到中間那一刻按下去力氣最大，連續抓準還有加成。亂按會「太急了」白費力氣。每回合有 120 點力氣，用完等下一回合。</p>
       <div class="sides">
         <button class="side" id="j-a" type="button"><img alt=""><b></b><span></span></button>
         <button class="side" id="j-b" type="button"><img alt=""><b></b><span></span></button>
@@ -72,7 +75,7 @@
     </div>
   </section>
 </div>
-<script type="module" src="tug.js?v=20261220a"></script>
+<script type="module" src="tug.js?v=20261221a"></script>
 <script src="../../js/line_promo.js?v=20261218" data-into="#promo"></script>
 </body>
 </html>

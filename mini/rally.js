@@ -31,7 +31,18 @@ export function dayKey(d = taipeiNow()) {
 export const rallyPoints = (score) => 5 + Math.max(0, Math.min(10, Math.round(score / 10)));
 
 const LS_AUTH = 'sasa-order-auth'; // 跟下單頁共用同一個匿名身分
+// 身分證明一小時有效；拿到後記在記憶體 50 分鐘，不用每次寫入都去換一張（拔河每 2 秒寫一次）
+let cached = null; // { tok, uid, exp }
+const uidOf = (tok) => { try { return JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id || ''; } catch { return ''; } };
 async function token(cfg = CLOUD_CONFIG) {
+  if (cached && Date.now() < cached.exp) return cached.tok;
+  const tok = await freshToken(cfg);
+  cached = { tok, uid: uidOf(tok), exp: Date.now() + 50 * 60e3 };
+  return tok;
+}
+// 這支手機的匿名玩家編號（規則用它限制每人寫入速度）
+export async function myUid() { await token(); return cached.uid; }
+async function freshToken(cfg) {
   const key = encodeURIComponent(cfg.apiKey);
   try {
     const saved = JSON.parse(localStorage.getItem(LS_AUTH) || 'null');
@@ -52,6 +63,16 @@ export async function increment(path, n) {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ '.sv': { increment: n } }),
   });
   if (!r.ok) throw new Error('save ' + r.status);
+  return r.json();
+}
+// 一次改好幾個格子（全部成功或全部失敗），body 的 key 是相對路徑，例如 { 'r/0001/a': { '.sv': { increment: 3 } } }
+export async function patch(path, body) {
+  const tok = await token();
+  const r = await fetch(`${base()}/${path}.json?auth=${encodeURIComponent(tok)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (r.status === 401 && cached) cached = null; // 可能是身分過期，下次重拿
+  if (!r.ok) throw Object.assign(new Error('save ' + r.status), { status: r.status });
   return r.json();
 }
 
