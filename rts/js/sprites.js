@@ -1,9 +1,9 @@
 // 手繪風造型：建築、資源、霉霉幫。全部用程式畫，跟角色貼圖同一套規則：
 // 粗深色外框、白色貼紙描邊、平塗上色＋一點點亮面。畫一次存起來，之後只貼圖。
 export const INK = '#3d2b22';
-const S = 2.5; // 超取樣倍率
+export const S = 2.5; // 超取樣倍率
 
-function cv(w, h) {
+export function cv(w, h) {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * S); c.height = Math.ceil(h * S);
   const g = c.getContext('2d');
@@ -12,27 +12,27 @@ function cv(w, h) {
 }
 
 // 貼紙三層：白描邊 → 上色 → 深色外框
-function sticker(g, path, fill, ink = 2.4, white = 5) {
+export function sticker(g, path, fill, ink = 2.4, white = 5) {
   g.save();
   path(g); g.strokeStyle = '#fffaf0'; g.lineWidth = white + ink; g.stroke();
   path(g); g.fillStyle = fill; g.fill();
   path(g); g.strokeStyle = INK; g.lineWidth = ink; g.stroke();
   g.restore();
 }
-function shape(g, path, fill, ink = 2.2) {
+export function shape(g, path, fill, ink = 2.2) {
   path(g); g.fillStyle = fill; g.fill();
   if (ink) { path(g); g.strokeStyle = INK; g.lineWidth = ink; g.stroke(); }
 }
-function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
-function ell(g, x, y, rx, ry, rot = 0) { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); }
-function lin(g, x0, y0, x1, y1, stops) { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; }
-function eyes(g, x, y, sep, r = 2.6, look = 0) {
+export function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+export function ell(g, x, y, rx, ry, rot = 0) { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); }
+export function lin(g, x0, y0, x1, y1, stops) { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; }
+export function eyes(g, x, y, sep, r = 2.6, look = 0) {
   for (const s of [-1, 1]) {
     ell(g, x + s * sep, y, r, r * 1.2); g.fillStyle = INK; g.fill();
     ell(g, x + s * sep - r * 0.3 + look, y - r * 0.45, r * 0.38, r * 0.38); g.fillStyle = '#fff'; g.fill();
   }
 }
-function blush(g, x, y, sep, c = 'rgba(255,140,150,0.55)') {
+export function blush(g, x, y, sep, c = 'rgba(255,140,150,0.55)') {
   for (const s of [-1, 1]) { ell(g, x + s * sep, y, 3, 1.8); g.fillStyle = c; g.fill(); }
 }
 
@@ -186,7 +186,7 @@ function dune(k) {
 
 // ================== 建築 ==================
 // 建築圖：寬 = 佔地寬，往上長高。ax/ay 是佔地底邊中心。
-function bcv(wT, hT, up, T = 40) {
+export function bcv(wT, hT, up, T = 40) {
   const W = wT * T + 16, H = hT * T + up;
   const [c, g] = cv(W, H);
   return { c, g, W, H, ox: 8, base: H - 4 };

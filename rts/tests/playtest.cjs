@@ -1,129 +1,132 @@
 // 瀏覽器試玩：先在 coop 根目錄開 python3 -m http.server 8765，再跑 node rts/tests/playtest.cjs [截圖資料夾]
-const { chromium } = require('playwright');
+// 走過：標題 → 對戰電腦設定 → 開打 → 滑鼠框選、右鍵採集、點資源看卡片、英雄技能 → 圖鑑 → 劇情第 1 章 → 兩個分頁連線對戰 → 手機直向
+const { chromium, devices } = require('playwright');
 const out = process.argv[2] || '/tmp/rts-shots';
 require('fs').mkdirSync(out, { recursive: true });
+const URL0 = 'http://localhost:8765/rts/';
 let fails = 0;
 const ok = (c, n, x = '') => { console.log((c ? '  ✓ ' : '  ✗ ') + n + (c ? '' : ' ' + x)); if (!c) fails++; };
+const watch = (p, errs, tag = '') => { p.on('pageerror', (e) => errs.push(tag + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(tag + m.text()); }); };
+
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1366, height: 800 } });
   const errs = [];
-  p.on('pageerror', (e) => errs.push(e.message));
-  p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto('http://localhost:8765/rts/?play');
-  await p.waitForFunction(() => window.__rts && window.__rts.G);
-  await p.waitForTimeout(600);
-  // 共用：快轉模擬
-  await p.evaluate(async () => {
-    const S = await import('/rts/js/sim.js');
-    window.__S = S;
-    window.ff = (sec) => { const G = __rts.G; for (let i = 0; i < sec * 30 && !G.over; i++) S.step(G, 1 / 30); };
-    window.mine = (t) => __rts.G.list.filter((e) => !e.dead && e.team === 0 && e.type === t);
-    window.nearest = (t, x, y) => __rts.G.list.filter((e) => !e.dead && e.type === t).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-  });
-  // 1. 用滑鼠：框選工人，右鍵點果叢
-  const tw = await p.evaluate(() => { const t = mine('tower')[0]; return { x: t.x, y: t.y }; });
+  // ---------- 對戰電腦 ----------
+  console.log('對戰電腦');
+  const p = await b.newPage({ viewport: { width: 1366, height: 800 } });
+  watch(p, errs);
+  await p.goto(URL0);
+  await p.waitForTimeout(1500);
+  ok(await p.isVisible('#m-skirm') && await p.isVisible('#m-camp') && await p.isVisible('#m-online'), '標題有四個模式');
+  await p.screenshot({ path: out + '/01_標題.png' });
+  await p.click('#m-skirm');
+  await p.click('#su-me .fc[data-f="forest"]');
+  await p.click('#su-opp .fc[data-f="wind"]');
+  ok((await p.textContent('#su-me-d')).includes('黑熊森林'), '選陣營會顯示特長');
+  await p.screenshot({ path: out + '/02_選陣營.png' });
+  await p.click('#su-go');
+  await p.waitForFunction(() => window.__rts && __rts.state === 'play');
+  await p.waitForTimeout(800);
+  ok(await p.evaluate(() => __rts.G.players.map((P) => P.faction).join()) === 'forest,wind', '開打：我是黑熊森林、對手風之山谷');
   const toScreen = (wx, wy) => p.evaluate(([wx, wy]) => { const V = __rts.V; return [(wx - V.x) * V.zoom, (wy - V.y) * V.zoom]; }, [wx, wy]);
-  const ws = await p.evaluate(() => mine('worker').map((w) => [w.x, w.y]));
+  const ws = await p.evaluate(() => { const G = __rts.G; return G.list.filter((e) => e.team === 0 && e.type === 'forest_worker').map((w) => [w.x, w.y]); });
   const xs = ws.map((w) => w[0]), ys = ws.map((w) => w[1]);
   const [ax, ay] = await toScreen(Math.min(...xs) - 30, Math.min(...ys) - 50);
   const [bx, by] = await toScreen(Math.max(...xs) + 30, Math.max(...ys) + 20);
   await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move(bx, by, { steps: 6 }); await p.mouse.up();
   await p.waitForTimeout(200);
-  const nsel = await p.evaluate(() => __rts.V.sel.size);
-  ok(nsel >= 3, '框選到倉鼠工（和旁邊的沙沙）', nsel);
-  const bush = await p.evaluate(() => { const c = nearest('cactus', mine('tower')[0].x, mine('tower')[0].y); return [c.x, c.y - 10]; });
+  ok(await p.evaluate(() => __rts.V.sel.size) === 3, '滑鼠框選 3 個炭丸工');
+  const bush = await p.evaluate(() => { const G = __rts.G; const w = G.list.find((e) => e.team === 0 && e.type === 'forest_worker'); const r = G.list.filter((e) => e.type === 'cactus').sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0]; return [r.x, r.y - 6]; });
   const [cx, cy] = await toScreen(...bush);
   await p.mouse.click(cx, cy, { button: 'right' });
-  await p.waitForTimeout(3500);
-  ok(await p.evaluate(() => mine('worker').every((w) => w.order && w.order.type === 'gather')), '右鍵點果叢＝去採集');
-  await p.screenshot({ path: out + '/01_採集.png' });
-  // 2. 按 Q 蓋小窩（用按鍵＋點地面）
-  await p.keyboard.press('q');
-  const [hx, hy] = await toScreen(tw.x + 220, tw.y + 40);
-  await p.mouse.move(hx, hy); await p.waitForTimeout(250);
-  await p.screenshot({ path: out + '/02_放建築.png' });
-  await p.mouse.click(hx, hy);
   await p.waitForTimeout(300);
-  ok(await p.evaluate(() => __rts.G.list.some((e) => !e.dead && e.type === 'house')), '按 Q 後點地面放了小窩');
-  await p.waitForTimeout(4000);
-  await p.screenshot({ path: out + '/03_施工.png' });
-  // 3. 快轉：給資源、蓋營房練兵
-  await p.evaluate(() => {
-    const G = __rts.G, S = __S; G.res.food += 2000; G.res.wood += 2000; G.res.sand += 1500;
-    ff(25);
-    const t = mine('tower')[0];
-    const w = mine('worker');
-    let placed = 0;
-    for (let dy = 5; dy < 12 && !placed; dy++) for (let dx = -2; dx < 8 && !placed; dx++) if (S.canPlace(G, 'barracks', t.tx + dx, t.ty + dy)) placed = S.cmdBuild(G, 'barracks', t.tx + dx, t.ty + dy, [w[0].id, w[1].id]);
-    for (let dy = -6; dy < 2 && placed && !window.c2; dy++) for (let dx = 6; dx < 12 && !window.c2; dx++) if (S.canPlace(G, 'storage', t.tx + dx, t.ty + dy)) window.c2 = S.cmdBuild(G, 'storage', t.tx + dx, t.ty + dy, [w[2].id]);
-    let nh = 0;
-    for (let dy = -8; dy < 0 && nh < 4; dy += 2) for (let dx = -6; dx < 4 && nh < 4; dx += 2) if (S.canPlace(G, 'house', t.tx + dx, t.ty + dy)) { S.cmdBuild(G, 'house', t.tx + dx, t.ty + dy, [w[3 + (nh % 2)] ? w[3 + nh % 2].id : w[2].id]); nh++; }
-    S.cmdResearch(G, t.id, 'age2');
-    for (let i = 0; i < 4; i++) S.cmdTrain(G, t.id, 'worker');
-    ff(40);
-    const bk = mine('barracks')[0];
-    if (bk) { for (let i = 0; i < 3; i++) { S.cmdTrain(G, bk.id, 'spiky'); S.cmdTrain(G, bk.id, 'frog'); } S.cmdRally(G, bk.id, t.x + 200, t.y - 160); }
-    ff(45);
-  });
-  const st = await p.evaluate(() => ({ bk: mine('barracks').filter((b) => b.built >= 1).length, army: mine('spiky').length + mine('frog').length, age: __rts.G.age, pop: __rts.G.pop }));
-  ok(st.bk === 1 && st.army >= 3, '營房蓋好、練出兵', JSON.stringify(st));
-  ok(st.age === 2, '升到琉璃紀', st.age);
-  await p.evaluate(() => { const t = mine('tower')[0]; __rts.V.x = t.x - 500; __rts.V.y = t.y - 330; __rts.sel(mine('spiky').concat(mine('frog')).map((u) => u.id)); });
-  await p.waitForTimeout(900);
-  await p.screenshot({ path: out + '/04_基地與隊伍.png' });
-  // 選營房看指令面板
-  await p.evaluate(() => __rts.sel([mine('barracks')[0].id]));
-  await p.waitForTimeout(400);
-  await p.hover('#cmds .cb[data-i="2"]');
+  ok(await p.evaluate(() => __rts.G.list.filter((e) => e.team === 0 && e.order && e.order.res === 'food').length) === 3, '右鍵點果叢：三個都去採果子');
+  // 滑鼠停在資源上有名牌、點下去有資訊卡
+  await p.mouse.move(cx, cy); await p.waitForTimeout(250);
+  ok(await p.isVisible('#hovertag') && (await p.textContent('#hovertag')).includes('果'), '滑鼠停在果叢上顯示名牌', await p.textContent('#hovertag'));
+  await p.mouse.click(cx, cy); await p.waitForTimeout(250);
+  const info = await p.textContent('#info');
+  ok(info.includes('採了得到') && info.includes('果子'), '點果叢：卡片寫採了得到果子', info.slice(0, 60));
+  await p.screenshot({ path: out + '/03_點資源.png' });
+  // 英雄
+  await p.keyboard.press('h'); await p.waitForTimeout(250);
+  ok((await p.textContent('#info')).includes('呼嚕'), 'H 選到英雄呼嚕');
+  await p.keyboard.press('q'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __rts.G.players[0].skillReadyAt > __rts.G.t), 'Q 放出英雄技能、進入冷卻');
+  await p.screenshot({ path: out + '/04_英雄.png' });
+  // 敵方也能點開看
+  await p.evaluate(() => { const G = __rts.G; const e = G.list.find((x) => x.team === 1 && x.type === 'tower'); G.players[0].explored.fill(1); __rts.sel([e.id]); });
+  await p.waitForTimeout(250);
+  ok((await p.textContent('#info')).includes('對手'), '點對手的建築會標示「對手」');
+  // 圖鑑
+  await p.keyboard.press('p');
+  await p.click('#p-codex'); await p.waitForTimeout(300);
+  await p.click('#codex [data-f="pond"]'); await p.waitForTimeout(200);
+  const cx2 = await p.textContent('#codex .cx-body');
+  ok(cx2.includes('呱滴') && cx2.includes('科技樹') && cx2.includes('蝌蚪'), '圖鑑：荷花池的英雄、小兵、科技樹');
+  await p.screenshot({ path: out + '/05_圖鑑.png' });
+  await p.click('#codex [data-close]');
+  await p.click('#p-title'); await p.waitForTimeout(300);
+
+  // ---------- 劇情 ----------
+  console.log('劇情闖關');
+  await p.click('#m-camp');
+  ok(await p.evaluate(() => document.querySelectorAll('#camp-list .ch:not(.lock)').length) >= 1, '劇情章節列表');
+  await p.click('.ch[data-id="1"]');
   await p.waitForTimeout(300);
-  await p.screenshot({ path: out + '/05_營房面板.png' });
-  // 4. 等第一波
-  await p.evaluate(() => { const G = __rts.G; G.ai.nextWave = G.t + 3; ff(4); });
-  await p.evaluate(() => { const G = __rts.G; const en = G.list.filter((e) => !e.dead && e.team === 1 && e.role === 'wave'); if (en.length) { const c = en[0]; } ff(28); const en2 = G.list.filter((e) => !e.dead && e.team === 1 && e.role === 'wave'); const c = en2[0] || mine('tower')[0]; __rts.V.x = c.x - 600; __rts.V.y = c.y - 360; });
-  await p.waitForTimeout(700);
-  await p.screenshot({ path: out + '/06_第一波.png' });
-  await p.evaluate(() => ff(40));
-  const after = await p.evaluate(() => ({ killed: __rts.G.stats.killed, tower: mine('tower').length }));
-  ok(after.killed >= 3 && after.tower === 1, '擋住第一波', JSON.stringify(after));
-  // 5. 打霉霉大巢
-  await p.evaluate(() => {
-    const G = __rts.G, S = __S; G.res.food += 3000; G.res.sand += 2000; G.res.wood += 1000;
-    const bk = mine('barracks')[0];
-    for (let k = 0; k < 2; k++) { S.cmdTrain(G, bk.id, 'bear'); S.cmdTrain(G, bk.id, 'magpie'); S.cmdTrain(G, bk.id, 'frog'); }
-    for (const h of mine('house')) void h;
-    ff(70);
-    const nest = G.list.find((e) => e.type === 'nest');
-    const army = G.list.filter((e) => !e.dead && e.team === 0 && e.kind === 'unit' && e.type !== 'worker').map((u) => u.id);
-    S.cmdMove(G, army, nest.x - 300, nest.y + 260, true);
-    ff(50);
-    __rts.V.x = nest.x - 700; __rts.V.y = nest.y - 260;
-  });
-  await p.waitForTimeout(700);
-  await p.screenshot({ path: out + '/07_進攻霧沼.png' });
-  await p.evaluate(() => { const G = __rts.G, S = __S; const nest = G.list.find((e) => e.type === 'nest'); const army = G.list.filter((e) => !e.dead && e.team === 0 && e.kind === 'unit' && e.type !== 'worker').map((u) => u.id); S.cmdSmart(G, army, nest.x, nest.y, nest.id); S.cmdSkill(G); ff(8); });
-  await p.waitForTimeout(500);
-  await p.screenshot({ path: out + '/08_打老巢.png' });
-  await p.evaluate(() => { const G = __rts.G; const nest = G.list.find((e) => e.type === 'nest'); if (!nest.dead) nest.hp = Math.min(nest.hp, 40); ff(20); });
-  await p.waitForTimeout(3200);
-  const over = await p.evaluate(() => __rts.G.over);
-  ok(over && over.win, '打倒老巢勝利', JSON.stringify(over));
-  await p.screenshot({ path: out + '/09_勝利.png' });
-  ok(errs.length === 0, '沒有錯誤訊息', errs.join(' | '));
-  // 手機直拿
-  const m = await b.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  m.on('pageerror', (e) => errs.push(e.message));
-  await m.goto('http://localhost:8765/rts/'); await m.waitForTimeout(1500);
-  await m.screenshot({ path: out + '/10_手機標題.png' });
-  await m.goto('http://localhost:8765/rts/?play'); await m.waitForTimeout(1500);
-  await m.screenshot({ path: out + '/11_手機遊戲.png' });
-  const lm = await b.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  await lm.goto('http://localhost:8765/rts/?play'); await lm.waitForTimeout(1500);
-  await lm.evaluate(() => __rts.sel(__rts.G.list.filter((e) => e.type === 'worker').map((e) => e.id)));
-  await lm.waitForTimeout(400);
-  await lm.screenshot({ path: out + '/12_手機橫拿.png' });
-  ok(errs.length === 0, '手機也沒有錯誤', errs.join(' | '));
+  ok(await p.isVisible('#story'), '開場對話');
+  await p.screenshot({ path: out + '/06_劇情對話.png' });
+  for (let i = 0; i < 6 && await p.isVisible('#story'); i++) { await p.click('#st-next'); await p.waitForTimeout(120); }
+  await p.waitForFunction(() => __rts.state === 'play');
+  ok((await p.textContent('#goal-t')).includes('果'), '第 1 章教學任務 1');
+  await p.evaluate(() => { const G = __rts.G; const w = G.list.find((e) => e.team === 0 && e.type === 'sand_worker'); const r = G.list.filter((e) => e.type === 'cactus').sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0]; __rts.issue({ c: 'smart', ids: [w.id], x: r.x, y: r.y, t: r.id }); });
+  await p.waitForTimeout(600);
+  ok((await p.textContent('#goal-n')).includes('2'), '完成任務 1 跳到任務 2');
+  await p.screenshot({ path: out + '/07_第1章.png' });
+  await p.close();
+
+  // ---------- 連線 ----------
+  console.log('連線對戰（同一台電腦兩個分頁）');
+  const ctx = await b.newContext({ viewport: { width: 1100, height: 700 } });
+  const A = await ctx.newPage(), B = await ctx.newPage();
+  watch(A, errs, 'A '); watch(B, errs, 'B ');
+  await A.goto(URL0 + '?local'); await B.goto(URL0 + '?local');
+  await A.waitForTimeout(1200);
+  await A.click('#m-online'); await A.click('#on-me .fc[data-f="sand"]'); await A.click('#net-host'); await A.waitForTimeout(400);
+  const code = (await A.textContent('#net-code')).trim();
+  ok(/^[A-Z0-9]{4}$/.test(code), '開房間拿到 4 碼房號', code);
+  await B.click('#m-online'); await B.click('#on-me .fc[data-f="wind"]'); await B.fill('#net-in', code); await B.click('#net-go');
+  await A.waitForFunction(() => __rts.state === 'play', null, { timeout: 10000 });
+  await B.waitForFunction(() => __rts.state === 'play', null, { timeout: 10000 });
+  for (const q of [A, B]) await q.evaluate(() => { const G = __rts.G; const tw = G.list.find((e) => e.team === G.me && e.type === 'tower'); __rts.issue({ c: 'train', bid: tw.id, u: 'worker' }); });
+  await A.waitForTimeout(5000);
+  const st = await Promise.all([A, B].map((q) => q.evaluate(() => ({ me: __rts.G.me, k: __rts.NET.ls.tick, f: __rts.G.players.map((P) => P.res.food).join(), d: __rts.NET.ls.desync }))));
+  ok(st[0].me === 0 && st[1].me === 1, '房主是第 1 方、朋友是第 2 方');
+  ok(st[0].f === '150,150' && st[1].f === '150,150' && !st[0].d && !st[1].d, '兩邊各練一個工人，兩邊畫面同步', JSON.stringify(st));
+  await B.screenshot({ path: out + '/08_連線朋友畫面.png' });
+  await B.close();
+  await A.waitForTimeout(13500);
+  ok(await A.evaluate(() => __rts.G.players[1].ctrl === 'ai' && __rts.state === 'play'), '朋友斷線：電腦接手，房主可以繼續玩');
+  await ctx.close();
+
+  // ---------- 手機 ----------
+  console.log('手機');
+  const m = await b.newPage({ ...devices['iPhone 13'] });
+  watch(m, errs, '手機 ');
+  await m.goto(URL0 + '?mode=skirmish&f=pond&opp=sand&diff=easy');
+  await m.waitForFunction(() => window.__rts && __rts.state === 'play');
+  await m.waitForTimeout(600);
+  await m.screenshot({ path: out + '/09_手機直向.png' });
+  await m.setViewportSize({ width: 844, height: 390 });
+  await m.waitForTimeout(400);
+  await m.evaluate(() => { const G = __rts.G; __rts.sel([G.players[0].heroId]); });
+  await m.waitForTimeout(300);
+  await m.screenshot({ path: out + '/10_手機橫向.png' });
+  ok((await m.textContent('#t-hero')) === '呱滴', '手機：英雄按鈕寫呱滴');
+  await m.close();
+
+  ok(!errs.length, '沒有錯誤訊息', errs.join('\n'));
   await b.close();
-  console.log(fails ? `${fails} 項失敗` : '全部通過');
+  console.log(fails ? `\n${fails} 項沒過` : '\n全部過');
   process.exit(fails ? 1 : 0);
 })();

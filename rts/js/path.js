@@ -55,7 +55,7 @@ export function findPath(blocked, N, sx, sy, goals, hx, hy, maxNodes = 6000) {
 
 // 兩個世界座標之間是否沒有擋路格（取樣法，夠用且便宜）
 export function lineFree(blocked, N, T, ax, ay, bx, by, pad = 10) {
-  const d = Math.hypot(bx - ax, by - ay);
+  const d = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
   const steps = Math.ceil(d / (T * 0.25));
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
