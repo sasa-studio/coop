@@ -65,3 +65,7 @@
 - 下單：買賀卡碼與客製詢價都進 Firebase `orders`（plan 開頭「電子賀卡」或「客製電子賀卡」），不送卡片內容。
 - 測試：`node card/tests/lib.test.mjs`；在 coop 根目錄 `python3 -m http.server 8765` 後 `node card/tests/view_playtest.cjs [截圖資料夾]`（每個版型手機＋電腦從頭玩到信紙、XSS、壞連結）。
 - 參數：`&p=1` 製作頁預覽（膠囊可先偷看）、`&demo=1` 範例卡（顯示「範例」）。
+
+## 搜尋與分享預覽（2026-12-21）
+- 每個遊戲頁都有 `og:image`（同資料夾的 `og.jpg`，1200×630 遊戲畫面）、描述與 `canonical`（一律指向 https://sasa-games.web.app/ ），貼到 LINE、臉書、Threads 會出大圖預覽。從 `sasa-game` 同步 index.html 時不要把這些 meta 蓋掉；新遊戲頁照著加，並加進 `sitemap.xml`。
+- `robots.txt`、`sitemap.xml` 在根目錄；`google9b610e8bd6c8e8c8.html` 是 Google Search Console 驗證檔，不能刪。
