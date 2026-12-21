@@ -1,0 +1,78 @@
+// 看卡頁自動試玩：每個版型都從頭玩到信紙出現。
+// 用法：在 coop 根目錄 python3 -m http.server 8765，然後 node card/tests/view_playtest.cjs [截圖資料夾]
+const { chromium } = require('playwright');
+const BASE = process.env.BASE || 'http://localhost:8765/card/';
+const OUT = process.argv[2] || '';
+const enc = (d) => Buffer.from(JSON.stringify({ v: 1, ...d })).toString('base64url');
+const msg = '這一年辛苦了。\n謝謝你每次在我想放棄的時候，都說「再撐一下下就好」。\n\n明年也請多指教！';
+const CASES = [
+  { t: 'letter', o: 'bday' }, { t: 'fold', o: 'thanks' }, { t: 'candle', o: 'bday', n: 5, k: 'PAID' },
+  { t: 'scratch', o: 'love', k: 'PAID' }, { t: 'stars', o: 'love', k: 'PAID' }, { t: 'stars', o: 'xmas', k: 'PAID' },
+  { t: 'capsule', o: 'newyear', at: '2020-01-01T00:00', k: 'PAID' }, { t: 'capsule', o: 'newyear', at: '2099-01-01T00:00' },
+];
+(async () => {
+  const { makeCode } = await import('../lib.js');
+  const browser = await chromium.launch();
+  let fail = 0;
+  for (const vp of [{ name: 'phone', width: 390, height: 844, isMobile: true, hasTouch: true }, { name: 'desk', width: 1280, height: 800 }]) {
+    for (const cs of CASES) {
+      const d = { to: '小安', ti: '', m: msg, f: '阿哲', ...cs }; if (d.k === 'PAID') d.k = makeCode();
+      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
+      const page = await ctx.newPage(); const errs = [];
+      page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && !/fonts/.test(m.text()) && errs.push(m.text()));
+      await page.goto(BASE + 'view.html#d=' + enc(d)); await page.waitForTimeout(700);
+      const tag = `${vp.name}_${cs.t}_${cs.o}${cs.at && cs.at > '2050' ? '_locked' : ''}`;
+      if (OUT) await page.screenshot({ path: `${OUT}/${tag}_0.png` });
+      const box = async (sel) => (await page.locator(sel).first().boundingBox());
+      try {
+        if (cs.t === 'letter') await page.click('.seal');
+        if (cs.t === 'fold') await page.click('.fold');
+        if (cs.t === 'candle') { for (const f of await page.$$('.flame')) { await f.click({ force: true }); await page.waitForTimeout(120); } }
+        if (cs.t === 'scratch') {
+          const b = await box('.scratch-wrap canvas');
+          await page.mouse.move(b.x + 10, b.y + 10); await page.mouse.down();
+          for (let y = 10; y < b.height; y += 30) { await page.mouse.move(b.x + 8, b.y + y, { steps: 2 }); await page.mouse.move(b.x + b.width - 8, b.y + y, { steps: 6 }); }
+          await page.mouse.up();
+        }
+        if (cs.t === 'stars') {
+          const { width: W, height: H } = vp; const s = Math.min(W, H) * 0.33;
+          const sp = shapePoints(cs.o);
+          for (const [x, y] of sp) { await page.mouse.click(W / 2 + x * s, H * 0.5 + y * s); await page.waitForTimeout(80); }
+        }
+        if (cs.t === 'capsule') {
+          if (cs.at > '2050') { const t = await page.textContent('.cap-text'); if (!/2099/.test(t) || !/天/.test(t)) throw new Error('鎖住的膠囊沒顯示倒數：' + t); }
+          else for (let i = 0; i < 3; i++) { await page.click('.capsule', { force: true }); await page.waitForTimeout(250); }
+        }
+        if (OUT) { await page.waitForTimeout(500); await page.screenshot({ path: `${OUT}/${tag}_1.png` }); }
+        if (!(cs.at > '2050')) {
+          await page.waitForSelector('#after:not([hidden])', { timeout: 9000 });
+          await page.waitForTimeout(800);
+          const txt = await page.textContent('#sheet');
+          if (!txt.includes('再撐一下下就好') || !txt.includes('阿哲')) throw new Error('信紙內容不對');
+          const rib = await page.isVisible('#ribbon'); if (rib) throw new Error('付過錢還出現預覽版');
+          if (OUT) await page.screenshot({ path: `${OUT}/${tag}_2.png`, fullPage: true });
+        }
+        if (errs.length) throw new Error(errs.join(' | '));
+        console.log('ok  ', tag);
+      } catch (e) { fail++; console.log('FAIL', tag, e.message); if (OUT) await page.screenshot({ path: `${OUT}/${tag}_fail.png` }); }
+      await ctx.close();
+    }
+  }
+  // 付費版型沒碼 → 預覽版
+  const ctx = await browser.newContext(); const page = await ctx.newPage();
+  await page.goto(BASE + 'view.html#d=' + enc({ t: 'stars', o: 'love', m: 'x' })); await page.waitForTimeout(300);
+  if (!(await page.isVisible('#ribbon'))) { fail++; console.log('FAIL 沒碼的付費版型沒有預覽版標示'); } else console.log('ok   沒碼＝預覽版');
+  // 壞連結
+  await page.goto(BASE + 'view.html#d=%%%'); await page.reload(); await page.waitForTimeout(300);
+  if (!/不完整/.test(await page.textContent('body'))) { fail++; console.log('FAIL 壞連結沒提示'); } else console.log('ok   壞連結有提示');
+  // XSS：內容裡的標籤只能是文字
+  await page.goto(BASE + 'view.html#d=' + enc({ t: 'letter', o: 'any', to: '<img src=x onerror=alert(1)>', m: '<script>alert(1)</script>', f: '<b>x</b>' })); await page.reload(); await page.waitForTimeout(300);
+  if (await page.$('#stage img, #sheet img, #sheet b, #sheet script')) { fail++; console.log('FAIL 使用者內容被當成 HTML'); } else console.log('ok   使用者內容只當文字');
+  await browser.close();
+  console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);
+})();
+function shapePoints(occId) {
+  if (occId === 'bday' || occId === 'cheer' || occId === 'newyear') return Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.42 : 1; return [Math.cos(a) * r, Math.sin(a) * r + 0.08]; });
+  if (occId === 'xmas') return [[0, -1], [0.45, -0.35], [0.25, -0.35], [0.7, 0.3], [0.15, 0.3], [0.15, 0.62], [-0.15, 0.62], [-0.15, 0.3], [-0.7, 0.3], [-0.25, -0.35], [-0.45, -0.35]];
+  return Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * Math.PI * 2; return [16 * Math.sin(t) ** 3 / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17 + 0.05]; });
+}

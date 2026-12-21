@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>有人寫了一張卡片給你</title>
+<meta name="description" content="點開來看看，裡面是寫給你的話。">
+<meta property="og:title" content="有人寫了一張卡片給你">
+<meta property="og:description" content="點開來看看，裡面是寫給你的話。">
+<meta property="og:image" content="https://sasa-games.web.app/card/og.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ece3d6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@600;900&display=swap">
+<link rel="stylesheet" href="view.css?v=20261221a">
+</head>
+<body>
+<main id="stage" aria-live="polite"></main>
+<article class="sheet" id="sheet" hidden>
+  <p class="to" id="s-to"></p>
+  <h1 class="title" id="s-title"></h1>
+  <div class="msg" id="s-msg"></div>
+  <p class="from" id="s-from"></p>
+</article>
+<footer class="after" id="after" hidden>
+  <button class="btn" type="button" id="replay">再看一次</button>
+  <a class="btn primary" id="make" href="./">我也要寫一張</a>
+  <p class="brand">沙漏工作室・電子賀卡　·　卡片內容只存在這個連結裡</p>
+</footer>
+<div class="ribbon" id="ribbon" hidden>預覽版</div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<noscript><p style="padding:24px">這張卡片需要開啟 JavaScript 才看得到。</p></noscript>
+<script type="module" src="view.js?v=20261221a"></script>
+</body>
+</html>
