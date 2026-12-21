@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>沙漏工作室｜電子賀卡、小店公告、貼圖與小遊戲</title>
+<meta name="description" content="沙漏工作室的所有作品：會動的電子賀卡、小店營業公告包、交換禮物抽籤、店家網站與貼圖訂做，還有沙沙跟朋友的免費小遊戲。">
+<meta property="og:title" content="沙漏工作室｜一個人也能用的小工具與小禮物">
+<meta property="og:description" content="會動的電子賀卡、小店公告、交換禮物抽籤、貼圖訂做、免費小遊戲。">
+<meta property="og:image" content="https://sasa-games.web.app/card/og.png">
+<meta name="theme-color" content="#f6f1e9">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap">
+<style>
+/* 產品總站。學的做法（不抄）：
+   Aesop＝米白底、大量留白、每項一句話＋價格；teenage engineering＝同色底的商品格、名稱價格放格子下方、分類列、大小格混排；
+   Paperless Post＝季節主打放最前面、免費／付費講清楚、三步驟說明怎麼買。 */
+:root { --bg: #f6f1e9; --tile: #ebe4d8; --ink: #2f2620; --soft: #85766a; --accent: #c0573e; --line: #ddd2c2;
+  --spring: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.22, 1, .36, 1);
+  --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif; --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.6; }
+a { color: inherit; }
+.strip { background: var(--ink); color: #f6f1e9; text-align: center; font-size: 13px; padding: 8px 16px; letter-spacing: .04em; }
+.strip a { color: #ffd9a8; font-weight: 700; }
+header { max-width: 1200px; margin: 0 auto; padding: 18px 24px 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.logo { font-family: var(--serif); font-weight: 900; font-size: 22px; letter-spacing: .1em; text-decoration: none; }
+.logo small { font-family: var(--sans); font-weight: 600; font-size: 12px; letter-spacing: .02em; color: var(--soft); margin-left: 10px; }
+header nav { display: flex; gap: 18px; font-size: 14px; }
+header nav a { text-decoration: none; color: var(--soft); }
+.hero { max-width: 1200px; margin: 0 auto; padding: 20px 24px 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; }
+.hero .eyebrow { margin: 0 0 10px; font-size: 13px; letter-spacing: .24em; color: var(--accent); font-weight: 800; }
+.hero h1 { font-family: var(--serif); font-weight: 900; font-size: clamp(32px, 5vw, 56px); line-height: 1.2; margin: 0 0 16px; letter-spacing: .02em; }
+.hero p { margin: 0 0 22px; color: #5d4f44; max-width: 30em; }
+.btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 800; font-size: 15px; padding: 13px 22px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; transition: transform .35s var(--spring), background .2s; }
+.btn.primary { background: var(--ink); color: var(--bg); }
+.btn:hover { transform: translateY(-2px); }
+.btn + .btn { margin-left: 8px; }
+.hero-art { position: relative; aspect-ratio: 5 / 4; background: var(--tile); border-radius: 22px; overflow: hidden; display: block; }
+.hero-art .c { position: absolute; width: 46%; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 40px -22px rgba(50,25,10,.55); transition: transform .9s var(--spring); }
+.hero-art .c svg { display: block; width: 100%; height: auto; }
+.hero-art .c1 { left: 6%; top: 16%; transform: rotate(-9deg); }
+.hero-art .c2 { left: 29%; top: 6%; transform: rotate(2deg); z-index: 2; }
+.hero-art .c3 { left: 49%; top: 34%; transform: rotate(10deg); z-index: 3; }
+.hero-art:hover .c1 { transform: rotate(-13deg) translate(-12px, 6px); }
+.hero-art:hover .c3 { transform: rotate(14deg) translate(12px, 8px); }
+.hero-art .price-tag { position: absolute; right: 5%; bottom: 7%; z-index: 4; background: var(--bg); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 800; }
+
+.filters { max-width: 1200px; margin: 0 auto; padding: 0 24px 14px; display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); z-index: 5; padding-top: 12px; }
+.filters button { flex: none; white-space: nowrap; border: 0; background: none; font: 700 14px var(--sans); color: var(--soft); padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.count { margin-left: auto; align-self: center; font-size: 13px; color: var(--soft); }
+
+.grid { max-width: 1200px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
+.item { display: grid; gap: 10px; text-decoration: none; align-content: start; }
+.item.wide { grid-column: span 2; }
+.item.in { animation: rise .6s var(--out) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.pic { position: relative; aspect-ratio: 16 / 10; background: var(--tile); border-radius: 16px; overflow: hidden; }
+.item.wide .pic { aspect-ratio: 33 / 10; }
+.item.wide .pic img { object-position: 50% 18%; }
+.item.wide .cards3 > div { width: 22%; } .item.wide .cards3 > div:nth-child(1) { left: 24%; top: 14%; } .item.wide .cards3 > div:nth-child(2) { left: 39%; top: 8%; } .item.wide .cards3 > div:nth-child(3) { left: 54%; top: 20%; }
+.pic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s var(--out); }
+.pic .center { position: absolute; inset: 0; display: grid; place-items: center; }
+.pic .center img { position: absolute; left: 0; right: 0; top: 13%; margin: 0 auto; height: 74%; width: auto; max-width: 90%; object-fit: contain; }
+.item:hover .pic img { transform: scale(1.035); }
+.pic .badge { position: absolute; left: 12px; top: 12px; background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+.pic .badge.new { background: var(--accent); color: #fff; }
+.meta { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.meta b { font-size: 16px; }
+.meta span { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.item p { margin: -6px 0 0; font-size: 14px; color: var(--soft); line-height: 1.55; }
+.cards3 { position: absolute; inset: 0; }
+.cards3 > div { position: absolute; width: 40%; border-radius: 10px; overflow: hidden; box-shadow: 0 16px 26px -16px rgba(50,25,10,.5); transition: transform .8s var(--spring); }
+.cards3 svg { display: block; width: 100%; height: auto; }
+.cards3 > div:nth-child(1) { left: 9%; top: 22%; transform: rotate(-8deg); }
+.cards3 > div:nth-child(2) { left: 30%; top: 12%; transform: rotate(3deg); z-index: 2; }
+.cards3 > div:nth-child(3) { left: 51%; top: 30%; transform: rotate(9deg); z-index: 3; }
+
+.how { max-width: 1200px; margin: 30px auto 0; padding: 40px 24px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 2fr; gap: 32px; }
+.how h2, .about h2 { font-family: var(--serif); font-weight: 900; font-size: 28px; margin: 0; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; margin: 0; padding: 0; list-style: none; }
+.steps li { counter-increment: s; }
+.steps li::before { content: "0" counter(s); display: block; font-family: var(--serif); font-size: 30px; font-weight: 900; color: var(--accent); }
+.steps b { display: block; margin: 4px 0; }
+.steps span { font-size: 14px; color: var(--soft); }
+.about { max-width: 1200px; margin: 0 auto; padding: 36px 24px 20px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 2fr; gap: 32px; }
+.about p { margin: 0 0 10px; color: #5d4f44; }
+footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 24px 48px; font-size: 13px; color: var(--soft); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 980px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .hero, .how, .about { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr; }
+  header nav { display: none; }
+  .grid { gap: 22px 14px; padding: 18px 16px; }
+  .filters { padding-left: 16px; padding-right: 16px; flex-wrap: nowrap; overflow-x: auto; }
+  .filters .count { display: none; }
+  .hero { padding-left: 16px; padding-right: 16px; }
+}
+@media (max-width: 980px) { .item.wide .pic { aspect-ratio: 16 / 7; } .item.wide .cards3 > div { width: 30%; } .item.wide .cards3 > div:nth-child(1) { left: 14%; } .item.wide .cards3 > div:nth-child(2) { left: 35%; } .item.wide .cards3 > div:nth-child(3) { left: 56%; } }
+@media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; } .item.wide { grid-column: span 2; } .meta { display: grid; gap: 0; } .item p { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="strip">聖誕、跨年快到了：<a href="../card/">會動的電子賀卡</a>免費就能寫一張，互動版一張 NT$49</div>
+<header>
+  <a class="logo" href="./">沙漏工作室<small>小工具與小禮物</small></a>
+  <nav><a href="#all">全部作品</a><a href="#how">怎麼買</a><a href="#about">關於我們</a></nav>
+</header>
+
+<section class="hero">
+  <div>
+    <p class="eyebrow">本季主打・電子賀卡</p>
+    <h1>今年，<br>把那句話說出口。</h1>
+    <p>寫下心裡話，變成一張會動的卡片：拆信、吹蠟燭、刮刮卡、星星連線、到時間才打得開的時光膠囊。傳一個連結就送到，對方不用下載任何東西。</p>
+    <a class="btn primary" href="../card/">開始寫一張</a><a class="btn" href="../card/#samples">看範例</a>
+  </div>
+  <a class="hero-art" href="../card/" aria-label="電子賀卡">
+    <div class="c c1" data-thumb="letter:bday"></div><div class="c c2" data-thumb="candle:love"></div><div class="c c3" data-thumb="stars:xmas"></div>
+    <span class="price-tag">免費起・互動版 NT$49</span>
+  </a>
+</section>
+
+<div class="filters" id="all" role="toolbar" aria-label="分類">
+  <button type="button" data-f="all" aria-pressed="true">全部</button>
+  <button type="button" data-f="gift">送給重要的人</button>
+  <button type="button" data-f="shop">開店用得到</button>
+  <button type="button" data-f="made">請我們訂做</button>
+  <button type="button" data-f="sasa">沙沙周邊</button>
+  <button type="button" data-f="play">免費小遊戲</button>
+  <span class="count" id="count"></span>
+</div>
+
+<main class="grid" id="grid">
+  <a class="item wide" data-c="gift" href="../card/">
+    <div class="pic"><div class="cards3"><div data-thumb="scratch:love"></div><div data-thumb="capsule:newyear"></div><div data-thumb="fold:thanks"></div></div><i class="badge new">新品</i></div>
+    <div class="meta"><b>會動的電子賀卡</b><span>免費／NT$49</span></div>
+    <p>生日、聖誕、告白、道歉、謝謝。六種版型，寫好就是一個連結。</p>
+  </a>
+  <a class="item" data-c="made" href="../card/#custom">
+    <div class="pic"><div class="cards3"><div data-thumb="stars:love"></div><div data-thumb="letter:any"></div><div data-thumb="candle:bday"></div></div></div>
+    <div class="meta"><b>客製電子賀卡</b><span>NT$1,290 起</span></div>
+    <p>放進你們的照片、回憶和專屬小關卡。求婚、紀念日、全班畢業。</p>
+  </a>
+  <a class="item" data-c="gift" href="../gift/">
+    <div class="pic"><img src="art/gift.webp" alt="交換禮物池畫面" loading="lazy"></div>
+    <div class="meta"><b>交換禮物抽籤</b><span>免費／NT$99</span></div>
+    <p>一台手機主持，保證沒人抽到自己的。4 人免費，40 人一場 NT$99。</p>
+  </a>
+  <a class="item wide" data-c="shop" href="../shop/">
+    <div class="pic"><img src="art/shop.webp" alt="小店營業公告包畫面" loading="lazy"></div>
+    <div class="meta"><b>小店營業公告包</b><span>免費／NT$499 起</span></div>
+    <p>輸入一次店名，休假、雨天、售完、新品的限時動態公告一次做好。一次買斷，沒有月費。</p>
+  </a>
+  <a class="item" data-c="made" href="../studio/">
+    <div class="pic"><img src="art/website.webp" alt="店家網站範例" loading="lazy"></div>
+    <div class="meta"><b>店家一頁式網站</b><span>NT$3,990 起</span></div>
+    <p>營業時間、菜單、預訂按鈕都有。網域年費自己持有。</p>
+  </a>
+  <a class="item" data-c="made" href="../studio/#pets">
+    <div class="pic"><img src="../studio/art/pet_stickers.webp" alt="毛孩貼圖示範" loading="lazy" style="object-fit:contain;padding:6%"></div>
+    <div class="meta"><b>毛孩 LINE 貼圖</b><span>NT$1,490 起</span></div>
+    <p>給我們照片，畫成 8 張會說話的貼圖。先畫第一張給你看。</p>
+  </a>
+  <a class="item" data-c="made" href="../studio/">
+    <div class="pic"><div class="center"><img src="../studio/art/avatar_person.webp" alt="Q 版頭像示範" loading="lazy" style="border-radius:18px"></div></div>
+    <div class="meta"><b>Q 版頭像</b><span>NT$690</span></div>
+    <p>個人、店主或品牌吉祥物，一張可以用在所有社群。</p>
+  </a>
+  <a class="item" data-c="made" href="../studio/">
+    <div class="pic"><img src="../studio/art/stickers.webp" alt="LINE 貼圖示範" loading="lazy" style="object-fit:contain;padding:4%"></div>
+    <div class="meta"><b>客製 LINE 貼圖</b><span>NT$1,800 起</span></div>
+    <p>品牌、團體、家人的專屬貼圖，8 張起，含上架協助。</p>
+  </a>
+  <a class="item" data-c="sasa" href="https://store.line.me/stickershop/author/6827043/zh-Hant" target="_blank" rel="noopener">
+    <div class="pic"><div class="center"><img src="../shop/art/sasa_love.webp" alt="沙沙" loading="lazy"></div></div>
+    <div class="meta"><b>沙沙的 LINE 貼圖</b><span>NT$42 起</span></div>
+    <p>天氣台、淡定回覆、吃貨日常…共 12 組，在 LINE 貼圖小舖。</p>
+  </a>
+  <a class="item" data-c="sasa" href="../mini/calendar/sasa-weather-2027-free.pdf" download>
+    <div class="pic"><div class="center"><img src="../mini/art/sasa_wow2.webp" alt="沙沙" loading="lazy"></div><i class="badge">免費</i></div>
+    <div class="meta"><b>2027 沙沙天氣手帳</b><span>免費</span></div>
+    <p>十二個月月曆，每月一位朋友講天氣。A4 PDF，可以印。</p>
+  </a>
+  <a class="item" data-c="sasa" href="../desk/">
+    <div class="pic"><img src="art/desk.webp" alt="沙沙陪你專注畫面" loading="lazy"></div>
+    <div class="meta"><b>沙沙陪你專注</b><span>免費網頁版</span></div>
+    <p>番茄鐘桌寵，專心就有金沙，解鎖 9 位朋友。Steam 版製作中。</p>
+  </a>
+  <a class="item wide" data-c="play" href="../mini/tug/">
+    <div class="pic"><img src="art/tug.webp" alt="沙沙世紀大拔河" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>沙沙世紀大拔河</b><span>免費</span></div>
+    <p>每週一個生活爭議，全台分兩隊拉同一條繩子，看各縣市站哪邊。</p>
+  </a>
+  <a class="item" data-c="play" href="../mini/laundry/">
+    <div class="pic"><img src="art/laundry.webp" alt="收衣服檢定" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>午後雷陣雨收衣服檢定</b><span>免費</span></div>
+    <p>一分鐘小檢定，玩完拿一張成績單。</p>
+  </a>
+  <a class="item" data-c="play" href="../">
+    <div class="pic"><img src="art/coop.webp" alt="沙沙與呼嚕" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>沙沙與呼嚕</b><span>雙人合作</span></div>
+    <p>兩個人一起搬金沙，同一台電腦或連線都能玩。</p>
+  </a>
+  <a class="item" data-c="play" href="../bakery/">
+    <div class="pic"><img src="art/bakery.webp" alt="沙沙麵包坊" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>沙沙麵包坊</b><span>1～4 人</span></div>
+    <p>大家一起烤麵包，手忙腳亂也沒關係。</p>
+  </a>
+  <a class="item" data-c="play" href="../rts/">
+    <div class="pic"><img src="art/rts.webp" alt="沙漏紀元" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>沙漏紀元</b><span>即時戰略</span></div>
+    <p>帶沙沙跟朋友們守住沙丘鎮。</p>
+  </a>
+  <a class="item" data-c="play" href="../typhoon/">
+    <div class="pic"><img src="art/typhoon.webp" alt="颱風假" loading="lazy"><i class="badge">試玩</i></div>
+    <div class="meta"><b>颱風假</b><span>開放世界試玩</span></div>
+    <p>騎機車在港都跑外送，天氣一路變成颱風天。</p>
+  </a>
+  <a class="item" data-c="play" href="../baba/">
+    <div class="pic"><img src="art/baba.webp" alt="沙沙拔拔樂" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>沙沙拔拔樂</b><span>解謎</span></div>
+    <p>拔插銷讓沙子流到對的地方，13 關。</p>
+  </a>
+  <a class="item" data-c="play" href="../survive/">
+    <div class="pic"><img src="art/survive.webp" alt="沙沙生存" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>沙沙生存</b><span>動作</span></div>
+    <p>氣象站守護隊，一個人或 2～4 人連線。</p>
+  </a>
+  <a class="item" data-c="play" href="../match3/">
+    <div class="pic"><img src="art/match3.webp" alt="沙沙的微光菇森" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>沙沙的微光菇森</b><span>消消樂</span></div>
+    <p>幫被颱風吹壞的小屋重新裝修。</p>
+  </a>
+</main>
+
+<section class="how" id="how">
+  <h2>怎麼買</h2>
+  <ol class="steps">
+    <li><b>先免費用</b><span>每樣付費商品都有免費版，先試到滿意再說。</span></li>
+    <li><b>留 email 下單</b><span>現在不用付款。我們寄付款方式給你，通常當天回覆。</span></li>
+    <li><b>收到碼或成品</b><span>確認收款後寄解鎖碼或成品。寄出前都可以全額取消。</span></li>
+  </ol>
+</section>
+
+<section class="about" id="about">
+  <h2>關於沙漏工作室</h2>
+  <div>
+    <p>我們在台灣做小東西：讓小店省時間的工具、讓人把話說出口的卡片，還有「沙沙跟朋友」這群角色的貼圖和小遊戲。</p>
+    <p>所有作品都不用註冊、不收月費。有問題直接寫信給我們：<a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a></p>
+  </div>
+</section>
+
+<footer><span>© 2026 沙漏工作室</span><span><a href="../card/">電子賀卡</a>　·　<a href="../studio/">接案</a>　·　<a href="../mini/">小檢定</a></span></footer>
+
+<script type="module">
+import { thumb } from '../card/art.js?v=20261221a';
+import { occ } from '../card/lib.js?v=20261221a';
+document.querySelectorAll('[data-thumb]').forEach((el) => { const [t, o] = el.dataset.thumb.split(':'); el.innerHTML = thumb(t, occ(o).c); });
+
+// 分類：只換顯示，換的時候一張一張浮上來
+const items = [...document.querySelectorAll('.item')], count = document.getElementById('count');
+function show(f) {
+  let n = 0;
+  items.forEach((it) => {
+    const on = f === 'all' || it.dataset.c === f; it.hidden = !on; it.classList.remove('in');
+    if (on) { it.style.animationDelay = `${Math.min(n, 8) * 45}ms`; void it.offsetWidth; it.classList.add('in'); n++; }
+  });
+  count.textContent = `${n} 項`;
+  document.querySelectorAll('.filters button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
+}
+document.querySelectorAll('.filters button').forEach((b) => b.addEventListener('click', () => { show(b.dataset.f); history.replaceState(null, '', b.dataset.f === 'all' ? '#all' : `#${b.dataset.f}`); }));
+const h = location.hash.slice(1);
+show(['gift', 'shop', 'made', 'sasa', 'play'].includes(h) ? h : 'all');
+</script>
+<script src="../js/line_promo.js?v=20261218" data-into="body > footer"></script>
+</body>
+</html>

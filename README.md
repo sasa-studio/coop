@@ -57,3 +57,11 @@
 - 縣市大賽：`mini/rally.js`（mini/rally/<週>/<縣市> 每週積分、mini/plays/<作品>/<日> 遊玩次數，規則在 firebase/database.rules.json 的 mini 區塊）。
 - `mini/tug/`：沙沙世紀大拔河（每週題目在 `topics.json`，規則與計分 `tug_core.js`，測試 `node mini/tests/tug_core_test.mjs`、`node mini/tests/tug_playtest.cjs`；網址加 `?mock` 用假資料）。
 - 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）。
+
+## 電子賀卡（card/）與產品總站（store/）
+- 產品總站：https://sasa-games.web.app/store/ （所有作品一頁看完，分類篩選；新產品上線記得加一格，圖放 `store/art/`）。
+- 電子賀卡：https://sasa-games.web.app/card/ 製作頁，`card/view.html#d=…` 看卡頁。卡片內容整包在網址 # 後面（base64url JSON，見 `card/lib.js`），不經伺服器。
+- 版型：拆一封信、對摺卡片（免費）；吹蠟燭、刮刮卡、星星連線、時光膠囊（一張 NT$49，要賀卡碼 `CARD-XXXX-YY`，演算法在 `card/lib.js` 的 `checksum`／`makeCode`）。沒碼的付費版型顯示「預覽版」。
+- 下單：買賀卡碼與客製詢價都進 Firebase `orders`（plan 開頭「電子賀卡」或「客製電子賀卡」），不送卡片內容。
+- 測試：`node card/tests/lib.test.mjs`；在 coop 根目錄 `python3 -m http.server 8765` 後 `node card/tests/view_playtest.cjs [截圖資料夾]`（每個版型手機＋電腦從頭玩到信紙、XSS、壞連結）。
+- 參數：`&p=1` 製作頁預覽（膠囊可先偷看）、`&demo=1` 範例卡（顯示「範例」）。

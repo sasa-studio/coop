@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>會動的電子賀卡｜寫下心裡話，傳一個連結就送到｜沙漏工作室</title>
+<meta name="description" content="生日、聖誕、新年、告白、道歉、謝謝。寫好心裡話就變成一張會動的卡片：拆信、吹蠟燭、刮刮卡、星星連線、時光膠囊。免費版型直接用，互動版一張 NT$49，也可以請我們客製。">
+<meta property="og:title" content="把說不出口的話，做成一張會動的卡片">
+<meta property="og:description" content="拆信、吹蠟燭、刮刮卡、星星連線、時光膠囊。對方點連結就能看，不用下載 App。">
+<meta property="og:image" content="https://sasa-games.web.app/card/og.png">
+<meta name="theme-color" content="#f5efe6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@600;900&display=swap">
+<link rel="stylesheet" href="maker.css?v=20261221a">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../store/">沙漏工作室</a>
+  <nav><a href="#make">做卡片</a><a href="#custom">客製</a><a href="#faq">問題</a></nav>
+</header>
+
+<section class="hero">
+  <div>
+    <p class="kicker">電子賀卡</p>
+    <h1>把說不出口的話，<br>做成一張會動的卡片</h1>
+    <p class="lead">寫好就是一個連結，傳 LINE、IG 都打得開。對方不用下載 App、不用註冊。<br>你寫的字只存在連結裡，我們的伺服器看不到。</p>
+    <div class="cta"><a class="btn primary" href="#make">免費開始寫</a><a class="btn" href="#samples">先看範例</a></div>
+  </div>
+  <div class="hero-deck" aria-hidden="true" id="hero-deck"></div>
+</section>
+
+<section class="samples" id="samples">
+  <h2>收到的人會看到這樣</h2>
+  <div class="sample-row" id="sample-row"></div>
+</section>
+
+<section class="maker" id="make">
+  <div class="steps">
+    <fieldset class="step">
+      <legend><i>1</i>選一個版型</legend>
+      <div class="tpl-grid" id="tpl-grid" role="radiogroup" aria-label="版型"></div>
+    </fieldset>
+
+    <fieldset class="step">
+      <legend><i>2</i>什麼場合</legend>
+      <div class="chips" id="occ-chips" role="radiogroup" aria-label="場合"></div>
+    </fieldset>
+
+    <fieldset class="step form">
+      <legend><i>3</i>寫下心裡話</legend>
+      <div class="two">
+        <label>給誰<input id="f-to" maxlength="16" placeholder="例：小安、媽媽、全組的大家" autocomplete="off"></label>
+        <label>署名<input id="f-f" maxlength="16" placeholder="例：阿哲" autocomplete="off"></label>
+      </div>
+      <label>標題<input id="f-ti" maxlength="20" autocomplete="off"></label>
+      <label>心裡話 <small id="count">0 / 500</small><textarea id="f-m" rows="7" maxlength="500" placeholder="不用寫得很漂亮。想到什麼就寫什麼，換行會照你的排。"></textarea></label>
+      <div class="ideas"><span>寫不出來？</span><button type="button" class="chip-s" data-idea="0">一起經歷的一件事</button><button type="button" class="chip-s" data-idea="1">一直沒說的謝謝</button><button type="button" class="chip-s" data-idea="2">對明年的期待</button></div>
+      <label id="x-candle" hidden>蠟燭幾根<select id="f-n">
+        <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option>
+      </select></label>
+      <label id="x-capsule" hidden>什麼時候才能打開<input id="f-at" type="datetime-local"><small class="hint">時間到之前，對方只看得到倒數。可以留空＝馬上能開。</small></label>
+    </fieldset>
+
+    <fieldset class="step" id="send">
+      <legend><i>4</i>送出去</legend>
+      <div id="send-free">
+        <button class="btn primary big" type="button" id="make-link">完成，產生卡片連結</button>
+      </div>
+      <div id="send-paid" hidden>
+        <p class="paid-head"><b id="paid-name"></b>是互動版型，一張 <b>NT$49</b>。右邊預覽會有「預覽版」字樣，用賀卡碼解鎖後就沒有。</p>
+        <form class="unlock" id="unlock" autocomplete="off">
+          <label for="code">已經有賀卡碼？</label>
+          <div class="row"><input id="code" maxlength="14" placeholder="CARD-XXXX-XX"><button class="btn" type="submit">使用</button></div>
+          <p class="msg" id="code-msg" role="status"></p>
+        </form>
+        <details class="buy" id="buy" open>
+          <summary>還沒有：買賀卡碼</summary>
+          <form class="form order" id="order" novalidate>
+            <div class="packs" role="radiogroup" aria-label="張數">
+              <label><input type="radio" name="pack" value="1" checked><b>1 張</b><span>NT$49</span></label>
+              <label><input type="radio" name="pack" value="3"><b>3 張</b><span>NT$129</span></label>
+              <label><input type="radio" name="pack" value="10"><b>10 張</b><span>NT$390</span></label>
+            </div>
+            <label>Email（寄付款方式和賀卡碼）<input id="o-email" type="email" maxlength="100" autocomplete="email"></label>
+            <label class="agree"><input type="checkbox" id="o-agree"> 我了解：賀卡碼是數位內容，寄出後不適用七天解除權；寄出前可以全額取消。</label>
+            <p class="msg" id="o-msg" role="status"></p>
+            <button class="btn primary" type="submit" id="o-send">送出，現在不用付款</button>
+            <p class="hint">送出後我們寄付款方式給你，確認收款後寄賀卡碼（通常當天）。你寫的內容不會跟著訂單送出，草稿留在這台裝置上。</p>
+          </form>
+        </details>
+        <p class="hint"><button type="button" class="linkish" id="to-free">先用免費版型</button></p>
+      </div>
+      <div class="result" id="result" hidden>
+        <p class="ok">卡片做好了！把這個連結傳給<b id="r-to">對方</b>：</p>
+        <div class="row"><input id="r-link" readonly><button class="btn" type="button" id="copy">複製</button></div>
+        <div class="row share">
+          <a class="btn line" id="share-line" target="_blank" rel="noopener">用 LINE 傳</a>
+          <button class="btn" type="button" id="share-more" hidden>其他 App</button>
+          <a class="btn" id="open-card" target="_blank" rel="noopener">自己先打開看看</a>
+        </div>
+        <p class="hint">改了內容要重新按一次「產生」，舊連結還是舊內容。連結不會過期。</p>
+      </div>
+    </fieldset>
+  </div>
+
+  <aside class="preview" aria-label="即時預覽">
+    <div class="phone"><iframe id="pv" title="卡片預覽" loading="lazy"></iframe></div>
+    <div class="pv-bar"><span>對方會看到的畫面</span><button class="btn small" type="button" id="replay">重播</button></div>
+  </aside>
+</section>
+
+<section class="custom" id="custom">
+  <div class="custom-text">
+    <p class="kicker">客製接案</p>
+    <h2>想要只屬於你們的那一張</h2>
+    <p class="price">NT$1,290 起</p>
+    <ul>
+      <li><b>放進你們的照片和回憶</b>時間軸、老照片翻牌、一起去過的地方畫成地圖。</li>
+      <li><b>做一個專屬小關卡</b>答對「我們第一次約會吃什麼」才打開；公司卡可以每個同事各藏一句。</li>
+      <li><b>求婚、紀念日、退休、全班畢業</b>從版面到互動都重新設計，不是套版。</li>
+    </ul>
+    <p class="hint">一般 5～7 個工作天，含 2 次修改。照片只用在你的卡片上，交件後 30 天刪除。</p>
+  </div>
+  <form class="form ask" id="ask" novalidate>
+    <div class="two">
+      <label>怎麼稱呼你<input id="a-name" maxlength="30" autocomplete="name"></label>
+      <label>Email<input id="a-email" type="email" maxlength="100" autocomplete="email"></label>
+    </div>
+    <div class="two">
+      <label>場合<input id="a-occ" maxlength="30" placeholder="例：結婚五週年"></label>
+      <label>預算<select id="a-budget"><option>1,290～2,000</option><option>2,000～5,000</option><option>5,000 以上</option><option>還不確定</option></select></label>
+    </div>
+    <label>什麼時候要用<input id="a-date" maxlength="30" placeholder="例：2/14 晚上"></label>
+    <label>想法（越具體越好，可留空）<textarea id="a-idea" rows="4" maxlength="500"></textarea></label>
+    <p class="msg" id="a-msg" role="status"></p>
+    <button class="btn primary" type="submit" id="a-send">送出詢問（免費）</button>
+    <p class="hint">我們會在 1 個工作天內回信報價。急件請在想法裡寫「急」。</p>
+  </form>
+</section>
+
+<section class="faq" id="faq">
+  <h2>常見問題</h2>
+  <details><summary>對方要下載 App 或註冊嗎？</summary><p>不用。對方點你傳的連結，手機或電腦的瀏覽器就能打開。</p></details>
+  <details><summary>我寫的內容誰看得到？</summary><p>卡片內容整個放在連結「#」後面那一段，瀏覽器不會把這段送到任何伺服器，所以我們也看不到。拿到連結的人都能看，請只傳給你想給的人。</p></details>
+  <details><summary>免費版和 NT$49 的差在哪？</summary><p>免費版是「拆一封信」和「對摺卡片」兩種翻開的動畫。NT$49 的互動版型要對方動手：吹熄蠟燭、刮開、連星星、等時間到才敲開膠囊，收到的人會記比較久。</p></details>
+  <details><summary>連結會過期嗎？可以改內容嗎？</summary><p>不會過期。改內容要重新產生連結，再傳一次新的；舊連結還是舊內容。同一張卡的賀卡碼可以重複用來改到滿意為止。</p></details>
+  <details><summary>怎麼付款？可以退費嗎？</summary><p>送出訂單後我們用 email 寄付款方式，確認收款後寄賀卡碼。賀卡碼寄出前都可以全額取消；寄出後因為是數位內容，不適用七天解除權。</p></details>
+  <details><summary>吹蠟燭一定要開麥克風嗎？</summary><p>不用。不想開麥克風就直接點火焰。麥克風只在對方的手機上判斷音量，不錄音也不上傳。</p></details>
+</section>
+
+<footer class="foot">
+  <p><a href="../store/">沙漏工作室所有作品</a>　·　<a href="../studio/">網站、貼圖接案</a>　·　客服 sasastudio.tw@gmail.com</p>
+</footer>
+<script type="module" src="maker.js?v=20261221a"></script>
+<script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
+</body>
+</html>
