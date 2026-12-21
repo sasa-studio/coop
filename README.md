@@ -65,6 +65,7 @@
 - 下單：買賀卡碼與客製詢價都進 Firebase `orders`（plan 開頭「電子賀卡」或「客製電子賀卡」），不送卡片內容。
 - 測試：`node card/tests/lib.test.mjs`、`node card/tests/secret.test.mjs`（加解密、錯密碼、竄改）；在 coop 根目錄 `python3 -m http.server 8765` 後 `node card/tests/view_playtest.cjs [截圖資料夾]`（每個版型手機＋電腦從頭玩到信紙、XSS、壞連結）。
 - 祕密內容（密碼鎖，互動版功能）：`card/secret.js` 在瀏覽器用 PBKDF2-SHA256 60 萬次＋AES-256-GCM 加密，密文放 `sx`、提示放 `sh`；明文與密碼不進網址、不進 localStorage。隱私權說明 `card/privacy.html`，改資料流程要一起改。
+- 下載版網頁檔：`card/pack.js` 在瀏覽器把 view.html＋view.css＋lib/art/secret/view.js（包成 IIFE）＋貼紙圖＋卡片內容＋照片（最多 9 張，縮到 1280px）組成單一 .html。照片只進下載檔。view.js 新增 import 時要維持 `import { … } from './x.js';` 單行寫法，打包才認得。測試 `node card/tests/download_playtest.cjs [照片…]`（斷網用 file:// 打開驗證）。
 - 參數：`&p=1` 製作頁預覽（膠囊可先偷看）、`&demo=1` 範例卡（顯示「範例」）。
 
 ## 生日氣象台（bday/）

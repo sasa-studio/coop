@@ -2,7 +2,7 @@
 // 卡片內容整包放在網址 # 後面（瀏覽器不會把 # 後面送到伺服器），所以心裡話不會上傳、我們也看不到。
 // 這支檔案同時給製作頁、看卡頁、node 測試用（不碰 DOM）。
 
-export const PRICE = 49;          // 精選互動版型，一張的價格（NT$）
+export const PRICE = 150;         // 互動版通行碼一組的價格（NT$，30 張）
 export const CUSTOM_FROM = 1290;  // 客製賀卡起價（NT$）
 export const MAX = { to: 16, ti: 20, m: 500, f: 16, ch: 300, qq: 40, qa: 20, sh: 30 };
 
