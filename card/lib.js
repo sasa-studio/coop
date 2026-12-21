@@ -4,7 +4,7 @@
 
 export const PRICE = 49;          // 精選互動版型，一張的價格（NT$）
 export const CUSTOM_FROM = 1290;  // 客製賀卡起價（NT$）
-export const MAX = { to: 16, ti: 20, m: 500, f: 16 };
+export const MAX = { to: 16, ti: 20, m: 500, f: 16, ch: 300, qq: 40, qa: 20 };
 
 // 版型：free＝免費、其餘要賀卡碼
 export const TEMPLATES = [
@@ -14,7 +14,23 @@ export const TEMPLATES = [
   { id: 'scratch', name: '刮刮卡', free: false, line: '用手指刮開銀色那層，一字一字露出來。' },
   { id: 'stars', name: '星星連線', free: false, line: '照順序點星星，連成形狀，夜空才會說話。' },
   { id: 'capsule', name: '時光膠囊', free: false, line: '指定日期時間前打不開，到了才能敲開。' },
+  { id: 'story', name: '限時動態', free: false, line: '像看朋友的限動，一頁一句，點一下換下一頁。' },
+  { id: 'ticket', name: '演唱會門票', free: false, line: '撕開門票進場，每段回憶是一首歌。' },
+  { id: 'delivery', name: '特別快遞', free: false, line: '一疊卡片：吹蠟燭、聊天紀錄、小測驗，最後才是信。' },
 ];
+
+// 背景動態（所有版型都能選）
+export const EFFECTS = [
+  { id: 'none', name: '不要' }, { id: 'snow', name: '飄雪' }, { id: 'petal', name: '花瓣' }, { id: 'heart', name: '愛心泡泡' },
+  { id: 'star', name: '星光' }, { id: 'confetti', name: '彩帶雨' }, { id: 'lantern', name: '天燈' },
+];
+// 角色貼紙（沙沙跟朋友，所有版型都能選）
+export const STICKERS = [
+  { id: 'none', name: '不要' }, { id: 'sasa_love', name: '沙沙比心' }, { id: 'sasa_congrats', name: '沙沙恭喜' }, { id: 'sasa_hi', name: '沙沙揮手' },
+  { id: 'sasa_wow', name: '沙沙驚喜' }, { id: 'f_hulu', name: '呼嚕' }, { id: 'f_mimi', name: '米米' }, { id: 'f_mianmian', name: '棉棉' }, { id: 'f_dangdang', name: '噹噹' }, { id: 'f_guadi', name: '呱滴' },
+];
+// 訊息分頁：空一行＝下一頁（限時動態、演唱會門票用）
+export const pages = (m) => String(m || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
 export const tpl = (id) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
 
 // 場合：預設標題＋配色（bg 背景、paper 信紙、ink 字、accent 主色、accent2 副色）
@@ -56,7 +72,13 @@ export function clean(d) {
   };
   if (out.t === 'candle') out.n = Math.max(1, Math.min(9, parseInt(d && d.n, 10) || 3));
   if (out.t === 'capsule') out.at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d && d.at) ? d.at : '';
-  if (d && d.k) out.k = s(d.k, 14).toUpperCase();
+  const fx = d && EFFECTS.find((e) => e.id === d.fx); if (fx && fx.id !== 'none') out.fx = fx.id;
+  const st = d && STICKERS.find((e) => e.id === d.st); if (st && st.id !== 'none') out.st = st.id;
+  if (out.t === 'delivery') {
+    if (d.ch) out.ch = s(d.ch, MAX.ch);
+    if (d.qq) { out.qq = s(d.qq, MAX.qq); out.qa = [0, 1, 2].map((i) => s((d.qa || [])[i], MAX.qa)); }
+  }
+  if (d && d.k) out.k = s(d.k, 40).toUpperCase();
   return out;
 }
 
@@ -83,8 +105,11 @@ export function makeCode(rand = Math.random) {
   let body = ''; for (let i = 0; i < 4; i++) body += A32[Math.floor(rand() * 32)];
   return `CARD-${body}-${checksum(body)}`;
 }
-// 這張卡能不能以正式版顯示：免費版型，或付費版型帶有效賀卡碼
-export const isPaidOk = (d) => tpl(d.t).free || validCode(d.k);
+// Gumroad 授權碼（買「互動賀卡通行碼」自動寄出）：8 組 4 段的十六進位
+export const isGumroadKey = (k) => /^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/.test(String(k || '').trim().toUpperCase());
+export const GUMROAD = { product_id: 'fEDp-1DV1NBaIjOdKgs0Xg==', url: 'https://sasastudio.gumroad.com/l/sasa-card', maxUses: 30 };
+// 這張卡能不能以正式版顯示（離線判斷）：免費版型、有效 CARD 碼、或格式正確的 Gumroad 碼（看卡頁會再上網驗）
+export const isPaidOk = (d) => tpl(d.t).free || validCode(d.k) || isGumroadKey(d.k);
 
 // 時光膠囊：開啟時間（當地時間）
 export function openTime(at) {

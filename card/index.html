@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>會動的電子賀卡｜寫下心裡話，傳一個連結就送到｜沙漏工作室</title>
-<meta name="description" content="生日、聖誕、新年、告白、道歉、謝謝。寫好心裡話就變成一張會動的卡片：拆信、吹蠟燭、刮刮卡、星星連線、時光膠囊。免費版型直接用，互動版一張 NT$49，也可以請我們客製。">
+<meta name="description" content="生日、聖誕、新年、告白、道歉、謝謝。寫好心裡話就變成一張會動的卡片：拆信、吹蠟燭、刮刮卡、星星連線、時光膠囊、限時動態、演唱會門票、特別快遞。免費版型直接用，互動版 NT$150 可做 30 張，也可以請我們客製。">
 <meta property="og:title" content="把說不出口的話，做成一張會動的卡片">
 <meta property="og:description" content="拆信、吹蠟燭、刮刮卡、星星連線、時光膠囊。對方點連結就能看，不用下載 App。">
 <meta property="og:image" content="https://sasa-games.web.app/card/og.png">
@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@600;900&display=swap">
-<link rel="stylesheet" href="maker.css?v=20261221a">
+<link rel="stylesheet" href="maker.css?v=20261221b">
 </head>
 <body>
 <header class="top">
@@ -47,46 +47,59 @@
       <div class="chips" id="occ-chips" role="radiogroup" aria-label="場合"></div>
     </fieldset>
 
+    <fieldset class="step">
+      <legend><i>3</i>加點動態<small class="free-tag">每種版型都能用</small></legend>
+      <p class="sub-l">背景</p>
+      <div class="chips" id="fx-chips" role="radiogroup" aria-label="背景動態"></div>
+      <p class="sub-l">角色貼紙（沙沙跟朋友，會從角落探頭，點牠會跳）</p>
+      <div class="stk" id="st-chips" role="radiogroup" aria-label="角色貼紙"></div>
+    </fieldset>
+
     <fieldset class="step form">
-      <legend><i>3</i>寫下心裡話</legend>
+      <legend><i>4</i>寫下心裡話</legend>
       <div class="two">
         <label>給誰<input id="f-to" maxlength="16" placeholder="例：小安、媽媽、全組的大家" autocomplete="off"></label>
         <label>署名<input id="f-f" maxlength="16" placeholder="例：阿哲" autocomplete="off"></label>
       </div>
       <label>標題<input id="f-ti" maxlength="20" autocomplete="off"></label>
       <label>心裡話 <small id="count">0 / 500</small><textarea id="f-m" rows="7" maxlength="500" placeholder="不用寫得很漂亮。想到什麼就寫什麼，換行會照你的排。"></textarea></label>
+      <p class="hint" id="page-tip" hidden>這個版型會分頁：<b>空一行＝下一頁</b>（最多 10 頁）。</p>
       <div class="ideas"><span>寫不出來？</span><button type="button" class="chip-s" data-idea="0">一起經歷的一件事</button><button type="button" class="chip-s" data-idea="1">一直沒說的謝謝</button><button type="button" class="chip-s" data-idea="2">對明年的期待</button></div>
       <label id="x-candle" hidden>蠟燭幾根<select id="f-n">
         <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option>
       </select></label>
+      <div id="x-delivery" hidden class="form">
+        <label>聊天紀錄（可留空）<textarea id="f-ch" rows="4" maxlength="300" placeholder="一行一句，開頭寫「我：」的會在右邊&#10;小安：明天要不要去看海&#10;我：好啊，七點見"></textarea></label>
+        <label>小測驗：問題（可留空）<input id="f-qq" maxlength="40" placeholder="例：我們第一次見面在哪？" autocomplete="off"></label>
+        <div class="three"><label>正確答案<input id="f-qa0" maxlength="20" autocomplete="off"></label><label>錯的選項<input id="f-qa1" maxlength="20" autocomplete="off"></label><label>錯的選項<input id="f-qa2" maxlength="20" autocomplete="off"></label></div>
+        <p class="hint">答對才拆得開最後的信。選項順序會打亂。</p>
+      </div>
       <label id="x-capsule" hidden>什麼時候才能打開<input id="f-at" type="datetime-local"><small class="hint">時間到之前，對方只看得到倒數。可以留空＝馬上能開。</small></label>
     </fieldset>
 
     <fieldset class="step" id="send">
-      <legend><i>4</i>送出去</legend>
+      <legend><i>5</i>送出去</legend>
       <div id="send-free">
         <button class="btn primary big" type="button" id="make-link">完成，產生卡片連結</button>
       </div>
       <div id="send-paid" hidden>
-        <p class="paid-head"><b id="paid-name"></b>是互動版型，一張 <b>NT$49</b>。右邊預覽會有「預覽版」字樣，用賀卡碼解鎖後就沒有。</p>
+        <p class="paid-head"><b id="paid-name"></b>是互動版型，用<b>通行碼</b>解鎖。<b>NT$150 一次 30 張</b>（一張 5 塊），9 款互動版型都能用。預覽上的「預覽版」字樣，解鎖後就會拿掉。</p>
+        <a class="btn primary big" id="buy-gumroad" href="https://sasastudio.gumroad.com/l/sasa-card" target="_blank" rel="noopener">買通行碼 NT$150／30 張</a>
+        <p class="hint">用信用卡付款，付完馬上在頁面和信箱看到通行碼，回來貼在下面就好。</p>
         <form class="unlock" id="unlock" autocomplete="off">
-          <label for="code">已經有賀卡碼？</label>
-          <div class="row"><input id="code" maxlength="14" placeholder="CARD-XXXX-XX"><button class="btn" type="submit">使用</button></div>
+          <label for="code">貼上通行碼</label>
+          <div class="row"><input id="code" maxlength="40" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"><button class="btn" type="submit" id="code-go">使用</button></div>
           <p class="msg" id="code-msg" role="status"></p>
         </form>
-        <details class="buy" id="buy" open>
-          <summary>還沒有：買賀卡碼</summary>
+        <details class="buy" id="buy">
+          <summary>沒有信用卡？用轉帳下單</summary>
           <form class="form order" id="order" novalidate>
-            <div class="packs" role="radiogroup" aria-label="張數">
-              <label><input type="radio" name="pack" value="1" checked><b>1 張</b><span>NT$49</span></label>
-              <label><input type="radio" name="pack" value="3"><b>3 張</b><span>NT$129</span></label>
-              <label><input type="radio" name="pack" value="10"><b>10 張</b><span>NT$390</span></label>
-            </div>
+            <p class="hint">一樣 NT$150／30 張。送出後我們寄轉帳方式給你，確認收款後寄賀卡碼（CARD-XXXX-XX，通常當天）。</p>
             <label>Email（寄付款方式和賀卡碼）<input id="o-email" type="email" maxlength="100" autocomplete="email"></label>
             <label class="agree"><input type="checkbox" id="o-agree"> 我了解：賀卡碼是數位內容，寄出後不適用七天解除權；寄出前可以全額取消。</label>
             <p class="msg" id="o-msg" role="status"></p>
             <button class="btn primary" type="submit" id="o-send">送出，現在不用付款</button>
-            <p class="hint">送出後我們寄付款方式給你，確認收款後寄賀卡碼（通常當天）。你寫的內容不會跟著訂單送出，草稿留在這台裝置上。</p>
+            <p class="hint">你寫的內容不會跟著訂單送出，草稿留在這台裝置上。</p>
           </form>
         </details>
         <p class="hint"><button type="button" class="linkish" id="to-free">先用免費版型</button></p>
@@ -143,16 +156,16 @@
   <h2>常見問題</h2>
   <details><summary>對方要下載 App 或註冊嗎？</summary><p>不用。對方點你傳的連結，手機或電腦的瀏覽器就能打開。</p></details>
   <details><summary>我寫的內容誰看得到？</summary><p>卡片內容整個放在連結「#」後面那一段，瀏覽器不會把這段送到任何伺服器，所以我們也看不到。拿到連結的人都能看，請只傳給你想給的人。</p></details>
-  <details><summary>免費版和 NT$49 的差在哪？</summary><p>免費版是「拆一封信」和「對摺卡片」兩種翻開的動畫。NT$49 的互動版型要對方動手：吹熄蠟燭、刮開、連星星、等時間到才敲開膠囊，收到的人會記比較久。</p></details>
-  <details><summary>連結會過期嗎？可以改內容嗎？</summary><p>不會過期。改內容要重新產生連結，再傳一次新的；舊連結還是舊內容。同一張卡的賀卡碼可以重複用來改到滿意為止。</p></details>
-  <details><summary>怎麼付款？可以退費嗎？</summary><p>送出訂單後我們用 email 寄付款方式，確認收款後寄賀卡碼。賀卡碼寄出前都可以全額取消；寄出後因為是數位內容，不適用七天解除權。</p></details>
+  <details><summary>免費版和付費互動版差在哪？</summary><p>免費版是「拆一封信」和「對摺卡片」兩種翻開的動畫。互動版型要對方動手：吹熄蠟燭、刮開、連星星、等時間到才敲開膠囊、像限時動態一頁頁點、撕開演唱會門票、拆一份特別快遞，收到的人會記比較久。NT$150 的通行碼可以做 30 張，一張 5 塊。</p></details>
+  <details><summary>連結會過期嗎？可以改內容嗎？</summary><p>不會過期。改內容要重新產生連結，再傳一次新的；舊連結還是舊內容。改內容重新產生會再用掉一次，30 張很夠改。</p></details>
+  <details><summary>怎麼付款？可以退費嗎？</summary><p>信用卡走 Gumroad，付完馬上拿到通行碼。沒有信用卡可以用轉帳下單，我們確認收款後寄賀卡碼。通行碼是數位內容，拿到後不適用七天解除權；有問題寫信到 sasastudio.tw@gmail.com。</p></details>
   <details><summary>吹蠟燭一定要開麥克風嗎？</summary><p>不用。不想開麥克風就直接點火焰。麥克風只在對方的手機上判斷音量，不錄音也不上傳。</p></details>
 </section>
 
 <footer class="foot">
   <p><a href="../store/">沙漏工作室所有作品</a>　·　<a href="../studio/">網站、貼圖接案</a>　·　客服 sasastudio.tw@gmail.com</p>
 </footer>
-<script type="module" src="maker.js?v=20261221a"></script>
+<script type="module" src="maker.js?v=20261221b"></script>
 <script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
 </body>
 </html>
