@@ -4,7 +4,7 @@
 
 export const PRICE = 49;          // 精選互動版型，一張的價格（NT$）
 export const CUSTOM_FROM = 1290;  // 客製賀卡起價（NT$）
-export const MAX = { to: 16, ti: 20, m: 500, f: 16, ch: 300, qq: 40, qa: 20 };
+export const MAX = { to: 16, ti: 20, m: 500, f: 16, ch: 300, qq: 40, qa: 20, sh: 30 };
 
 // 版型：free＝免費、其餘要賀卡碼
 export const TEMPLATES = [
@@ -47,7 +47,7 @@ export const OCCASIONS = [
 export const occ = (id) => OCCASIONS.find((o) => o.id === id) || OCCASIONS[OCCASIONS.length - 1];
 
 // ---- 卡片內容 <-> 網址 ----
-const b64u = {
+export const b64u = {
   enc(bytes) {
     let s = ''; for (const b of bytes) s += String.fromCharCode(b);
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -78,6 +78,8 @@ export function clean(d) {
     if (d.ch) out.ch = s(d.ch, MAX.ch);
     if (d.qq) { out.qq = s(d.qq, MAX.qq); out.qa = [0, 1, 2].map((i) => s((d.qa || [])[i], MAX.qa)); }
   }
+  // 祕密內容：只收密文（secret.js 加密），預覽用 sx='preview'
+  if (d && typeof d.sx === 'string' && (d.sx === 'preview' || /^[A-Za-z0-9_-]{60,1400}$/.test(d.sx))) { out.sx = d.sx; out.sh = s(d.sh, MAX.sh); }
   if (d && d.k) out.k = s(d.k, 40).toUpperCase();
   return out;
 }
@@ -109,7 +111,8 @@ export function makeCode(rand = Math.random) {
 export const isGumroadKey = (k) => /^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/.test(String(k || '').trim().toUpperCase());
 export const GUMROAD = { product_id: 'fEDp-1DV1NBaIjOdKgs0Xg==', url: 'https://sasastudio.gumroad.com/l/sasa-card', maxUses: 30 };
 // 這張卡能不能以正式版顯示（離線判斷）：免費版型、有效 CARD 碼、或格式正確的 Gumroad 碼（看卡頁會再上網驗）
-export const isPaidOk = (d) => tpl(d.t).free || validCode(d.k) || isGumroadKey(d.k);
+// 祕密內容是互動版功能：免費版型加了祕密內容也要解鎖
+export const isPaidOk = (d) => (tpl(d.t).free && !d.sx) || validCode(d.k) || isGumroadKey(d.k);
 
 // 時光膠囊：開啟時間（當地時間）
 export function openTime(at) {

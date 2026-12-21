@@ -147,3 +147,17 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .three label { font-size: 13px; }
 @media (max-width: 560px) { .three { grid-template-columns: 1fr; } }
+
+/* 祕密內容 */
+.xsecret { margin-top: 14px; border: 2px dashed #e2cdb8; border-radius: 16px; padding: 4px 16px; background: #fffaf3; }
+.xsecret[open] { padding-bottom: 14px; }
+.xsecret summary { cursor: pointer; font-weight: 700; padding: 10px 0; display: flex; align-items: center; gap: 8px; list-style: none; }
+.xsecret summary::-webkit-details-marker { display: none; }
+.xsecret summary small { margin-left: auto; white-space: nowrap; flex: none; font-size: 12px; background: var(--accent); color: #fff; border-radius: 999px; padding: 2px 10px; }
+.xsecret .lk { width: 16px; height: 18px; border-radius: 4px; background: var(--accent); position: relative; margin-top: 5px; flex: none; }
+.xsecret .lk::before { content: ''; position: absolute; left: 3px; top: -7px; width: 6px; height: 7px; border: 2.5px solid var(--accent); border-bottom: 0; border-radius: 6px 6px 0 0; }
+.xsecret label { display: grid; gap: 6px; margin-top: 10px; }
+.pwrow { display: flex; gap: 10px; align-items: center; }
+.pwrow input { flex: 1; min-width: 0; }
+.xsecret .msg { color: var(--accent); margin: 8px 0 0; }
+.xsecret .msg:empty { display: none; }

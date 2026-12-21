@@ -1,0 +1,13 @@
+import { seal, unseal } from '../secret.js';
+import { encode, decode, isPaidOk } from '../lib.js';
+const t0 = Date.now();
+const sx = await seal('其實我早就知道你喜歡我了🙂'.repeat(10), '我們的海');
+console.log('len', sx.length, 'ms', Date.now() - t0);
+console.log(await unseal(sx, '我們的海') === '其實我早就知道你喜歡我了🙂'.repeat(10) ? 'ok 解得開' : 'FAIL');
+console.log(await unseal(sx, '我們的山') === null ? 'ok 錯密碼' : 'FAIL');
+const bad = sx.slice(0, 50) + (sx[50] === 'A' ? 'B' : 'A') + sx.slice(51);
+console.log(await unseal(bad, '我們的海') === null ? 'ok 竄改' : 'FAIL');
+const d = decode(encode({ t: 'letter', m: 'hi', sx, sh: '我們第一次看海' }));
+console.log(d.sx === sx && d.sh === '我們第一次看海' ? 'ok 編碼' : 'FAIL');
+console.log(!isPaidOk(d) && isPaidOk({ t: 'letter' }) ? 'ok 祕密要解鎖' : 'FAIL');
+console.log(decode(encode({ t: 'letter', sx: '<script>' })).sx === undefined ? 'ok 擋怪字' : 'FAIL');
