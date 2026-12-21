@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>生日氣象台｜替他開一座只為他播報的氣象站｜沙漏工作室</title>
+<meta name="description" content="輸入暱稱和縣市，沙沙和米米會在零點為壽星播報：倒數、今日生日天氣、撥雲找星星、私房特報、吹蠟燭，最後送一張紀念卡。NT$99 一座。">
+<meta property="og:title" content="生日氣象台｜今天，全台灣有一座氣象站只為你播報">
+<meta property="og:description" content="沙沙和米米零點為壽星播報，七幕互動＋紀念卡。NT$99 一座，先免費看範例。">
+<meta property="og:image" content="https://sasa-games.web.app/bday/og.jpg">
+<meta name="theme-color" content="#1d2350">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap">
+<link rel="stylesheet" href="maker.css?v=20261221a">
+</head>
+<body>
+<header><a class="logo" href="../store/">沙漏工作室</a><a class="back" href="../store/">← 所有作品</a></header>
+
+<section class="hero">
+  <div>
+    <p class="eyebrow">生日氣象台</p>
+    <h1>今天，全台灣有一座氣象站，<br>只為你播報。</h1>
+    <p>寫下壽星的暱稱和縣市，沙沙和米米會在零點開台：一起倒數、播今天的生日天氣、撥開雲找到一顆星星、轉播你的私房祝福，最後吹熄蠟燭，留下一張紀念卡。</p>
+    <p class="price"><b>NT$99</b><span>一座氣象站，寫好就是一個連結，LINE 傳過去就能看</span></p>
+    <a class="btn" href="view.html" target="_blank" rel="noopener">先看完整範例</a>
+    <a class="btn ghost" href="#make">開始做</a>
+  </div>
+  <div class="phone"><iframe src="view.html?mute" title="生日氣象台範例" loading="lazy"></iframe></div>
+</section>
+
+<section class="make" id="make">
+  <form id="form" autocomplete="off">
+    <fieldset class="step"><legend><i>1</i>壽星是誰</legend>
+      <label>暱稱（最多 8 個字）<input name="n" maxlength="8" required placeholder="例如：小葵"></label>
+      <div class="two">
+        <label>氣象站設在哪<select name="c" id="county"></select></label>
+        <label>生日（可不填）<input name="md" type="text" inputmode="numeric" maxlength="5" placeholder="12-24" pattern="(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])"></label>
+      </div>
+    </fieldset>
+    <fieldset class="step"><legend><i>2</i>選劇本</legend>
+      <div class="scripts" id="scripts"></div>
+    </fieldset>
+    <fieldset class="step"><legend><i>3</i>私房特報</legend>
+      <label>想對他說的話（最多 200 字）<textarea name="m" rows="5" maxlength="200" placeholder="生日快樂！謝謝你今年一直都在。"></textarea></label>
+      <label>署名（可不填）<input name="f" maxlength="12" placeholder="例如：阿哲"></label>
+      <p class="hint">祝福只會放在連結裡，不會上傳到我們的伺服器，我們也看不到。</p>
+    </fieldset>
+    <fieldset class="step" id="unlock"><legend><i>4</i>解鎖完整版</legend>
+      <p class="muted">試看只到第 2 幕。買一份 NT$99 會收到一組通行碼，貼上就能產生完整連結。同一組碼可以改 3 次（打錯字不用重買）。</p>
+      <a class="btn" id="buy" href="https://sasastudio.gumroad.com/l/sasa-bday" target="_blank" rel="noopener">用信用卡購買 NT$99</a>
+      <label>通行碼<input name="k" id="key" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" spellcheck="false"></label>
+      <p class="msg" id="keymsg" role="status"></p>
+    </fieldset>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="preview">試看前兩幕</button>
+      <button type="submit" class="btn" id="make-link">產生氣象站連結</button>
+    </div>
+    <div class="result" id="result" hidden>
+      <p><b>做好了！</b>把這個連結傳給壽星（建議零點傳）：</p>
+      <input id="link" readonly>
+      <div class="row"><button type="button" class="btn" id="copy">複製連結</button><a class="btn ghost" id="line" target="_blank" rel="noopener">用 LINE 傳</a><a class="btn ghost" id="open" target="_blank" rel="noopener">自己先看</a></div>
+    </div>
+  </form>
+  <aside class="side">
+    <div class="phone small"><iframe id="pv" title="試看" src="about:blank"></iframe></div>
+  </aside>
+</section>
+
+<section class="faq">
+  <h2>常見問題</h2>
+  <dl>
+    <dt>壽星要下載什麼嗎？</dt><dd>不用。點開連結就能看，手機、電腦都可以。</dd>
+    <dt>會用到真實姓名或位置嗎？</dt><dd>不會。只用暱稱和縣市，不問年齡、照片或地址。</dd>
+    <dt>連結會過期嗎？</dt><dd>不會。內容都在連結裡，明年還能再看。</dd>
+    <dt>沒有信用卡？</dt><dd>寫信到 <a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>，我們回你轉帳方式，收款後寄通行碼。</dd>
+    <dt>搞笑篇、敬長輩篇呢？</dt><dd>製作中。想先要的話寫信告訴我們，人多就先做。</dd>
+  </dl>
+</section>
+<footer><span>© 2026 沙漏工作室・沙沙與米米是沙漏工作室的原創角色</span><span><a href="../card/">電子賀卡</a>　·　<a href="../store/">所有作品</a></span></footer>
+<script type="module" src="maker.js?v=20261221a"></script>
+<script src="../js/line_promo.js?v=20261218" data-into="body > footer"></script>
+</body>
+</html>
