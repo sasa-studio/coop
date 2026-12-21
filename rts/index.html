@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>沙漏紀元：沙丘鎮保衛戰｜沙沙跟朋友</title>
-<meta name="description" content="沙沙和朋友們的即時戰略小遊戲。採果子、砍棕櫚、挖金沙，蓋小窩和沙堡塔，帶刺球兵和水槍蛙擋住霉霉幫，讓沙丘鎮的時間重新流動。">
-<meta property="og:title" content="沙漏紀元：沙丘鎮保衛戰">
-<meta property="og:description" content="沙沙和朋友們的即時戰略小遊戲。守住沙漏塔，打倒霧沼的霉霉大巢。">
+<title>沙漏紀元：四族英雄戰｜沙沙跟朋友</title>
+<meta name="description" content="沙沙和朋友們的即時戰略小遊戲。沙沙、呼嚕、呱滴、嘎嘎四族英雄各帶一群小小兵，劇情闖關、對戰電腦、連線跟朋友 PK。">
+<meta property="og:title" content="沙漏紀元：四族英雄戰">
+<meta property="og:description" content="四族英雄各帶一群小小兵。劇情闖關、對戰電腦、連線 PK。">
 <meta property="og:image" content="https://sasa-games.web.app/rts/og.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#2b2230">
-<link rel="stylesheet" href="style.css?v=20261220a">
+<link rel="stylesheet" href="style.css?v=20261221a">
 </head>
 <body>
 <div id="game">
@@ -19,11 +19,11 @@
 
   <header id="topbar" hidden>
     <div class="chips">
-      <div class="chip" id="c-food" title="果子：訓練朋友、升紀元"><i class="ic" data-ic="food"></i><b>0</b></div>
-      <div class="chip" id="c-wood" title="木頭：蓋房子、訓練水槍蛙"><i class="ic" data-ic="wood"></i><b>0</b></div>
-      <div class="chip" id="c-sand" title="金沙：升紀元、高級兵種、沙堡塔"><i class="ic" data-ic="sand"></i><b>0</b></div>
+      <div class="chip" id="c-food" title="果子：訓練小兵、升紀元"><i class="ic" data-ic="food"></i><b>0</b></div>
+      <div class="chip" id="c-wood" title="木頭：蓋房子、訓練遠程小兵"><i class="ic" data-ic="wood"></i><b>0</b></div>
+      <div class="chip" id="c-sand" title="金沙：升紀元、重裝、快攻、防禦塔"><i class="ic" data-ic="sand"></i><b>0</b></div>
       <div class="chip" id="c-pop" title="人口：蓋小窩可以加上限"><i class="ic" data-ic="pop"></i><b>0/0</b></div>
-      <button class="chip idle" id="c-idle" type="button" title="閒置的倉鼠工（按 . 鍵）" hidden><span>閒置</span><b>0</b></button>
+      <button class="chip idle" id="c-idle" type="button" title="閒置的工人（按 . 鍵）" hidden><span>閒置</span><b>0</b></button>
     </div>
     <div class="mid">
       <div class="age" id="age">細沙紀</div>
@@ -52,11 +52,13 @@
     <div id="cmds"></div>
   </footer>
   <div id="tip" hidden></div>
+  <div id="hovertag" hidden></div>
+  <div id="net-wait" hidden>等對手的訊號…</div>
 
   <div id="touchbar" hidden>
     <button type="button" id="t-box">框選</button>
     <button type="button" id="t-army">全部隊伍</button>
-    <button type="button" id="t-hero">沙沙</button>
+    <button type="button" id="t-hero">英雄</button>
     <button type="button" id="t-clear">取消選取</button>
   </div>
 </div>
@@ -66,29 +68,29 @@
     <div class="logo">
       <p class="kicker">沙沙跟朋友・即時戰略</p>
       <h1>沙漏紀元</h1>
-      <p class="sub">沙丘鎮保衛戰</p>
+      <p class="sub">四族英雄戰</p>
     </div>
     <div class="cast">
-      <img src="art/mimi.webp" alt="米米" style="--d:0">
-      <img src="art/lili.webp" alt="栗栗" style="--d:1">
+      <img src="art/gaga.webp" alt="嘎嘎" style="--d:0">
+      <img src="art/hulu.webp" alt="呼嚕" style="--d:1">
       <img src="art/sasa_hero.webp" alt="沙沙" class="lead" style="--d:2">
       <img src="art/guadi.webp" alt="呱滴" style="--d:3">
-      <img src="art/hulu.webp" alt="呼嚕" style="--d:4">
+      <img src="art/dangdang.webp" alt="噹噹" style="--d:4">
     </div>
-    <p class="lead-t">霧沼的霉霉幫帶著濕氣來了。沙一結塊，鐘樓的分沙漏就不會走。<br>採果子、砍棕櫚、挖金沙，帶朋友們守住沙漏塔。</p>
-    <div class="diff" role="radiogroup" aria-label="難度">
-      <button type="button" data-d="easy" role="radio">輕鬆<small>第一波 6:00 才來</small></button>
-      <button type="button" data-d="normal" role="radio" class="on">普通<small>第一波約 4:30</small></button>
-      <button type="button" data-d="hard" role="radio">困難<small>來得快、來得多</small></button>
+    <p class="lead-t">沙丘鎮、黑熊森林、荷花池、風之山谷，各有一位英雄帶著一群小小兵。<br>採資源、蓋房子、升紀元，把對手的主堡打倒。</p>
+    <div class="modes">
+      <button type="button" class="mode" id="m-camp"><img src="art/sasa_think.webp" alt=""><b>劇情闖關</b><small>跟沙沙一起修好分沙漏</small></button>
+      <button type="button" class="mode" id="m-skirm"><img src="art/hulu.webp" alt=""><b>對戰電腦</b><small>選陣營、選難度</small></button>
+      <button type="button" class="mode" id="m-online"><img src="art/gaga.webp" alt=""><b>連線對戰</b><small>開房間，跟朋友 1 對 1</small></button>
+      <button type="button" class="mode" id="m-codex"><img src="art/guadi.webp" alt=""><b>圖鑑</b><small>英雄、小兵、科技樹</small></button>
     </div>
-    <button type="button" class="btn primary big" id="btn-start">開始守護沙丘鎮</button>
     <details class="how">
       <summary>怎麼玩</summary>
       <ul>
-        <li><b>左鍵</b>點選，拖曳可以框選一群。<b>右鍵</b>下指令：點果叢、樹、金沙就去採，點地上就走過去，點霉霉幫就打。</li>
-        <li>選倉鼠工後，用下面的按鈕（或 Q W E R）蓋房子。小窩加人口，營房練兵。</li>
-        <li><b>A</b> 攻擊移動、<b>S</b> 停止、<b>H</b> 找沙沙、<b>.</b> 找閒置工人、<b>Ctrl＋數字</b> 編隊、方向鍵或滑鼠移到邊緣捲動、滾輪縮放。</li>
-        <li>贏法兩種：打倒右上角的「霉霉大巢」，或到星砂紀蓋好「大沙漏」並守住 2 分鐘。</li>
+        <li><b>左鍵</b>點選，拖曳可以框選一群。<b>右鍵</b>下指令：點資源就去採，點地上就走過去，點敵人就打。滑鼠停在任何東西上會顯示它是什麼。</li>
+        <li>選工人後，用下面的按鈕（或 Q W E R）蓋房子。小窩加人口，營房練兵。點任何東西，下面的卡片會寫它的血量、攻擊、能做什麼。</li>
+        <li><b>A</b> 攻擊移動、<b>S</b> 停止、<b>H</b> 找英雄、<b>.</b> 找閒置工人、<b>Ctrl＋數字</b> 編隊、方向鍵或滑鼠移到邊緣捲動、滾輪縮放。</li>
+        <li>小兵互相剋：近戰剋快攻、遠程剋近戰、快攻剋遠程；重裝專拆房子。英雄選起來按技能鍵放大招。</li>
         <li>手機：點選角色後點地面就下指令，一指拖曳移動畫面，兩指縮放，「框選」按鈕可以圈一群。</li>
       </ul>
     </details>
@@ -96,6 +98,55 @@
     <div id="promo"></div>
   </div>
 </section>
+
+<section class="screen" id="setup" hidden>
+  <div class="card wide">
+    <h2>對戰電腦</h2>
+    <h4>你的陣營</h4>
+    <div class="fcs" id="su-me"></div>
+    <p class="fdesc" id="su-me-d"></p>
+    <h4>對手</h4>
+    <div class="fcs" id="su-opp"></div>
+    <h4>難度</h4>
+    <div class="diff" role="radiogroup" aria-label="難度">
+      <button type="button" data-d="easy" role="radio">輕鬆<small>電腦慢慢來</small></button>
+      <button type="button" data-d="normal" role="radio" class="on">普通<small>7 分鐘左右來打</small></button>
+      <button type="button" data-d="hard" role="radio">困難<small>又快又多</small></button>
+    </div>
+    <div class="row"><button type="button" class="btn ghost" data-back>返回</button><button type="button" class="btn primary big" id="su-go">開打</button></div>
+  </div>
+</section>
+
+<section class="screen" id="camp" hidden>
+  <div class="card wide">
+    <h2>劇情闖關</h2>
+    <p class="fdesc">沙丘鎮鐘樓的分沙漏卡住了。跟著沙沙走一圈，把每個地方的時間修好。</p>
+    <div id="camp-list"></div>
+    <div class="row"><button type="button" class="btn ghost" data-back>返回</button></div>
+  </div>
+</section>
+
+<section class="screen" id="online" hidden>
+  <div class="card wide">
+    <h2>連線對戰</h2>
+    <h4>你的陣營</h4>
+    <div class="fcs" id="on-me"></div>
+    <div id="net-join">
+      <div class="row"><button type="button" class="btn primary" id="net-host">開房間</button></div>
+      <p class="or">或輸入朋友的房號</p>
+      <div class="row"><input id="net-in" maxlength="4" placeholder="房號" autocomplete="off" aria-label="房號"><button type="button" class="btn" id="net-go">加入</button></div>
+    </div>
+    <div id="net-room" hidden>
+      <p class="or">房號</p>
+      <div class="code" id="net-code">----</div>
+      <div class="row"><button type="button" class="btn" id="net-copy">複製邀請連結</button><button type="button" class="btn ghost" id="net-cancel">離開房間</button></div>
+    </div>
+    <p class="net-msg" id="net-msg"></p>
+    <div class="row"><button type="button" class="btn ghost" data-back>返回</button></div>
+  </div>
+</section>
+
+<section class="screen dim" id="codex" hidden></section>
 
 <section class="screen" id="story" hidden>
   <div class="talk">
@@ -121,6 +172,8 @@
     <h2>暫停中</h2>
     <button type="button" class="btn primary" id="p-resume">繼續</button>
     <button type="button" class="btn" id="p-restart">重新開始</button>
+    <button type="button" class="btn" id="p-codex">圖鑑</button>
+    <p class="net-msg" id="p-net" hidden>連線對戰不會真的暫停，對手還在動喔。</p>
     <button type="button" class="btn ghost" id="p-title">回標題</button>
   </div>
 </section>
@@ -133,13 +186,13 @@
     <dl class="stats" id="end-stats"></dl>
     <div class="row">
       <button type="button" class="btn primary" id="e-again">再玩一次</button>
-      <button type="button" class="btn ghost" id="e-title">換難度</button>
+      <button type="button" class="btn ghost" id="e-title">回標題</button>
     </div>
     <div id="promo2"></div>
   </div>
 </section>
 
-<script type="module" src="js/main.js?v=20261220a"></script>
+<script type="module" src="js/main.js?v=20261221a"></script>
 <script src="../js/line_promo.js?v=20261218" data-into="#promo" data-compact></script>
 </body>
 </html>

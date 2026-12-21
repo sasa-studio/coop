@@ -1,7 +1,11 @@
-// 沙漏紀元：開機、主迴圈、鏡頭、滑鼠鍵盤觸控、教學任務、結算
-import { createGame, step, cmdMove, cmdStop, cmdSmart, cmdBuild, cmdTrain, cmdResearch, cmdCancel, cmdRally, cmdSkill, canPlace, canAfford, whyCant, get, visibleToPlayer, exploredForPlayer } from './sim.js';
+// 沙漏紀元：開機、選模式（劇情／對電腦／連線／圖鑑）、主迴圈、鏡頭、滑鼠鍵盤觸控、結算
+import { createGame, step, applyCmd, canPlace, canAfford, whyCant, get, visibleToPlayer, exploredForPlayer, foe, player, trainId, researchId, skillCd, hashState, snapshot, restore } from './sim.js';
+import { expandTuning, PLAY_FACTIONS, unitId } from './data.js';
+import { playerAiInit } from './ai_player.js';
 import { createRenderer, loadArt } from './render.js';
-import { createUI, fmt } from './ui.js';
+import { createUI, fmt, buildCodex } from './ui.js';
+import { CHAPTERS } from './campaign.js';
+import { openWire, Lockstep, makeCode, cleanCode } from './net.js';
 import { Sfx } from './audio.js';
 import { clamp, spring } from './util.js';
 
@@ -13,14 +17,18 @@ const sfx = new Sfx();
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const tapWord = (t) => (isTouch ? t.replace(/右鍵點/g, '再點').replace(/按 ([QW])/g, '點「$1」按鈕') : t);
 
-const tuning = await fetch('data/tuning.json?v=20261220a').then((r) => r.json());
+const tuning = expandTuning(await fetch('data/tuning.json?v=20261221a').then((r) => r.json()));
 const art = await loadArt();
-const T = tuning.map.tile, N = tuning.map.size, W = N * T;
+const T = tuning.map.tile;
+const W = () => (G ? G.N * T : 72 * T);
 
 const V = { x: 0, y: 0, zoom: 1, tz: 1, zv: 0, w: innerWidth, h: innerHeight, dpr: 1, sel: new Set(), selAt: new Map(), hover: 0, ghost: null, box: null, pings: [] };
-let G = null, R = null, ui = null;
-let state = 'title', speed = 1, acc = 0, mode = null, difficulty = localStorage.getItem('rts-diff') || 'normal';
-let lastAlert = null, groups = {}, goalIdx = 0, endShown = false, preview = null, previewR = null;
+let G = null, R = null, ui = null, conf = null, NET = null;
+let state = 'title', speed = 1, acc = 0, mode = null;
+let difficulty = localStorage.getItem('rts-diff') || 'normal';
+let myFaction = localStorage.getItem('rts-faction') || 'sand';
+let oppFaction = localStorage.getItem('rts-opp') || 'random';
+let lastAlert = null, groups = {}, goalIdx = 0, endShown = false, preview = null, previewR = null, waitT = 0;
 const keys = new Set();
 
 // ---------- 視窗 ----------
@@ -33,38 +41,62 @@ addEventListener('resize', () => { resize(); if (state === 'play' && isTouch) $(
 let rotateOk = false;
 resize();
 
-function hudH() { return state === 'play' ? ($('#hud').offsetHeight || 160) : 0; }
+function hudH() { return state === 'play' || state === 'pause' ? ($('#hud').offsetHeight || 160) : 0; }
 function clampCam() {
   const vw = V.w / V.zoom, vh = V.h / V.zoom, pad = 80;
-  V.x = clamp(V.x, -pad, W - vw + pad);
-  V.y = clamp(V.y, -pad - 50 / V.zoom, W - vh + pad + hudH() / V.zoom);
+  V.x = clamp(V.x, -pad, W() - vw + pad);
+  V.y = clamp(V.y, -pad - 50 / V.zoom, W() - vh + pad + hudH() / V.zoom);
 }
 function centerOn(x, y) { V.x = x - V.w / V.zoom / 2; V.y = y - (V.h - hudH() * 0.6) / V.zoom / 2; clampCam(); }
 function toWorld(sx, sy) { return [V.x + sx / V.zoom, V.y + sy / V.zoom]; }
 
 // ---------- 開新局 ----------
-function newGame() {
-  G = createGame(tuning, { difficulty, revealAll: params.has('reveal') });
+// c: { mode: 'campaign'|'skirmish'|'net', chapter, faction, opp, diff, seed, side }
+function newGame(c) {
+  conf = c;
+  let opts;
+  const seed = c.seed ?? ((Math.random() * 1e9) | 0);
+  if (c.mode === 'campaign') {
+    const ch = CHAPTERS.find((x) => x.id === c.chapter);
+    opts = { ...ch.config(c.diff), seed };
+    G = createGame(tuning, { ...opts, revealAll: params.has('reveal') });
+    G.mission = ch;
+    if (ch.setup) ch.setup(G);
+  } else if (c.mode === 'skirmish') {
+    const opp = c.opp === 'random' ? PLAY_FACTIONS.filter((f) => f !== c.faction)[(Math.random() * 3) | 0] : c.opp;
+    c.oppPicked = opp;
+    G = createGame(tuning, { layout: 'twin', mode: 'skirmish', seed, me: 0, revealAll: params.has('reveal'), players: [{ faction: c.faction, ctrl: 'human' }, { faction: opp, ctrl: 'ai', diff: c.diff, name: '電腦' }] });
+  } else {
+    G = createGame(tuning, { layout: 'twin', mode: 'net', seed, me: c.side, players: c.factions.map((f, i) => ({ faction: f, ctrl: 'human', name: i === c.side ? '你' : '朋友' })) });
+  }
   R = createRenderer(G, art);
   app.G = G; app.R = R;
-  if (!ui) ui = createUI(app); else { ui.reset(); }
+  if (!ui) ui = createUI(app);
+  ui.bind(G, R);
   V.sel.clear(); V.selAt.clear(); V.pings = []; mode = null; groups = {}; goalIdx = 0; endShown = false; lastAlert = null; acc = 0;
   V.zoom = V.tz = Math.min(innerWidth, innerHeight) < 520 ? 0.72 : innerWidth < 1000 ? 0.85 : 1;
-  const tw = G.list.find((e) => e.type === 'tower' && e.team === 0);
-  centerOn(tw.x + 60, tw.y - 20);
+  const tw = G.list.find((e) => e.type === 'tower' && e.team === G.me);
+  if (tw) centerOn(tw.x + 60 * (tw.x < W() / 2 ? 1 : -1), tw.y - 20);
   showGoal();
 }
 
+// 送出指令：單機直接套用；連線先排隊，等兩邊都到了才一起算
+function issue(c) {
+  c.p = G.me;
+  if (NET && NET.ls) NET.ls.queue(c);
+  else applyCmd(G, c);
+}
+
 const app = {
-  tuning, G: null, R: null,
+  tuning, G: null, R: null, isTouch,
   selectOnly(id, shift) {
     if (shift) { V.sel.delete(id); return; }
     V.sel.clear(); select(id);
     const e = get(G, id); if (e) centerOn(e.x, e.y);
   },
   cancelQueue(i) {
-    const b = [...V.sel].map((id) => get(G, id)).find((e) => e && e.kind === 'building');
-    if (b) { cmdCancel(G, b.id, i); sfx.play('click'); }
+    const b = [...V.sel].map((id) => get(G, id)).find((e) => e && e.kind === 'building' && e.team === G.me);
+    if (b) { issue({ c: 'cancel', bid: b.id, i }); sfx.play('click'); }
   },
   runSlot(s) {
     if (!s) return;
@@ -75,23 +107,24 @@ const app = {
       case 'build': setMode({ type: 'build', b: s.id }); break;
       case 'amove': setMode({ type: 'amove' }); break;
       case 'rally': setMode({ type: 'rally' }); break;
-      case 'stop': cmdStop(G, ids); break;
-      case 'skill': if (cmdSkill(G)) sfx.play('skill'); break;
+      case 'stop': issue({ c: 'stop', ids }); break;
+      case 'skill': if (skillCd(G, G.me) <= 0) { issue({ c: 'skill' }); sfx.play('skill'); } break;
       case 'train': {
         const b = pickBuilding(s.id);
-        if (b && cmdTrain(G, b.id, s.id)) sfx.play('work'); else { sfx.play('error'); ui.toast(G.list.some((e) => V.sel.has(e.id) && e.queue && e.queue.length >= 5) ? '排隊最多 5 個' : '現在不能訓練', 'warn', 'think'); }
+        if (b && b.queue.length < 5 && !whyCant(G, G.me, 'unit', trainId(G, G.me, s.id))) { issue({ c: 'train', bid: b.id, u: s.id }); sfx.play('work'); }
+        else { sfx.play('error'); ui.toast(b && b.queue.length >= 5 ? '排隊最多 5 個' : '現在不能訓練', 'warn', 'think'); }
         break;
       }
       case 'research': {
-        const b = [...V.sel].map((id) => get(G, id)).find((e) => e && e.kind === 'building');
-        if (b && cmdResearch(G, b.id, s.id)) sfx.play('work'); else sfx.play('error');
+        const b = [...V.sel].map((id) => get(G, id)).find((e) => e && e.kind === 'building' && e.team === G.me);
+        if (b) { issue({ c: 'research', bid: b.id, r: s.id }); sfx.play('work'); } else sfx.play('error');
         break;
       }
     }
   },
 };
-function pickBuilding(unitType) {
-  const bs = [...V.sel].map((id) => get(G, id)).filter((e) => e && e.kind === 'building' && e.built >= 1 && (tuning.buildings[e.type].trains || []).includes(unitType));
+function pickBuilding(slot) {
+  const bs = [...V.sel].map((id) => get(G, id)).filter((e) => e && e.team === G.me && e.kind === 'building' && e.built >= 1 && (tuning.buildings[e.type].trains || []).includes(slot));
   bs.sort((a, b) => a.queue.length - b.queue.length);
   return bs[0];
 }
@@ -100,27 +133,25 @@ function setMode(m) {
   cv.classList.toggle('cmd-attack', !!m && m.type !== 'build');
   if (!m) V.ghost = null;
 }
-
-function select(id) {
-  if (!V.sel.has(id)) { V.sel.add(id); V.selAt.set(id, G.t); }
-}
+function select(id) { if (!V.sel.has(id)) { V.sel.add(id); V.selAt.set(id, G.t); } }
 function selSound() {
   const ents = [...V.sel].map((id) => get(G, id)).filter(Boolean);
   if (!ents.length) return;
-  if (ents.some((e) => e.type === 'hero')) sfx.play('selectHero');
-  else if (ents[0].team === 1) sfx.play('selectEnemy');
+  if (ents.some((e) => e.kind === 'unit' && tuning.units[e.type].role === 'hero' && e.team === G.me)) sfx.play('selectHero');
+  else if (foe(G, G.me, ents[0].team)) sfx.play('selectEnemy');
   else sfx.play('select');
 }
+const role = (e) => e.kind === 'unit' && tuning.units[e.type].role;
 
 // ---------- 撿選 ----------
 function pickAt(wx, wy, ownOnly = false) {
   let best = null, bd = Infinity;
   for (const e of G.list) {
     if (e.dead) continue;
-    if (ownOnly && e.team !== 0) continue;
+    if (ownOnly && e.team !== G.me) continue;
     if (e.kind === 'unit') {
-      if (e.team === 1 && !visibleToPlayer(G, e)) continue;
-      const s = R.unitSpr[e.type]; const h = s ? s.h : 30, w = s ? s.w : 30;
+      if (!visibleToPlayer(G, e)) continue;
+      const s = R.getSpr(e.type, e.team); const h = s ? (s.top || s.h) : 30, w = Math.max(26, s ? Math.min(s.w, h * 1.3) : 30);
       if (wx > e.x - w * 0.5 - 4 && wx < e.x + w * 0.5 + 4 && wy > e.y - h - 2 && wy < e.y + 8) {
         const d = Math.abs(wx - e.x) + Math.abs(wy - (e.y - h / 2)) * 0.5 - 1000;
         if (d < bd) { bd = d; best = e; }
@@ -133,7 +164,7 @@ function pickAt(wx, wy, ownOnly = false) {
         if (d < bd) { bd = d; best = e; }
       }
     } else if (e.kind === 'res') {
-      if (!G.explored[e.ty * N + e.tx]) continue;
+      if (!exploredForPlayer(G, e)) continue;
       const up = e.type === 'palm' ? 60 : 24;
       if (wx > e.x - 22 && wx < e.x + 22 && wy > e.y - up && wy < e.y + 20) {
         const d = 500 + Math.hypot(wx - e.x, wy - e.y);
@@ -144,21 +175,21 @@ function pickAt(wx, wy, ownOnly = false) {
   return best;
 }
 
-function ownUnitsSelected() { return [...V.sel].map((id) => get(G, id)).filter((e) => e && e.team === 0 && e.kind === 'unit'); }
+function myUnitsSelected() { return [...V.sel].map((id) => get(G, id)).filter((e) => e && e.team === G.me && e.kind === 'unit'); }
 
 function smartAt(wx, wy) {
   const pick = pickAt(wx, wy);
-  const us = ownUnitsSelected();
+  const us = myUnitsSelected();
   if (us.length) {
     const ids = us.map((u) => u.id);
-    if (pick && pick.team === 1) { cmdSmart(G, ids, wx, wy, pick.id); sfx.play('attack'); }
-    else if (pick && (pick.kind === 'res' || (pick.kind === 'building' && pick.team === 0 && us.some((u) => u.type === 'worker')))) { cmdSmart(G, ids, wx, wy, pick.id); sfx.play(pick.kind === 'res' || pick.built < 1 ? 'work' : 'move'); }
-    else { cmdMove(G, ids, wx, wy); sfx.play('move'); }
+    if (pick && pick.kind !== 'res' && foe(G, G.me, pick.team)) { issue({ c: 'smart', ids, x: wx, y: wy, t: pick.id }); sfx.play('attack'); }
+    else if (pick && (pick.kind === 'res' || (pick.kind === 'building' && pick.team === G.me && us.some((u) => role(u) === 'worker')))) { issue({ c: 'smart', ids, x: wx, y: wy, t: pick.id }); sfx.play(pick.kind === 'res' || pick.built < 1 ? 'work' : 'move'); }
+    else { issue({ c: 'move', ids, x: wx, y: wy }); sfx.play('move'); }
     return true;
   }
-  const bs = [...V.sel].map((id) => get(G, id)).filter((e) => e && e.team === 0 && e.kind === 'building' && tuning.buildings[e.type].trains);
+  const bs = [...V.sel].map((id) => get(G, id)).filter((e) => e && e.team === G.me && e.kind === 'building' && tuning.buildings[e.type].trains);
   if (bs.length) {
-    for (const b of bs) cmdRally(G, b.id, wx, wy, pick && pick.kind === 'res' ? pick.id : 0);
+    for (const b of bs) issue({ c: 'rally', bid: b.id, x: wx, y: wy, t: pick && pick.kind === 'res' ? pick.id : 0 });
     sfx.play('move');
     return true;
   }
@@ -168,15 +199,15 @@ function smartAt(wx, wy) {
 function clickSelect(wx, wy, shift, dbl) {
   const pick = pickAt(wx, wy);
   if (!pick) { if (!shift) V.sel.clear(); return; }
-  if (dbl && pick.team === 0 && pick.kind === 'unit') {
+  if (dbl && pick.team === G.me && pick.kind === 'unit') {
     V.sel.clear();
     const vw = V.w / V.zoom, vh = V.h / V.zoom;
-    for (const e of G.list) if (!e.dead && e.team === 0 && e.type === pick.type && e.x > V.x && e.x < V.x + vw && e.y > V.y && e.y < V.y + vh) select(e.id);
+    for (const e of G.list) if (!e.dead && e.team === G.me && e.type === pick.type && e.x > V.x && e.x < V.x + vw && e.y > V.y && e.y < V.y + vh) select(e.id);
     selSound(); return;
   }
-  if (shift && pick.team === 0) {
+  if (shift && pick.team === G.me) {
     if (V.sel.has(pick.id)) V.sel.delete(pick.id);
-    else { for (const id of [...V.sel]) { const e = get(G, id); if (!e || e.team !== 0 || e.kind !== pick.kind) V.sel.delete(id); } select(pick.id); }
+    else { for (const id of [...V.sel]) { const e = get(G, id); if (!e || e.team !== G.me || e.kind !== pick.kind) V.sel.delete(id); } select(pick.id); }
   } else { V.sel.clear(); select(pick.id); }
   selSound();
 }
@@ -184,9 +215,9 @@ function clickSelect(wx, wy, shift, dbl) {
 function boxSelect(x0, y0, x1, y1, shift) {
   const [ax, ay] = toWorld(Math.min(x0, x1), Math.min(y0, y1));
   const [bx, by] = toWorld(Math.max(x0, x1), Math.max(y0, y1));
-  const inBox = G.list.filter((e) => !e.dead && e.team === 0 && e.kind === 'unit' && e.x > ax - 6 && e.x < bx + 6 && e.y - 12 > ay - 12 && e.y - 12 < by + 6);
+  const inBox = G.list.filter((e) => !e.dead && e.team === G.me && e.kind === 'unit' && e.x > ax - 6 && e.x < bx + 6 && e.y - 12 > ay - 12 && e.y - 12 < by + 6);
   if (!inBox.length) {
-    const bs = G.list.filter((e) => !e.dead && e.team === 0 && e.kind === 'building' && e.x > ax && e.x < bx && e.y > ay && e.y < by);
+    const bs = G.list.filter((e) => !e.dead && e.team === G.me && e.kind === 'building' && e.x > ax && e.x < bx && e.y > ay && e.y < by);
     if (bs.length && !shift) { V.sel.clear(); select(bs[0].id); selSound(); }
     return;
   }
@@ -198,6 +229,7 @@ function boxSelect(x0, y0, x1, y1, shift) {
 // ---------- 滑鼠與觸控 ----------
 const ptrs = new Map();
 let drag = null, pinch = null, mouse = { x: -1, y: -1, in: false }, lastClick = { t: 0, x: 0, y: 0 }, boxMode = false;
+const playing = () => state === 'play' || (state === 'pause' && NET);
 
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
@@ -261,16 +293,17 @@ cv.addEventListener('wheel', (e) => {
   zoomAt(e.clientX, e.clientY, clamp(V.tz * Math.pow(0.9985, e.deltaY), 0.55, 1.5));
 }, { passive: false });
 
-// 手機：點自己人＝選；已選了自己人再點別處＝下指令
+// 手機：點自己人＝選；已選了自己人再點別處＝下指令；沒選自己人時點什麼就看什麼
 function tap(wx, wy) {
   const pick = pickAt(wx, wy);
-  if (pick && pick.team === 0) {
+  if (pick && pick.team === G.me) {
     const now = performance.now();
     const dbl = now - lastClick.t < 350 && lastClick.id === pick.id;
     lastClick = { t: now, id: pick.id };
     clickSelect(wx, wy, false, dbl); return;
   }
-  if (smartAt(wx, wy)) return;
+  if (myUnitsSelected().length && smartAt(wx, wy)) return;
+  if (!pick && smartAt(wx, wy)) return;
   V.sel.clear();
   if (pick) { select(pick.id); selSound(); }
 }
@@ -286,24 +319,24 @@ function applyMode(wx, wy, shift) {
   if (mode.type === 'build') {
     const d = tuning.buildings[mode.b];
     const tx = Math.round(wx / T - d.w / 2), ty = Math.round(wy / T - d.h / 2);
-    const why = whyCant(G, 'building', mode.b);
+    const why = whyCant(G, G.me, 'building', mode.b);
     if (why) { sfx.play('error'); ui.toast(why, 'warn', 'think', why, 2); return; }
-    if (!canPlace(G, mode.b, tx, ty)) { sfx.play('error'); ui.toast('這裡不能蓋：要平地、看得到、不能壓到東西', 'warn', 'think', 'noplace', 2); return; }
-    const workers = ownUnitsSelected().filter((u) => u.type === 'worker');
-    // 只派最近的一兩個去蓋，其他人繼續原本的事
+    if (!canPlace(G, G.me, mode.b, tx, ty)) { sfx.play('error'); ui.toast('這裡不能蓋：要平地、看得到、不能壓到東西', 'warn', 'think', 'noplace', 2); return; }
+    const workers = myUnitsSelected().filter((u) => role(u) === 'worker');
     workers.sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy));
     const n = Math.max(1, Math.min(workers.length, d.w >= 3 ? 3 : 2));
-    if (cmdBuild(G, mode.b, tx, ty, workers.slice(0, n).map((u) => u.id))) sfx.play('place');
+    issue({ c: 'build', b: mode.b, tx, ty, ids: workers.slice(0, n).map((u) => u.id) });
+    sfx.play('place');
     if (!shift) setMode(null);
   } else if (mode.type === 'amove') {
     const pick = pickAt(wx, wy);
-    const ids = ownUnitsSelected().map((u) => u.id);
-    if (pick && pick.team === 1) cmdSmart(G, ids, wx, wy, pick.id); else cmdMove(G, ids, wx, wy, true);
+    const ids = myUnitsSelected().map((u) => u.id);
+    if (pick && pick.kind !== 'res' && foe(G, G.me, pick.team)) issue({ c: 'smart', ids, x: wx, y: wy, t: pick.id }); else issue({ c: 'move', ids, x: wx, y: wy, am: true });
     sfx.play('attack');
     if (!shift) setMode(null);
   } else if (mode.type === 'rally') {
     const pick = pickAt(wx, wy);
-    for (const id of V.sel) { const b = get(G, id); if (b && b.kind === 'building') cmdRally(G, b.id, wx, wy, pick && pick.kind === 'res' ? pick.id : 0); }
+    for (const id of V.sel) { const b = get(G, id); if (b && b.kind === 'building' && b.team === G.me) issue({ c: 'rally', bid: b.id, x: wx, y: wy, t: pick && pick.kind === 'res' ? pick.id : 0 }); }
     sfx.play('move'); setMode(null);
   }
 }
@@ -312,12 +345,10 @@ function applyMode(wx, wy, shift) {
 let miniDrag = false;
 function miniTo(e) {
   const r = mcv.getBoundingClientRect();
-  const wx = (e.clientX - r.left) / r.width * W, wy = (e.clientY - r.top) / r.height * W;
-  return [wx, wy];
+  return [(e.clientX - r.left) / r.width * W(), (e.clientY - r.top) / r.height * W()];
 }
 mcv.addEventListener('pointerdown', (e) => {
-  sfx.start();
-  e.preventDefault();
+  sfx.start(); e.preventDefault();
   const [wx, wy] = miniTo(e);
   if (e.button === 2) { smartAt(wx, wy); return; }
   miniDrag = true; mcv.setPointerCapture(e.pointerId); centerOn(wx, wy);
@@ -328,6 +359,7 @@ mcv.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- 鍵盤 ----------
 addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT')) return;
   if (state === 'story' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); storyNext(); return; }
   if (state !== 'play' && state !== 'pause') return;
   const k = e.key;
@@ -336,7 +368,7 @@ addEventListener('keydown', (e) => {
   if (state !== 'play') return;
   if (k.startsWith('Arrow')) { keys.add(k); e.preventDefault(); return; }
   if (/^[0-9]$/.test(k)) {
-    if (e.ctrlKey || e.metaKey) { groups[k] = [...V.sel].filter((id) => { const x = get(G, id); return x && x.team === 0; }); ui.toast(`編成第 ${k} 隊（${groups[k].length}）`, 'good', 'sasa', 'g' + k, 0.5); e.preventDefault(); return; }
+    if (e.ctrlKey || e.metaKey) { groups[k] = [...V.sel].filter((id) => { const x = get(G, id); return x && x.team === G.me; }); ui.toast(`編成第 ${k} 隊（${groups[k].length}）`, 'good', 'sasa', 'g' + k, 0.5); e.preventDefault(); return; }
     const g = (groups[k] || []).filter((id) => get(G, id));
     if (g.length) {
       const now = performance.now();
@@ -346,7 +378,7 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (k === 'h' || k === 'H') { const h = get(G, G.heroId); if (h) { V.sel.clear(); select(h.id); centerOn(h.x, h.y); selSound(); } return; }
+  if (k === 'h' || k === 'H') { selectHero(); return; }
   if (k === '.') { selectIdle(); return; }
   if (k === ' ') { e.preventDefault(); if (lastAlert) centerOn(lastAlert.x, lastAlert.y); return; }
   if (k === '+' || k === '=') { zoomAt(V.w / 2, V.h / 2, clamp(V.tz * 1.15, 0.55, 1.5)); return; }
@@ -356,9 +388,10 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.key));
 addEventListener('blur', () => keys.clear());
 
+function selectHero() { const h = get(G, player(G).heroId); if (h) { V.sel.clear(); select(h.id); centerOn(h.x, h.y); selSound(); } }
 let idleIdx = 0;
 function selectIdle() {
-  const idle = G.list.filter((e) => !e.dead && e.team === 0 && e.type === 'worker' && !e.order);
+  const idle = G.list.filter((e) => !e.dead && e.team === G.me && role(e) === 'worker' && !e.order);
   if (!idle.length) return;
   const u = idle[idleIdx++ % idle.length];
   V.sel.clear(); select(u.id); centerOn(u.x, u.y); selSound();
@@ -370,6 +403,7 @@ function syncButtons() {
   $('#b-sound').classList.toggle('off', !sfx.on);
   $('#b-music').classList.toggle('off', !sfx.musicOn);
   $('#b-speed').textContent = speed + '×';
+  $('#b-speed').hidden = !!NET;
 }
 $('#b-speed').addEventListener('click', () => { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; syncButtons(); sfx.play('click'); });
 $('#b-sound').addEventListener('click', () => { sfx.setMute(sfx.on); syncButtons(); });
@@ -378,44 +412,51 @@ $('#b-pause').addEventListener('click', togglePause);
 syncButtons();
 
 function togglePause() {
-  if (state === 'play') { state = 'pause'; $('#pause').hidden = false; }
+  if (state === 'play') { state = 'pause'; $('#pause').hidden = false; $('#p-net').hidden = !NET; $('#p-restart').hidden = !!NET; }
   else if (state === 'pause') { state = 'play'; $('#pause').hidden = true; }
 }
 $('#p-resume').addEventListener('click', togglePause);
-$('#p-restart').addEventListener('click', () => { $('#pause').hidden = true; startPlay(); });
-$('#p-title').addEventListener('click', () => { $('#pause').hidden = true; toTitle(); });
+$('#p-restart').addEventListener('click', () => { $('#pause').hidden = true; startPlay(conf); });
+$('#p-title').addEventListener('click', () => { $('#pause').hidden = true; if (NET) { issue({ c: 'resign' }); leaveNet(); } toTitle(); });
+$('#p-codex').addEventListener('click', () => codex.open(player(G).faction, moldPics()));
 
-// 手機按鈕
 $('#rotate-ok').addEventListener('click', () => { rotateOk = true; $('#rotate').hidden = true; });
 function toggleBox(on) { boxMode = on ?? !boxMode; $('#t-box').classList.toggle('on', boxMode); }
 $('#t-box').addEventListener('click', () => toggleBox());
-$('#t-army').addEventListener('click', () => { V.sel.clear(); for (const e of G.list) if (!e.dead && e.team === 0 && e.kind === 'unit' && e.type !== 'worker') select(e.id); selSound(); });
-$('#t-hero').addEventListener('click', () => { const h = get(G, G.heroId); if (h) { V.sel.clear(); select(h.id); centerOn(h.x, h.y); selSound(); } });
+$('#t-army').addEventListener('click', () => { V.sel.clear(); for (const e of G.list) if (!e.dead && e.team === G.me && e.kind === 'unit' && role(e) !== 'worker') select(e.id); selSound(); });
+$('#t-hero').addEventListener('click', selectHero);
 $('#t-clear').addEventListener('click', () => { V.sel.clear(); setMode(null); });
 
-// ---------- 教學任務 ----------
-const army = () => G.list.filter((e) => !e.dead && e.team === 0 && e.kind === 'unit' && e.type !== 'worker' && e.type !== 'hero').length;
-const has = (type) => G.list.some((e) => !e.dead && e.team === 0 && e.type === type && e.built >= 1);
-const GOALS = [
-  { t: '選一個倉鼠工（米米），右鍵點仙人掌果叢採果子。', ok: () => G.list.some((e) => !e.dead && e.type === 'worker' && ((e.order && e.order.type === 'gather' && e.order.res === 'food') || e.carry.res === 'food')), say: '果子到手，大家吃得飽才有力氣。' },
-  { t: '點沙漏塔，按 Q 再練 2 個倉鼠工。', ok: () => G.list.filter((e) => !e.dead && e.type === 'worker').length >= 5, say: '人多好辦事。' },
-  { t: '選倉鼠工按 Q，蓋一間小窩。人口滿了就不能再練人。', ok: () => has('house'), say: '小窩好涼，晚上可以在這裡沙浴。' },
-  { t: '派倉鼠工去砍棕櫚樹、挖金沙。', ok: () => G.stats.gathered.wood > 0 && G.stats.gathered.sand > 0, say: '木頭跟金沙都有了。' },
-  { t: '選倉鼠工按 W，蓋一間營房。', ok: () => has('barracks'), say: '栗栗跟呱滴的親戚都來報到了。' },
-  { t: '在營房練 4 個兵（刺球兵、水槍蛙），擋住霉霉幫。', ok: () => army() >= 4, say: '有大家在，我就不怕了。' },
-  { t: '點沙漏塔按 W，升到琉璃紀。', ok: () => G.age >= 2, say: '琉璃紀！呼嚕的熊盾衛可以練了。' },
-  { t: '帶隊伍打倒右上角的霉霉大巢；或升到星砂紀蓋大沙漏，守住 2 分鐘。', ok: () => !!G.over, say: '' },
-];
+// ---------- 任務（劇情第一章有教學） ----------
+function goals() { return (G && G.mission && G.mission.goals) || null; }
 function showGoal() {
-  const g = GOALS[goalIdx];
   const el = $('#goal');
+  const gs = goals();
+  if (G && G.mission && !gs) {
+    el.hidden = false; $('#goal-n').textContent = `第 ${G.mission.id} 章・${G.mission.title}`;
+    $('#goal-t').textContent = G.mission.label ? G.mission.label(G) : '打倒霉霉大巢，或蓋好大沙漏守住 2 分鐘。';
+    return;
+  }
+  if (!gs) {
+    el.hidden = false; $('#goal-n').textContent = conf && conf.mode === 'net' ? '連線對戰' : '對戰電腦';
+    $('#goal-t').textContent = '打倒對手的主堡就贏了；或到星砂紀蓋好大沙漏守住 2 分鐘。';
+    return;
+  }
+  const g = gs[goalIdx];
   if (!g) { el.hidden = true; return; }
-  $('#goal-n').textContent = `任務 ${goalIdx + 1}／${GOALS.length}`;
+  el.hidden = false;
+  $('#goal-n').textContent = `任務 ${goalIdx + 1}／${gs.length}`;
   $('#goal-t').textContent = tapWord(g.t);
 }
+let goalLabel = '';
 function checkGoal() {
-  const g = GOALS[goalIdx];
-  if (!g || !g.ok()) return;
+  const gs = goals();
+  if (!gs) {
+    if (G.mission && G.mission.label) { const l = G.mission.label(G); if (l !== goalLabel) { goalLabel = l; $('#goal-t').textContent = l; } }
+    return;
+  }
+  const g = gs[goalIdx];
+  if (!g || !g.ok(G)) return;
   if (g.say) ui.toast(g.say, 'good', 'great');
   sfx.play('goal');
   goalIdx++;
@@ -424,37 +465,49 @@ function checkGoal() {
 }
 $('#goal-x').addEventListener('click', () => { const el = $('#goal'); el.classList.toggle('min'); $('#goal-x').textContent = el.classList.contains('min') ? '＋' : '－'; });
 
-// ---------- 事件 → 音效、通知 ----------
+// ---------- 事件 → 音效、通知（只管「我」看得到的） ----------
 function onScreen(x, y, pad = 100) { return x > V.x - pad && x < V.x + V.w / V.zoom + pad && y > V.y - pad && y < V.y + V.h / V.zoom + pad; }
+const heroName = () => { const P = player(G); return P.faction === 'mold' ? '' : tuning.units[unitId(P.faction, 'hero')].name; };
 function handleEvents() {
+  const me = G.me;
   for (const e of G.events) {
     R.onEvent(e, V.sel);
     const vis = e.x === undefined || onScreen(e.x, e.y);
+    const mine = e.p === me || e.team === me;
     switch (e.type) {
-      case 'hit': if (vis) sfx.play('hit', e.team === 0 ? 0.8 : 1); break;
+      case 'hit': if (vis) sfx.play('hit', e.team === me ? 0.8 : 1); break;
       case 'shoot': if (vis) sfx.play('shoot', 0.8); break;
-      case 'die': if (vis || e.kind === 'building') sfx.play(e.kind === 'building' ? 'collapse' : 'die'); if (e.kind === 'building' && e.team === 0) ui.toast(`${tuning.buildings[e.etype].name}被霉霉幫泡壞了`, 'warn', 'cry'); if (e.kind === 'building' && e.team === 1 && e.etype !== 'nest') ui.toast(`拆掉${tuning.buildings[e.etype].name}了`, 'good', 'great'); break;
-      case 'deposit': if (vis) sfx.play('deposit', 0.6); break;
-      case 'built': sfx.play('built'); ui.toast(`${tuning.buildings[e.btype].name}蓋好了`, 'good', 'sasa', 'b' + e.id); break;
-      case 'trained': sfx.play('trained'); break;
+      case 'die':
+        if (vis || e.kind === 'building') sfx.play(e.kind === 'building' ? 'collapse' : 'die');
+        if (e.kind === 'building' && e.team === me) ui.toast(`${bn(e.etype, e.team)}被打壞了`, 'warn', 'cry');
+        if (e.kind === 'building' && foe(G, me, e.team) && e.by === me && e.etype !== 'nest' && e.etype !== 'tower') ui.toast(`拆掉${bn(e.etype, e.team)}了`, 'good', 'great');
+        break;
+      case 'deposit': if (vis && mine) sfx.play('deposit', 0.6); break;
+      case 'built': if (mine) { sfx.play('built'); ui.toast(`${bn(e.btype, me)}蓋好了`, 'good', 'sasa', 'b' + e.id); } break;
+      case 'trained': if (mine) sfx.play('trained'); break;
       case 'research':
-        if (e.id === 'age2' || e.id === 'age3') { sfx.play('age'); ui.toast(e.id === 'age2' ? '進入琉璃紀！熊盾衛、藍鵲突擊、沙堡塔解鎖了' : '進入星砂紀！可以蓋大沙漏了，沙沙的旋風也變大', 'good', 'great'); }
+        if (!mine) break;
+        if (e.id === 'age2' || e.id === 'age3') { sfx.play('age'); ui.toast(e.id === 'age2' ? '進入琉璃紀！重裝、快攻、防禦塔、陣營科技解鎖了' : '進入星砂紀！可以蓋大沙漏了，英雄技能也變強', 'good', 'great'); }
         else { sfx.play('research'); ui.toast(`研究完成：${tuning.research[e.id].name}`, 'good', 'sasa'); }
         break;
-      case 'skill': sfx.play('skill'); break;
-      case 'wave': sfx.play('horn'); ui.toast(`霉霉幫第 ${e.n} 波來了（${e.count} 隻）`, 'warn', 'blob', 'w' + e.n); V.pings.push({ x: e.x, y: e.y, t0: G.t }); lastAlert = { x: e.x, y: e.y }; break;
-      case 'waveSoon': ui.toast(`噹噹：霉霉幫大概 ${e.in} 秒後出發`, '', 'dang', 'ws' + e.n); break;
-      case 'underAttack': sfx.play('alarm'); ui.toast('沙丘鎮被攻擊了（空白鍵看過去）', 'warn', 'cry', 'ua', 10); V.pings.push({ x: e.x, y: e.y, t0: G.t }); lastAlert = { x: e.x, y: e.y }; break;
-      case 'popBlocked': sfx.play('error'); ui.toast('人口滿了，選倉鼠工蓋小窩吧', 'warn', 'think', 'pop', 8); break;
-      case 'heroDown': ui.toast(`沙沙累倒了，${tuning.units.hero.respawn} 秒後在沙漏塔醒來`, 'warn', 'cry'); break;
-      case 'heroBack': ui.toast('沙沙回來了', 'good', 'sasa'); break;
-      case 'wonder': ui.toast('大沙漏開始轉動了！守住 2 分鐘', 'good', 'great'); sfx.play('age'); break;
+      case 'skill': if (vis) sfx.play('skill'); break;
+      case 'wave': if (foe(G, me, e.p)) { sfx.play('horn'); ui.toast(`霉霉幫第 ${e.n} 波來了（${e.count} 隻）`, 'warn', 'blob', 'w' + e.n); V.pings.push({ x: e.x, y: e.y, t0: G.t }); lastAlert = { x: e.x, y: e.y }; } break;
+      case 'waveSoon': if (foe(G, me, e.p)) ui.toast(`噹噹：霉霉幫大概 ${e.in} 秒後出發`, '', 'dang', 'ws' + e.n); break;
+      case 'aiAttack': if (foe(G, me, e.p)) ui.toast(`對手帶了 ${e.n} 個小兵出發了`, 'warn', 'think', 'ai' + G.t, 8); break;
+      case 'underAttack': if (e.p === me) { sfx.play('alarm'); ui.toast('我們被攻擊了（空白鍵看過去）', 'warn', 'cry', 'ua', 10); V.pings.push({ x: e.x, y: e.y, t0: G.t }); lastAlert = { x: e.x, y: e.y }; } break;
+      case 'popBlocked': if (e.p === me) { sfx.play('error'); ui.toast('人口滿了，選工人蓋小窩吧', 'warn', 'think', 'pop', 8); } break;
+      case 'heroDown': if (e.p === me) ui.toast(`${heroName()}累倒了，${tuning.units[unitId(player(G).faction, 'hero')].respawn} 秒後在主堡醒來`, 'warn', 'cry'); break;
+      case 'heroBack': if (e.p === me) ui.toast(`${heroName()}回來了`, 'good', 'sasa'); break;
+      case 'wonder': ui.toast(e.team === me ? '大沙漏開始轉動了！守住 2 分鐘' : '對手的大沙漏開始轉了！快去打壞它', e.team === me ? 'good' : 'warn', e.team === me ? 'great' : 'think'); sfx.play('age'); break;
       case 'nestRage': ui.toast('霉霉大巢生氣了，冒出一大群', 'warn', 'blob'); break;
+      case 'story': ui.toast(e.text, 'good', e.face || 'sasa', e.text, 0); sfx.play('goal'); break;
+      case 'defeated': if (e.p !== me && !G.over) ui.toast(`${tuning.factions[G.players[e.p].faction].name}被打倒了`, 'good', 'great'); break;
       case 'over': setTimeout(showEnd, 2200); sfx.play(e.win ? 'win' : 'lose'); break;
     }
   }
   G.events.length = 0;
 }
+const bn = (type, team) => { const P = G.players[team]; const f = P ? P.faction : 'sand'; return (tuning.factions[f] && tuning.factions[f].bnames && tuning.factions[f].bnames[type]) || tuning.buildings[type].name; };
 
 // ---------- 結算 ----------
 function showEnd() {
@@ -463,73 +516,158 @@ function showEnd() {
   const o = G.over;
   state = 'end';
   $('#end').hidden = false;
+  const P = player(G);
+  let title, sub, next = null;
+  if (conf.mode === 'campaign') {
+    const ch = G.mission;
+    title = o.win ? (ch.win ? ch.win[0] : '過關！') : '這一章沒守住';
+    sub = o.win ? (ch.win ? ch.win[1] : '') : '沒關係，曬一曬再來一次。';
+    if (o.win) {
+      const best = +localStorage.getItem('rts-camp') || 0;
+      if (ch.id > best) localStorage.setItem('rts-camp', ch.id);
+      const n = CHAPTERS.find((c) => c.id === ch.id + 1);
+      if (n && !n.locked) next = n;
+      if (ch.outro) setTimeout(() => storyPlay(ch.outro, null), 50);
+    }
+  } else if (conf.mode === 'skirmish') {
+    title = o.win ? '你贏了！' : '主堡被打倒了';
+    sub = o.win ? (o.reason === 'wonder' ? '大沙漏轉完一圈。' : `打倒了${tuning.factions[conf.oppPicked].name}的主堡。`) : '換個戰術再來一次。';
+  } else {
+    title = o.win ? '你贏了！' : '輸了一場';
+    sub = o.win ? '朋友的主堡倒了。' : '再約一場吧。';
+  }
   $('#end-img').src = o.win ? 'art/sasa_great.webp' : 'art/sasa_cry.webp';
-  $('#end-title').textContent = o.win ? '沙丘鎮的時間又流動了' : '沙漏塔被泡軟了';
-  $('#end-sub').textContent = o.win ? (o.reason === 'wonder' ? '大沙漏轉完一圈，霧沼的濕氣散了。' : '霉霉大巢倒下，霧沼的濕氣慢慢散去。') : '沒關係，曬一曬再來一次。';
-  const d = tuning.ai.difficulty[difficulty].name;
-  const s = G.stats;
-  $('#end-stats').innerHTML = [['難度', d], ['時間', fmt(o.t)], ['擊退霉霉幫', s.killed], ['訓練朋友', s.trained], ['蓋好建築', s.built], ['採集資源', s.gathered.food + s.gathered.wood + s.gathered.sand]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-  if (o.win) {
-    const key = 'rts-best-' + difficulty;
+  $('#end-title').textContent = title;
+  $('#end-sub').textContent = sub;
+  const s = P.stats;
+  $('#end-stats').innerHTML = [['時間', fmt(o.t)], ['打倒敵人', s.killed], ['訓練小兵', s.trained], ['蓋好建築', s.built], ['採集資源', s.gathered.food + s.gathered.wood + s.gathered.sand], ['失去小兵', s.lost]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  if (o.win && conf.mode === 'skirmish') {
+    const key = 'rts-best-sk-' + conf.diff;
     const prev = +localStorage.getItem(key) || 0;
     if (!prev || o.t < prev) localStorage.setItem(key, Math.floor(o.t));
   }
+  $('#e-next').hidden = !next;
+  $('#e-next').onclick = () => { $('#end').hidden = true; startChapter(next.id); };
+  $('#e-again').hidden = conf.mode === 'net' && NET && NET.side !== 0;
+  $('#e-again').textContent = conf.mode === 'net' ? '再打一場' : '再玩一次';
   if (!$('#promo2').childElementCount && $('#promo').firstElementChild) $('#promo2').appendChild($('#promo').firstElementChild.cloneNode(true));
 }
-$('#e-again').addEventListener('click', () => { $('#end').hidden = true; startPlay(); });
-$('#e-title').addEventListener('click', () => { $('#end').hidden = true; toTitle(); });
+$('#e-again').addEventListener('click', () => {
+  $('#end').hidden = true;
+  if (conf.mode === 'net') { if (NET && NET.side === 0) netStart(); return; }
+  if (conf.mode === 'campaign') startChapter(conf.chapter); else startPlay(conf);
+});
+$('#e-title').addEventListener('click', () => { $('#end').hidden = true; leaveNet(); toTitle(); });
 
-// ---------- 標題、故事 ----------
+// ---------- 標題、選單 ----------
+const screens = ['title', 'setup', 'camp', 'online'];
+function showScreen(id) { for (const s of screens) $('#' + s).hidden = s !== id; }
 function bestText() {
   const parts = [];
-  for (const [k, d] of Object.entries(tuning.ai.difficulty)) { const b = +localStorage.getItem('rts-best-' + k); if (b) parts.push(`${d.name} ${fmt(b)}`); }
-  $('#best').textContent = parts.length ? '最快守住：' + parts.join('・') : '';
+  for (const [k, d] of Object.entries(tuning.ai.player)) { const b = +localStorage.getItem('rts-best-sk-' + k); if (b) parts.push(`${d.name} ${fmt(b)}`); }
+  const c = +localStorage.getItem('rts-camp') || 0;
+  $('#best').textContent = (c ? `劇情過到第 ${c} 章　` : '') + (parts.length ? '對電腦最快：' + parts.join('・') : '');
 }
-document.querySelectorAll('.diff button').forEach((b) => {
-  b.classList.toggle('on', b.dataset.d === difficulty);
-  b.setAttribute('aria-checked', b.dataset.d === difficulty);
-  b.addEventListener('click', () => {
-    difficulty = b.dataset.d; localStorage.setItem('rts-diff', difficulty);
-    document.querySelectorAll('.diff button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
-    sfx.start(); sfx.play('click');
-  });
-});
-$('#btn-start').addEventListener('click', () => { sfx.start(); sfx.play('goal'); $('#title').hidden = true; startStory(); });
+$('#m-camp').addEventListener('click', () => { sfx.start(); sfx.play('click'); renderCamp(); showScreen('camp'); });
+$('#m-skirm').addEventListener('click', () => { sfx.start(); sfx.play('click'); renderSetup(); showScreen('setup'); });
+$('#m-online').addEventListener('click', () => { sfx.start(); sfx.play('click'); renderOnline(); showScreen('online'); });
+$('#m-codex').addEventListener('click', () => { sfx.start(); sfx.play('click'); codex.open('sand', moldPics()); });
+document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { sfx.play('click'); leaveNet(); showScreen('title'); }));
 
-const STORY = [
-  ['dangdang_talk', '噹噹', '沙沙，鐘樓的分沙漏卡住了。霧沼的霉霉幫把濕氣帶過來，沙一結塊，時間就不會走。'],
-  ['sasa_think', '沙沙', '難怪最近午睡一直醒不來……那我們把沙守住。'],
-  ['dangdang_talk', '噹噹', '先叫米米家的倉鼠工去採果子、砍棕櫚、挖金沙。準時，是一種溫柔。'],
-  ['sasa', '沙沙', '大家一起來吧。我站前面，旁邊的朋友會採得比較快。'],
-];
-let storyI = 0;
-function startStory() {
-  if (localStorage.getItem('rts-story-seen') === '1' || params.has('play')) { startPlay(); return; }
-  state = 'story'; storyI = 0; $('#story').hidden = false; storyShow();
+const codex = buildCodex(tuning, $('#codex'));
+let _moldPics = null;
+function moldPics() {
+  if (_moldPics) return _moldPics;
+  const r = R || previewR; if (!r) return null;
+  _moldPics = {}; for (const k of ['blob', 'shroom', 'golem']) _moldPics[k] = r.sp.U[k].c.toDataURL();
+  return _moldPics;
+}
+
+// 陣營卡片（對電腦、連線共用）
+function factionCards(el, cur, onPick, withRandom = false) {
+  const list = withRandom ? PLAY_FACTIONS.concat(['random']) : PLAY_FACTIONS;
+  el.innerHTML = list.map((f) => {
+    if (f === 'random') return `<button type="button" class="fc ${cur === f ? 'on' : ''}" data-f="random" style="--c:#b9a58a"><img src="art/sasa_think.webp" alt=""><b>隨機</b><small>每次不一樣</small></button>`;
+    const F = tuning.factions[f], h = tuning.heroes[F.hero];
+    return `<button type="button" class="fc ${cur === f ? 'on' : ''}" data-f="${f}" style="--c:${F.color}"><img src="art/${h.art}.webp" alt=""><b>${F.name}</b><small>${h.name}・${F.tag}</small></button>`;
+  }).join('');
+  el.onclick = (ev) => { const b = ev.target.closest('.fc'); if (!b) return; sfx.play('click'); el.querySelectorAll('.fc').forEach((x) => x.classList.toggle('on', x === b)); onPick(b.dataset.f); };
+}
+function factionDesc(el, f) {
+  if (f === 'random') { el.textContent = '電腦隨機選一個陣營。'; return; }
+  const F = tuning.factions[f];
+  el.innerHTML = `<b>${F.name}</b>：${F.desc}<br>英雄 <b>${tuning.heroes[F.hero].name}</b>：${tuning.heroes[F.hero].skill.name}，${tuning.heroes[F.hero].skill.desc}`;
+}
+function renderSetup() {
+  factionCards($('#su-me'), myFaction, (f) => { myFaction = f; localStorage.setItem('rts-faction', f); factionDesc($('#su-me-d'), f); });
+  factionCards($('#su-opp'), oppFaction, (f) => { oppFaction = f; localStorage.setItem('rts-opp', f); }, true);
+  factionDesc($('#su-me-d'), myFaction);
+  document.querySelectorAll('#setup .diff button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.d === difficulty); b.setAttribute('aria-checked', b.dataset.d === difficulty);
+    b.onclick = () => { difficulty = b.dataset.d; localStorage.setItem('rts-diff', difficulty); renderSetup(); sfx.play('click'); };
+  });
+  bestText();
+}
+$('#su-go').addEventListener('click', () => { sfx.play('goal'); startPlay({ mode: 'skirmish', faction: myFaction, opp: oppFaction, diff: difficulty }); });
+
+function renderCamp() {
+  const cleared = +localStorage.getItem('rts-camp') || 0;
+  $('#camp-list').innerHTML = CHAPTERS.map((c) => {
+    const open = !c.locked && c.id <= cleared + 1;
+    return `<button type="button" class="ch ${open ? '' : 'lock'} ${c.id <= cleared ? 'clear' : ''}" data-id="${c.id}" ${open ? '' : 'disabled'}><img src="art/${c.face}.webp" alt=""><div><small>第 ${c.id} 章${c.id <= cleared ? '・已過關' : ''}</small><b>${c.title}</b><p>${c.blurb}</p></div></button>`;
+  }).join('');
+  $('#camp-list').onclick = (ev) => { const b = ev.target.closest('.ch'); if (!b || b.disabled) return; sfx.play('goal'); startChapter(+b.dataset.id); };
+}
+
+function startChapter(id) {
+  const ch = CHAPTERS.find((c) => c.id === id);
+  conf = { mode: 'campaign', chapter: id, diff: ch.diff };
+  showScreen(null);
+  if (params.has('play')) { startPlay(conf); return; }
+  storyPlay(ch.intro, () => startPlay(conf));
+}
+
+// ---------- 對話 ----------
+let story = null;
+function storyPlay(lines, done) {
+  story = { lines, i: 0, done, prev: state };
+  state = 'story'; $('#story').hidden = false; storyShow();
 }
 function storyShow() {
-  const [img, name, text] = STORY[storyI];
+  const [img, name, text] = story.lines[story.i];
   $('#st-who').src = 'art/' + img + '.webp'; $('#st-name').textContent = name; $('#st-text').textContent = text;
   const line = $('#st-line'); line.style.animation = 'none'; void line.offsetWidth; line.style.animation = '';
-  $('#st-next').textContent = storyI === STORY.length - 1 ? '開始守護' : '下一句';
+  $('#st-next').textContent = story.i === story.lines.length - 1 ? (story.done ? '開始' : '好') : '下一句';
 }
-function storyNext() { sfx.play('click'); storyI++; if (storyI >= STORY.length) { localStorage.setItem('rts-story-seen', '1'); $('#story').hidden = true; startPlay(); } else storyShow(); }
+function storyNext() {
+  if (!story) return;
+  sfx.play('click'); story.i++;
+  if (story.i >= story.lines.length) {
+    $('#story').hidden = true;
+    const d = story.done, prev = story.prev; story = null;
+    if (d) d(); else state = prev === 'story' ? 'end' : prev;
+  } else storyShow();
+}
 $('#st-next').addEventListener('click', storyNext);
-$('#st-skip').addEventListener('click', () => { storyI = STORY.length - 1; storyNext(); });
+$('#st-skip').addEventListener('click', () => { if (story) { story.i = story.lines.length - 1; storyNext(); } });
 
-function startPlay() {
-  newGame();
+function startPlay(c) {
+  showScreen(null);
+  newGame(c);
   state = 'play';
-  $('#topbar').hidden = false; $('#hud').hidden = false; $('#goal').hidden = false;
+  $('#topbar').hidden = false; $('#hud').hidden = false;
   $('#touchbar').hidden = !isTouch;
   $('#rotate').hidden = !(isTouch && innerHeight > innerWidth);
+  $('#net-wait').hidden = true;
   preview = null; previewR = null;
-  ui.toast('守住沙漏塔。右上角的霧沼就是霉霉幫的老巢。', '', 'dang', 'start');
+  syncButtons();
+  if (c.mode === 'skirmish') ui.toast(`對手是${tuning.factions[c.oppPicked].name}（${tuning.heroes[tuning.factions[c.oppPicked].hero].name}）。打倒它的主堡就贏了。`, '', 'dang', 'start');
+  else if (c.mode === 'net') ui.toast('連線對戰開始！打倒朋友的主堡就贏了。', '', 'dang', 'start');
 }
 function toTitle() {
   state = 'title';
-  $('#topbar').hidden = true; $('#hud').hidden = true; $('#goal').hidden = true; $('#touchbar').hidden = true;
-  $('#title').hidden = false; bestText();
+  $('#topbar').hidden = true; $('#hud').hidden = true; $('#goal').hidden = true; $('#touchbar').hidden = true; $('#net-wait').hidden = true;
+  showScreen('title'); bestText();
   startPreview();
 }
 
@@ -537,39 +675,152 @@ function toTitle() {
 function startPreview() {
   preview = createGame(tuning, { difficulty: 'easy', revealAll: true, seed: 3 });
   previewR = createRenderer(preview, art);
-  const ws = preview.list.filter((e) => e.type === 'worker');
+  const ws = preview.list.filter((e) => e.type === 'sand_worker');
   const res = preview.list.filter((e) => e.kind === 'res');
   ws.forEach((w, i) => {
     const near = res.filter((r) => r.type === ['cactus', 'palm', 'dune'][i % 3]).sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0];
-    if (near) cmdSmart(preview, [w.id], near.x, near.y, near.id);
+    if (near) applyCmd(preview, { c: 'smart', p: 0, ids: [w.id], x: near.x, y: near.y, t: near.id });
   });
-  preview.ai.nextWave = 1e9; preview.ai.scouted = true;
+  preview.players[1].ai.waves = false; preview.players[1].ai.scouted = true;
   V.zoom = V.tz = 1.05;
   const tw = preview.list.find((e) => e.type === 'tower');
   V.x = tw.x - V.w / V.zoom * 0.3; V.y = tw.y - V.h / V.zoom * 0.62;
   V.sel.clear(); V.pings = [];
 }
 
+// ---------- 連線對戰 ----------
+function netMsg(t) { $('#net-msg').textContent = t; }
+function renderOnline() {
+  factionCards($('#on-me'), myFaction, (f) => { myFaction = f; localStorage.setItem('rts-faction', f); if (NET && NET.side === 1) NET.wire.send({ t: 'hi', f }); });
+  $('#net-room').hidden = !NET; $('#net-join').hidden = !!NET;
+  if (!NET) netMsg('');
+}
+function hookWire(w) {
+  w.onclose = () => netLost();
+  w.onmsg = (m) => {
+    if (!NET || !m || typeof m !== 'object') return;
+    if (m.t === 'p') { w.send({ t: 'P' }); return; }
+    if (m.t === 'P') { NET.ls.rtt = performance.now() - NET.ls.pingT; return; }
+    if (['in', 'h', 'resync', 'snap'].includes(m.t)) { NET.ls.onRemote(m); return; }
+    if (m.t === 'hi' && NET.side === 0 && PLAY_FACTIONS.includes(m.f)) {
+      const first = !NET.oppF; NET.oppF = m.f;
+      if (first) { netMsg('朋友進來了，量一下網路…'); NET.ls.ping(); setTimeout(() => { if (NET && state !== 'play') netStart(); }, 1500); }
+    } else if (m.t === 'start' && NET.side === 1 && Array.isArray(m.f) && m.f.every((f) => PLAY_FACTIONS.includes(f))) beginNet(m.f, m.seed | 0, m.g | 0, m.d | 0);
+    else if (m.t === 'bye') netLost();
+  };
+}
+async function hostRoom() {
+  netMsg('開房間中…'); $('#net-host').disabled = true;
+  for (let i = 0; i < 3 && !NET; i++) {
+    const code = makeCode();
+    try { const w = await openWire(code, 'host'); NET = { wire: w, side: 0, ls: new Lockstep(w, 0), code }; hookWire(w); }
+    catch (e) { if (!(e && e.type === 'unavailable-id')) break; }
+  }
+  $('#net-host').disabled = false;
+  if (!NET) { netMsg('開不了房間，請檢查網路再試一次。'); return; }
+  $('#net-code').textContent = NET.code; $('#net-join').hidden = true; $('#net-room').hidden = false;
+  netMsg('把房號或邀請連結傳給朋友，朋友進來就自動開打。');
+}
+async function joinRoom() {
+  const code = cleanCode($('#net-in').value);
+  if (code.length !== 4) { netMsg('房號是 4 個字。'); return; }
+  netMsg('連線到房間 ' + code + '…'); $('#net-go').disabled = true;
+  try { const w = await openWire(code, 'guest'); NET = { wire: w, side: 1, ls: new Lockstep(w, 1), code }; hookWire(w); w.send({ t: 'hi', f: myFaction }); }
+  catch { netMsg('連不上，請檢查網路再試一次。'); }
+  $('#net-go').disabled = false;
+  if (NET) { $('#net-code').textContent = NET.code; $('#net-join').hidden = true; $('#net-room').hidden = false; netMsg('連上了，等房主開始…'); }
+}
+function netStart() {
+  if (!NET || NET.side !== 0 || !NET.oppF) return;
+  NET.gid = (NET.gid | 0) + 1;
+  const f = [myFaction, NET.oppF], seed = ((Math.random() * 0xffffff) | 0) + 1, d = NET.ls.suggestDelay();
+  NET.wire.send({ t: 'start', f, seed, g: NET.gid, d });
+  beginNet(f, seed, NET.gid, d);
+}
+function beginNet(f, seed, gid, d) {
+  NET.ls.reset(gid, d); NET.gid = gid;
+  $('#end').hidden = true;
+  startPlay({ mode: 'net', factions: f, seed, side: NET.side });
+}
+function leaveNet() {
+  if (!NET) return;
+  try { NET.wire.send({ t: 'bye' }); } catch { /* 已斷 */ }
+  try { NET.wire.close(); } catch { /* 已斷 */ }
+  NET = null; syncButtons();
+}
+function netLost() {
+  if (!NET) return;
+  const wasPlaying = state === 'play' || state === 'pause';
+  try { NET.wire.close(); } catch { /* 已斷 */ }
+  NET = null; syncButtons();
+  if (wasPlaying && G && !G.over) {
+    // 對方斷線：讓電腦接手對方，自己可以繼續玩完
+    const other = G.players.find((P) => P.i !== G.me && P.ctrl === 'human');
+    if (other) { other.ctrl = 'ai'; other.diffKey = 'normal'; playerAiInit(G, other); }
+    ui.toast('朋友斷線了，換電腦接手，你可以繼續玩完。', 'warn', 'think', 'netlost', 0);
+    $('#net-wait').hidden = true;
+  } else if (state !== 'play') { netMsg('連線中斷了。'); renderOnline(); }
+}
+$('#net-host').addEventListener('click', hostRoom);
+$('#net-go').addEventListener('click', joinRoom);
+$('#net-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+$('#net-cancel').addEventListener('click', () => { leaveNet(); renderOnline(); });
+$('#net-copy').addEventListener('click', () => { if (!NET) return; const link = location.origin + location.pathname + '#room=' + NET.code; try { navigator.clipboard.writeText(link).then(() => netMsg('已複製邀請連結，貼給朋友就好。'), () => netMsg(link)); } catch { netMsg(link); } });
+function roomFromHash() { const m = /[#&]room=([A-Za-z0-9]{4})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (NET || state === 'play') return; renderOnline(); showScreen('online'); $('#net-in').value = m[1].toUpperCase(); setTimeout(joinRoom, 0); }
+addEventListener('hashchange', roomFromHash);
+addEventListener('pagehide', () => { if (NET) try { NET.wire.send({ t: 'bye' }); } catch { /* 已斷 */ } });
+
+// 連線：每一格
+function netFrame(dt) {
+  const ls = NET.ls;
+  acc += dt;
+  let n = 0;
+  while (acc >= 1 / 30 && n < 10) {
+    if (ls.snap) { // 對齊：用房主的戰場
+      const s = ls.snap; ls.snap = null;
+      G = restore(tuning, s.s, G.me); G.events = []; app.G = G;
+      R = createRenderer(G, art); app.R = R; ui.bind(G, R);
+      ls.tick = s.k; ls.desync = false;
+    }
+    ls.pushLocal();
+    if (!ls.ready()) break;
+    step(G, 1 / 30, ls.take());
+    ls.after(hashState(G));
+    if (ls.needSnap && ls.side === 0) { NET.wire.send({ t: 'snap', g: ls.gid, k: ls.tick, s: snapshot(G) }); ls.needSnap = false; ls.desync = false; }
+    acc -= 1 / 30; n++;
+  }
+  if (n === 0 && acc > 0.4) { waitT += dt; if (waitT > 0.6) $('#net-wait').hidden = false; acc = Math.min(acc, 0.5); }
+  else { waitT = 0; $('#net-wait').hidden = true; }
+  if (acc > 0.5) acc = 0.5;
+  if (performance.now() - ls.lastRecv > 12000) netLost();
+}
+
 // ---------- 主迴圈 ----------
-let last = performance.now(), miniT = 0, uiT = 0;
+let last = performance.now(), miniT = 0, uiT = 0, pingT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (state === 'title' && preview) {
-    step(preview, dt);
-    preview.events.length = 0;
-    // 慢慢飄的鏡頭
-    V.x += dt * 9; V.y -= dt * 4;
-    if (V.x > W - V.w / V.zoom - 40 || V.y < 40) startPreview();
-    previewR.draw(ctx, V, dt);
+  if (state === 'title' || (!G && preview)) {
+    if (preview) {
+      step(preview, dt);
+      preview.events.length = 0;
+      V.x += dt * 9; V.y -= dt * 4;
+      if (V.x > preview.N * T - V.w / V.zoom - 40 || V.y < 40) startPreview();
+      previewR.draw(ctx, V, dt);
+    }
   } else if (G) {
-    if (state === 'play') {
+    if (NET && (state === 'play' || state === 'pause' || state === 'end' || state === 'story')) {
+      if (!G.over || G.t < G.over.t + 3) netFrame(dt);
+      pingT -= dt; if (pingT <= 0 && NET) { pingT = 3; NET.ls.ping(); }
+      handleEvents(); checkGoal();
+    } else if (state === 'play') {
       acc += dt * speed;
       let n = 0;
       while (acc >= 1 / 30 && n < 8) { step(G, 1 / 30); acc -= 1 / 30; n++; }
       if (n === 8) acc = 0;
       handleEvents();
       checkGoal();
-      // 鏡頭
+    }
+    if (state === 'play') {
       const sp = 900 / V.zoom * dt;
       if (keys.has('ArrowLeft')) V.x -= sp; if (keys.has('ArrowRight')) V.x += sp;
       if (keys.has('ArrowUp')) V.y -= sp; if (keys.has('ArrowDown')) V.y += sp;
@@ -578,22 +829,20 @@ function frame(now) {
         if (mouse.x < m) V.x -= sp; if (mouse.x > V.w - m) V.x += sp;
         if (mouse.y < m) V.y -= sp; if (mouse.y > V.h - m) V.y += sp;
       }
-      // 選取清掉死掉的
       for (const id of [...V.sel]) if (!get(G, id)) V.sel.delete(id);
-      // 滑鼠停留
       if (mouse.in && mouse.type === 'mouse') {
         const [wx, wy] = toWorld(mouse.x, mouse.y);
         const p = pickAt(wx, wy); V.hover = p ? p.id : 0;
         if (mode && mode.type === 'build') {
           const d = tuning.buildings[mode.b];
           const tx = Math.round(wx / T - d.w / 2), ty = Math.round(wy / T - d.h / 2);
-          V.ghost = { type: mode.b, tx, ty, ok: canPlace(G, mode.b, tx, ty) && canAfford(G, d.cost) };
+          V.ghost = { type: mode.b, tx, ty, ok: canPlace(G, G.me, mode.b, tx, ty) && canAfford(G, G.me, d.cost) };
         }
-      }
-      const fighting = G.list.some((e) => !e.dead && e.team === 1 && e.kind === 'unit' && e.role === 'wave' && visibleToPlayer(G, e));
+      } else V.hover = 0;
+      ui.updateHover(V.hover && !drag ? V.hover : 0, mouse.x, mouse.y);
+      const fighting = G.list.some((e) => !e.dead && e.kind === 'unit' && foe(G, G.me, e.team) && visibleToPlayer(G, e) && role(e) !== 'worker');
       sfx.music(fighting ? 1 : 0);
-    }
-    // 縮放彈簧
+    } else ui.updateHover(0);
     if (Math.abs(V.zoom - V.tz) > 0.0005) {
       const anc = V.zoomAnchor || { sx: V.w / 2, sy: V.h / 2 };
       const [wx, wy] = anc.wx !== undefined ? [anc.wx, anc.wy] : toWorld(anc.sx, anc.sy);
@@ -603,17 +852,22 @@ function frame(now) {
     clampCam();
     R.draw(ctx, V, dt);
     miniT -= dt;
-    if (miniT <= 0 && state !== 'title') { miniT = 0.15; R.drawMinimap(mctx, mcv.width, V); }
+    if (miniT <= 0) { miniT = 0.15; R.drawMinimap(mctx, mcv.width, V); }
     uiT -= dt;
-    if (uiT <= 0 && state === 'play') { uiT = 0.1; ui.update(G, V.sel, mode); }
+    if (uiT <= 0 && (state === 'play' || state === 'pause')) { uiT = 0.1; ui.update(V.sel, mode); }
   }
   requestAnimationFrame(frame);
 }
 
 // 自動測試用
-window.__rts = { get G() { return G; }, V, app, sel: (ids) => { V.sel.clear(); ids.forEach(select); }, startPlay, setSpeed: (s) => { speed = s; } };
+window.__rts = { get G() { return G; }, V, app, sel: (ids) => { V.sel.clear(); ids.forEach(select); }, startPlay, startChapter, setSpeed: (s) => { speed = s; }, issue: (c) => issue(c), get NET() { return NET; }, get state() { return state; }, tuning };
 
 bestText();
-if (params.has('play')) { $('#title').hidden = true; startPlay(); }
-else startPreview();
+const pm = params.get('mode');
+if (params.has('play') || pm) {
+  showScreen(null);
+  if (pm === 'skirmish') startPlay({ mode: 'skirmish', faction: params.get('f') || myFaction, opp: params.get('opp') || 'forest', diff: params.get('diff') || difficulty });
+  else startChapter(+(params.get('ch') || 1));
+} else { startPreview(); roomFromHash(); }
 requestAnimationFrame(frame);
+void researchId;

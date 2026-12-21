@@ -2,9 +2,10 @@
 import { buildSprites, drawHourglass, whiteOf, iconCanvas, INK } from './sprites.js';
 import { ease, rng, clamp } from './util.js';
 import { T_WATER, T_ROCK } from './map.js';
-import { visibleToPlayer, exploredForPlayer } from './sim.js';
+import { visibleToPlayer, exploredForPlayer, foe, auraR } from './sim.js';
+import { minion, kiln, pavilion, windmill, drawBlades, drawBanner, TEAM_COLORS } from './minions.js';
 
-const ART_UNITS = { worker: 'mimi', spiky: 'lili', frog: 'guadi', bear: 'hulu', magpie: 'gaga', hero: 'sasa' };
+export const teamColor = (G, team) => (team < 0 ? '#fff1b0' : G.players[team] && G.players[team].faction === 'mold' ? '#8f67b8' : TEAM_COLORS[team % TEAM_COLORS.length]);
 
 export async function loadArt(base = 'art/') {
   const names = ['sasa', 'mimi', 'lili', 'guadi', 'hulu', 'gaga'];
@@ -30,22 +31,38 @@ function downscale(img, h) {
 
 export function createRenderer(G, art) {
   const sp = buildSprites();
+  sp.B.tower_forest = kiln(); sp.B.tower_pond = pavilion(); sp.B.tower_wind = windmill();
   const tun = G.tuning;
-  // 角色貼圖：依單位大小縮好
+  // 角色貼圖：英雄用官方圖，小兵用程式畫（依隊伍顏色各一份，第一次用到才畫）
   const unitSpr = {};
-  for (const [type, key] of Object.entries(ART_UNITS)) {
-    const img = art[key]; if (!img) continue;
-    const size = tun.units[type].size;
-    const c = downscale(img, size * 2.6);
-    unitSpr[type] = { c, w: size * c.width / c.height, h: size, white: whiteOf(c) };
+  const sprCache = {};
+  function getSpr(type, team) {
+    const key = type + '|' + team;
+    if (sprCache[key]) return sprCache[key];
+    const d = tun.units[type]; if (!d) return null;
+    let out = null;
+    if (d.role === 'hero') {
+      const img = art[d.art];
+      if (img) { const c = downscale(img, d.size * 2.6); out = { c, w: d.size * c.width / c.height, h: d.size, white: whiteOf(c) }; }
+    } else if (d.faction === 'mold') {
+      const s = sp.U[type], size = d.size;
+      out = { c: s.c, w: size * s.w / s.ay, h: size * s.h / s.ay, white: whiteOf(s.c), oy: size * (s.h - s.ay) / s.ay };
+    } else {
+      const s = minion(d.body, d.role, teamColor(G, team));
+      const k = d.size / s.unit;
+      out = { c: s.c, w: s.w * k, h: s.h * k, white: whiteOf(s.c), oy: (s.h - s.ay) * k, top: d.size };
+    }
+    sprCache[key] = out;
+    if (out && !unitSpr[type]) unitSpr[type] = out;
+    return out;
   }
-  for (const type of ['blob', 'shroom', 'golem']) {
-    const s = sp.U[type];
-    const size = tun.units[type].size;
-    unitSpr[type] = { c: s.c, w: size * s.w / s.ay, h: size * s.h / s.ay, white: whiteOf(s.c), oy: size * (s.h - s.ay) / s.ay };
-  }
+  // 選取判定用：先把場上有的都準備好
+  for (const e of G.list) if (e.kind === 'unit') getSpr(e.type, e.team);
+  for (const t in tun.units) if (!unitSpr[t]) getSpr(t, G.me);
   const bWhite = {};
   for (const k in sp.B) bWhite[k] = whiteOf(sp.B[k].c);
+  const bKey = (b) => (b.type === 'tower' && G.players[b.team] && G.players[b.team].faction !== 'sand' && sp.B['tower_' + G.players[b.team].faction] ? 'tower_' + G.players[b.team].faction : b.type);
+  const resClusters = clusterRes(G);
 
   const terrain = paintTerrain(G);
   for (const k of ['food', 'wood', 'sand']) terrain.icons[k] = iconCanvas(k, 16);
@@ -66,8 +83,9 @@ export function createRenderer(G, art) {
     if (fogStamp === G.visT) return;
     fogStamp = G.visT;
     const d = fogImg.data, N = G.N;
+    const P = G.players[G.me];
     for (let i = 0; i < N * N; i++) {
-      const a = G.vis[i] ? 0 : G.explored[i] ? 96 : 255;
+      const a = G.revealAll || P.vis[i] ? 0 : P.explored[i] ? 96 : 255;
       d[i * 4] = 34; d[i * 4 + 1] = 27; d[i * 4 + 2] = 40; d[i * 4 + 3] = a;
     }
     fogG.putImageData(fogImg, 0, 0);
@@ -78,12 +96,13 @@ export function createRenderer(G, art) {
     if (canBlur) fogBigG.filter = 'none';
   }
 
+  const isMold = (team) => team >= 0 && G.players[team] && G.players[team].faction === 'mold';
   // ---------- 事件 → 特效 ----------
   function onEvent(e, sel) {
     const t = G.t;
     switch (e.type) {
       case 'hit':
-        for (let i = 0; i < 4; i++) fx.push({ k: 'spark', x: e.x + (R() - 0.5) * 12, y: e.y - 14 + (R() - 0.5) * 10, vx: (R() - 0.5) * 120, vy: -40 - R() * 80, life: 0.35, t0: t, c: e.team === 1 ? '#bfe8c8' : '#ffe9a0', s: 3 + R() * 2 });
+        for (let i = 0; i < 4; i++) fx.push({ k: 'spark', x: e.x + (R() - 0.5) * 12, y: e.y - 14 + (R() - 0.5) * 10, vx: (R() - 0.5) * 120, vy: -40 - R() * 80, life: 0.35, t0: t, c: isMold(e.team) ? '#bfe8c8' : '#ffe9a0', s: 3 + R() * 2 });
         break;
       case 'melee':
         fx.push({ k: 'pow', x: e.x + (R() - 0.5) * 8, y: e.y - 16, life: 0.22, t0: t, s: 12 });
@@ -96,11 +115,11 @@ export function createRenderer(G, art) {
       case 'die': {
         if (e.kind === 'unit') {
           corpses.push({ type: e.etype, x: e.x, y: e.y, t0: t, face: e.face || 1, team: e.team });
-          const c = e.team === 1 ? '#cfe8d6' : '#f3e2bf';
+          const c = isMold(e.team) ? '#cfe8d6' : '#f3e2bf';
           for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; fx.push({ k: 'puff', x: e.x + Math.cos(a) * 8, y: e.y - 8 + Math.sin(a) * 4, vx: Math.cos(a) * 40, vy: Math.sin(a) * 20 - 30, life: 0.7, t0: t, c, s: 7 + R() * 5 }); }
         } else if (e.kind === 'building') {
-          for (let i = 0; i < 26; i++) { const a = R() * Math.PI * 2, d = R() * 50; fx.push({ k: 'puff', x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d * 0.5, vx: Math.cos(a) * 50, vy: -20 - R() * 50, life: 1.2 + R() * 0.6, t0: t, c: e.team === 1 ? '#b8a7c8' : '#e9d3a6', s: 12 + R() * 12 }); }
-          for (let i = 0; i < 14; i++) fx.push({ k: 'chip', x: e.x, y: e.y - 30, vx: (R() - 0.5) * 260, vy: -120 - R() * 160, g: 500, life: 0.9, t0: t, c: e.team === 1 ? '#8f67b8' : '#c99d63', s: 4 + R() * 3, rot: R() * 6 });
+          for (let i = 0; i < 26; i++) { const a = R() * Math.PI * 2, d = R() * 50; fx.push({ k: 'puff', x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d * 0.5, vx: Math.cos(a) * 50, vy: -20 - R() * 50, life: 1.2 + R() * 0.6, t0: t, c: isMold(e.team) ? '#b8a7c8' : '#e9d3a6', s: 12 + R() * 12 }); }
+          for (let i = 0; i < 14; i++) fx.push({ k: 'chip', x: e.x, y: e.y - 30, vx: (R() - 0.5) * 260, vy: -120 - R() * 160, g: 500, life: 0.9, t0: t, c: isMold(e.team) ? '#8f67b8' : '#c99d63', s: 4 + R() * 3, rot: R() * 6 });
         }
         break;
       }
@@ -113,10 +132,13 @@ export function createRenderer(G, art) {
       case 'trained':
         for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; fx.push({ k: 'star', x: e.x, y: e.y - 12, vx: Math.cos(a) * 70, vy: Math.sin(a) * 40 - 30, life: 0.6, t0: t, c: '#fff4c2', s: 3 + R() * 2 }); }
         break;
-      case 'skill':
-        fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r, life: 0.7, t0: t });
-        for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; fx.push({ k: 'dot', x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 10, vx: Math.cos(a) * e.r * 2.2, vy: Math.sin(a) * e.r * 1.1 - 30, g: 120, life: 0.6, t0: t, c: i % 3 ? '#f6d38a' : '#fff3c9', s: 3 + R() * 3 }); }
+      case 'skill': {
+        const pal = { whirl: ['#f6d38a', '#fff3c9', '#ffe9a0'], quake: ['#b98a5a', '#e9d3a6', '#d8b07a'], splash: ['#bfe9ff', '#ffffff', '#9fe0a0'], rally: ['#5b8fd6', '#bcd6ff', '#ffffff'] }[e.kind] || ['#f6d38a', '#fff3c9', '#ffe9a0'];
+        fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r, life: 0.7, t0: t, c: pal[2] });
+        if (e.kind === 'quake') fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r * 0.6, life: 0.5, t0: t + 0.08, c: pal[0] });
+        for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; fx.push({ k: e.kind === 'rally' && i % 2 ? 'feather' : 'dot', x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 10, vx: Math.cos(a) * e.r * 2.2, vy: Math.sin(a) * e.r * 1.1 - 30, g: e.kind === 'quake' ? 400 : 120, life: 0.6, t0: t, c: pal[i % 2], s: 3 + R() * 3, rot: a }); }
         break;
+      }
       case 'cmdMove': case 'cmdAttack': case 'cmdWork': case 'cmdRally':
         marks.push({ x: e.x, y: e.y, t0: t, k: e.type, id: e.id });
         break;
@@ -135,7 +157,7 @@ export function createRenderer(G, art) {
     const t = G.t;
     for (const u of G.list) {
       if (u.dead || u.kind !== 'unit') continue;
-      if (u.moving && R() < dt * 5) fx.push({ k: 'puff', x: u.x - u.vx * 0.05, y: u.y, vx: -u.vx * 0.15, vy: -10, life: 0.5, t0: t, c: u.team === 1 ? 'rgba(180,200,180,0.8)' : 'rgba(250,236,205,0.9)', s: 4 + R() * 3 });
+      if (u.moving && R() < dt * 5) fx.push({ k: 'puff', x: u.x - u.vx * 0.05, y: u.y, vx: -u.vx * 0.15, vy: -10, life: 0.5, t0: t, c: isMold(u.team) ? 'rgba(180,200,180,0.8)' : 'rgba(250,236,205,0.9)', s: 4 + R() * 3 });
       if (u.working && t - u.working < 0.1 && R() < dt * 4) {
         const o = u.order; const tg = o && G.ents.get(o.id);
         const c = tg && tg.res === 'wood' ? '#c29462' : tg && tg.res === 'sand' ? '#ffd76a' : tg && tg.res === 'food' ? '#e5566e' : '#e9d3a6';
@@ -144,7 +166,7 @@ export function createRenderer(G, art) {
     }
     for (const b of G.list) {
       if (b.dead || b.kind !== 'building' || b.built < 1) continue;
-      if (b.hp < b.maxHp * 0.5 && R() < dt * 2.5) fx.push({ k: 'puff', x: b.x + (R() - 0.5) * b.w * 20, y: b.y - b.h * 18, vx: 8, vy: -26, life: 1.6, t0: t, c: b.team === 1 ? 'rgba(150,170,150,0.7)' : 'rgba(110,100,95,0.55)', s: 9 + R() * 6 });
+      if (b.hp < b.maxHp * 0.5 && R() < dt * 2.5) fx.push({ k: 'puff', x: b.x + (R() - 0.5) * b.w * 20, y: b.y - b.h * 18, vx: 8, vy: -26, life: 1.6, t0: t, c: isMold(b.team) ? 'rgba(150,170,150,0.7)' : 'rgba(110,100,95,0.55)', s: 9 + R() * 6 });
     }
   }
 
@@ -167,25 +189,27 @@ export function createRenderer(G, art) {
     for (const b of G.list) {
       if (b.dead || b.kind !== 'building') continue;
       if (!inView(b.x, b.y, 220)) continue;
-      if (b.built < 1 && b.team === 0) drawFoundation(ctx, b);
+      if (b.built < 1 && b.team === G.me) drawFoundation(ctx, b);
     }
     for (const id of V.sel) {
       const e = G.ents.get(id); if (!e || e.dead) continue;
       drawSelRing(ctx, e, V.selAt.get(id) || 0, t);
     }
-    if (V.hover && !V.sel.has(V.hover)) { const e = G.ents.get(V.hover); if (e && !e.dead && (e.team === 0 || visibleToPlayer(G, e) || e.kind !== 'unit')) drawSelRing(ctx, e, -1, t, true); }
+    if (V.hover && !V.sel.has(V.hover)) { const e = G.ents.get(V.hover); if (e && !e.dead && (visibleToPlayer(G, e) || e.kind !== 'unit')) drawSelRing(ctx, e, -1, t, true); }
     drawMarks(ctx, t);
-    const hero = G.ents.get(G.heroId);
+    const hero = G.ents.get(G.players[G.me].heroId);
     if (hero && !hero.dead) drawAura(ctx, hero, t);
+    // 資源群的名牌（地上）
+    drawResLabels(ctx, V, t);
 
     // 依 y 排序畫
     const items = [];
     for (const e of G.list) {
       if (e.dead) continue;
       if (!inView(e.x, e.y, e.kind === 'building' ? 260 : 120)) continue;
-      if (e.kind === 'unit') { if (e.team === 1 && !visibleToPlayer(G, e)) continue; items.push([e.y, e]); }
+      if (e.kind === 'unit') { if (!visibleToPlayer(G, e)) continue; items.push([e.y, e]); }
       else if (e.kind === 'building') { if (!exploredForPlayer(G, e)) continue; items.push([(e.ty + e.h) * T - (G.tuning.buildings[e.type].farm ? 80 : 0), e]); }
-      else if (e.kind === 'res') { if (!G.explored[e.ty * N + e.tx]) continue; items.push([e.y + 10, e]); }
+      else if (e.kind === 'res') { if (!exploredForPlayer(G, e)) continue; items.push([e.y + 10, e]); }
     }
     for (const c of corpses) items.push([c.y, c]);
     items.sort((a, b) => a[0] - b[0]);
@@ -247,7 +271,7 @@ export function createRenderer(G, art) {
   function drawSelRing(ctx, e, at, t, hover = false) {
     const k = at < 0 ? 1 : ease.outBack(clamp((t - at) / 0.28, 0, 1));
     ctx.save();
-    const col = e.team === 1 ? '#ff7a6b' : e.team === 0 ? '#7ff0d8' : '#fff1b0';
+    const col = e.team < 0 ? '#fff1b0' : e.team === G.me ? '#7ff0d8' : foe(G, G.me, e.team) ? '#ff7a6b' : '#9fd0ff';
     ctx.strokeStyle = col; ctx.lineWidth = hover ? 1.5 : 2.5;
     ctx.globalAlpha = hover ? 0.6 : 1;
     if (e.kind === 'building') {
@@ -263,7 +287,7 @@ export function createRenderer(G, art) {
   }
 
   function drawAura(ctx, h, t) {
-    const r = G.tuning.units.hero.auraR;
+    const r = auraR(G, h);
     ctx.save();
     ctx.strokeStyle = 'rgba(255,226,140,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([10, 12]); ctx.lineDashOffset = -t * 14;
     ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
@@ -285,7 +309,8 @@ export function createRenderer(G, art) {
   }
 
   function drawUnit(ctx, u, t, V) {
-    const s = unitSpr[u.type]; if (!s) return;
+    const s = getSpr(u.type, u.team); if (!s) return;
+    const ud = G.tuning.units[u.type], isHero = ud.role === 'hero';
     const born = clamp((t - u.born) / 0.45, 0, 1);
     const pop = born < 1 ? ease.outBack(born) : 1;
     let bob = 0, sx = 1, sy = 1, rot = 0, lx = 0;
@@ -305,9 +330,9 @@ export function createRenderer(G, art) {
     if (at < 0.28) { const k = at / 0.28; const l = Math.sin(k * Math.PI); lx = u.face * l * 9; sx *= 1 + l * 0.12; sy *= 1 - l * 0.08; }
     // 影子
     ctx.save();
-    ctx.fillStyle = u.team === 1 ? 'rgba(40,50,40,0.28)' : 'rgba(80,50,20,0.25)';
+    ctx.fillStyle = isMold(u.team) ? 'rgba(40,50,40,0.28)' : 'rgba(80,50,20,0.25)';
     ctx.beginPath(); ctx.ellipse(u.x + lx * 0.5, u.y + 1, u.r * 1.15 * (1 - bob * 0.03), u.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-    if (u.team === 0) { ctx.strokeStyle = u.type === 'hero' ? 'rgba(255,214,90,0.9)' : 'rgba(80,200,185,0.75)'; ctx.lineWidth = u.type === 'hero' ? 2.2 : 1.6; ctx.stroke(); }
+    if (!isMold(u.team)) { ctx.strokeStyle = isHero ? 'rgba(255,214,90,0.95)' : teamColor(G, u.team); ctx.globalAlpha = isHero ? 1 : 0.8; ctx.lineWidth = isHero ? 2.2 : 1.6; ctx.stroke(); }
     ctx.restore();
 
     ctx.save();
@@ -324,16 +349,19 @@ export function createRenderer(G, art) {
       const ic = terrain.icons[u.carry.res];
       if (ic) ctx.drawImage(ic, u.x - u.face * 14 - 7, u.y - s.h * 0.55 - bob, 14, 14);
     }
-    // 英雄頭上的小星
-    if (u.type === 'hero') {
+    // 英雄頭上的小星（隊伍顏色描邊）
+    if (isHero) {
       const y = u.y - s.h - 10 - bob + Math.sin(t * 3) * 1.5;
-      star(ctx, u.x, y, 5.5, '#ffd95a');
+      star(ctx, u.x, y, 7, teamColor(G, u.team)); star(ctx, u.x, y, 5, '#ffd95a');
     }
+    // 暈眩：頭上轉圈的小星星；加速：風線
+    if (u.stunUntil > t) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; star(ctx, u.x + Math.cos(a) * 10, u.y - (s.top || s.h) - 6 + Math.sin(a) * 3, 3.2, '#ffe27a'); }
+    if (u.hasteUntil > t && u.moving) { ctx.save(); ctx.strokeStyle = 'rgba(140,190,255,0.8)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const yy = u.y - 6 - i * 7; ctx.beginPath(); ctx.moveTo(u.x - u.face * (12 + i * 3), yy); ctx.lineTo(u.x - u.face * (24 + i * 5), yy); ctx.stroke(); } ctx.restore(); }
     void V;
   }
 
   function drawCorpse(ctx, c, t) {
-    const s = unitSpr[c.type]; if (!s) return;
+    const s = getSpr(c.type, c.team); if (!s) return;
     const k = clamp((t - c.t0) / 0.6, 0, 1);
     ctx.save();
     ctx.translate(c.x, c.y);
@@ -346,7 +374,7 @@ export function createRenderer(G, art) {
   }
 
   function drawBuilding(ctx, b, t) {
-    const T = G.T, s = sp.B[b.type], S = sp.S;
+    const T = G.T, bk = bKey(b), s = sp.B[bk], S = sp.S;
     const bd = G.tuning.buildings[b.type];
     const w = s.c.width / S, h = s.c.height / S;
     const x = b.x - s.ax, y = (b.ty + b.h) * T - s.ay + (bd.farm ? 0 : 0);
@@ -376,14 +404,17 @@ export function createRenderer(G, art) {
     ctx.translate(b.x + shake, y + h);
     ctx.scale(sx, sy);
     ctx.drawImage(s.c, -s.ax, -h, w, h);
-    if (hk < 0.12) { ctx.globalAlpha = 0.45 * (1 - hk / 0.12); ctx.drawImage(bWhite[b.type], -s.ax, -h, w, h); }
+    if (hk < 0.12) { ctx.globalAlpha = 0.45 * (1 - hk / 0.12); ctx.drawImage(bWhite[bk], -s.ax, -h, w, h); }
     ctx.restore();
     // 會動的部分
-    if (b.type === 'tower') drawHourglass(ctx, b.x + shake, y + s.top - 1, 1.25, t);
+    if (bk === 'tower') drawHourglass(ctx, b.x + shake, y + s.top - 1, 1.25, t);
+    if (bk === 'tower_wind') drawBlades(ctx, b.x + shake, y + s.hub[1], 1.05, t);
+    if (bk === 'tower_forest' && R() < 0.12) fx.push({ k: 'puff', x: x + s.smoke[0] + (R() - 0.5) * 6, y: y + s.smoke[1], vx: 6 + R() * 6, vy: -28 - R() * 10, life: 2.2, t0: t, c: 'rgba(200,190,185,0.7)', s: 7 + R() * 5 });
+    const wEnd = G.players[b.team] ? G.players[b.team].wonderEnd : -1;
     if (b.type === 'hourglass') {
-      const lv = G.wonderEnd > 0 ? 1 - clamp((G.wonderEnd - t) / bd.wonder, 0, 1) : 0.02;
+      const lv = wEnd > 0 ? 1 - clamp((wEnd - t) / bd.wonder, 0, 1) : 0.02;
       drawHourglass(ctx, b.x, y + s.glassAt + 4, 2.6, t, lv);
-      if (G.wonderEnd > 0) { ctx.save(); ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 3); ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(b.x, y + s.glassAt - 50, 40, 60, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      if (wEnd > 0) { ctx.save(); ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 3); ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(b.x, y + s.glassAt - 50, 40, 60, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     }
     if (bd.farm) {
       const cs = sp.R.cactus[4];
@@ -394,7 +425,9 @@ export function createRenderer(G, art) {
         ctx.drawImage(cs.c, -cw / 2, -ch * 0.85, cw, ch); ctx.restore();
       }
     }
-    if (b.team === 0 && b.queue.length) {
+    // 隊伍小旗（霉霉幫不插旗）
+    if (!isMold(b.team) && !bd.farm) drawBanner(ctx, b.x + b.w * T * 0.36, y + h - b.h * T * 0.55 - (b.type === 'tower' ? 40 : 6), teamColor(G, b.team), t);
+    if (b.team === G.me && b.queue.length) {
       // 生產中：頭上冒出小沙漏
       const q = b.queue[0];
       const yy = b.ty * T + 4 + Math.sin(t * 2.4) * 2;
@@ -440,6 +473,38 @@ export function createRenderer(G, art) {
     if (e.type === 'dune' && Math.sin(t * 2 + e.v * 20) > 0.97) star(ctx, e.x + (e.v - 0.5) * 30, e.y - 8, 3, '#fff');
   }
 
+  // 資源群名牌：一群樹、一叢果子、一堆金沙各一個小牌子，遠遠就看得懂
+  const RES_INFO = { wood: ['木頭', '#4f8a45'], food: ['果子', '#d23c5a'], sand: ['金沙', '#d99a2b'] };
+  function drawResLabels(ctx, V, t) {
+    const sel = [...V.sel].map((id) => G.ents.get(id)).filter((e) => e && !e.dead);
+    const workerSel = sel.some((e) => e.kind === 'unit' && e.team === G.me && G.tuning.units[e.type].role === 'worker');
+    const z = V.zoom;
+    for (const c of resClusters) {
+      const live = c.ids.filter((id) => { const e = G.ents.get(id); return e && !e.dead; });
+      if (!live.length) continue;
+      const e0 = G.ents.get(live[0]);
+      if (!exploredForPlayer(G, e0)) continue;
+      let amt = 0; for (const id of live) amt += G.ents.get(id).amount;
+      const hov = live.includes(V.hover);
+      const a = workerSel || hov ? 1 : z < 0.8 ? 0.95 : 0.78;
+      const [name, col] = RES_INFO[c.res];
+      const txt = `${name} ${amt}`;
+      ctx.save();
+      ctx.globalAlpha = a;
+      const sc = 1 / Math.max(0.75, z);
+      ctx.translate(c.x, c.y + 26); ctx.scale(sc, sc);
+      ctx.font = '700 13px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+      const tw = ctx.measureText(txt).width + 30;
+      ctx.fillStyle = 'rgba(255,250,240,0.92)'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(-tw / 2, -11, tw, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.drawImage(terrain.icons[c.res], -tw / 2 + 4, -8, 16, 16);
+      ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.fillText(txt, -tw / 2 + 23, 1);
+      if (workerSel && !hov) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 4); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(-tw / 2 - 3, -14, tw + 6, 28, 14); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+
   function drawProj(ctx, t) {
     for (const p of G.proj) {
       const total = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1;
@@ -451,6 +516,17 @@ export function createRenderer(G, art) {
         ctx.fillStyle = 'rgba(190,235,255,0.85)'; ctx.strokeStyle = '#4a8fb0'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(p.x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x - 1.6, y - 1.8, 1.6, 0, Math.PI * 2); ctx.fill();
+      } else if (p.type === 'pinecone') {
+        ctx.translate(p.x, y); ctx.rotate(t * 12);
+        ctx.fillStyle = '#a0703f'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(61,43,34,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-4, -1); ctx.lineTo(4, -1); ctx.moveTo(-3, 2.5); ctx.lineTo(3, 2.5); ctx.stroke();
+      } else if (p.type === 'seed') {
+        const a = Math.atan2(p.ty - p.y, p.tx - p.x);
+        ctx.translate(p.x, y); ctx.rotate(a);
+        ctx.fillStyle = '#8a6a3a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1; for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-10, k * 3); ctx.stroke(); }
       } else if (p.type === 'spore') {
         for (let i = 0; i < 3; i++) { ctx.globalAlpha = 0.35 - i * 0.1; ctx.fillStyle = '#c69be6'; ctx.beginPath(); ctx.arc(p.x - (p.tx - p.x) / total * i * 8, y - (p.ty - p.y) / total * i * 8, 5 - i, 0, Math.PI * 2); ctx.fill(); }
         ctx.globalAlpha = 1; ctx.fillStyle = '#b48ad6'; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
@@ -477,7 +553,8 @@ export function createRenderer(G, art) {
         case 'star': ctx.globalAlpha = 1 - k * k; star(ctx, x, y, f.s * (1 - k * 0.5), f.c); break;
         case 'chip': ctx.globalAlpha = 1 - k; ctx.translate(x, y); ctx.rotate(f.rot + age * 10); ctx.fillStyle = f.c; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.fillRect(-f.s / 2, -f.s / 2, f.s, f.s * 0.7); ctx.strokeRect(-f.s / 2, -f.s / 2, f.s, f.s * 0.7); break;
         case 'pow': { const e = ease.outBack(clamp(k * 1.6, 0, 1)); ctx.globalAlpha = 1 - k; ctx.translate(x, y); ctx.scale(e, e); burst(ctx, f.s); break; }
-        case 'ring': { const e = ease.outCubic(k); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(x, y, f.r * e, f.r * e * 0.55, 0, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, f.r * e * 0.8, f.r * e * 0.44, 0, 0, Math.PI * 2); ctx.stroke(); break; }
+        case 'feather': ctx.globalAlpha = 1 - k; ctx.translate(x, y); ctx.rotate(f.rot + age * 6); ctx.fillStyle = f.c; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, f.s * 1.6, f.s * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); break;
+        case 'ring': { const e = ease.outCubic(k); ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.c || '#ffe9a0'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(x, y, f.r * e, f.r * e * 0.55, 0, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, f.r * e * 0.8, f.r * e * 0.44, 0, 0, Math.PI * 2); ctx.stroke(); break; }
         case 'text': {
           const yy = f.y - ease.outCubic(Math.min(1, k * 1.5)) * 26;
           ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
@@ -495,17 +572,17 @@ export function createRenderer(G, art) {
   }
 
   function drawHp(ctx, e, t, V) {
-    const show = V.sel.has(e.id) || V.hover === e.id || (e.hp < e.maxHp && t - e.hitT < 4) || (e.kind === 'building' && e.built < 1 && e.team === 0);
+    const show = V.sel.has(e.id) || V.hover === e.id || (e.hp < e.maxHp && t - e.hitT < 4) || (e.kind === 'building' && e.built < 1 && e.team === G.me);
     if (!show) return;
-    if (e.team === 1 && e.kind === 'unit' && !visibleToPlayer(G, e)) return;
+    if (e.kind === 'unit' && !visibleToPlayer(G, e)) return;
     const T = G.T;
     let w, x, y;
     if (e.kind === 'building') { w = Math.min(90, e.w * T * 0.6); x = e.x - w / 2; y = (e.ty + e.h) * T + 4; }
-    else { const s = unitSpr[e.type]; w = Math.max(26, e.r * 2.4); x = e.x - w / 2; y = e.y - (s ? s.h : 30) - 9; }
+    else { const s = getSpr(e.type, e.team); w = Math.max(24, e.r * 2.4); x = e.x - w / 2; y = e.y - (s ? (s.top || s.h) : 30) - 9; }
     const k = clamp(e.hp / e.maxHp, 0, 1);
     ctx.save();
     ctx.fillStyle = 'rgba(43,34,40,0.85)'; ctx.beginPath(); ctx.roundRect(x - 1.5, y - 1.5, w + 3, 7, 3.5); ctx.fill();
-    ctx.fillStyle = e.team === 1 ? (k > 0.5 ? '#ff8a6b' : '#ff5a4a') : (k > 0.5 ? '#7ee07a' : k > 0.25 ? '#ffd24a' : '#ff6b5b');
+    ctx.fillStyle = foe(G, G.me, e.team) ? (k > 0.5 ? '#ff8a6b' : '#ff5a4a') : (k > 0.5 ? '#7ee07a' : k > 0.25 ? '#ffd24a' : '#ff6b5b');
     if (k > 0) { ctx.beginPath(); ctx.roundRect(x, y, w * k, 4, 2); ctx.fill(); }
     if (e.kind === 'building' && e.built < 1) { ctx.fillStyle = '#7ff0d8'; ctx.beginPath(); ctx.roundRect(x, y + 6, w * e.built, 2.5, 1.2); ctx.fill(); }
     ctx.restore();
@@ -533,11 +610,12 @@ export function createRenderer(G, art) {
     for (const e of G.list) {
       if (e.dead) continue;
       if (e.kind === 'res') continue;
-      if (e.team === 1 && (e.kind === 'unit' ? !visibleToPlayer(G, e) : !exploredForPlayer(G, e))) continue;
-      const col = e.team === 0 ? (e.id === G.heroId ? '#ffd95a' : '#38c9b4') : '#ff5a4a';
+      if (e.kind === 'unit' ? !visibleToPlayer(G, e) : !exploredForPlayer(G, e)) continue;
+      const isH = G.tuning.units[e.type] && G.tuning.units[e.type].role === 'hero';
+      const col = isH ? '#ffd95a' : teamColor(G, e.team);
       mctx.fillStyle = col;
       if (e.kind === 'building') { mctx.fillRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); mctx.strokeStyle = 'rgba(43,34,40,0.8)'; mctx.lineWidth = 1; mctx.strokeRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); }
-      else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, e.id === G.heroId ? 3 : 2, 0, Math.PI * 2); mctx.fill(); }
+      else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, isH ? 3 : 2, 0, Math.PI * 2); mctx.fill(); }
     }
     mctx.strokeStyle = '#fffaf0'; mctx.lineWidth = 1.5;
     mctx.strokeRect(V.x * k, V.y * k, V.w / V.zoom * k, V.h / V.zoom * k);
@@ -548,7 +626,25 @@ export function createRenderer(G, art) {
     }
   }
 
-  return { draw, onEvent, drawMinimap, unitSpr, sp, terrain, icons: terrain.icons };
+  return { draw, onEvent, drawMinimap, unitSpr, getSpr, sp, bKey, terrain, icons: terrain.icons, teamColor: (t) => teamColor(G, t) };
+}
+
+// 把相鄰的同種資源分成一群（畫名牌用）
+function clusterRes(G) {
+  const res = G.list.filter((e) => e.kind === 'res');
+  const seen = new Set(), out = [];
+  for (const e of res) {
+    if (seen.has(e.id)) continue;
+    const grp = [e]; seen.add(e.id);
+    for (let i = 0; i < grp.length; i++) {
+      const a = grp[i];
+      for (const b of res) if (!seen.has(b.id) && b.res === a.res && Math.abs(b.tx - a.tx) <= 2 && Math.abs(b.ty - a.ty) <= 2) { seen.add(b.id); grp.push(b); }
+    }
+    let x = 0, y = 0, my = -1e9;
+    for (const g of grp) { x += g.x; y += g.y; my = Math.max(my, g.y); }
+    out.push({ res: e.res, ids: grp.map((g) => g.id), x: x / grp.length, y: my });
+  }
+  return out;
 }
 
 function star(ctx, x, y, r, c) {
@@ -734,9 +830,8 @@ function paintTerrain(G) {
       g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(cx + ox - r * 0.3, cy + oy - r * 0.35, r * 0.35, r * 0.18, -0.3, 0, Math.PI * 2); g.fill();
     }
   }
-  // 6. 沙丘鎮廣場：石板小路
-  const pt = G.list.find((e) => e.type === 'tower' && e.team === 0);
-  if (pt) {
+  // 6. 每個主堡前的石板小路
+  for (const pt of G.list.filter((e) => e.type === 'tower')) {
     for (let i = 0; i < 70; i++) {
       const a = R() * Math.PI * 2, d = 95 + R() * 70;
       const x = pt.x + Math.cos(a) * d, y = pt.y + 20 + Math.sin(a) * d * 0.75;

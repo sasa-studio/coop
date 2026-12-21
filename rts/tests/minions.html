@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>小兵總表</title>
+<body style="margin:0;background:#f3e2bf;font-family:sans-serif">
+<canvas id="c" width="1200" height="760"></canvas>
+<script type="module">
+import { minion, TEAM_COLORS } from '../js/minions.js';
+const c = document.getElementById('c'), g = c.getContext('2d');
+const bodies = ['grain','coal','tadpole','puff'], roles = ['worker','melee','ranged','heavy','fast'];
+g.font = '16px sans-serif'; g.fillStyle = '#3d2b22';
+roles.forEach((r,i)=>g.fillText(r, 150+i*200, 24));
+bodies.forEach((b,j)=>{
+  g.fillStyle='#3d2b22'; g.fillText(b, 10, 110+j*180);
+  roles.forEach((r,i)=>{
+    const s = minion(b, r, TEAM_COLORS[(i+j)%2]);
+    const k = 1.6; // 放大看細節
+    g.drawImage(s.c, 120+i*200, 20+j*180 + (100 - s.ay*k*0.5)*0.4, s.w*k, s.h*k);
+    // 實際遊戲大小
+    const size = r==='heavy'?50:r==='fast'?40:34, sc = size/s.ay;
+    g.drawImage(s.c, 250+i*200, 100+j*180 - size + (s.h-s.ay)*0, s.w*sc, s.h*sc);
+  });
+});
+document.title='ok';
+</script>
