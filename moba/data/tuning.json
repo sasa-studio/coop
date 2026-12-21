@@ -1,150 +1,1556 @@
 {
-  "_說明": "沙沙推塔隊的所有數值。改了記得把 index.html 與 main.js 的 ?v= 版本號一起改。陣列 = 技能 1～4 級（大絕 1～3 級）。",
-  "world": { "size": 3600, "cell": 50, "seed": 20261221 },
-  "teams": [
-    { "name": "晴天隊", "color": "#38c9b4", "creep": "grain", "base": [380, 3220], "fountain": [170, 3430] },
-    { "name": "月夜隊", "color": "#ff6b5b", "creep": "coal", "base": [3220, 380], "fountain": [3430, 170] }
-  ],
-  "lanes": {
-    "top": { "name": "上路", "pts": [[380, 3220], [420, 2780], [430, 640], [640, 430], [2780, 420], [3220, 380]] },
-    "mid": { "name": "中路", "pts": [[380, 3220], [700, 2900], [1800, 1800], [2900, 700], [3220, 380]] },
-    "bot": { "name": "下路", "pts": [[380, 3220], [820, 3180], [2960, 3170], [3170, 2960], [3180, 820], [3220, 380]] }
+ "_說明": "沙沙推塔隊的所有數值。改了記得把 index.html 與 main.js 的 ?v= 版本號一起改。陣列 = 技能 1～4 級（大絕 1～3 級）。",
+ "world": {
+  "size": 3600,
+  "cell": 50,
+  "seed": 20261221
+ },
+ "teams": [
+  {
+   "name": "晴天隊",
+   "color": "#38c9b4",
+   "creep": "grain",
+   "base": [
+    380,
+    3220
+   ],
+   "fountain": [
+    170,
+    3430
+   ]
   },
-  "towers": {
-    "t1": { "name": "前哨沙堡", "hp": 1500, "atk": 110, "cd": 1.0, "range": 700, "armor": 8, "at": 0.36 },
-    "t2": { "name": "守門沙堡", "hp": 1800, "atk": 125, "cd": 1.0, "range": 700, "armor": 10, "at": 0.17 },
-    "core": { "name": "大沙漏", "hp": 3600, "armor": 10, "regen": 4 },
-    "goldTeam": 140, "goldLast": 120, "bonusVsHeavy": 1.0
-  },
-  "fountain": { "radius": 620, "healPct": 0.07, "manaPct": 0.07, "atk": 240, "cd": 0.5, "range": 460, "shopRange": 900 },
-  "creeps": {
-    "firstWave": 8, "every": 30, "growPerMin": 0.03,
-    "wave": ["melee", "melee", "melee", "ranged"], "heavyEvery": 3,
-    "melee": { "name": "小兵", "hp": 520, "atk": 21, "cd": 1.0, "range": 110, "speed": 290, "armor": 2, "r": 18, "gold": 38, "xp": 45, "sight": 750 },
-    "ranged": { "name": "遠程小兵", "hp": 320, "atk": 25, "cd": 1.0, "range": 470, "speed": 290, "armor": 0, "r": 16, "gold": 48, "xp": 55, "sight": 750, "proj": 900 },
-    "heavy": { "name": "大塊頭", "hp": 950, "atk": 42, "cd": 1.4, "range": 120, "speed": 280, "armor": 4, "r": 26, "gold": 70, "xp": 95, "sight": 750, "vsBuilding": 1.5 }
-  },
-  "reinforce": { "cost": 300, "count": 2, "cooldown": 60, "desc": "花 300 金叫 2 隻大塊頭，跟下一波小兵一起出發。" },
-  "neutral": {
-    "respawn": 60,
-    "camps": [
-      { "x": 1080, "y": 1500, "kind": "small" }, { "x": 1500, "y": 1060, "kind": "big" },
-      { "x": 2520, "y": 2100, "kind": "small" }, { "x": 2100, "y": 2540, "kind": "big" },
-      { "x": 940, "y": 2320, "kind": "small" }, { "x": 2660, "y": 1280, "kind": "small" }
-    ],
-    "small": [{ "u": "blob", "n": 3 }],
-    "big": [{ "u": "golem", "n": 1 }, { "u": "shroom", "n": 2 }],
-    "blob": { "name": "霉霉", "hp": 300, "atk": 14, "cd": 1.0, "range": 110, "speed": 270, "armor": 1, "r": 20, "gold": 34, "xp": 40 },
-    "shroom": { "name": "霉菇", "hp": 420, "atk": 22, "cd": 1.0, "range": 400, "speed": 260, "armor": 1, "r": 18, "gold": 40, "xp": 45, "proj": 800 },
-    "golem": { "name": "大霉怪", "hp": 1100, "atk": 48, "cd": 1.3, "range": 130, "speed": 260, "armor": 4, "r": 32, "gold": 95, "xp": 120 },
-    "leash": 520
-  },
-  "hero": {
-    "startGold": 625, "goldPerSec": 1.6, "xpRange": 1200,
-    "xpTable": [0, 220, 520, 900, 1380, 1960, 2640, 3420, 4300, 5280, 6360, 7540],
-    "killGold": 160, "killGoldPerLv": 12, "assistGold": 90, "killXp": 120, "killXpPerLv": 30,
-    "respawnBase": 4, "respawnPerLv": 2.4, "recall": 4.0, "sight": 1150,
-    "hpRegen": 2.2, "mpRegen": 1.6, "statPerLv": { "hp": 82, "mp": 36, "atk": 3.2, "armor": 0.35 },
-    "bonusLv12": { "hp": 150, "atk": 10 }
-  },
-  "heroes": {
-    "sasa": {
-      "name": "沙沙", "role": "近戰・突進", "tag": "衝進去轉圈圈", "hp": 590, "mp": 280, "atk": 52, "cd": 1.45, "range": 130, "speed": 312, "armor": 3, "r": 26,
-      "passive": { "name": "愛乾淨", "desc": "每第 4 下普攻甩出沙浴，造成 1.6 倍傷害。", "critEvery": 4, "critMul": 1.6 },
-      "Q": { "name": "沙粒衝刺", "type": "dash", "desc": "往前衝一段，撞到的敵人吃傷害。", "range": 460, "width": 100, "dmg": [80, 130, 180, 230], "cd": [11, 10, 9, 8], "mp": [70, 80, 90, 100] },
-      "W": { "name": "抖抖毛", "type": "self_aoe", "desc": "原地抖毛，噴沙讓周圍敵人變慢。", "radius": 270, "dmg": [60, 100, 140, 180], "slow": 0.3, "slowDur": 2, "cd": [12, 11, 10, 9], "mp": [60, 70, 80, 90] },
-      "R": { "name": "沙浴大旋風", "type": "buff", "desc": "轉成沙浴旋風 3 秒，持續傷害周圍敵人，跑得更快、不怕減速。", "dur": 3, "spin": { "dps": [95, 145, 195], "radius": 300 }, "speed": 0.2, "unslow": true, "cd": [70, 60, 50], "mp": [120, 160, 200] }
-    },
-    "mimi": {
-      "name": "米米", "role": "遠程・射手", "tag": "躲後面一直射", "hp": 500, "mp": 280, "atk": 50, "cd": 1.5, "range": 560, "speed": 300, "armor": 1, "r": 24, "proj": 1000, "shot": "seed",
-      "passive": { "name": "囤糧", "desc": "補刀多拿 6 金。", "lastHitGold": 6 },
-      "Q": { "name": "頰囊零食", "type": "buff", "desc": "吃口囤好的零食，3 秒內回血並加快腳步。", "dur": 3, "heal": [120, 180, 240, 300], "speed": 0.2, "cd": [14, 13, 12, 11], "mp": [60, 65, 70, 75] },
-      "W": { "name": "滾輪衝刺", "type": "dash", "desc": "踩滾輪往指定方向衝，下一下普攻多 60% 傷害。", "range": 420, "width": 0, "dmg": [0, 0, 0, 0], "nextHit": [0.6, 0.6, 0.6, 0.6], "cd": [14, 12, 10, 8], "mp": [50, 50, 50, 50] },
-      "R": { "name": "瓜子連發", "type": "cone", "desc": "朝前方扇形連射 9 顆瓜子，同一個敵人最多吃 3 顆。", "range": 820, "count": 9, "spread": 0.75, "speed": 1300, "dmg": [70, 110, 150], "maxHits": 3, "cd": [60, 50, 40], "mp": [120, 150, 180] }
-    },
-    "guadi": {
-      "name": "呱滴", "role": "遠程・輔助", "tag": "舌頭把人拉過來", "hp": 540, "mp": 320, "atk": 42, "cd": 1.6, "range": 500, "speed": 300, "armor": 2, "r": 24, "proj": 900, "shot": "bubble",
-      "passive": { "name": "水水的", "desc": "站在小溪裡每秒多回 8 血。", "riverRegen": 8 },
-      "Q": { "name": "舌頭黏黏", "type": "line", "desc": "吐舌頭黏住第一個敵人，拉過來並暈一下。", "range": 820, "width": 70, "speed": 1500, "dmg": [70, 120, 170, 220], "pull": 320, "stun": 0.6, "firstOnly": true, "cd": [14, 13, 12, 11], "mp": [80, 90, 100, 110] },
-      "W": { "name": "荷葉護盾", "type": "ally_shield", "desc": "給自己或附近最需要的隊友一片荷葉，擋掉傷害 5 秒。", "range": 700, "shield": [120, 200, 280, 360], "dur": 5, "cd": [12, 11, 10, 9], "mp": [70, 80, 90, 100] },
-      "R": { "name": "荷葉泡泡彈", "type": "point_aoe", "desc": "丟一顆大泡泡，範圍內敵人被包住動不了。", "range": 750, "radius": 320, "delay": 0.35, "dmg": [100, 160, 220], "stun": [1.4, 1.8, 2.2], "cd": [75, 65, 55], "mp": [150, 180, 210] }
-    },
-    "shaishai": {
-      "name": "曬曬", "role": "遠程・法師", "tag": "太陽一曬全場燙", "hp": 480, "mp": 340, "atk": 40, "cd": 1.6, "range": 540, "speed": 300, "armor": 1, "r": 22, "proj": 900, "shot": "sun",
-      "passive": { "name": "曬太陽", "desc": "技能打中敵人，每個回 12 精力。", "manaOnHit": 12 },
-      "Q": { "name": "黏牆跳", "type": "blink", "desc": "黏著牆一跳，瞬間移動到指定位置。", "range": 520, "cd": [16, 14, 12, 10], "mp": [60, 60, 60, 60] },
-      "W": { "name": "曬熱熱", "type": "point_aoe", "desc": "讓一塊地變得超燙，站在上面的敵人持續受傷。", "range": 700, "radius": 230, "delay": 0, "dot": [32, 46, 60, 74], "dotDur": 4, "cd": [10, 9, 8, 7], "mp": [80, 95, 110, 125] },
-      "R": { "name": "日光大曬曬", "type": "point_aoe", "desc": "召喚大太陽，1.2 秒後重重落下，造成大傷害並暈一下。", "range": 900, "radius": 380, "delay": 1.2, "dmg": [260, 390, 520], "stun": [0.6, 0.8, 1.0], "cd": [80, 70, 60], "mp": [170, 220, 270] }
-    },
-    "hulu": {
-      "name": "呼嚕", "role": "近戰・坦克", "tag": "抱住就不放", "hp": 700, "mp": 260, "atk": 55, "cd": 1.7, "range": 135, "speed": 296, "armor": 4, "r": 30,
-      "passive": { "name": "力氣大", "desc": "打沙堡和大沙漏多 30% 傷害。", "vsBuilding": 1.3 },
-      "Q": { "name": "熊抱", "type": "target", "desc": "抱住身邊一個敵人，讓他暈住。", "range": 220, "dmg": [60, 100, 140, 180], "stun": [1.0, 1.3, 1.6, 1.9], "cd": [13, 12, 11, 10], "mp": [80, 90, 100, 110] },
-      "W": { "name": "厚毛皮", "type": "buff", "desc": "毛炸開 6 秒，受到的傷害變少。", "dur": 6, "dr": [0.3, 0.35, 0.4, 0.45], "cd": [16, 15, 14, 13], "mp": [60, 60, 60, 60] },
-      "R": { "name": "拍地震波", "type": "self_aoe", "desc": "用力拍地，周圍敵人全部震暈。", "radius": 420, "dmg": [120, 200, 280], "stun": [1.4, 1.8, 2.2], "cd": [75, 65, 55], "mp": [150, 175, 200] }
-    },
-    "gaga": {
-      "name": "嘎嘎", "role": "遠程・游擊", "tag": "飛進飛出不給打", "hp": 510, "mp": 300, "atk": 47, "cd": 1.5, "range": 520, "speed": 322, "armor": 2, "r": 24, "proj": 1100, "shot": "feather",
-      "passive": { "name": "高空眼", "desc": "看得比別人遠 300。", "sight": 300 },
-      "Q": { "name": "俯衝", "type": "dash", "desc": "飛到指定位置，落地時拍翅傷害周圍敵人。", "range": 560, "width": 0, "landRadius": 190, "dmg": [80, 125, 170, 215], "cd": [12, 11, 10, 9], "mp": [70, 80, 90, 100] },
-      "W": { "name": "嘎嘎叫", "type": "self_aoe", "desc": "大叫一聲，周圍敵人嚇到變慢。", "radius": 360, "dmg": [40, 70, 100, 130], "slow": 0.4, "slowDur": 2, "cd": [13, 12, 11, 10], "mp": [70, 75, 80, 85] },
-      "R": { "name": "藍羽旋風", "type": "line", "desc": "拍出一道藍羽旋風，穿過路上所有敵人並把他們吹開。", "range": 1000, "width": 200, "speed": 1100, "dmg": [200, 300, 400], "knock": 220, "cd": [70, 60, 50], "mp": [150, 180, 210] }
-    },
-    "shishi": {
-      "name": "石石", "role": "近戰・刺客", "tag": "躲起來偷襲", "hp": 540, "mp": 260, "atk": 58, "cd": 1.4, "range": 130, "speed": 322, "armor": 2, "r": 25,
-      "passive": { "name": "夜行獵手", "desc": "每下普攻 15% 機會打出 2 倍傷害。", "critChance": 0.15, "critMul": 2.0 },
-      "Q": { "name": "草叢潛伏", "type": "buff", "desc": "躲起來 3 秒，敵人看不到，跑更快，下一下普攻多打傷害。", "dur": [3, 3.5, 4, 4.5], "invis": true, "speed": 0.25, "bonusHit": [100, 150, 200, 250], "cd": [16, 15, 14, 13], "mp": [70, 70, 70, 70] },
-      "W": { "name": "飛撲", "type": "target", "desc": "撲到一個敵人身邊並抓一下。", "range": 520, "blinkTo": true, "dmg": [70, 110, 150, 190], "slow": 0.3, "slowDur": 1.5, "cd": [12, 11, 10, 9], "mp": [60, 70, 80, 90] },
-      "R": { "name": "石虎閃電爪", "type": "target", "desc": "閃到敵人身邊連抓 4 下，每下都會暈一下。", "range": 620, "blinkTo": true, "hits": 4, "hitGap": 0.22, "dmg": [70, 100, 130], "stun": [0.3, 0.3, 0.3], "cd": [70, 60, 50], "mp": [130, 160, 190] }
-    },
-    "dangdang": {
-      "name": "噹噹", "role": "遠程・控場", "tag": "時間到了就給我停", "hp": 520, "mp": 330, "atk": 43, "cd": 1.6, "range": 520, "speed": 300, "armor": 2, "r": 24, "proj": 900, "shot": "note",
-      "passive": { "name": "超守時", "desc": "所有技能冷卻少 10%。", "cdr": 0.1 },
-      "Q": { "name": "準時提醒", "type": "point_aoe", "desc": "在一塊地方敲鐘，敵人被吵到變慢。", "range": 750, "radius": 260, "delay": 0.2, "dmg": [60, 100, 140, 180], "slow": 0.45, "slowDur": 2.5, "cd": [10, 9, 8, 7], "mp": [70, 80, 90, 100] },
-      "W": { "name": "下午茶時間", "type": "ally_heal", "desc": "請附近隊友喝茶，一起回血。", "radius": 520, "heal": [100, 150, 200, 250], "cd": [18, 16, 14, 12], "mp": [90, 100, 110, 120] },
-      "R": { "name": "準時鐘聲", "type": "point_aoe", "desc": "大鐘一響，範圍內的敵人全部定住。", "range": 800, "radius": 360, "delay": 0.5, "dmg": [80, 130, 180], "stun": [1.6, 2.1, 2.6], "cd": [80, 70, 60], "mp": [160, 200, 240] }
-    },
-    "lili": {
-      "name": "栗栗", "role": "近戰・坦克", "tag": "刺刺的別碰我", "hp": 660, "mp": 280, "atk": 47, "cd": 1.6, "range": 130, "speed": 300, "armor": 5, "r": 26,
-      "passive": { "name": "慢熟", "desc": "3 秒沒受傷就跑快 12%。", "calmSpeed": 0.12, "calmTime": 3 },
-      "Q": { "name": "刺球滾滾", "type": "dash", "desc": "縮成刺球往前滾，撞到的敵人吃傷害。", "range": 520, "width": 110, "dmg": [80, 125, 170, 215], "cd": [11, 10, 9, 8], "mp": [70, 75, 80, 85] },
-      "W": { "name": "刺刺外套", "type": "buff", "desc": "豎起全身的刺 5 秒，打你的人自己也會痛，護甲變高。", "dur": 5, "reflect": [0.3, 0.4, 0.5, 0.6], "armor": 6, "cd": [16, 15, 14, 13], "mp": [70, 70, 70, 70] },
-      "R": { "name": "仙人掌花綻放", "type": "self_aoe", "desc": "身邊開出一圈仙人掌花，敵人受傷並被花根纏住走不動。", "radius": 450, "dmg": [150, 230, 310], "root": [1.5, 1.8, 2.1], "cd": [70, 60, 50], "mp": [140, 170, 200] }
-    },
-    "mianmian": {
-      "name": "棉棉", "role": "近戰・鬥士", "tag": "熱情抱抱停不下來", "hp": 640, "mp": 260, "atk": 51, "cd": 1.5, "range": 130, "speed": 316, "armor": 3, "r": 28,
-      "passive": { "name": "怕熱", "desc": "血少於 30% 時攻擊速度快 30%。", "lowHp": 0.3, "lowHpAs": 0.3 },
-      "Q": { "name": "熱情飛撲", "type": "dash", "desc": "撲向前方煞不住，撞到的第一個英雄被暈住。", "range": 620, "width": 110, "dmg": [70, 110, 150, 190], "stunHero": [0.7, 0.9, 1.1, 1.3], "stopAtHero": true, "cd": [13, 12, 11, 10], "mp": [70, 80, 90, 100] },
-      "W": { "name": "抱抱", "type": "ally_heal", "desc": "抱抱自己和身邊的隊友，一起回血。", "radius": 320, "heal": [110, 160, 210, 260], "cd": [15, 14, 13, 12], "mp": [70, 80, 90, 100] },
-      "R": { "name": "抱抱暴風雪", "type": "buff", "desc": "身邊颳起 5 秒暴風雪，敵人持續受傷又變慢。", "dur": 5, "zone": { "dps": [55, 85, 115], "radius": 380, "slow": 0.35 }, "cd": [70, 60, 50], "mp": [140, 170, 200] }
-    }
-  },
-  "items": {
-    "fruit": { "name": "回血果子", "cost": 50, "use": { "heal": 280, "dur": 8 }, "stack": 5, "desc": "吃了 8 秒內回 280 血。" },
-    "tea": { "name": "精力茶", "cost": 60, "use": { "mana": 180, "dur": 8 }, "stack": 5, "desc": "喝了 8 秒內回 180 精力。" },
-    "seed": { "name": "大顆瓜子", "cost": 300, "hp": 160, "desc": "生命 +160" },
-    "brush": { "name": "沙浴刷", "cost": 350, "atk": 10, "desc": "攻擊 +10" },
-    "shell": { "name": "小背殼", "cost": 300, "armor": 4, "desc": "護甲 +4" },
-    "shoes": { "name": "跑跑鞋", "cost": 400, "speed": 45, "desc": "移動速度 +45" },
-    "bell": { "name": "小鈴鐺", "cost": 300, "mp": 80, "mpRegen": 1.5, "desc": "精力 +80、精力回復 +1.5" },
-    "feather": { "name": "輕羽毛", "cost": 400, "as": 0.18, "desc": "攻擊速度 +18%" },
-    "bigbrush": { "name": "大力沙浴刷", "cost": 400, "from": ["brush", "brush"], "atk": 32, "lifesteal": 0.12, "desc": "攻擊 +32、打人吸血 12%" },
-    "thorn": { "name": "刺刺盔甲", "cost": 300, "from": ["shell", "seed"], "armor": 9, "hp": 300, "reflect": 0.15, "desc": "護甲 +9、生命 +300、反彈 15% 普攻傷害" },
-    "windshoes": { "name": "風之跑鞋", "cost": 300, "from": ["shoes", "feather"], "speed": 65, "as": 0.25, "desc": "移動速度 +65、攻擊速度 +25%" },
-    "moonwand": { "name": "月光法杖", "cost": 500, "from": ["bell", "bell"], "mp": 220, "mpRegen": 3, "cdr": 0.15, "spell": 0.12, "desc": "精力 +220、技能冷卻 -15%、技能傷害 +12%" },
-    "amulet": { "name": "金沙護符", "cost": 400, "from": ["seed", "seed", "bell"], "hp": 520, "mp": 160, "hpRegen": 4, "desc": "生命 +520、精力 +160、每秒回 4 血" },
-    "claw": { "name": "閃電爪套", "cost": 500, "from": ["brush", "feather"], "atk": 26, "as": 0.2, "crit": 0.2, "critMul": 1.8, "desc": "攻擊 +26、攻速 +20%、20% 機會 1.8 倍傷害" }
-  },
-  "courier": { "name": "紙飛機快遞", "speed": 520, "desc": "離商店太遠時買的東西，由紙飛機送到你身上。" },
-  "builds": {
-    "carry": ["fruit", "brush", "feather", "claw", "shoes", "windshoes", "brush", "brush", "bigbrush", "seed", "seed", "bell", "amulet"],
-    "mage": ["tea", "fruit", "bell", "bell", "moonwand", "shoes", "seed", "seed", "bell", "amulet", "shell", "seed", "thorn"],
-    "tank": ["fruit", "fruit", "shell", "seed", "thorn", "shoes", "seed", "seed", "bell", "amulet", "brush", "brush", "bigbrush"]
-  },
-  "heroBuild": { "sasa": "carry", "mimi": "carry", "guadi": "mage", "shaishai": "mage", "hulu": "tank", "gaga": "carry", "shishi": "carry", "dangdang": "mage", "lili": "tank", "mianmian": "tank" },
-  "ai": {
-    "easy": { "react": 0.7, "skill": 0.35, "lastHit": 0.45, "dmg": 0.8, "retreat": 0.35 },
-    "normal": { "react": 0.4, "skill": 0.7, "lastHit": 0.75, "dmg": 1.0, "retreat": 0.3 },
-    "hard": { "react": 0.2, "skill": 1.0, "lastHit": 0.95, "dmg": 1.12, "retreat": 0.25 }
+  {
+   "name": "月夜隊",
+   "color": "#ff6b5b",
+   "creep": "coal",
+   "base": [
+    3220,
+    380
+   ],
+   "fountain": [
+    3430,
+    170
+   ]
   }
+ ],
+ "lanes": {
+  "top": {
+   "name": "上路",
+   "pts": [
+    [
+     380,
+     3220
+    ],
+    [
+     420,
+     2780
+    ],
+    [
+     430,
+     640
+    ],
+    [
+     640,
+     430
+    ],
+    [
+     2780,
+     420
+    ],
+    [
+     3220,
+     380
+    ]
+   ]
+  },
+  "mid": {
+   "name": "中路",
+   "pts": [
+    [
+     380,
+     3220
+    ],
+    [
+     700,
+     2900
+    ],
+    [
+     1800,
+     1800
+    ],
+    [
+     2900,
+     700
+    ],
+    [
+     3220,
+     380
+    ]
+   ]
+  },
+  "bot": {
+   "name": "下路",
+   "pts": [
+    [
+     380,
+     3220
+    ],
+    [
+     820,
+     3180
+    ],
+    [
+     2960,
+     3170
+    ],
+    [
+     3170,
+     2960
+    ],
+    [
+     3180,
+     820
+    ],
+    [
+     3220,
+     380
+    ]
+   ]
+  }
+ },
+ "towers": {
+  "t1": {
+   "name": "前哨沙堡",
+   "hp": 2100,
+   "atk": 110,
+   "cd": 1.0,
+   "range": 480,
+   "armor": 8,
+   "at": 0.36
+  },
+  "t2": {
+   "name": "守門沙堡",
+   "hp": 2500,
+   "atk": 125,
+   "cd": 1.0,
+   "range": 480,
+   "armor": 10,
+   "at": 0.17
+  },
+  "core": {
+   "name": "大沙漏",
+   "hp": 3600,
+   "armor": 10,
+   "regen": 4
+  },
+  "goldTeam": 140,
+  "goldLast": 120,
+  "bonusVsHeavy": 1.0,
+  "noCreepMul": 0.4
+ },
+ "fountain": {
+  "radius": 620,
+  "healPct": 0.07,
+  "manaPct": 0.07,
+  "atk": 240,
+  "cd": 0.5,
+  "range": 420,
+  "shopRange": 900
+ },
+ "creeps": {
+  "firstWave": 8,
+  "every": 30,
+  "growPerMin": 0.03,
+  "wave": [
+   "melee",
+   "melee",
+   "melee",
+   "ranged"
+  ],
+  "heavyEvery": 3,
+  "melee": {
+   "name": "小兵",
+   "hp": 520,
+   "atk": 21,
+   "cd": 1.0,
+   "range": 110,
+   "speed": 290,
+   "armor": 2,
+   "r": 18,
+   "gold": 38,
+   "xp": 45,
+   "sight": 650
+  },
+  "ranged": {
+   "name": "遠程小兵",
+   "hp": 320,
+   "atk": 25,
+   "cd": 1.0,
+   "range": 340,
+   "speed": 290,
+   "armor": 0,
+   "r": 16,
+   "gold": 48,
+   "xp": 55,
+   "sight": 650,
+   "proj": 900
+  },
+  "heavy": {
+   "name": "大塊頭",
+   "hp": 950,
+   "atk": 42,
+   "cd": 1.4,
+   "range": 120,
+   "speed": 280,
+   "armor": 4,
+   "r": 26,
+   "gold": 70,
+   "xp": 95,
+   "sight": 650,
+   "vsBuilding": 1.5
+  }
+ },
+ "reinforce": {
+  "cost": 300,
+  "count": 2,
+  "cooldown": 60,
+  "desc": "花 300 金叫 2 隻大塊頭，跟下一波小兵一起出發。"
+ },
+ "neutral": {
+  "respawn": 60,
+  "camps": [
+   {
+    "x": 1080,
+    "y": 1500,
+    "kind": "small"
+   },
+   {
+    "x": 1500,
+    "y": 1060,
+    "kind": "big"
+   },
+   {
+    "x": 2520,
+    "y": 2100,
+    "kind": "small"
+   },
+   {
+    "x": 2100,
+    "y": 2540,
+    "kind": "big"
+   },
+   {
+    "x": 940,
+    "y": 2320,
+    "kind": "small"
+   },
+   {
+    "x": 2660,
+    "y": 1280,
+    "kind": "small"
+   }
+  ],
+  "small": [
+   {
+    "u": "blob",
+    "n": 3
+   }
+  ],
+  "big": [
+   {
+    "u": "golem",
+    "n": 1
+   },
+   {
+    "u": "shroom",
+    "n": 2
+   }
+  ],
+  "blob": {
+   "name": "霉霉",
+   "hp": 300,
+   "atk": 14,
+   "cd": 1.0,
+   "range": 110,
+   "speed": 270,
+   "armor": 1,
+   "r": 20,
+   "gold": 34,
+   "xp": 40
+  },
+  "shroom": {
+   "name": "霉菇",
+   "hp": 420,
+   "atk": 22,
+   "cd": 1.0,
+   "range": 300,
+   "speed": 260,
+   "armor": 1,
+   "r": 18,
+   "gold": 40,
+   "xp": 45,
+   "proj": 800
+  },
+  "golem": {
+   "name": "大霉怪",
+   "hp": 1100,
+   "atk": 48,
+   "cd": 1.3,
+   "range": 130,
+   "speed": 260,
+   "armor": 4,
+   "r": 32,
+   "gold": 95,
+   "xp": 120
+  },
+  "leash": 520
+ },
+ "hero": {
+  "startGold": 625,
+  "goldPerSec": 1.6,
+  "xpRange": 1000,
+  "xpTable": [
+   0,
+   220,
+   520,
+   900,
+   1380,
+   1960,
+   2640,
+   3420,
+   4300,
+   5280,
+   6360,
+   7540
+  ],
+  "killGold": 160,
+  "killGoldPerLv": 12,
+  "assistGold": 90,
+  "killXp": 120,
+  "killXpPerLv": 30,
+  "respawnBase": 4,
+  "respawnPerLv": 2.4,
+  "recall": 4.0,
+  "sight": 1000,
+  "hpRegen": 2.2,
+  "mpRegen": 1.6,
+  "statPerLv": {
+   "hp": 82,
+   "mp": 36,
+   "atk": 3.2,
+   "armor": 0.35
+  },
+  "bonusLv12": {
+   "hp": 150,
+   "atk": 10
+  }
+ },
+ "heroes": {
+  "sasa": {
+   "name": "沙沙",
+   "role": "近戰・突進",
+   "tag": "衝進去轉圈圈",
+   "hp": 590,
+   "mp": 280,
+   "atk": 52,
+   "cd": 1.45,
+   "range": 130,
+   "speed": 312,
+   "armor": 3,
+   "r": 26,
+   "passive": {
+    "name": "愛乾淨",
+    "desc": "每第 4 下普攻甩出沙浴，造成 1.6 倍傷害。",
+    "critEvery": 4,
+    "critMul": 1.6
+   },
+   "Q": {
+    "name": "沙粒衝刺",
+    "type": "dash",
+    "desc": "往前衝一段，撞到的敵人吃傷害。",
+    "range": 310,
+    "width": 100,
+    "dmg": [
+     80,
+     130,
+     180,
+     230
+    ],
+    "cd": [
+     11,
+     10,
+     9,
+     8
+    ],
+    "mp": [
+     70,
+     80,
+     90,
+     100
+    ]
+   },
+   "W": {
+    "name": "抖抖毛",
+    "type": "self_aoe",
+    "desc": "原地抖毛，噴沙讓周圍敵人變慢。",
+    "radius": 220,
+    "dmg": [
+     60,
+     100,
+     140,
+     180
+    ],
+    "slow": 0.3,
+    "slowDur": 2,
+    "cd": [
+     12,
+     11,
+     10,
+     9
+    ],
+    "mp": [
+     60,
+     70,
+     80,
+     90
+    ]
+   },
+   "R": {
+    "name": "沙浴大旋風",
+    "type": "buff",
+    "desc": "轉成沙浴旋風 3 秒，持續傷害周圍敵人，跑得更快、不怕減速。",
+    "dur": 3,
+    "spin": {
+     "dps": [
+      95,
+      145,
+      195
+     ],
+     "radius": 250
+    },
+    "speed": 0.2,
+    "unslow": true,
+    "cd": [
+     70,
+     60,
+     50
+    ],
+    "mp": [
+     120,
+     160,
+     200
+    ]
+   }
+  },
+  "mimi": {
+   "name": "米米",
+   "role": "遠程・射手",
+   "tag": "躲後面一直射",
+   "hp": 500,
+   "mp": 280,
+   "atk": 50,
+   "cd": 1.5,
+   "range": 400,
+   "speed": 300,
+   "armor": 1,
+   "r": 24,
+   "proj": 1000,
+   "shot": "seed",
+   "passive": {
+    "name": "囤糧",
+    "desc": "補刀多拿 6 金。",
+    "lastHitGold": 6
+   },
+   "Q": {
+    "name": "頰囊零食",
+    "type": "buff",
+    "desc": "吃口囤好的零食，3 秒內回血並加快腳步。",
+    "dur": 3,
+    "heal": [
+     120,
+     180,
+     240,
+     300
+    ],
+    "speed": 0.2,
+    "cd": [
+     14,
+     13,
+     12,
+     11
+    ],
+    "mp": [
+     60,
+     65,
+     70,
+     75
+    ]
+   },
+   "W": {
+    "name": "滾輪衝刺",
+    "type": "dash",
+    "desc": "踩滾輪往指定方向衝，下一下普攻多 60% 傷害。",
+    "range": 290,
+    "width": 0,
+    "dmg": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "nextHit": [
+     0.6,
+     0.6,
+     0.6,
+     0.6
+    ],
+    "cd": [
+     14,
+     12,
+     10,
+     8
+    ],
+    "mp": [
+     50,
+     50,
+     50,
+     50
+    ]
+   },
+   "R": {
+    "name": "瓜子連發",
+    "type": "cone",
+    "desc": "朝前方扇形連射 9 顆瓜子，同一個敵人最多吃 3 顆。",
+    "range": 560,
+    "count": 9,
+    "spread": 0.75,
+    "speed": 1300,
+    "dmg": [
+     70,
+     110,
+     150
+    ],
+    "maxHits": 3,
+    "cd": [
+     60,
+     50,
+     40
+    ],
+    "mp": [
+     120,
+     150,
+     180
+    ]
+   }
+  },
+  "guadi": {
+   "name": "呱滴",
+   "role": "遠程・輔助",
+   "tag": "舌頭把人拉過來",
+   "hp": 540,
+   "mp": 320,
+   "atk": 42,
+   "cd": 1.6,
+   "range": 360,
+   "speed": 300,
+   "armor": 2,
+   "r": 24,
+   "proj": 900,
+   "shot": "bubble",
+   "passive": {
+    "name": "水水的",
+    "desc": "站在小溪裡每秒多回 8 血。",
+    "riverRegen": 8
+   },
+   "Q": {
+    "name": "舌頭黏黏",
+    "type": "line",
+    "desc": "吐舌頭黏住第一個敵人，拉過來並暈一下。",
+    "range": 560,
+    "width": 70,
+    "speed": 1500,
+    "dmg": [
+     70,
+     120,
+     170,
+     220
+    ],
+    "pull": 240,
+    "stun": 0.6,
+    "firstOnly": true,
+    "cd": [
+     14,
+     13,
+     12,
+     11
+    ],
+    "mp": [
+     80,
+     90,
+     100,
+     110
+    ]
+   },
+   "W": {
+    "name": "荷葉護盾",
+    "type": "ally_shield",
+    "desc": "給自己或附近最需要的隊友一片荷葉，擋掉傷害 5 秒。",
+    "range": 480,
+    "shield": [
+     120,
+     200,
+     280,
+     360
+    ],
+    "dur": 5,
+    "cd": [
+     12,
+     11,
+     10,
+     9
+    ],
+    "mp": [
+     70,
+     80,
+     90,
+     100
+    ]
+   },
+   "R": {
+    "name": "荷葉泡泡彈",
+    "type": "point_aoe",
+    "desc": "丟一顆大泡泡，範圍內敵人被包住動不了。",
+    "range": 510,
+    "radius": 260,
+    "delay": 0.35,
+    "dmg": [
+     100,
+     160,
+     220
+    ],
+    "stun": [
+     1.4,
+     1.8,
+     2.2
+    ],
+    "cd": [
+     75,
+     65,
+     55
+    ],
+    "mp": [
+     150,
+     180,
+     210
+    ]
+   }
+  },
+  "shaishai": {
+   "name": "曬曬",
+   "role": "遠程・法師",
+   "tag": "太陽一曬全場燙",
+   "hp": 480,
+   "mp": 340,
+   "atk": 40,
+   "cd": 1.6,
+   "range": 390,
+   "speed": 300,
+   "armor": 1,
+   "r": 22,
+   "proj": 900,
+   "shot": "sun",
+   "passive": {
+    "name": "曬太陽",
+    "desc": "技能打中敵人，每個回 12 精力。",
+    "manaOnHit": 12
+   },
+   "Q": {
+    "name": "黏牆跳",
+    "type": "blink",
+    "desc": "黏著牆一跳，瞬間移動到指定位置。",
+    "range": 350,
+    "cd": [
+     16,
+     14,
+     12,
+     10
+    ],
+    "mp": [
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "W": {
+    "name": "曬熱熱",
+    "type": "point_aoe",
+    "desc": "讓一塊地變得超燙，站在上面的敵人持續受傷。",
+    "range": 480,
+    "radius": 190,
+    "delay": 0,
+    "dot": [
+     32,
+     46,
+     60,
+     74
+    ],
+    "dotDur": 4,
+    "cd": [
+     10,
+     9,
+     8,
+     7
+    ],
+    "mp": [
+     80,
+     95,
+     110,
+     125
+    ]
+   },
+   "R": {
+    "name": "日光大曬曬",
+    "type": "point_aoe",
+    "desc": "召喚大太陽，1.2 秒後重重落下，造成大傷害並暈一下。",
+    "range": 610,
+    "radius": 310,
+    "delay": 1.2,
+    "dmg": [
+     260,
+     390,
+     520
+    ],
+    "stun": [
+     0.6,
+     0.8,
+     1.0
+    ],
+    "cd": [
+     80,
+     70,
+     60
+    ],
+    "mp": [
+     170,
+     220,
+     270
+    ]
+   }
+  },
+  "hulu": {
+   "name": "呼嚕",
+   "role": "近戰・坦克",
+   "tag": "抱住就不放",
+   "hp": 700,
+   "mp": 260,
+   "atk": 55,
+   "cd": 1.7,
+   "range": 135,
+   "speed": 296,
+   "armor": 4,
+   "r": 30,
+   "passive": {
+    "name": "力氣大",
+    "desc": "打沙堡和大沙漏多 30% 傷害。",
+    "vsBuilding": 1.3
+   },
+   "Q": {
+    "name": "熊抱",
+    "type": "target",
+    "desc": "抱住身邊一個敵人，讓他暈住。",
+    "range": 150,
+    "dmg": [
+     60,
+     100,
+     140,
+     180
+    ],
+    "stun": [
+     1.0,
+     1.3,
+     1.6,
+     1.9
+    ],
+    "cd": [
+     13,
+     12,
+     11,
+     10
+    ],
+    "mp": [
+     80,
+     90,
+     100,
+     110
+    ]
+   },
+   "W": {
+    "name": "厚毛皮",
+    "type": "buff",
+    "desc": "毛炸開 6 秒，受到的傷害變少。",
+    "dur": 6,
+    "dr": [
+     0.3,
+     0.35,
+     0.4,
+     0.45
+    ],
+    "cd": [
+     16,
+     15,
+     14,
+     13
+    ],
+    "mp": [
+     60,
+     60,
+     60,
+     60
+    ]
+   },
+   "R": {
+    "name": "拍地震波",
+    "type": "self_aoe",
+    "desc": "用力拍地，周圍敵人全部震暈。",
+    "radius": 340,
+    "dmg": [
+     120,
+     200,
+     280
+    ],
+    "stun": [
+     1.4,
+     1.8,
+     2.2
+    ],
+    "cd": [
+     75,
+     65,
+     55
+    ],
+    "mp": [
+     150,
+     175,
+     200
+    ]
+   }
+  },
+  "gaga": {
+   "name": "嘎嘎",
+   "role": "遠程・游擊",
+   "tag": "飛進飛出不給打",
+   "hp": 510,
+   "mp": 300,
+   "atk": 47,
+   "cd": 1.5,
+   "range": 370,
+   "speed": 322,
+   "armor": 2,
+   "r": 24,
+   "proj": 1100,
+   "shot": "feather",
+   "passive": {
+    "name": "高空眼",
+    "desc": "看得比別人遠 300。",
+    "sight": 300
+   },
+   "Q": {
+    "name": "俯衝",
+    "type": "dash",
+    "desc": "飛到指定位置，落地時拍翅傷害周圍敵人。",
+    "range": 380,
+    "width": 0,
+    "landRadius": 160,
+    "dmg": [
+     80,
+     125,
+     170,
+     215
+    ],
+    "cd": [
+     12,
+     11,
+     10,
+     9
+    ],
+    "mp": [
+     70,
+     80,
+     90,
+     100
+    ]
+   },
+   "W": {
+    "name": "嘎嘎叫",
+    "type": "self_aoe",
+    "desc": "大叫一聲，周圍敵人嚇到變慢。",
+    "radius": 300,
+    "dmg": [
+     40,
+     70,
+     100,
+     130
+    ],
+    "slow": 0.4,
+    "slowDur": 2,
+    "cd": [
+     13,
+     12,
+     11,
+     10
+    ],
+    "mp": [
+     70,
+     75,
+     80,
+     85
+    ]
+   },
+   "R": {
+    "name": "藍羽旋風",
+    "type": "line",
+    "desc": "拍出一道藍羽旋風，穿過路上所有敵人並把他們吹開。",
+    "range": 680,
+    "width": 200,
+    "speed": 1100,
+    "dmg": [
+     200,
+     300,
+     400
+    ],
+    "knock": 160,
+    "cd": [
+     70,
+     60,
+     50
+    ],
+    "mp": [
+     150,
+     180,
+     210
+    ]
+   }
+  },
+  "shishi": {
+   "name": "石石",
+   "role": "近戰・刺客",
+   "tag": "躲起來偷襲",
+   "hp": 540,
+   "mp": 260,
+   "atk": 58,
+   "cd": 1.4,
+   "range": 130,
+   "speed": 322,
+   "armor": 2,
+   "r": 25,
+   "passive": {
+    "name": "夜行獵手",
+    "desc": "每下普攻 15% 機會打出 2 倍傷害。",
+    "critChance": 0.15,
+    "critMul": 2.0
+   },
+   "Q": {
+    "name": "草叢潛伏",
+    "type": "buff",
+    "desc": "躲起來 3 秒，敵人看不到，跑更快，下一下普攻多打傷害。",
+    "dur": [
+     3,
+     3.5,
+     4,
+     4.5
+    ],
+    "invis": true,
+    "speed": 0.25,
+    "bonusHit": [
+     100,
+     150,
+     200,
+     250
+    ],
+    "cd": [
+     16,
+     15,
+     14,
+     13
+    ],
+    "mp": [
+     70,
+     70,
+     70,
+     70
+    ]
+   },
+   "W": {
+    "name": "飛撲",
+    "type": "target",
+    "desc": "撲到一個敵人身邊並抓一下。",
+    "range": 350,
+    "blinkTo": 0,
+    "dmg": [
+     70,
+     110,
+     150,
+     190
+    ],
+    "slow": 0.3,
+    "slowDur": 1.5,
+    "cd": [
+     12,
+     11,
+     10,
+     9
+    ],
+    "mp": [
+     60,
+     70,
+     80,
+     90
+    ]
+   },
+   "R": {
+    "name": "石虎閃電爪",
+    "type": "target",
+    "desc": "閃到敵人身邊連抓 4 下，每下都會暈一下。",
+    "range": 420,
+    "blinkTo": 0,
+    "hits": 4,
+    "hitGap": 0.22,
+    "dmg": [
+     70,
+     100,
+     130
+    ],
+    "stun": [
+     0.3,
+     0.3,
+     0.3
+    ],
+    "cd": [
+     70,
+     60,
+     50
+    ],
+    "mp": [
+     130,
+     160,
+     190
+    ]
+   }
+  },
+  "dangdang": {
+   "name": "噹噹",
+   "role": "遠程・控場",
+   "tag": "時間到了就給我停",
+   "hp": 520,
+   "mp": 330,
+   "atk": 43,
+   "cd": 1.6,
+   "range": 370,
+   "speed": 300,
+   "armor": 2,
+   "r": 24,
+   "proj": 900,
+   "shot": "note",
+   "passive": {
+    "name": "超守時",
+    "desc": "所有技能冷卻少 10%。",
+    "cdr": 0.1
+   },
+   "Q": {
+    "name": "準時提醒",
+    "type": "point_aoe",
+    "desc": "在一塊地方敲鐘，敵人被吵到變慢。",
+    "range": 510,
+    "radius": 210,
+    "delay": 0.2,
+    "dmg": [
+     60,
+     100,
+     140,
+     180
+    ],
+    "slow": 0.45,
+    "slowDur": 2.5,
+    "cd": [
+     10,
+     9,
+     8,
+     7
+    ],
+    "mp": [
+     70,
+     80,
+     90,
+     100
+    ]
+   },
+   "W": {
+    "name": "下午茶時間",
+    "type": "ally_heal",
+    "desc": "請附近隊友喝茶，一起回血。",
+    "radius": 430,
+    "heal": [
+     100,
+     150,
+     200,
+     250
+    ],
+    "cd": [
+     18,
+     16,
+     14,
+     12
+    ],
+    "mp": [
+     90,
+     100,
+     110,
+     120
+    ]
+   },
+   "R": {
+    "name": "準時鐘聲",
+    "type": "point_aoe",
+    "desc": "大鐘一響，範圍內的敵人全部定住。",
+    "range": 540,
+    "radius": 300,
+    "delay": 0.5,
+    "dmg": [
+     80,
+     130,
+     180
+    ],
+    "stun": [
+     1.6,
+     2.1,
+     2.6
+    ],
+    "cd": [
+     80,
+     70,
+     60
+    ],
+    "mp": [
+     160,
+     200,
+     240
+    ]
+   }
+  },
+  "lili": {
+   "name": "栗栗",
+   "role": "近戰・坦克",
+   "tag": "刺刺的別碰我",
+   "hp": 660,
+   "mp": 280,
+   "atk": 47,
+   "cd": 1.6,
+   "range": 130,
+   "speed": 300,
+   "armor": 5,
+   "r": 26,
+   "passive": {
+    "name": "慢熟",
+    "desc": "3 秒沒受傷就跑快 12%。",
+    "calmSpeed": 0.12,
+    "calmTime": 3
+   },
+   "Q": {
+    "name": "刺球滾滾",
+    "type": "dash",
+    "desc": "縮成刺球往前滾，撞到的敵人吃傷害。",
+    "range": 350,
+    "width": 110,
+    "dmg": [
+     80,
+     125,
+     170,
+     215
+    ],
+    "cd": [
+     11,
+     10,
+     9,
+     8
+    ],
+    "mp": [
+     70,
+     75,
+     80,
+     85
+    ]
+   },
+   "W": {
+    "name": "刺刺外套",
+    "type": "buff",
+    "desc": "豎起全身的刺 5 秒，打你的人自己也會痛，護甲變高。",
+    "dur": 5,
+    "reflect": [
+     0.3,
+     0.4,
+     0.5,
+     0.6
+    ],
+    "armor": 6,
+    "cd": [
+     16,
+     15,
+     14,
+     13
+    ],
+    "mp": [
+     70,
+     70,
+     70,
+     70
+    ]
+   },
+   "R": {
+    "name": "仙人掌花綻放",
+    "type": "self_aoe",
+    "desc": "身邊開出一圈仙人掌花，敵人受傷並被花根纏住走不動。",
+    "radius": 370,
+    "dmg": [
+     150,
+     230,
+     310
+    ],
+    "root": [
+     1.5,
+     1.8,
+     2.1
+    ],
+    "cd": [
+     70,
+     60,
+     50
+    ],
+    "mp": [
+     140,
+     170,
+     200
+    ]
+   }
+  },
+  "mianmian": {
+   "name": "棉棉",
+   "role": "近戰・鬥士",
+   "tag": "熱情抱抱停不下來",
+   "hp": 640,
+   "mp": 260,
+   "atk": 51,
+   "cd": 1.5,
+   "range": 130,
+   "speed": 316,
+   "armor": 3,
+   "r": 28,
+   "passive": {
+    "name": "怕熱",
+    "desc": "血少於 30% 時攻擊速度快 30%。",
+    "lowHp": 0.3,
+    "lowHpAs": 0.3
+   },
+   "Q": {
+    "name": "熱情飛撲",
+    "type": "dash",
+    "desc": "撲向前方煞不住，撞到的第一個英雄被暈住。",
+    "range": 420,
+    "width": 110,
+    "dmg": [
+     70,
+     110,
+     150,
+     190
+    ],
+    "stunHero": [
+     0.7,
+     0.9,
+     1.1,
+     1.3
+    ],
+    "stopAtHero": true,
+    "cd": [
+     13,
+     12,
+     11,
+     10
+    ],
+    "mp": [
+     70,
+     80,
+     90,
+     100
+    ]
+   },
+   "W": {
+    "name": "抱抱",
+    "type": "ally_heal",
+    "desc": "抱抱自己和身邊的隊友，一起回血。",
+    "radius": 260,
+    "heal": [
+     110,
+     160,
+     210,
+     260
+    ],
+    "cd": [
+     15,
+     14,
+     13,
+     12
+    ],
+    "mp": [
+     70,
+     80,
+     90,
+     100
+    ]
+   },
+   "R": {
+    "name": "抱抱暴風雪",
+    "type": "buff",
+    "desc": "身邊颳起 5 秒暴風雪，敵人持續受傷又變慢。",
+    "dur": 5,
+    "zone": {
+     "dps": [
+      55,
+      85,
+      115
+     ],
+     "radius": 310,
+     "slow": 0.35
+    },
+    "cd": [
+     70,
+     60,
+     50
+    ],
+    "mp": [
+     140,
+     170,
+     200
+    ]
+   }
+  }
+ },
+ "items": {
+  "fruit": {
+   "name": "回血果子",
+   "cost": 50,
+   "use": {
+    "heal": 280,
+    "dur": 8
+   },
+   "stack": 5,
+   "desc": "吃了 8 秒內回 280 血。"
+  },
+  "tea": {
+   "name": "精力茶",
+   "cost": 60,
+   "use": {
+    "mana": 180,
+    "dur": 8
+   },
+   "stack": 5,
+   "desc": "喝了 8 秒內回 180 精力。"
+  },
+  "seed": {
+   "name": "大顆瓜子",
+   "cost": 300,
+   "hp": 160,
+   "desc": "生命 +160"
+  },
+  "brush": {
+   "name": "沙浴刷",
+   "cost": 350,
+   "atk": 10,
+   "desc": "攻擊 +10"
+  },
+  "shell": {
+   "name": "小背殼",
+   "cost": 300,
+   "armor": 4,
+   "desc": "護甲 +4"
+  },
+  "shoes": {
+   "name": "跑跑鞋",
+   "cost": 400,
+   "speed": 45,
+   "desc": "移動速度 +45"
+  },
+  "bell": {
+   "name": "小鈴鐺",
+   "cost": 300,
+   "mp": 80,
+   "mpRegen": 1.5,
+   "desc": "精力 +80、精力回復 +1.5"
+  },
+  "feather": {
+   "name": "輕羽毛",
+   "cost": 400,
+   "as": 0.18,
+   "desc": "攻擊速度 +18%"
+  },
+  "bigbrush": {
+   "name": "大力沙浴刷",
+   "cost": 400,
+   "from": [
+    "brush",
+    "brush"
+   ],
+   "atk": 32,
+   "lifesteal": 0.12,
+   "desc": "攻擊 +32、打人吸血 12%"
+  },
+  "thorn": {
+   "name": "刺刺盔甲",
+   "cost": 300,
+   "from": [
+    "shell",
+    "seed"
+   ],
+   "armor": 9,
+   "hp": 300,
+   "reflect": 0.15,
+   "desc": "護甲 +9、生命 +300、反彈 15% 普攻傷害"
+  },
+  "windshoes": {
+   "name": "風之跑鞋",
+   "cost": 300,
+   "from": [
+    "shoes",
+    "feather"
+   ],
+   "speed": 65,
+   "as": 0.25,
+   "desc": "移動速度 +65、攻擊速度 +25%"
+  },
+  "moonwand": {
+   "name": "月光法杖",
+   "cost": 500,
+   "from": [
+    "bell",
+    "bell"
+   ],
+   "mp": 220,
+   "mpRegen": 3,
+   "cdr": 0.15,
+   "spell": 0.12,
+   "desc": "精力 +220、技能冷卻 -15%、技能傷害 +12%"
+  },
+  "amulet": {
+   "name": "金沙護符",
+   "cost": 400,
+   "from": [
+    "seed",
+    "seed",
+    "bell"
+   ],
+   "hp": 520,
+   "mp": 160,
+   "hpRegen": 4,
+   "desc": "生命 +520、精力 +160、每秒回 4 血"
+  },
+  "claw": {
+   "name": "閃電爪套",
+   "cost": 500,
+   "from": [
+    "brush",
+    "feather"
+   ],
+   "atk": 26,
+   "as": 0.2,
+   "crit": 0.2,
+   "critMul": 1.8,
+   "desc": "攻擊 +26、攻速 +20%、20% 機會 1.8 倍傷害"
+  }
+ },
+ "courier": {
+  "name": "紙飛機快遞",
+  "speed": 520,
+  "desc": "離商店太遠時買的東西，由紙飛機送到你身上。"
+ },
+ "builds": {
+  "carry": [
+   "fruit",
+   "brush",
+   "feather",
+   "claw",
+   "shoes",
+   "windshoes",
+   "brush",
+   "brush",
+   "bigbrush",
+   "seed",
+   "seed",
+   "bell",
+   "amulet"
+  ],
+  "mage": [
+   "tea",
+   "fruit",
+   "bell",
+   "bell",
+   "moonwand",
+   "shoes",
+   "seed",
+   "seed",
+   "bell",
+   "amulet",
+   "shell",
+   "seed",
+   "thorn"
+  ],
+  "tank": [
+   "fruit",
+   "fruit",
+   "shell",
+   "seed",
+   "thorn",
+   "shoes",
+   "seed",
+   "seed",
+   "bell",
+   "amulet",
+   "brush",
+   "brush",
+   "bigbrush"
+  ]
+ },
+ "heroBuild": {
+  "sasa": "carry",
+  "mimi": "carry",
+  "guadi": "mage",
+  "shaishai": "mage",
+  "hulu": "tank",
+  "gaga": "carry",
+  "shishi": "carry",
+  "dangdang": "mage",
+  "lili": "tank",
+  "mianmian": "tank"
+ },
+ "ai": {
+  "easy": {
+   "react": 0.7,
+   "skill": 0.35,
+   "lastHit": 0.45,
+   "dmg": 0.8,
+   "retreat": 0.35
+  },
+  "normal": {
+   "react": 0.4,
+   "skill": 0.7,
+   "lastHit": 0.75,
+   "dmg": 1.0,
+   "retreat": 0.3
+  },
+  "hard": {
+   "react": 0.2,
+   "skill": 1.0,
+   "lastHit": 0.95,
+   "dmg": 1.12,
+   "retreat": 0.25
+  }
+ }
 }

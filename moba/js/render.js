@@ -246,11 +246,22 @@ export function createRenderer(cv, T, map, heroArt) {
       if (e.dead || e.kind !== 'zone' || !inView(e.x, e.y, e.radius)) continue;
       drawZone(e, V.t, tsec, e.team === myTeam);
     }
+    // 敵方沙堡的攻擊範圍：靠近時才畫，被塔盯上時畫一條紅線
+    if (me && me.respawnT <= 0) for (const e of V.ents) {
+      if (e.dead || e.kind !== 'tower' || e.team === me.team) continue;
+      const d = Math.hypot(e.x - me.x, e.y - me.y);
+      if (d > e.range + 320) continue;
+      const near = clamp(1 - (d - e.range) / 320, 0, 1);
+      ctx.save(); ctx.globalAlpha = 0.25 + 0.45 * near; ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 4; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -tsec * 20;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.range, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      if (e.target === me.id) { ctx.save(); ctx.globalAlpha = 0.55 + 0.3 * Math.sin(tsec * 10); ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(e.x, e.y - 150); ctx.lineTo(me.x, me.y - 40); ctx.stroke(); ctx.restore(); }
+    }
     // 瞄準指示
     if (R.aim && me) drawAim(me, R.aim);
     // 要畫的東西，照 y 排
     const list = [];
     for (const o of map.obs) if (inView(o.x, o.y, 160)) list.push({ y: o.y, o });
+    T.teams.forEach((tm, team) => { const [sx, sy] = R.stallAt(team); if (inView(sx, sy, 200)) list.push({ y: sy, stall: team, x: sx, yy: sy }); });
     for (const e of V.ents) {
       if (e.dead || e.kind === 'zone') continue;
       if (e.kind === 'hero' && e.respawnT > 0) continue;
@@ -261,7 +272,8 @@ export function createRenderer(cv, T, map, heroArt) {
     }
     list.sort((a, b) => a.y - b.y);
     for (const it of list) {
-      if (it.o) drawObs(it.o, tsec);
+      if (it.stall != null) drawStall(it.stall, it.x, it.yy, tsec, me);
+      else if (it.o) drawObs(it.o, tsec);
       else drawEnt(V, it.e, it.x, it.yy, tsec, me);
     }
     // 特效
@@ -300,6 +312,23 @@ export function createRenderer(cv, T, map, heroArt) {
     ctx.fillStyle = col; ctx.beginPath();
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     ctx.closePath(); ctx.fill();
+  }
+  // 雜貨店位置：泉水旁邊、往基地外側
+  R.stallAt = (team) => { const [fx, fy] = T.teams[team].fountain; return team ? [fx - 290, fy - 20] : [fx + 290, fy + 20]; };
+  function drawStall(team, x, y, t, me) {
+    shadow(x, y + 4, 100, 22, 0.22);
+    blit(A.stall[team], x, y);
+    // 自己家的店：活著、在附近、還沒開商店時，頭上跳一個「點我買裝備」
+    if (me && me.team === team && me.respawnT <= 0 && R.shopHint) {
+      const b = Math.sin(t * 5) * 6, ty = y - 230 + b;
+      ctx.save(); ctx.font = '900 20px "jf-openhuninn", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText('點我買裝備').width + 28;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(x - w / 2, ty - 18, w, 36, 18); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 9, ty + 17); ctx.lineTo(x, ty + 30); ctx.lineTo(x + 9, ty + 17); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 8, ty + 14, 16, 5);
+      ctx.fillStyle = INK; ctx.fillText('點我買裝備', x, ty + 1); ctx.restore();
+    }
   }
   function blit(s, x, y, sc = 1, flip = 1) {
     const w = (s.w || s.W) * sc, h = (s.h || s.H) * sc;
@@ -404,12 +433,12 @@ export function createRenderer(cv, T, map, heroArt) {
     const kind = typeof b.aura === 'string' ? b.aura : b.aura.kind;
     ctx.save();
     if (kind === 'spin') {
-      ctx.globalAlpha = 0.18; ctx.fillStyle = '#f2d18b'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.18; ctx.fillStyle = '#f2d18b'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 0.85; ctx.strokeStyle = '#e7c27a'; ctx.lineWidth = 6;
       for (let i = 0; i < 4; i++) { const a0 = t * 9 + i * Math.PI / 2; ctx.beginPath(); ctx.ellipse(x, y - 40, r * (0.4 + i * 0.13), r * 0.18 * (0.4 + i * 0.13) + 10, 0, a0, a0 + 1.6); ctx.stroke(); }
       ctx.fillStyle = '#d9b06a'; for (let i = 0; i < 14; i++) { const a = t * 7 + i; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.8, y - 20 + Math.sin(a) * r * 0.35, 5, 0, 7); ctx.fill(); }
     } else {
-      ctx.globalAlpha = 0.2; ctx.fillStyle = '#d8efff'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.2; ctx.fillStyle = '#d8efff'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 0.9;
       for (let i = 0; i < 22; i++) { const a = t * 1.8 + i * 0.9, rr = (i * 53 % r); flake(x + Math.cos(a) * rr, y - 30 + Math.sin(a) * rr * 0.5 - ((t * 60 + i * 20) % 60), 6); }
     }
@@ -449,13 +478,13 @@ export function createRenderer(cv, T, map, heroArt) {
     if (!z.fired && left > 0) {
       // 預告圈：慢慢縮進來
       const k = 1 - clamp(left / 1.2, 0, 1);
-      ctx.globalAlpha = 0.25; ctx.fillStyle = mine ? col : '#ff5a5a'; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.radius, z.radius * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.25; ctx.fillStyle = mine ? col : '#ff5a5a'; ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 0.9; ctx.strokeStyle = mine ? '#fff' : '#ff5a5a'; ctx.lineWidth = 5; ctx.setLineDash([18, 12]); ctx.lineDashOffset = -t * 40; ctx.stroke(); ctx.setLineDash([]);
-      ctx.globalAlpha = 0.5; ctx.fillStyle = mine ? col : '#ff5a5a'; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.radius * k, z.radius * 0.6 * k, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.5; ctx.fillStyle = mine ? col : '#ff5a5a'; ctx.beginPath(); ctx.arc(z.x, z.y, z.radius * k, 0, Math.PI * 2); ctx.fill();
       if (z.hero === 'shaishai' && z.k === 'R') { const drop = 420 * (1 - ease.outCubic(k)); ctx.globalAlpha = 1; sun(z.x, z.y - 60 - drop, 60 + 20 * k, t); }
       if (z.hero === 'guadi') { ctx.globalAlpha = 1; bubble(z.x, z.y - 80 - 200 * (1 - k), 50); }
     } else if (z.hero === 'shaishai' && z.k === 'W') {
-      ctx.globalAlpha = 0.35; const g = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.radius); g.addColorStop(0, '#ffb703'); g.addColorStop(1, 'rgba(255,120,0,0.1)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.radius, z.radius * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.35; const g = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.radius); g.addColorStop(0, '#ffb703'); g.addColorStop(1, 'rgba(255,120,0,0.1)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 0.8; ctx.strokeStyle = '#ff8c42'; ctx.lineWidth = 3;
       for (let i = 0; i < 7; i++) { const x = z.x + (i - 3) * z.radius * 0.25, ph = (t * 1.5 + i * 0.3) % 1; ctx.globalAlpha = 0.8 * (1 - ph); ctx.beginPath(); ctx.moveTo(x, z.y - ph * 60); ctx.quadraticCurveTo(x + 8, z.y - ph * 60 - 12, x, z.y - ph * 60 - 24); ctx.quadraticCurveTo(x - 8, z.y - ph * 60 - 36, x, z.y - ph * 60 - 48); ctx.stroke(); }
     }
@@ -471,25 +500,32 @@ export function createRenderer(cv, T, map, heroArt) {
   function bubble(x, y, r) { ctx.fillStyle = 'rgba(170,225,255,0.45)'; ctx.strokeStyle = '#4fa3d1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.4, r * 0.25, r * 0.15, -0.6, 0, 7); ctx.fill(); }
 
   function drawAim(me, aim) {
+    // 瞄準：範圍圈要清楚（跟規則一樣是正圓），放出去會打到哪裡一看就懂
     ctx.save();
-    const col = 'rgba(255,255,255,0.9)';
-    if (aim.range) { ctx.globalAlpha = 0.35; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([12, 10]); ctx.beginPath(); ctx.ellipse(me.x, me.y, aim.range, aim.range * 0.62, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-    ctx.globalAlpha = 0.5;
+    const fill = 'rgba(255,255,255,0.32)', edge = 'rgba(255,255,255,0.95)', ink = 'rgba(61,43,34,0.55)';
+    const ring = (x, y, r, dash) => {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.setLineDash(dash || []); ctx.stroke();
+      ctx.strokeStyle = edge; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+    };
+    if (aim.range) { ctx.globalAlpha = 0.85; ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(me.x, me.y, aim.range, 0, Math.PI * 2); ctx.fill(); ring(me.x, me.y, aim.range, [14, 10]); }
+    ctx.globalAlpha = 1;
     const dx = aim.x - me.x, dy = aim.y - me.y, l = Math.hypot(dx, dy) || 1;
+    const clampPt = () => (l > (aim.range || 1e9) ? [me.x + dx / l * aim.range, me.y + dy / l * aim.range] : [aim.x, aim.y]);
     if (aim.type === 'line' || aim.type === 'dash' || aim.type === 'cone') {
-      const len = Math.min(aim.range || l, aim.type === 'dash' ? Math.min(l, aim.range) : aim.range), w = aim.width || 70;
+      const len = aim.type === 'dash' ? Math.min(l, aim.range) : aim.range, w = Math.max(aim.width || 0, 50);
       ctx.translate(me.x, me.y); ctx.rotate(Math.atan2(dy, dx));
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      if (aim.type === 'cone') { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, len, -aim.spread / 2, aim.spread / 2); ctx.closePath(); ctx.fill(); }
-      else { ctx.fillRect(0, -w / 2, len, w); ctx.beginPath(); ctx.moveTo(len, -w * 0.8); ctx.lineTo(len + w * 0.8, 0); ctx.lineTo(len, w * 0.8); ctx.fill(); }
+      ctx.beginPath();
+      if (aim.type === 'cone') { ctx.moveTo(0, 0); ctx.arc(0, 0, len, -aim.spread / 2, aim.spread / 2); ctx.closePath(); }
+      else { ctx.moveTo(0, -w / 2); ctx.lineTo(len - w * 0.2, -w / 2); ctx.lineTo(len - w * 0.2, -w * 0.85); ctx.lineTo(len + w * 0.6, 0); ctx.lineTo(len - w * 0.2, w * 0.85); ctx.lineTo(len - w * 0.2, w / 2); ctx.lineTo(0, w / 2); ctx.closePath(); }
+      ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = edge; ctx.lineWidth = 2.5; ctx.stroke();
     } else if (aim.radius) {
-      const px = l > (aim.range || 1e9) ? me.x + dx / l * aim.range : aim.x, py = l > (aim.range || 1e9) ? me.y + dy / l * aim.range : aim.y;
-      const cx = aim.type === 'self_aoe' || aim.type === 'ally_heal' ? me.x : px, cy = aim.type === 'self_aoe' || aim.type === 'ally_heal' ? me.y : py;
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.ellipse(cx, cy, aim.radius, aim.radius * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
-    } else if (aim.type === 'blink') {
-      const px = l > aim.range ? me.x + dx / l * aim.range : aim.x, py = l > aim.range ? me.y + dy / l * aim.range : aim.y;
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(px, py, 34, 16, 0, 0, Math.PI * 2); ctx.stroke();
+      const self = aim.type === 'self_aoe' || aim.type === 'ally_heal';
+      const [cx, cy] = self ? [me.x, me.y] : clampPt();
+      ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, aim.radius, 0, Math.PI * 2); ctx.fill(); ring(cx, cy, aim.radius);
+    } else if (aim.type === 'blink' || aim.type === 'target') {
+      const [px, py] = clampPt();
+      ring(px, py, aim.type === 'blink' ? 36 : 44);
     }
     ctx.restore();
   }
@@ -508,7 +544,7 @@ export function createRenderer(cv, T, map, heroArt) {
         case 'claw': ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 6; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(f.x - 30 + i * 16, f.y - 90); ctx.lineTo(f.x + 20 + i * 16, f.y - 20); ctx.stroke(); } break;
         case 'pop': ctx.globalAlpha = 1 - k; ctx.strokeStyle = HERO_COLOR[f.hero] || '#fff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(f.x, f.y, 10 + 40 * k, 0, 7); ctx.stroke(); break;
         case 'leaf': { const h = V.byId.get(f.id); if (!h) break; ctx.globalAlpha = 1 - k; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + k * 4; ctx.fillStyle = '#6fcf7f'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(h.x + Math.cos(a) * 50, h.y - 50 + Math.sin(a) * 30, 14, 8, a, 0, 7); ctx.fill(); ctx.stroke(); } break; }
-        case 'healAoe': ctx.globalAlpha = (1 - k) * 0.6; ctx.fillStyle = '#9ff0b0'; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * ease.outCubic(Math.min(1, k * 2)), f.r * 0.6 * ease.outCubic(Math.min(1, k * 2)), 0, 0, 7); ctx.fill(); for (let i = 0; i < 8; i++) heart(f.x + Math.cos(i) * f.r * 0.6, f.y - 30 - k * 80 + Math.sin(i * 2) * 30, 10, 1 - k); break;
+        case 'healAoe': ctx.globalAlpha = (1 - k) * 0.6; ctx.fillStyle = '#9ff0b0'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * ease.outCubic(Math.min(1, k * 2)), 0, 7); ctx.fill(); for (let i = 0; i < 8; i++) heart(f.x + Math.cos(i) * f.r * 0.6, f.y - 30 - k * 80 + Math.sin(i * 2) * 30, 10, 1 - k); break;
         case 'boom': boom(f, k, t); break;
       }
       ctx.restore();
@@ -519,12 +555,12 @@ export function createRenderer(cv, T, map, heroArt) {
   function boom(f, k, t) {
     const r = f.r, col = HERO_COLOR[f.hero] || '#fff', e = ease.outCubic(Math.min(1, k * 1.6));
     const key = f.hero + f.sk;
-    ctx.globalAlpha = (1 - k) * 0.5; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(f.x, f.y, r * e, r * 0.6 * e, 0, 0, 7); ctx.fill();
-    ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 8 * (1 - k) + 2; ctx.beginPath(); ctx.ellipse(f.x, f.y, r * e, r * 0.6 * e, 0, 0, 7); ctx.stroke();
+    ctx.globalAlpha = (1 - k) * 0.5; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(f.x, f.y, r * e, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 8 * (1 - k) + 2; ctx.beginPath(); ctx.arc(f.x, f.y, r * e, 0, 7); ctx.stroke();
     if (key === 'huluR' || key === 'gagaQ') { ctx.fillStyle = '#b8a48c'; for (let i = 0; i < 12; i++) { const a = i * 0.52; ctx.save(); ctx.translate(f.x + Math.cos(a) * r * e * 0.9, f.y + Math.sin(a) * r * 0.55 * e - 30 * Math.sin(k * Math.PI)); ctx.rotate(i); ctx.fillRect(-9, -7, 18, 14); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(-9, -7, 18, 14); ctx.restore(); } }
     if (key === 'liliR') for (let i = 0; i < 14; i++) { const a = i * 0.45; flower(f.x + Math.cos(a) * r * 0.8 * e, f.y + Math.sin(a) * r * 0.5 * e, 14 * Math.min(1, k * 3), 1 - k * k); }
     if (key === 'dangdangR') { ctx.globalAlpha = 1 - k; clock(f.x, f.y - 20, r * 0.5 * e, t); }
-    if (key === 'dangdangQ' || key === 'gagaW') { ctx.strokeStyle = col; ctx.lineWidth = 5; for (let i = 0; i < 3; i++) { const kk = clamp(k * 1.5 - i * 0.2, 0, 1); ctx.globalAlpha = 1 - kk; ctx.beginPath(); ctx.ellipse(f.x, f.y, r * kk, r * 0.6 * kk, 0, 0, 7); ctx.stroke(); } }
+    if (key === 'dangdangQ' || key === 'gagaW') { ctx.strokeStyle = col; ctx.lineWidth = 5; for (let i = 0; i < 3; i++) { const kk = clamp(k * 1.5 - i * 0.2, 0, 1); ctx.globalAlpha = 1 - kk; ctx.beginPath(); ctx.arc(f.x, f.y, r * kk, 0, 7); ctx.stroke(); } }
     if (key === 'shaishaiR') { ctx.globalAlpha = (1 - k) * 0.8; const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r); g.addColorStop(0, '#fff8c8'); g.addColorStop(1, 'rgba(255,183,3,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(f.x, f.y, r * 1.1, r * 0.7, 0, 0, 7); ctx.fill(); }
     if (key === 'guadiR') for (let i = 0; i < 10; i++) { const a = i * 0.63; ctx.globalAlpha = 1 - k; bubble(f.x + Math.cos(a) * r * 0.7 * e, f.y - 20 + Math.sin(a) * r * 0.4 * e - k * 40, 14 + (i % 3) * 6); }
     if (key === 'sasaW') { ctx.fillStyle = '#d9b06a'; for (let i = 0; i < 18; i++) { const a = i * 0.35; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * r * e, f.y - 20 + Math.sin(a) * r * 0.55 * e, 6, 0, 7); ctx.fill(); } }
