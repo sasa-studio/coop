@@ -6,7 +6,9 @@ import { motif } from './art.js';
 const $ = (s) => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 120) : ms));
-const params = new URLSearchParams(location.hash.slice(1));
+// 下載版網頁檔：卡片內容、照片、貼紙都包在檔案裡（window.__SASA_CARD / __SASA_ART），不讀網址
+const packed = window.__SASA_CARD || null;
+const params = new URLSearchParams(packed ? 'd=' + packed.d : location.hash.slice(1));
 const preview = params.get('p') === '1'; // 製作頁的即時預覽（放在 iframe 裡）
 const demo = params.get('demo') === '1';  // 賀卡頁的範例卡片
 const stage = $('#stage');
@@ -32,7 +34,9 @@ function start(d) {
   if (d.fx) effects(d.fx, o.c);
   if (d.st) sticker(d.st);
   if (d.sx) secretBox(d, o);
-  if (!demo && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
+  if (!demo && !packed && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
+  if (packed) { $('#make').href = 'https://sasa-games.web.app/card/'; $('.brand').textContent = '沙漏工作室・電子賀卡　·　這張卡片整個存在這個檔案裡'; if (packed.photos && packed.photos.length) album(packed.photos); }
+  if (preview) addEventListener('message', (e) => { if (e.origin === location.origin && e.data && Array.isArray(e.data.sasaPhotos)) album(e.data.sasaPhotos); });
   ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery })[tpl(d.t).id](d, o);
 }
 
@@ -58,6 +62,29 @@ async function showSheet({ typing = true } = {}) {
   const after = $('#after'); after.hidden = false; after.classList.add('enter');
 }
 $('#replay').addEventListener('click', () => location.reload());
+
+// ---- 照片相簿（只在下載版網頁檔裡；照片從來不上傳）----
+function album(list) {
+  const old = $('#album'); if (old) old.remove();
+  const photos = list.filter((u) => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u)).slice(0, 9);
+  if (!photos.length) return;
+  const box = el('section', 'album'); box.id = 'album';
+  box.appendChild(el('p', 'album-t', '我們的照片'));
+  const grid = el('div', 'album-grid');
+  photos.forEach((u, i) => {
+    const b = el('button', 'polaroid'); b.type = 'button'; b.style.setProperty('--r', `${((i * 37) % 9) - 4}deg`); b.setAttribute('aria-label', `放大第 ${i + 1} 張照片`);
+    const img = el('img'); img.src = u; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
+    b.addEventListener('click', () => zoom(u));
+    grid.appendChild(b);
+  });
+  box.appendChild(grid);
+  $('#after').insertBefore(box, $('#after').firstChild);
+}
+function zoom(u) {
+  const ov = el('div', 'zoom'); const img = el('img'); img.src = u; img.alt = ''; ov.appendChild(img);
+  ov.addEventListener('click', () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), reduce ? 0 : 300); });
+  document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+}
 
 // ---- 祕密內容：密碼在這台手機上解開，不會送到任何地方 ----
 function secretBox(d, o) {
@@ -460,7 +487,7 @@ function effects(kind, c) {
 
 // ---- 角色貼紙：從右下角探出頭，點一下會跳 ----
 function sticker(id) {
-  const img = el('img', 'sticker'); img.src = `art/${id}.webp`; img.alt = ''; img.setAttribute('aria-hidden', 'true');
+  const img = el('img', 'sticker'); img.src = (window.__SASA_ART && window.__SASA_ART[id]) || `art/${id}.webp`; img.alt = ''; img.setAttribute('aria-hidden', 'true');
   img.addEventListener('click', () => { img.classList.remove('hop'); void img.offsetWidth; img.classList.add('hop'); if (navigator.vibrate) navigator.vibrate(8); });
   document.body.appendChild(img);
   setTimeout(() => img.classList.add('in'), reduce ? 0 : 900);
