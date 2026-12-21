@@ -527,7 +527,7 @@ function delivery(d, o) {
   const mk = (cls) => { const s = el('section', 'dcard ' + cls); s.appendChild(el('span', 'tape')); deck.appendChild(s); cards.push({ el: s, done: false }); return cards[cards.length - 1]; };
   // 1 封面＋蠟燭
   const c1 = mk('cover');
-  c1.el.append(el('p', 'sd', 'SPECIAL DELIVERY'), el('h2', 'dt', `${d.ti || o.title}${d.to ? '，' + d.to : ''}！`));
+  c1.el.append(el('p', 'sd', 'SPECIAL DELIVERY'), el('h2', 'dt', d.ti || `${o.title}${d.to ? '，' + d.to : ''}！`));
   const cd = el('button', 'one-candle'); cd.type = 'button'; cd.setAttribute('aria-label', '吹熄蠟燭');
   cd.innerHTML = `<svg viewBox="0 0 60 120"><g class="flame"><path d="M30 6 C40 22 38 38 30 40 C22 38 20 22 30 6Z" fill="#ffb53a"/><path d="M30 20 C34 28 34 35 30 36 C26 35 26 28 30 20Z" fill="#fff1b8"/></g><path d="M30 40 v8" stroke="${c.ink}" stroke-width="2"/><rect x="22" y="48" width="16" height="64" rx="4" fill="${c.accent2}"/><path d="M22 62 l16-8 M22 80 l16-8 M22 98 l16-8" stroke="#fff" stroke-width="4" opacity=".7"/></svg>`;
   c1.el.append(cd, el('p', 'hint2', '點一下蠟燭，許個願'));
