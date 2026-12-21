@@ -55,6 +55,30 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     // 重新整理後草稿還在
     await p.reload(); await p.waitForTimeout(500);
     check(await p.inputValue('#f-to') === '小安' && await p.isVisible('#make-link'), `${vp.width} 草稿與賀卡碼留在裝置上`);
+    // 祕密內容：免費版型加祕密要解鎖、密碼太短擋下、產生的連結輸入密碼才打得開、草稿不存祕密
+    await p.evaluate(() => { localStorage.clear(); }); await p.reload(); await p.waitForTimeout(500);
+    await p.fill('#f-m', '正文'); await p.click('#x-secret summary');
+    await p.fill('#f-sx', '其實那天的傘是我故意忘的。\n第二行'); await p.fill('#f-sh', '第一次看海');
+    await p.waitForTimeout(200);
+    check(await p.isVisible('#send-paid') && /祕密內容/.test(await p.textContent('#paid-name')), `${vp.width} 免費版型加祕密要解鎖`);
+    await p.fill('#code', makeCode()); await p.click('#code-go'); await p.waitForTimeout(300);
+    await p.fill('#f-pw', '123'); await p.click('#make-link'); await p.waitForTimeout(300);
+    check(/至少 4/.test(await p.textContent('#sx-msg')) && await p.isHidden('#result'), `${vp.width} 密碼太短擋下`);
+    await p.fill('#f-pw', '我們的海邊'); await p.click('#make-link'); await p.waitForTimeout(1500);
+    const sl = await p.inputValue('#r-link');
+    check(!/[傘海]/.test(decodeURIComponent(sl)) && !(await p.evaluate(() => localStorage.getItem('sasa-card-draft-v1'))).includes('傘'), `${vp.width} 連結和草稿裡沒有祕密明文`);
+    const sv = await ctx.newPage(); await sv.goto(sl); await sv.waitForTimeout(600);
+    await sv.click('#stage', { position: { x: 195, y: 300 }, force: true }).catch(() => {}); await sv.waitForTimeout(400);
+    await sv.evaluate(() => { const s = document.querySelector('.seal, .env, #stage button'); if (s) s.click(); }); await sv.waitForTimeout(3500);
+    check(await sv.isVisible('#secret') && /第一次看海/.test(await sv.textContent('#sec-hint')), `${vp.width} 看卡頁出現密碼鎖與提示`);
+    await sv.fill('#sec-pw', '我們的山'); await sv.click('#sec-go'); await sv.waitForTimeout(1500);
+    check(/不對/.test(await sv.textContent('#sec-msg')) && await sv.isHidden('#sec-text'), `${vp.width} 錯密碼打不開`);
+    await sv.fill('#sec-pw', '我們的海邊'); await sv.click('#sec-go'); await sv.waitForTimeout(3000);
+    check(/故意忘的/.test(await sv.textContent('#sec-text')) && await sv.isVisible('#sec-text'), `${vp.width} 對的密碼打開祕密`);
+    if (vp.width === 390) await sv.screenshot({ path: '/tmp/cs3/secret_open.png', fullPage: true });
+    await sv.close();
+    await p.reload(); await p.waitForTimeout(500);
+    check(await p.inputValue('#f-sx') === '' && await p.inputValue('#f-sh') === '第一次看海', `${vp.width} 重新整理後祕密不留、提示留著`);
     check(!errs.length, `${vp.width} 沒有錯誤 ${errs.join('|')}`);
     await p.evaluate(() => localStorage.clear()); await ctx.close();
   }

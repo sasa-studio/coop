@@ -271,3 +271,25 @@ body.night { background: radial-gradient(ellipse at 50% 120%, #3a2f5c, #171a35 6
 .dots { display: flex; gap: 6px; }
 .dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 25%, transparent); transition: transform .4s var(--spring), background .2s; }
 .dots i.on { background: var(--accent); transform: scale(1.35); }
+
+/* ---- 祕密內容（密碼鎖）---- */
+.secret { box-sizing: border-box; grid-template-columns: minmax(0, 1fr); width: min(92vw, 440px); background: var(--paper); color: var(--ink); border-radius: 22px; padding: 22px 22px 18px; margin: 4px 0 10px; display: grid; justify-items: center; gap: 8px; text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,.18); border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
+.secret .lock { width: 44px; height: 52px; fill: var(--accent); stroke: var(--accent); }
+.secret .lock .hole { fill: var(--paper); stroke: var(--paper); }
+.secret .shackle { transform-box: view-box; transform-origin: 13px 24px; transition: transform .7s var(--spring); }
+.secret.open .shackle { transform: translateY(-8px); }
+.secret.open { border-style: solid; }
+.sec-t { margin: 0; font-weight: 700; font-size: 17px; }
+.sec-hint { margin: 0; font-size: 14px; opacity: .75; }
+.sec-hint:empty, .sec-msg:empty { display: none; }
+.sec-form { display: flex; gap: 8px; width: 100%; }
+.sec-form .btn { flex: none; }
+.sec-form input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: 999px; border: 2px solid color-mix(in srgb, var(--ink) 18%, transparent); background: #fff; color: #222; }
+.sec-form input:focus { outline: none; border-color: var(--accent); }
+.sec-msg { margin: 0; font-size: 14px; color: var(--accent); }
+.sec-text { width: 100%; text-align: left; font-family: 'LXGW WenKai TC', serif; font-size: 18px; line-height: 1.9; }
+.sec-text p { margin: 0; opacity: 0; transform: translateY(8px); transition: opacity .5s var(--out), transform .6s var(--out); min-height: 1em; }
+.sec-text p.on { opacity: 1; transform: none; }
+.secret.shake { animation: secShake .5s cubic-bezier(.36,.07,.19,.97); }
+@keyframes secShake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+@media (prefers-reduced-motion: reduce) { .secret.shake { animation: none; } }
