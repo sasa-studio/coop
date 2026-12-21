@@ -1,13 +1,13 @@
 // 賀卡製作頁：選版型、場合，寫字，右邊即時預覽，最後產生連結（付費版型要賀卡碼）。
 // 草稿只存在這台裝置的 localStorage；訂單只送張數與 email，不送卡片內容。
-import { TEMPLATES, OCCASIONS, tpl, occ, encode, validCode, A32 } from './lib.js';
+import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js';
 import { thumb } from './art.js';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'sasa-card-draft-v1';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-const draft = Object.assign({ t: 'letter', o: 'bday', to: '', ti: '', m: '', f: '', n: 3, at: '', k: '' }, (() => {
+const draft = Object.assign({ t: 'letter', o: 'bday', to: '', ti: '', m: '', f: '', n: 3, at: '', k: '', fx: 'none', st: 'none', ch: '', qq: '', qa: ['', '', ''] }, (() => {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
 })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(draft)); } catch { /* 無痕模式 */ } };
@@ -57,8 +57,26 @@ function renderOcc() {
   }
 }
 
-// ---- 3 寫字 ----
-const F = { to: $('#f-to'), ti: $('#f-ti'), m: $('#f-m'), f: $('#f-f'), n: $('#f-n'), at: $('#f-at') };
+// ---- 3 動態與貼紙 ----
+const fxBox = $('#fx-chips'), stBox = $('#st-chips');
+function renderFx() {
+  fxBox.textContent = '';
+  for (const e of EFFECTS) {
+    const b = el('button', 'chip', e.name); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(draft.fx === e.id));
+    b.addEventListener('click', () => { draft.fx = e.id; changed(); renderFx(); }); fxBox.appendChild(b);
+  }
+  stBox.textContent = '';
+  for (const e of STICKERS) {
+    const b = el('button'); b.type = 'button'; b.title = e.name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', e.name); b.setAttribute('aria-checked', String(draft.st === e.id));
+    if (e.id === 'none') b.textContent = '不要'; else { const i = el('img'); i.src = `art/${e.id}.webp`; i.alt = ''; i.loading = 'lazy'; b.appendChild(i); }
+    b.addEventListener('click', () => { draft.st = e.id; changed(); renderFx(); }); stBox.appendChild(b);
+  }
+}
+
+// ---- 4 寫字 ----
+const F = { to: $('#f-to'), ti: $('#f-ti'), m: $('#f-m'), f: $('#f-f'), n: $('#f-n'), at: $('#f-at'), ch: $('#f-ch'), qq: $('#f-qq') };
+if (!Array.isArray(draft.qa)) draft.qa = ['', '', ''];
+[0, 1, 2].forEach((i) => { const inp = $('#f-qa' + i); inp.value = draft.qa[i] || ''; inp.addEventListener('input', () => { draft.qa[i] = inp.value; changed(); }); });
 for (const [k, input] of Object.entries(F)) {
   input.value = draft[k] ?? '';
   input.addEventListener('input', () => { draft[k] = input.value; changed(); });
@@ -80,7 +98,9 @@ function changed() {
   $('#count').textContent = `${F.m.value.length} / 500`;
   $('#x-candle').hidden = t.id !== 'candle';
   $('#x-capsule').hidden = t.id !== 'capsule';
-  const ok = t.free || validCode(draft.k);
+  $('#x-delivery').hidden = t.id !== 'delivery';
+  $('#page-tip').hidden = !['story', 'ticket'].includes(t.id);
+  const ok = t.free || validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
   $('#send-free').hidden = !ok; $('#send-paid').hidden = ok;
   $('#paid-name').textContent = `「${t.name}」`;
   $('#result').hidden = true;
@@ -89,8 +109,13 @@ function changed() {
 
 // ---- 4 送出 ----
 const linkFor = () => new URL('view.html', location.href).href + '#d=' + encode(draft);
-$('#make-link').addEventListener('click', () => {
+$('#make-link').addEventListener('click', async () => {
   if (!draft.m.trim()) { F.m.placeholder = '先寫一兩句吧，對方會很開心的。'; F.m.focus(); F.m.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (!tpl(draft.t).free && isGumroadKey(draft.k) && !validCode(draft.k)) {
+    const b = $('#make-link'); b.disabled = true;
+    const g = await gumroad(draft.k, true); b.disabled = false;
+    if (!g.ok) { keyOk = ''; changed(); $('#code-msg').textContent = g.why; $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  }
   const url = linkFor(), r = $('#result');
   $('#r-link').value = url; $('#r-to').textContent = draft.to || '對方';
   const text = `${draft.to ? draft.to + '，' : ''}我寫了一張卡片給你，點開來看看：\n${url}`;
@@ -107,13 +132,32 @@ $('#copy').addEventListener('click', async () => {
   $('#copy').textContent = '已複製'; setTimeout(() => { $('#copy').textContent = '複製'; }, 1600);
 });
 $('#to-free').addEventListener('click', () => { draft.t = 'letter'; changed(); renderTpl(); grid.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-$('#unlock').addEventListener('submit', (e) => {
+// Gumroad 通行碼：用 licenses/verify 驗證；產生連結時才計次（increment）。網路不通就放行（防君子）。
+let keyOk = '';
+async function gumroad(key, inc) {
+  try {
+    const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: new URLSearchParams({ product_id: GUMROAD.product_id, license_key: key, increment_uses_count: inc ? 'true' : 'false' }) });
+    const j = await r.json();
+    if (!j.success) return { ok: false, why: '找不到這個通行碼，請確認有完整貼上（四段英數字）。' };
+    const pu = j.purchase || {};
+    if (pu.refunded || pu.chargebacked || pu.disputed) return { ok: false, why: '這個通行碼已經退款，不能使用。' };
+    const uses = j.uses || 0, cap = GUMROAD.maxUses * Math.max(1, pu.quantity || 1);
+    if (uses > cap || (!inc && uses >= cap)) return { ok: false, why: `這個通行碼的 ${cap} 張已經用完了，謝謝你這麼常寫卡片！可以再買一組。` };
+    return { ok: true, left: cap - uses };
+  } catch { return { ok: true, offline: true }; }
+}
+$('#unlock').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const v = $('#code').value.trim().toUpperCase();
-  if (validCode(v)) { draft.k = v; $('#code-msg').textContent = ''; changed(); $('#send').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-  else $('#code-msg').textContent = '賀卡碼不對，請檢查信裡的碼（例：CARD-ABCD-EF）。';
+  const v = $('#code').value.trim().toUpperCase(), msg = $('#code-msg');
+  if (validCode(v)) { draft.k = v; msg.textContent = ''; changed(); $('#send').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (!isGumroadKey(v)) { msg.textContent = '通行碼格式不對：Gumroad 的是四段英數字（XXXXXXXX-XXXXXXXX-…），轉帳拿到的是 CARD-XXXX-XX。'; return; }
+  const btn = $('#code-go'); btn.disabled = true; msg.textContent = '確認中…';
+  const r = await gumroad(v, false); btn.disabled = false;
+  if (!r.ok) { msg.textContent = r.why; return; }
+  keyOk = v; draft.k = v; msg.textContent = r.offline ? '' : `可以用了！這組還剩 ${r.left} 張。`;
+  changed(); $('#send').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
-if (draft.k) $('#code').value = draft.k;
+if (draft.k) { $('#code').value = draft.k; if (isGumroadKey(draft.k) && !tpl(draft.t).free) $('#unlock').requestSubmit(); }
 
 // ---- 下單（買賀卡碼）與客製詢價：送進 Firebase orders，不送卡片內容 ----
 const okEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim());
@@ -122,20 +166,18 @@ function orderId(d = new Date()) {
   for (let i = 0; i < 4; i++) r += A32[Math.floor(Math.random() * 32)];
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${r}`;
 }
-const PACKS = { 1: 49, 3: 129, 10: 390 };
 let sending = false;
 $('#order').addEventListener('input', () => { $('#o-msg').textContent = ''; });
 $('#order').addEventListener('submit', async (e) => {
   e.preventDefault(); if (sending) return;
   const msg = $('#o-msg'), email = $('#o-email').value.trim();
-  const pack = +(document.querySelector('input[name=pack]:checked') || {}).value || 1;
   if (!okEmail(email)) { msg.textContent = 'Email 好像不太對，我們要寄賀卡碼給你。'; $('#o-email').focus(); return; }
   if (!$('#o-agree').checked) { msg.textContent = '請先勾選同意事項。'; return; }
   const id = orderId(); sending = true; const btn = $('#o-send'); btn.disabled = true; btn.textContent = '送出中…';
-  const plan = `電子賀卡 ${pack} 張 NT$${PACKS[pack]}`;
+  const plan = '電子賀卡 30 張 NT$150（轉帳）';
   try {
     const { sendOrder } = await import('../js/order_store.js');
-    await sendOrder(id, { src: 'shop', plan, shop: `版型：${tpl(draft.t).name}`, store: `賀卡 ${pack} 張`, email, note: `場合：${occ(draft.o).name}` });
+    await sendOrder(id, { src: 'shop', plan, shop: `版型：${tpl(draft.t).name}`, store: '賀卡 30 張', email, note: `場合：${occ(draft.o).name}` });
     const box = $('#order'); box.textContent = '';
     box.append(el('h3', '', `收到了！訂單編號 ${id}`));
     const p = el('p', '', '我們會寄付款方式到 '); p.appendChild(el('b', '', email)); p.append('，確認收款後寄賀卡碼。現在不用付款，草稿會留在這台裝置上。'); box.appendChild(p);
@@ -171,7 +213,7 @@ $('#ask').addEventListener('submit', async (e) => {
 
 // 手機：預覽放在「送出去」前面，送出前一定看得到
 if (matchMedia('(max-width: 900px)').matches) $('#send').before($('.preview'));
-renderTpl(); renderOcc(); changed();
+renderTpl(); renderOcc(); renderFx(); changed();
 // 從範例或總站帶 ?t=版型 進來
 const qt = new URLSearchParams(location.search).get('t');
 if (qt && TEMPLATES.some((t) => t.id === qt)) { draft.t = qt; renderTpl(); changed(); }

@@ -1,6 +1,6 @@
 // 看卡頁：讀網址 # 後面的卡片內容，依版型播放互動，最後打開成信紙。
 // 卡片內容是陌生人可以改的網址，所有文字一律用 textContent 放進畫面，不用 innerHTML。
-import { decode, occ, tpl, isPaidOk, openTime } from './lib.js';
+import { decode, occ, tpl, isPaidOk, openTime, pages, isGumroadKey, GUMROAD } from './lib.js';
 import { motif } from './art.js';
 
 const $ = (s) => document.querySelector(s);
@@ -29,7 +29,10 @@ function start(d) {
   else if (!isPaidOk(d)) $('#ribbon').hidden = false;
   if (preview) { $('#make').hidden = true; $('.brand').hidden = true; }
   fillSheet(d, o);
-  ({ letter, fold, candle, scratch, stars, capsule })[tpl(d.t).id](d, o);
+  if (d.fx) effects(d.fx, o.c);
+  if (d.st) sticker(d.st);
+  if (!demo && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
+  ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery })[tpl(d.t).id](d, o);
 }
 
 // ---- 信紙 ----
@@ -373,4 +376,212 @@ function capsule(d, o) {
     }
   });
   if (locked()) showLocked(); else showOpenable();
+}
+
+// ---- Gumroad 授權碼：看卡時再上網確認一次（不增加使用次數）；網路不通就先當有效 ----
+async function verifyGumroad(key) {
+  try {
+    const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: new URLSearchParams({ product_id: GUMROAD.product_id, license_key: key, increment_uses_count: 'false' }) });
+    const j = await r.json();
+    const bad = !j.success || (j.purchase && (j.purchase.refunded || j.purchase.chargebacked || j.purchase.disputed));
+    if (bad) $('#ribbon').hidden = false;
+  } catch { /* 離線：不打擾收卡的人 */ }
+}
+
+// ---- 背景動態：每顆粒子有自己的飄動（正弦擺動＋慢慢加速），不是等速直線 ----
+function effects(kind, c) {
+  if (reduce) return;
+  const cv = el('canvas'); cv.id = 'bgfx'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
+  const g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  let W = 0, H = 0; const fit = () => { W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; }; fit(); addEventListener('resize', fit);
+  const N = { snow: 70, petal: 34, heart: 26, star: 60, confetti: 60, lantern: 14 }[kind] || 40;
+  const cols = [c.accent, c.accent2, '#ffffff', '#ffd36b'];
+  const spawn = (p, top) => Object.assign(p, {
+    x: Math.random() * W, y: top ? -20 * dpr - Math.random() * H * 0.3 : Math.random() * H,
+    s: (0.6 + Math.random() * 0.8) * dpr, ph: Math.random() * 6.28, sw: 0.4 + Math.random() * 0.9, vy: 0, r: Math.random() * 6.28,
+    col: cols[Math.floor(Math.random() * cols.length)], tw: Math.random() * 6.28,
+  });
+  const ps = Array.from({ length: N }, () => spawn({}, false));
+  const up = kind === 'heart' || kind === 'lantern';
+  const fall = { snow: 0.55, petal: 0.75, heart: -0.6, star: 0, confetti: 1.3, lantern: -0.45 }[kind];
+  let last = performance.now();
+  (function tick(now) {
+    const dt = Math.min(2, (now - last) / 16.7); last = now; const t = now / 1000;
+    g.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.vy += (fall * p.s - p.vy) * 0.03 * dt; // 慢慢加速到終端速度
+      p.y += p.vy * dt * 1.2; p.x += Math.sin(t * p.sw + p.ph) * 0.5 * p.s * dt; p.r += 0.01 * dt * p.sw;
+      if (!up && p.y > H + 30 * dpr) spawn(p, true);
+      if (up && p.y < -40 * dpr) { spawn(p, false); p.y = H + 30 * dpr; }
+      g.save(); g.translate(p.x, p.y);
+      if (kind === 'snow') { g.globalAlpha = 0.85; g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 2.6 * p.s, 0, 7); g.fill(); }
+      else if (kind === 'petal') { g.rotate(p.r + Math.sin(t + p.ph) * 0.6); g.scale(1, 0.55 + 0.45 * Math.sin(t * 1.6 + p.ph)); g.fillStyle = '#f6b8c4'; g.globalAlpha = 0.9; g.beginPath(); g.ellipse(0, 0, 7 * p.s, 4.2 * p.s, 0, 0, 7); g.fill(); g.fillStyle = '#fde3e8'; g.beginPath(); g.ellipse(-2 * p.s, -1 * p.s, 3 * p.s, 1.6 * p.s, 0, 0, 7); g.fill(); }
+      else if (kind === 'heart') { const k = 7 * p.s; g.globalAlpha = 0.55; g.fillStyle = p.col === '#ffffff' ? c.accent : p.col; g.beginPath(); g.moveTo(0, k * 0.9); g.bezierCurveTo(-k * 1.6, -k * 0.2, -k * 0.6, -k * 1.4, 0, -k * 0.5); g.bezierCurveTo(k * 0.6, -k * 1.4, k * 1.6, -k * 0.2, 0, k * 0.9); g.fill(); }
+      else if (kind === 'star') { const a = Math.max(0, Math.sin(t * 1.4 * p.sw + p.tw)); g.globalAlpha = 0.15 + 0.85 * a; g.fillStyle = '#fff6d8'; const k = (2.2 + 2.2 * a) * p.s; g.beginPath(); g.moveTo(0, -k * 2); g.quadraticCurveTo(0, 0, k * 2, 0); g.quadraticCurveTo(0, 0, 0, k * 2); g.quadraticCurveTo(0, 0, -k * 2, 0); g.quadraticCurveTo(0, 0, 0, -k * 2); g.fill(); }
+      else if (kind === 'confetti') { g.rotate(p.r * 3); g.scale(1, Math.cos(p.r * 4)); g.fillStyle = p.col; g.fillRect(-4 * p.s, -6 * p.s, 8 * p.s, 12 * p.s); }
+      else if (kind === 'lantern') { const k = 9 * p.s; g.rotate(Math.sin(t * 0.8 + p.ph) * 0.08); const gr = g.createLinearGradient(0, -k * 1.4, 0, k * 1.4); gr.addColorStop(0, '#ffcf6a'); gr.addColorStop(1, '#e9783b'); g.fillStyle = gr; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(-k * 0.8, -k * 1.3); g.lineTo(k * 0.8, -k * 1.3); g.lineTo(k * 0.6, k * 1.3); g.lineTo(-k * 0.6, k * 1.3); g.closePath(); g.fill(); g.globalAlpha = 0.35; g.fillStyle = '#fff2a8'; g.beginPath(); g.arc(0, k * 1.1, k * 0.9, 0, 7); g.fill(); }
+      g.restore();
+    }
+    requestAnimationFrame(tick);
+  })(last);
+}
+
+// ---- 角色貼紙：從右下角探出頭，點一下會跳 ----
+function sticker(id) {
+  const img = el('img', 'sticker'); img.src = `art/${id}.webp`; img.alt = ''; img.setAttribute('aria-hidden', 'true');
+  img.addEventListener('click', () => { img.classList.remove('hop'); void img.offsetWidth; img.classList.add('hop'); if (navigator.vibrate) navigator.vibrate(8); });
+  document.body.appendChild(img);
+  setTimeout(() => img.classList.add('in'), reduce ? 0 : 900);
+}
+
+// 結尾頁（多頁版型用）：標題＋署名＋按鈕，不再重複整封信
+function endPage(d, o, host) {
+  const end = el('div', 'endpage');
+  end.append(el('p', 'end-to', d.to ? `給 ${d.to}` : ''), el('h2', 'end-title', d.ti || o.title), el('p', 'end-from', d.f ? `— ${d.f}` : ''));
+  host.appendChild(end);
+  requestAnimationFrame(() => end.classList.add('on'));
+  setTimeout(() => { const after = $('#after'); after.hidden = false; after.classList.add('enter'); host.appendChild(after); }, reduce ? 0 : 900);
+}
+
+// ================= 限時動態（付費）=================
+function story(d, o) {
+  const c = o.c, ps = pages(d.m); if (!ps.length) ps.push('（寄件人沒有寫字，但他想到你了）');
+  const bgs = [c.accent, c.ink, `color-mix(in srgb, ${c.accent} 55%, ${c.ink})`, `color-mix(in srgb, ${c.accent2} 70%, ${c.ink})`];
+  document.body.classList.add('storymode');
+  stage.textContent = '';
+  const box = el('div', 'story'); const bars = el('div', 'bars'); const slide = el('div', 'slide'); const tapL = el('button', 'tap l'); const tapR = el('button', 'tap r');
+  tapL.setAttribute('aria-label', '上一頁'); tapR.setAttribute('aria-label', '下一頁');
+  const total = ps.length + 1;
+  for (let i = 0; i < total; i++) bars.appendChild(el('i')).appendChild(el('b'));
+  box.append(bars, slide, tapL, tapR); stage.appendChild(box);
+  let i = 0, timer = 0, ended = false;
+  const render = () => {
+    clearTimeout(timer);
+    [...bars.children].forEach((bar, k) => { const b = bar.firstChild; b.style.transition = 'none'; b.style.width = k < i ? '100%' : '0%'; });
+    slide.textContent = ''; slide.style.background = bgs[i % bgs.length];
+    const inner = el('div', 'slide-in');
+    if (i === 0) {
+      inner.append(el('p', 'kick', d.to ? `給 ${d.to}` : '給你'), el('h1', 'big', d.ti || o.title), el('p', 'hint2', '點右邊下一頁，點左邊回上一頁'));
+    } else {
+      inner.append(el('p', 'count2', `${i} / ${ps.length}`), el('p', 'line', ps[i - 1]));
+    }
+    slide.appendChild(inner);
+    const b = bars.children[i].firstChild; void b.offsetWidth;
+    const ms = i === 0 ? 4000 : Math.min(9000, 3200 + ps[i - 1].length * 90);
+    b.style.transition = `width ${ms}ms cubic-bezier(.4,0,.6,1)`; b.style.width = '100%';
+    timer = setTimeout(next, ms);
+  };
+  const next = () => { if (ended) return; if (i < total - 1) { i++; render(); } else finish(); };
+  const prev = () => { if (ended) return; if (i > 0) { i--; render(); } };
+  const finish = () => { ended = true; clearTimeout(timer); box.classList.add('done'); confetti([c.accent, c.accent2, '#fff']); endPage(d, o, stage); };
+  tapR.addEventListener('click', next); tapL.addEventListener('click', prev);
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); });
+  render();
+}
+
+// ================= 演唱會門票（付費）=================
+function ticket(d, o) {
+  const c = o.c, ps = pages(d.m); if (!ps.length) ps.push('（寄件人沒有寫字，但他想到你了）');
+  document.body.classList.add('concert');
+  const today = new Intl.DateTimeFormat('zh-TW', { month: '2-digit', day: '2-digit' }).format(new Date());
+  stage.innerHTML = `<div class="tk-wrap"><div class="tk"><div class="tk-main"><div class="tk-top"><span>LIVE MEMOIR</span><span>ADMIT ONE</span></div>
+    <h1 class="tk-title"></h1><p class="tk-sub"></p><div class="tk-meta"><div><small>DATE</small><b>${today}</b></div><div><small>SEAT</small><b>你身邊</b></div><div><small>TRACKS</small><b>${ps.length}</b></div></div></div>
+    <button class="tk-stub" type="button" aria-label="撕開票根進場"><span class="bar-code"></span><b>撕開進場</b></button></div><p class="hint">往下拉票根，或點一下撕開</p></div>`;
+  $('.tk-title').textContent = d.ti || o.title; $('.tk-sub').textContent = d.to ? `給 ${d.to}` : '給你';
+  const code = $('.bar-code'); for (let i = 0; i < 34; i++) { const s = el('i'); s.style.width = `${1 + (i * 7 % 4)}px`; code.appendChild(s); }
+  const stub = $('.tk-stub'); let torn = false, y0 = null;
+  const tear = async () => {
+    if (torn) return; torn = true; stub.classList.add('torn'); $('.hint').style.visibility = 'hidden'; if (navigator.vibrate) navigator.vibrate(20);
+    await wait(700); $('.tk').classList.add('leave'); await wait(500); tracks();
+  };
+  stub.addEventListener('click', tear);
+  stub.addEventListener('pointerdown', (e) => { y0 = e.clientY; stub.setPointerCapture(e.pointerId); });
+  stub.addEventListener('pointermove', (e) => { if (y0 == null || torn) return; const dy = Math.max(0, e.clientY - y0); stub.style.transform = `translateY(${dy * 0.5}px) rotate(${dy * 0.04}deg)`; if (dy > 70) tear(); });
+  stub.addEventListener('pointerup', () => { y0 = null; if (!torn) stub.style.transform = ''; });
+  function tracks() {
+    stage.textContent = '';
+    const deck = el('div', 'tracks'); stage.appendChild(deck);
+    let i = 0;
+    const show = () => {
+      const card = el('div', 'track');
+      const band = el('div', 'band', `${d.ti || o.title}・${d.to ? '給' + d.to : 'LIVE'}・`.repeat(4));
+      card.append(el('p', 'tno', `TRACK ${String(i + 1).padStart(2, '0')}`), band, el('p', 'tline', ps[i]), el('p', 'hint2', i < ps.length - 1 ? '點一下，下一首' : '點一下，安可'));
+      deck.textContent = ''; deck.appendChild(card);
+    };
+    deck.addEventListener('click', () => {
+      if (i < ps.length - 1) { i++; show(); }
+      else if (!deck.classList.contains('end')) { deck.classList.add('end'); deck.textContent = ''; confetti([c.accent, c.accent2, '#fff']); endPage(d, o, stage); }
+    });
+    show();
+  }
+}
+
+// ================= 特別快遞（付費）：吹蠟燭 → 聊天紀錄 → 小測驗 → 信 =================
+function delivery(d, o) {
+  const c = o.c;
+  stage.textContent = '';
+  const deck = el('div', 'deck'); const dots = el('div', 'dots'); const nav = el('div', 'deck-nav');
+  const prevB = el('button', 'btn', '←'), nextB = el('button', 'btn primary', '下一張 →'); prevB.type = nextB.type = 'button';
+  nav.append(prevB, dots, nextB); stage.append(deck, nav);
+  const cards = [];
+  const mk = (cls) => { const s = el('section', 'dcard ' + cls); s.appendChild(el('span', 'tape')); deck.appendChild(s); cards.push({ el: s, done: false }); return cards[cards.length - 1]; };
+  // 1 封面＋蠟燭
+  const c1 = mk('cover');
+  c1.el.append(el('p', 'sd', 'SPECIAL DELIVERY'), el('h2', 'dt', `${d.ti || o.title}${d.to ? '，' + d.to : ''}！`));
+  const cd = el('button', 'one-candle'); cd.type = 'button'; cd.setAttribute('aria-label', '吹熄蠟燭');
+  cd.innerHTML = `<svg viewBox="0 0 60 120"><g class="flame"><path d="M30 6 C40 22 38 38 30 40 C22 38 20 22 30 6Z" fill="#ffb53a"/><path d="M30 20 C34 28 34 35 30 36 C26 35 26 28 30 20Z" fill="#fff1b8"/></g><path d="M30 40 v8" stroke="${c.ink}" stroke-width="2"/><rect x="22" y="48" width="16" height="64" rx="4" fill="${c.accent2}"/><path d="M22 62 l16-8 M22 80 l16-8 M22 98 l16-8" stroke="#fff" stroke-width="4" opacity=".7"/></svg>`;
+  c1.el.append(cd, el('p', 'hint2', '點一下蠟燭，許個願'));
+  cd.addEventListener('click', () => { if (c1.done) return; cd.classList.add('out'); c1.done = true; confetti([c.accent, c.accent2, '#fff'], { y: 0.4, n: 80 }); c1.el.querySelector('.hint2').textContent = '願望收到了。下一張 →'; update(); });
+  // 2 聊天紀錄
+  const chat = String(d.ch || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 14);
+  if (chat.length) {
+    const c2 = mk('chat'); c2.el.appendChild(el('h3', 'dh', '還記得這段對話嗎'));
+    const log = el('div', 'chatlog'); c2.el.appendChild(log);
+    c2.play = async () => {
+      if (c2.played) return; c2.played = true;
+      for (const line of chat) {
+        const mine = /^(我|me)[:：]/i.test(line); const txt = line.replace(/^[^:：]{1,8}[:：]\s*/, '');
+        const typing = el('div', 'bub ' + (mine ? 'me' : 'you') + ' typing', '‧‧‧'); log.appendChild(typing); log.scrollTop = 1e6;
+        await wait(Math.min(1100, 380 + txt.length * 25)); typing.classList.remove('typing'); typing.textContent = txt; log.scrollTop = 1e6;
+        await wait(260);
+      }
+      c2.done = true; update();
+    };
+  }
+  // 3 小測驗（第一個選項是對的，顯示時打亂）
+  if (d.qq && d.qa && d.qa[0]) {
+    const c3 = mk('quiz'); c3.el.append(el('h3', 'dh', '先回答一題'), el('p', 'qq', d.qq));
+    const opts = d.qa.map((t, i) => ({ t, ok: i === 0 })).filter((x) => x.t);
+    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    const row = el('div', 'qopts'); const fb = el('p', 'hint2', '答對才能拆最後一張');
+    for (const x of opts) {
+      const b = el('button', 'btn qo', x.t); b.type = 'button';
+      b.addEventListener('click', () => {
+        if (c3.done) return;
+        if (x.ok) { b.classList.add('right'); c3.done = true; fb.textContent = '答對了！果然是你。'; confetti([c.accent, c.accent2, '#fff'], { y: 0.5, n: 70 }); update(); }
+        else { b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong'); fb.textContent = '再想想～'; if (navigator.vibrate) navigator.vibrate([10, 40, 10]); }
+      });
+      row.appendChild(b);
+    }
+    c3.el.append(row, fb);
+  }
+  // 4 信
+  const c4 = mk('letter-card'); const sheet = $('#sheet'); sheet.hidden = false; sheet.classList.add('in-card'); c4.el.appendChild(sheet); c4.done = true;
+  cards.forEach(() => dots.appendChild(el('i')));
+  let cur = 0;
+  function update() {
+    cards.forEach((k, i) => { k.el.classList.toggle('on', i === cur); k.el.classList.toggle('past', i < cur); });
+    [...dots.children].forEach((x, i) => x.classList.toggle('on', i === cur));
+    prevB.disabled = cur === 0;
+    const last = cur === cards.length - 1;
+    nextB.disabled = !cards[cur].done && !last; nextB.textContent = last ? '看完了' : '下一張 →';
+    if (cards[cur].play) cards[cur].play();
+  }
+  prevB.addEventListener('click', () => { if (cur > 0) { cur--; update(); } });
+  nextB.addEventListener('click', () => {
+    if (cur < cards.length - 1) { if (!cards[cur].done) return; cur++; update(); if (cur === cards.length - 1) { sheet.classList.add('typing'); typeLines(sheet); } }
+    else { nav.hidden = true; const after = $('#after'); after.hidden = false; after.classList.add('enter'); stage.appendChild(after); }
+  });
+  async function typeLines(sh) { await wait(300); for (const p of [...sh.querySelectorAll('.msg p'), $('#s-from')]) { p.classList.add('on'); await wait(Math.min(380, 140 + p.textContent.length * 10)); } }
+  update();
 }

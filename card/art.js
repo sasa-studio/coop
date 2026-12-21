@@ -57,6 +57,18 @@ export function thumb(tid, c) {
         <path d="M57 52 H103 M57 92 H103" stroke="${b}" stroke-width="4"/><rect x="66" y="60" width="28" height="22" rx="3" fill="#fff" stroke="${k}" stroke-width="2"/><circle cx="80" cy="69" r="2.6" fill="${k}"/><path d="M78.6 70 h2.8 l1 7 h-4.8z" fill="${k}"/>
         <rect x="52" y="28" width="56" height="14" rx="5" fill="${a}" stroke="${k}" stroke-width="2.5"/><rect x="72" y="21" width="16" height="9" rx="3" fill="${b}" stroke="${k}" stroke-width="2.5"/>
         <rect x="112" y="16" width="38" height="22" rx="11" fill="${p}" stroke="${k}" stroke-width="2"/><text x="131" y="31.5" text-anchor="middle" font-size="11" font-weight="900" fill="${k}" font-family="system-ui">00:10</text>`);
+    case 'story':
+      return frame(`<rect x="52" y="10" width="56" height="100" rx="8" fill="${a}"/><g fill="#fff">${[0, 1, 2, 3].map((i) => `<rect x="${57 + i * 12.5}" y="15" width="10" height="2.4" rx="1.2" opacity="${i < 2 ? 1 : 0.45}"/>`).join('')}</g>
+        <path d="M62 52h36M62 60h28M62 68h32" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="102" cy="100" r="3" fill="#fff" opacity=".7"/>
+        <rect x="30" y="22" width="16" height="78" rx="5" fill="${b}" opacity=".55"/><rect x="114" y="22" width="16" height="78" rx="5" fill="${k}" opacity=".35"/>`);
+    case 'ticket':
+      return frame(`<g transform="rotate(-6 80 60)"><rect x="28" y="30" width="104" height="58" rx="6" fill="#f4efe6"/><path d="M106 30 v58" stroke="#b9ad9c" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <text x="36" y="44" font-size="6" font-weight="900" fill="${k}" font-family="system-ui" letter-spacing="1">LIVE MEMOIR</text><text x="36" y="66" font-size="17" font-weight="900" fill="${a}" font-family="Noto Serif TC, serif">安可</text>
+        <g fill="${k}">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect x="${111 + i * 2.4}" y="54" width="${i % 3 ? 1 : 1.8}" height="18"/>`).join('')}</g><rect x="36" y="74" width="52" height="5" rx="2.5" fill="${b}"/></g>`, '#1e1527');
+    case 'delivery':
+      return frame(`<rect x="48" y="24" width="66" height="84" rx="8" fill="${p}" stroke="${k}" stroke-width="2" transform="rotate(8 80 66)"/><rect x="44" y="18" width="70" height="88" rx="8" fill="#fffdf8" stroke="${k}" stroke-width="2.4" transform="rotate(-3 80 60)"/>
+        <rect x="64" y="12" width="30" height="10" fill="${b}" opacity=".9" transform="rotate(-4 79 17)"/><text x="80" y="38" text-anchor="middle" font-size="5.4" font-weight="900" fill="${k}" font-family="system-ui" letter-spacing="1">SPECIAL DELIVERY</text>
+        <rect x="74" y="60" width="9" height="28" rx="2" fill="${b}"/><path d="M78.5 46 q5 7 0 12 q-5-5 0-12z" fill="#ffb53a"/><rect x="58" y="94" width="42" height="4" rx="2" fill="${a}" opacity=".5"/>`);
     default: return frame('');
   }
 }

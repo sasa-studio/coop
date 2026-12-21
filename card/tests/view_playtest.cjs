@@ -4,11 +4,15 @@ const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8765/card/';
 const OUT = process.argv[2] || '';
 const enc = (d) => Buffer.from(JSON.stringify({ v: 1, ...d })).toString('base64url');
+const LONG = '第一頁：我們認識三年了。\n\n第二頁：謝謝你總是在。\n\n第三頁：明年也一起去看海吧。';
 const msg = '這一年辛苦了。\n謝謝你每次在我想放棄的時候，都說「再撐一下下就好」。\n\n明年也請多指教！';
 const CASES = [
   { t: 'letter', o: 'bday' }, { t: 'fold', o: 'thanks' }, { t: 'candle', o: 'bday', n: 5, k: 'PAID' },
   { t: 'scratch', o: 'love', k: 'PAID' }, { t: 'stars', o: 'love', k: 'PAID' }, { t: 'stars', o: 'xmas', k: 'PAID' },
   { t: 'capsule', o: 'newyear', at: '2020-01-01T00:00', k: 'PAID' }, { t: 'capsule', o: 'newyear', at: '2099-01-01T00:00' },
+  { t: 'story', o: 'love', m: LONG, k: 'PAID', fx: 'heart', st: 'sasa_love' }, { t: 'ticket', o: 'cheer', m: LONG, k: 'PAID', fx: 'star' },
+  { t: 'delivery', o: 'bday', k: 'PAID', fx: 'confetti', st: 'f_hulu', ch: '我：明天要不要去看海\n小安：好啊！\n我：那七點見', qq: '我們第一次見面在哪？', qa: ['圖書館', '夜市', '公車上'] },
+  { t: 'letter', o: 'xmas', fx: 'snow', st: 'sasa_hi' },
 ];
 (async () => {
   const { makeCode } = await import('../lib.js');
@@ -21,7 +25,7 @@ const CASES = [
       const page = await ctx.newPage(); const errs = [];
       page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && !/fonts/.test(m.text()) && errs.push(m.text()));
       await page.goto(BASE + 'view.html#d=' + enc(d)); await page.waitForTimeout(700);
-      const tag = `${vp.name}_${cs.t}_${cs.o}${cs.at && cs.at > '2050' ? '_locked' : ''}`;
+      const tag = `${vp.name}_${cs.t}_${cs.o}${cs.at && cs.at > '2050' ? '_locked' : ''}${cs.fx ? '_' + cs.fx : ''}`;
       if (OUT) await page.screenshot({ path: `${OUT}/${tag}_0.png` });
       const box = async (sel) => (await page.locator(sel).first().boundingBox());
       try {
@@ -39,6 +43,16 @@ const CASES = [
           const sp = shapePoints(cs.o);
           for (const [x, y] of sp) { await page.mouse.click(W / 2 + x * s, H * 0.5 + y * s); await page.waitForTimeout(80); }
         }
+        if (cs.t === 'story') { for (let i = 0; i < 5; i++) { await page.mouse.click(vp.width * 0.85, vp.height / 2); await page.waitForTimeout(250); } }
+        if (cs.t === 'ticket') { await page.click('.tk-stub'); await page.waitForTimeout(1500); for (let i = 0; i < 3; i++) { await page.click('.tracks'); await page.waitForTimeout(300); } }
+        if (cs.t === 'delivery') {
+          if (!(await page.isDisabled('.deck-nav .primary'))) throw new Error('蠟燭還沒吹就能下一張');
+          await page.click('.dcard.on .one-candle'); await page.waitForTimeout(300); await page.click('.deck-nav .primary');
+          await page.waitForSelector('.dcard.on .bub:nth-child(3):not(.typing)', { timeout: 8000 }); await page.waitForTimeout(400); await page.click('.deck-nav .primary');
+          const opts = await page.$$('.dcard.on .qo'); for (const b of opts) if ((await b.textContent()) !== '圖書館') { await b.click(); break; }
+          if (!(await page.isDisabled('.deck-nav .primary'))) throw new Error('答錯也能下一張');
+          await page.click('.dcard.on .qo >> text=圖書館'); await page.waitForTimeout(300); await page.click('.deck-nav .primary'); await page.waitForTimeout(1500); await page.click('.deck-nav .primary');
+        }
         if (cs.t === 'capsule') {
           if (cs.at > '2050') { const t = await page.textContent('.cap-text'); if (!/2099/.test(t) || !/天/.test(t)) throw new Error('鎖住的膠囊沒顯示倒數：' + t); }
           else for (let i = 0; i < 3; i++) { await page.click('.capsule', { force: true }); await page.waitForTimeout(250); }
@@ -47,8 +61,11 @@ const CASES = [
         if (!(cs.at > '2050')) {
           await page.waitForSelector('#after:not([hidden])', { timeout: 9000 });
           await page.waitForTimeout(800);
-          const txt = await page.textContent('#sheet');
-          if (!txt.includes('再撐一下下就好') || !txt.includes('阿哲')) throw new Error('信紙內容不對');
+          const multi = cs.t === 'story' || cs.t === 'ticket';
+          const txt = await page.textContent(multi ? '.endpage' : '#sheet');
+          if (!txt.includes('阿哲') || (!multi && !cs.m && !txt.includes('再撐一下下就好'))) throw new Error('結尾內容不對：' + txt.slice(0, 60));
+          if (cs.st && !(await page.isVisible('img.sticker'))) throw new Error('貼紙沒出現');
+          if (cs.fx && !(await page.$('#bgfx'))) throw new Error('背景動態沒出現');
           const rib = await page.isVisible('#ribbon'); if (rib) throw new Error('付過錢還出現預覽版');
           if (OUT) await page.screenshot({ path: `${OUT}/${tag}_2.png`, fullPage: true });
         }
