@@ -1,6 +1,6 @@
 // 拔河規則測試：node mini/tests/tug_core_test.mjs
 import assert from 'node:assert/strict';
-import { roundIndex, roundKey, roundLeft, ropePos, comeback, tally, TapMeter, weatherNow, ROUNDS_PER_WEEK } from '../tug/tug_core.js';
+import { roundIndex, roundKey, roundLeft, ropePos, comeback, tally, weatherNow, ROUNDS_PER_WEEK, Rhythm, beatPos, beatTime, STAMINA, ROUND_CAP, BEAT, SPRINT_AT } from '../tug/tug_core.js';
 const tw = (s) => Date.parse(s + '+08:00');
 assert.equal(roundIndex(tw('2026-12-21T00:00:00')), 0, '週一 00:00 是第 0 回合');
 assert.equal(roundIndex(tw('2026-12-21T00:09:59')), 0);
@@ -16,8 +16,29 @@ assert.equal(comeback('a', -1), 1, '領先不加成');
 assert.equal(comeback('a', 1), 1.8, '大落後 1.8 倍');
 assert.equal(comeback('b', -0.5), 1.4);
 assert.deepEqual(tally({ '0000': { a: 5, b: 3 }, '0001': { a: 1, b: 9 }, '0002': { a: 4, b: 4 }, '0003': { a: 99 } }, 3), { a: 1, b: 1 }, '平手與本回合不算');
-const m = new TapMeter(); let ok = 0; for (let i = 0; i < 30; i++) if (m.tap(i * 10)) ok++;
-assert.equal(ok, 12, '一秒最多 12 下');
+// 節拍：衝刺前後接得起來
+assert.equal(beatTime(Math.round(beatPos(100).k)), 100, '第 100 秒剛好在拍上');
+assert.ok(Math.abs(beatTime(beatPos(SPRINT_AT + 1.2).k) - (SPRINT_AT + 1.2)) < 1e-9, '衝刺時拍點換算正確');
+assert.equal(beatPos(SPRINT_AT + 1).period, 0.6);
+
+// 模擬四種玩家各用完一回合力氣（或玩滿 9 分鐘），比較能出多少力
+function play(next, env = 1) { // next(上一下時間) → 下一下時間
+  const r = new Rhythm(); let sec = 5, power = 0; const kinds = {};
+  while (sec < SPRINT_AT - 1 && r.stamina > 0) { sec = next(sec); const x = r.tap(sec, env); power += x.power; kinds[x.kind] = (kinds[x.kind] || 0) + 1; }
+  return { power, kinds };
+}
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const pro = play((t) => beatTime(Math.round(t / BEAT) + 1) + (rnd() - 0.5) * 0.08); // 抓拍點、誤差 ±40ms
+const late = play((t) => beatTime(Math.round(t / BEAT) + 1) + 0.07 + (rnd() - 0.5) * 0.06); // 手機慣性晚按 70ms
+const spam = play((t) => t + 1 / 12);                 // 狂點一秒 12 下
+const slow = play((t) => t + 0.3 + rnd() * 0.7);      // 不看節拍亂按
+const bot = play((t) => beatTime(Math.round(t / BEAT) + 1), 9); // 完美外掛（環境加成也灌爆）
+console.log('一回合出力：抓拍', pro.power.toFixed(0), '晚按', late.power.toFixed(0), '狂點', spam.power.toFixed(0), '亂按', slow.power.toFixed(0), '外掛', bot.power.toFixed(0));
+assert.ok(pro.power > 3.5 * slow.power, '抓拍的人比亂按的強 3.5 倍以上');
+assert.ok(spam.power < slow.power, '狂點比亂按還差');
+assert.ok(late.power > 0.8 * pro.power, '手機延遲會自動校正，晚按 70ms 的人不吃虧');
+assert.ok(bot.power <= ROUND_CAP, '就算完美外掛，一回合也不會超過規則上限');
+assert.equal(new Rhythm().stamina, STAMINA);
 let ev = 0; for (let m2 = 0; m2 < 60; m2++) if (weatherNow(tw(`2026-12-21T05:${String(m2).padStart(2, '0')}:00`))) ev++;
 assert.ok(ev === 0 || ev === 10, '突發天氣只在 20～29 分');
 console.log('拔河規則測試全部通過');

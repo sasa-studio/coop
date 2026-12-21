@@ -1,21 +1,28 @@
 // 沙沙世紀大拔河：畫面與連線
 // 資料（Firebase sasa-games，規則見 firebase/database.rules.json 的 mini/tug）：
-//   mini/tug/<週>/r/<回合 0000～1007>/a|b   這回合兩隊各拉了幾下（只能往上加，一次最多 60）
-//   mini/tug/<週>/c/<縣市>/a|b             本週各縣市替兩隊拉了幾下
-// 網址加 ?mock 用假資料（自動測試、離線看畫面），會模擬兩隊其他玩家一起拉。
+// <週>＝w2972 這種（1970 年起第幾個台北週）。規則用伺服器時間算出現在的週與回合，只能寫現在這回合（剛換回合 20 秒內可補上一回合），
+// 所以不能預先灌未來的回合、也不能回頭改已經結束的回合。
+//   mini/tug/<週>/r/<回合 0000～1007>/a|b   這回合兩隊各出了多少力（公開）
+//   mini/tug/<週>/c/<縣市>/a|b             本週各縣市替兩隊出了多少力（公開）
+//   mini/tug/<週>/u/<回合>/<玩家>           每人每回合出力帳本（不公開；規則限每人每回合 900）
+//   mini/tug/<週>/t/<玩家>                  上次寫入時間（規則限每人 1.8 秒最多寫一次）
+//   mini/tug/<週>/s/<玩家>                  這週站哪邊（寫了就不能換，只能替這邊加力）
+// 每次送出用一個 PATCH 同時改上面幾格，規則檢查「回合加的力＝帳本加的力」，機器人不能繞過限速與上限。
+// 網址加 ?mock 用假資料（自動測試、離線看畫面），假後端也照同一套規則擋。
 import { Ease, Spring } from '../../js/feel.js';
-import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, increment, readPath, logPlay } from '../rally.js';
-import { roundIndex, roundKey, roundLeft, ropePos, comeback, weatherNow, weatherMult, tally, TapMeter, MAX_PER_SEND } from './tug_core.js';
+import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, patch, myUid, readPath, logPlay } from '../rally.js';
+import { roundIndex, roundKey, roundLeft, roundSec, ropePos, comeback, weatherNow, weatherMult, tally, Rhythm, beatPos, beatTime, clock, dataWeek, STAMINA, MAX_PER_SEND, SEND_GAP_MS, ROUND_CAP } from './tug_core.js';
 
 const $ = (id) => document.getElementById(id);
 const MOCK = new URLSearchParams(location.search).has('mock');
-const WEEK = weekKey();
+const WEEK = weekKey();          // 題目與手機紀錄用（2026w52 這種，好讀）
+const DW = dataWeek();           // 資料庫路徑用（w2972 這種：1970 年起第幾個台北週，規則算得出來）
 const LS = `sasa-tug-${WEEK}`;
 
 // ───────── 題目 ─────────
 let T = null;
 async function loadTopic() {
-  const j = await (await fetch('topics.json?v=20261220a')).json();
+  const j = await (await fetch('topics.json?v=20261221a')).json();
   T = j[WEEK] || j.default;
   $('t-title').textContent = T.title;
   document.documentElement.style.setProperty('--a', T.a.color);
@@ -23,13 +30,21 @@ async function loadTopic() {
 }
 
 // ───────── 自己的狀態（只存在這支手機） ─────────
-const me = Object.assign({ side: '', county: myCounty(), pulls: 0 }, (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })());
+// pulls：本週出力合計；st：這回合用掉的力氣（重新整理不會回血）
+const me = Object.assign({ side: '', county: myCounty(), pulls: 0, st: { round: -1, used: 0 } }, (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })());
 const saveMe = () => { try { localStorage.setItem(LS, JSON.stringify(me)); } catch { /* 無痕模式 */ } };
 
 // ───────── 後端（真的或假的） ─────────
-const mock = { r: {}, c: {} };
+const mock = { r: {}, c: {}, u: {}, t: 0, denied: 0 };
+if (MOCK) window.__tugMock = mock;
 const api = MOCK ? {
+  // 假後端照真規則擋：1.8 秒內不能再寫、一次最多 30、每回合每人最多 900、只能是整數
   async add(round, side, county, n) {
+    const now = Date.now();
+    if (now - mock.t < 1800 || n > MAX_PER_SEND || n < 1 || n !== Math.floor(n) || (mock.u[round] || 0) + n > ROUND_CAP) {
+      mock.denied++; throw Object.assign(new Error('save 401'), { status: 401 });
+    }
+    mock.t = now; mock.u[round] = (mock.u[round] || 0) + n;
     const r = (mock.r[round] ||= { a: 0, b: 0 }); r[side] += n;
     if (county) { const c = (mock.c[county] ||= { a: 0, b: 0 }); c[side] += n; }
   },
@@ -38,19 +53,25 @@ const api = MOCK ? {
   async counties() { return JSON.parse(JSON.stringify(mock.c)); },
 } : {
   async add(round, side, county, n) {
-    await increment(`mini/tug/${WEEK}/r/${round}/${side}`, n);
-    if (county) await increment(`mini/tug/${WEEK}/c/${county}/${side}`, n).catch(() => null);
+    const uid = await myUid();
+    const inc = { '.sv': { increment: n } };
+    const body = { [`t/${uid}`]: { '.sv': 'timestamp' }, [`s/${uid}`]: side, [`u/${round}/${uid}`]: inc, [`r/${round}/${side}`]: inc };
+    if (county) body[`c/${county}/${side}`] = inc;
+    const res = await patch(`mini/tug/${DW}`, body);
+    const st = res && Number(res[`t/${uid}`]);
+    if (st > 1.6e12) clock.off = st - Date.now(); // 伺服器時間
   },
-  async rounds() { return (await readPath(`mini/tug/${WEEK}/r`)) || {}; },
-  async recent(from) { return (await readPath(`mini/tug/${WEEK}/r`, `orderBy=%22$key%22&startAt=%22${from}%22`)) || {}; },
-  async counties() { return (await readPath(`mini/tug/${WEEK}/c`)) || {}; },
+  async rounds() { return (await readPath(`mini/tug/${DW}/r`)) || {}; },
+  async recent(from) { return (await readPath(`mini/tug/${DW}/r`, `orderBy=%22$key%22&startAt=%22${from}%22`)) || {}; },
+  async counties() { return (await readPath(`mini/tug/${DW}/c`)) || {}; },
 };
 if (MOCK) {
   // 假裝全台有人在拉：兩隊輪流有一波人潮
   setInterval(() => {
     const k = roundKey(roundIndex()), t = Date.now() / 1000;
-    api.add(k, 'a', COUNTIES[Math.floor(Math.random() * 11) + 11][0], Math.round(6 + 5 * Math.sin(t / 7)));
-    api.add(k, 'b', COUNTIES[Math.floor(Math.random() * 11)][0], Math.round(6 + 5 * Math.cos(t / 9)));
+    const other = (side, county, n) => { const r = (mock.r[k] ||= { a: 0, b: 0 }); r[side] += n; const c = (mock.c[county] ||= { a: 0, b: 0 }); c[side] += n; };
+    other('a', COUNTIES[Math.floor(Math.random() * 11) + 11][0], Math.round(6 + 5 * Math.sin(t / 7)));
+    other('b', COUNTIES[Math.floor(Math.random() * 11)][0], Math.round(6 + 5 * Math.cos(t / 9)));
   }, 1000);
   // 過去幾回合也給一點資料，比分才不會是 0:0
   const now = roundIndex();
@@ -60,12 +81,22 @@ if (MOCK) {
 // ───────── 遊戲狀態 ─────────
 const S = {
   round: roundIndex(), all: {}, cur: { a: 0, b: 0 }, prev: { a: 0, b: 0 },
-  pos: new Spring(0, 60, 11), pending: 0, sending: false, online: true,
+  pos: new Spring(0, 60, 11), pend: {}, sending: false, online: true,
   jerkA: new Spring(0, 520, 12), jerkB: new Spring(0, 520, 12), score: { a: 0, b: 0 }, lastSync: 0,
   floats: [],
 };
 window.__tug = S;
-const meter = new TapMeter();
+// 這回合的節奏判定與力氣（換回合時重來；同一回合重新整理沿用已用掉的力氣）
+let rhythm = null;
+function ensureRhythm() {
+  const idx = roundIndex();
+  if (rhythm && rhythm.round === idx) return rhythm;
+  const used = me.st && me.st.round === idx ? me.st.used : 0;
+  rhythm = new Rhythm(STAMINA - used); rhythm.round = idx;
+  if (!me.st || me.st.round !== idx) { me.st = { round: idx, used: 0 }; saveMe(); }
+  return rhythm;
+}
+S.rhythm = () => rhythm;
 
 async function syncAll() {
   try {
@@ -83,40 +114,61 @@ async function syncRecent() {
     Object.assign(S.all, rec);
     S.cur = { a: 0, b: 0, ...(rec[roundKey(idx)] || {}) };
     S.prev = { a: 0, b: 0, ...(rec[roundKey(idx - 1)] || {}) };
-    if (me.side) S.cur[me.side] += S.pending; // 還沒送出的也算進自己畫面
+    if (me.side) S.cur[me.side] += S.pend[idx] || 0; // 還沒送出的也算進自己畫面
     S.online = true;
   } catch { S.online = false; }
   S.lastSync = performance.now();
   paintNet();
 }
+// 送出：只送整數（規則要比對帳本，小數會對不起來），零頭留到下次；至少隔 2.2 秒送一次
+// S.pend：{ 回合: 還沒送出的力 }。換回合也不會把舊回合的力灌進新回合；
+// 剛換回合時上一回合最後幾秒的力照樣送回上一回合，更早的就作廢。
+const pendTotal = () => Object.values(S.pend).reduce((x, y) => x + y, 0);
 async function flush() {
-  if (S.sending || S.pending < 1) return;
-  const n = Math.min(MAX_PER_SEND, Math.floor(S.pending));
-  S.sending = true;
-  try {
-    await api.add(roundKey(roundIndex()), me.side, me.county, n);
-    S.pending -= n; S.online = true;
-  } catch { S.online = false; }
-  S.sending = false; paintNet();
+  const now = roundIndex();
+  for (const k of Object.keys(S.pend)) if (Number(k) < now - 1) delete S.pend[k];
+  const k = Object.keys(S.pend).map(Number).sort((x, y) => x - y).find((r) => S.pend[r] >= 1);
+  if (!S.sending && k !== undefined && me.side) {
+    const n = Math.min(MAX_PER_SEND, Math.floor(S.pend[k]));
+    S.sending = true;
+    try {
+      await api.add(roundKey(k), me.side, me.county, n);
+      S.pend[k] -= n; S.online = true; S.denied = 0;
+    } catch (e) {
+      if (e && e.status === 401) S.denied = (S.denied || 0) + 1; // 被規則擋（太快或超過上限），下一輪再試
+      else S.online = false;
+      if (S.denied > 5) { S.pend = {}; S.denied = 0; } // 一直被擋就放掉，不要卡住
+    }
+    S.sending = false; paintNet();
+  }
+  setTimeout(flush, SEND_GAP_MS);
 }
-setInterval(flush, 2000);
+S.pendTotal = pendTotal;
+setTimeout(flush, SEND_GAP_MS);
 setInterval(syncRecent, MOCK ? 1000 : 3000);
 
 // ───────── 拉 ─────────
+const SAY = { perfect: '嘿咻！完美', good: '不錯', miss: '偏了', rush: '太急了！跟節拍', tired: '沒力了' };
 function pull() {
   if (!me.side) { openJoin(); return; }
-  const now = performance.now();
-  if (!meter.tap(now)) return;
+  audio();
+  const rh = ensureRhythm();
   const ev = weatherNow();
-  const mult = comeback(me.side, ropePos(S.cur, S.prev)) * weatherMult(me.side, ev);
-  S.pending += mult;
-  S.cur[me.side] += mult; // 先在自己畫面上動，等同步再校正
-  me.pulls++; saveMe();
-  (me.side === 'a' ? S.jerkA : S.jerkB).kick(me.side === 'a' ? -60 : 60);
-  S.floats.push({ side: me.side, t: 0, x: (Math.random() - 0.5) * 40, mult });
-  try { navigator.vibrate && navigator.vibrate(8); } catch { /* 不支援 */ }
-  paintMe();
+  const env = comeback(me.side, ropePos(S.cur, S.prev)) * weatherMult(me.side, ev);
+  const res = rh.tap(roundSec(), env);
+  S.judge = { kind: res.kind, t: 0, combo: res.combo };
   const b = $('btn-pull'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 70);
+  if (res.kind === 'rush' || res.kind === 'tired') { paintMe(); return; }
+  me.st.used = STAMINA - rh.stamina;
+  S.pend[rh.round] = (S.pend[rh.round] || 0) + res.power;
+  S.cur[me.side] += res.power; // 先在自己畫面上動，等同步再校正
+  me.pulls += res.power; saveMe();
+  const big = res.kind === 'perfect';
+  (me.side === 'a' ? S.jerkA : S.jerkB).kick((me.side === 'a' ? -1 : 1) * (big ? 110 : res.kind === 'good' ? 70 : 20));
+  S.floats.push({ side: me.side, t: 0, x: (Math.random() - 0.5) * 40, mult: res.power });
+  if (big) tick(true);
+  try { navigator.vibrate && navigator.vibrate(big ? 18 : 8); } catch { /* 不支援 */ }
+  paintMe();
 }
 $('btn-pull').addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); });
 addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); pull(); } });
@@ -126,12 +178,18 @@ function paintScore() { $('s-a').textContent = S.score.a; $('s-b').textContent =
 function paintMe() {
   if (!me.side) { $('me-line').textContent = '先選一邊再開始拉'; return; }
   const t = T[me.side];
-  $('me-line').textContent = `你是${t.team}${me.county ? `（${countyName(me.county)}）` : ''}・這週拉了 ${me.pulls} 下`;
+  $('me-line').textContent = `你是${t.team}${me.county ? `（${countyName(me.county)}）` : ''}・這週出力 ${Math.round(me.pulls)}`;
   $('btn-pull').style.background = t.color;
-  $('btn-pull').textContent = `拉！${t.name}`;
+  if (!(rhythm && rhythm.stamina <= 0)) $('btn-pull').textContent = `拉！${t.name}`;
+  paintStamina();
+}
+function paintStamina() {
+  const rh = ensureRhythm(), left = Math.max(0, rh.stamina);
+  $('st-fill').style.width = `${(left / STAMINA) * 100}%`;
+  $('st-num').textContent = left > 0 ? `這回合力氣 ${left}/${STAMINA}` : '先分享戰報找同派救兵！';
 }
 function paintNet() {
-  $('net').textContent = S.online ? '' : '天氣台暫時連不上，你拉的先記在手機上，恢復後自動送出。';
+  $('net').textContent = S.online ? '' : '天氣台暫時連不上，這回合拉的力先記在手機上，恢復後自動補送。';
 }
 function paintWeather() {
   const ev = weatherNow(), box = $('weather');
@@ -163,7 +221,26 @@ function frame(now) {
   for (const f of S.floats) f.t += dt;
   S.floats = S.floats.filter((f) => f.t < 0.9);
   const left = roundLeft();
-  $('r-left').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  const mmss = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  $('r-left').textContent = mmss;
+  // 沒力了：按鈕變灰、倒數下一回合（先去分享戰報找同派救兵）
+  if (me.side && rhythm) {
+    const tired = rhythm.stamina <= 0, btn = $('btn-pull');
+    btn.classList.toggle('tired', tired);
+    if (tired) btn.textContent = `沒力了・${mmss} 後回滿`;
+    else if (btn.textContent.startsWith('沒力了')) paintMe();
+  }
+  // 節拍：每到一拍兩隊隊長一起用力，開了聲音就咚一聲
+  const bp = beatPos(roundSec());
+  const k = Math.floor(bp.k);
+  if (k !== S.beatK) {
+    if (S.beatK !== undefined && Math.abs(S.pos.value) < 0.98) { S.jerkA.kick(-18); S.jerkB.kick(18); }
+    S.beatK = k; S.beatHit = 0; tick(false);
+    if (rhythm && rhythm.round !== roundIndex()) paintMe(); // 換回合：力氣回滿
+    if (dataWeek() !== DW && !MOCK) location.reload();     // 換週：重新載入，換新題目
+  }
+  S.beat = bp; S.beatSec = roundSec();
+  if (S.judge) S.judge.t += dt;
   draw(now / 1000);
   requestAnimationFrame(frame);
 }
@@ -213,7 +290,67 @@ function draw(t) {
     ctx.fillText(f.mult > 1.05 ? `+${f.mult.toFixed(1)}` : '+1', x, y);
   }
   ctx.globalAlpha = 1;
+  drawBeat(cx, gy + (H - gy) * 0.5, t, gy);
 }
+// 節拍跑道：「嘿」「咻」兩顆繩結從兩邊滑向中間的靶心，滑到正中間那一刻按下去最有力（看得到後面幾拍，好預備）
+function drawBeat(x, y, t, gy) {
+  if (!S.beat) return;
+  const { k, period, sprint } = S.beat, sec = S.beatSec;
+  const r0 = 21, lane = Math.min(W * 0.42, 170); // 一拍走多遠
+  const col = me.side ? T[me.side].color : '#e8743b';
+  // 跑道
+  ctx.fillStyle = 'rgba(255,250,241,.85)';
+  ctx.beginPath(); ctx.roundRect(x - lane * 2.2, y - 16, lane * 4.4, 32, 16); ctx.fill();
+  ctx.strokeStyle = 'rgba(59,42,32,.35)'; ctx.lineWidth = 2; ctx.stroke();
+  // 靶心：拍點那一刻脹一下
+  const ph = k - Math.floor(k);
+  const pulse = 1 + 0.3 * Math.max(0, 1 - ph / 0.22) ** 2;
+  ctx.beginPath(); ctx.arc(x, y, r0 * pulse, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); stroke(3.5);
+  ctx.beginPath(); ctx.arc(x, y, r0 * 0.45, 0, Math.PI * 2); ctx.fillStyle = col; ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1;
+  // 接下來 3 拍的繩結（左右各一顆，對稱滑進來）
+  ctx.font = '900 13px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let j = 0; j <= 3; j++) {
+    const kj = Math.floor(k) + j;
+    const d = (beatTime(kj) - sec) / period; // 還差幾拍
+    if (d < -0.15 || d > 2.6) continue;
+    const off = Math.max(0, d) * lane;
+    const a = d < 0 ? 1 + d / 0.15 : Math.min(1, (2.6 - d) / 0.6);
+    for (const dir of [-1, 1]) {
+      ctx.globalAlpha = a;
+      ctx.beginPath(); ctx.arc(x + dir * off, y, 13, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); stroke(2.5);
+      ctx.fillStyle = '#fff'; ctx.fillText(kj % 2 ? '咻' : '嘿', x + dir * off, y + 1);
+    }
+  }
+  ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
+  if (sprint) { ctx.fillStyle = '#c8402f'; ctx.font = '900 13px "Noto Sans TC",sans-serif'; ctx.fillText('最後衝刺！節拍變快', x, y - 26); }
+  // 判定字
+  const j = S.judge;
+  if (j && j.t < 0.7) {
+    const a = 1 - Math.max(0, (j.t - 0.35) / 0.35), s = 0.7 + 0.3 * Ease.outBack(Math.min(1, j.t / 0.18));
+    ctx.save(); ctx.translate(x, gy - 186); ctx.textAlign = 'center'; ctx.scale(s, s); ctx.globalAlpha = a;
+    ctx.font = '900 18px "Noto Sans TC",sans-serif';
+    ctx.fillStyle = j.kind === 'perfect' ? '#e8743b' : j.kind === 'good' ? INK : '#9a8a7c';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fffaf1'; ctx.strokeText(SAY[j.kind], 0, 6); ctx.fillText(SAY[j.kind], 0, 6);
+    if (j.combo >= 3 && (j.kind === 'perfect' || j.kind === 'good')) { ctx.font = '800 12px "Noto Sans TC",sans-serif'; ctx.fillText(`連續 ${j.combo} 拍`, 0, -14); }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+}
+// 聲音：第一次按之後才開（瀏覽器規定）；拍點小鼓、完美時高一點的響板
+let AC = null;
+const soundOn = () => { try { return localStorage.getItem('sasa-tug-sound') !== '0'; } catch { return true; } };
+function audio() { if (!AC && soundOn()) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* 不支援 */ } } }
+function tick(hi) {
+  if (!AC || !soundOn() || document.hidden) return;
+  const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime;
+  o.type = hi ? 'triangle' : 'sine'; o.frequency.setValueAtTime(hi ? 880 : 150, n); o.frequency.exponentialRampToValueAtTime(hi ? 660 : 70, n + 0.09);
+  g.gain.setValueAtTime(hi ? 0.12 : 0.18, n); g.gain.exponentialRampToValueAtTime(0.001, n + (hi ? 0.12 : 0.14));
+  o.connect(g).connect(AC.destination); o.start(n); o.stop(n + 0.16);
+}
+$('btn-sound').onclick = () => {
+  const on = !soundOn(); try { localStorage.setItem('sasa-tug-sound', on ? '1' : '0'); } catch { /* 無痕 */ }
+  $('btn-sound').textContent = on ? '聲音：開' : '聲音：關'; if (on) audio();
+};
+$('btn-sound').textContent = soundOn() ? '聲音：開' : '聲音：關';
 function drawTeam(side, x, gy, t) {
   const team = T[side];
   const winning = side === 'a' ? S.pos.value < -0.15 : S.pos.value > 0.15;
@@ -300,7 +437,7 @@ function makeCard() {
   const cap = loadImg(`${t.cap}_laugh`);
   if (cap.complete) x.drawImage(cap, 390, 470, 300, 300);
   x.fillStyle = INK; x.font = `700 44px ${sans}`;
-  x.fillText(`${me.county ? countyName(me.county) + '・' : ''}這週拉了 ${me.pulls} 下`, 540, 840);
+  x.fillText(`${me.county ? countyName(me.county) + '・' : ''}這週出力 ${Math.round(me.pulls)}`, 540, 840);
   x.font = `800 40px ${sans}`;
   x.fillText(`本週贏的回合　${T.a.name} ${S.score.a} : ${S.score.b} ${T.b.name}`, 540, 930);
   x.font = `500 34px ${sans}`;
@@ -321,7 +458,7 @@ $('btn-card').onclick = () => {
 $('btn-save').onclick = () => { const a = document.createElement('a'); a.href = $('c-img').src; a.download = '拔河戰報.png'; a.click(); };
 $('btn-share').onclick = async () => {
   const t = T[me.side];
-  const text = `我是${t.team}，這週拉了 ${me.pulls} 下。${T.ask}你站哪邊？`;
+  const text = `我是${t.team}，這週出力 ${Math.round(me.pulls)}。${T.ask}你站哪邊？`;
   const url = 'https://sasa-games.web.app/mini/tug/';
   try {
     if (cardBlob && navigator.canShare) {
@@ -338,7 +475,7 @@ $('btn-share').onclick = async () => {
   await loadTopic();
   resize();
   for (const s of ['a', 'b']) for (const f of ['laugh', 'sad', 'stand']) loadImg(`${T[s].cap}_${f}`);
-  paintMe(); paintWeather(); setInterval(paintWeather, 15000);
+  ensureRhythm(); paintMe(); paintWeather(); setInterval(paintWeather, 15000);
   await syncAll(); await syncRecent();
   if (!me.side) openJoin();
   requestAnimationFrame(frame);
