@@ -21,6 +21,9 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .hero { max-width: 1120px; margin: 0 auto; padding: 28px 20px 12px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 28px; align-items: center; }
 .hero h1 { margin: 0 0 14px; font-size: clamp(30px, 5.2vw, 50px); line-height: 1.25; }
 .lead { margin: 0 0 20px; font-size: 16px; color: #5a4a3e; }
+.perks { list-style: none; padding: 0; margin: -6px 0 22px; display: flex; flex-wrap: wrap; gap: 8px; }
+.perks li { background: #fffaf2; border: 1.5px solid #ead9c6; border-radius: 999px; padding: 5px 14px; font-size: 14px; color: #6b4e3d; }
+.perks li::before { content: "✓ "; color: #c8553d; font-weight: 700; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; font-weight: 800; font-size: 16px; line-height: 1;
   background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; padding: 12px 20px; cursor: pointer; box-shadow: 0 3px 0 var(--ink);
