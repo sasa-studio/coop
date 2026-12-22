@@ -18,7 +18,7 @@ function play(G, limit) {
 }
 
 console.log('劇情（電腦代打）');
-for (const id of [1, 2, 3]) {
+for (const id of [1, 2, 3, 4, 5]) {
   const ch = CHAPTERS.find((c) => c.id === id);
   const cfg = ch.config(ch.diff);
   cfg.players[0] = { ...cfg.players[0], ctrl: 'ai', diff: 'normal' };
