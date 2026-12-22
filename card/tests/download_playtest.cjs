@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path'); const os = require('os');
 const BASE = process.env.BASE || 'http://localhost:8765/card/';
 (async () => {
-  const { makeCode } = await import('../lib.js');
+  const { makeCode } = await import('./code.mjs'); const lib = await import('../lib.js');
   const pics = process.argv.slice(2);
   const b = await chromium.launch(); let fail = 0;
   const check = (ok, name) => { if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', name); };
@@ -20,7 +20,8 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     check(await p.isVisible('#send-paid'), '免費版型加照片要解鎖');
   }
   await p.click('#x-secret summary'); await p.fill('#f-sx', '祕密在檔案裡也打得開'); await p.fill('#f-pw', 'abcd1234');
-  await p.fill('#code', makeCode()); await p.click('#code-go'); await p.waitForTimeout(300);
+  const code = makeCode();
+  await p.fill('#code', code); await p.click('#code-go'); await p.waitForTimeout(300);
   await p.click('#make-link'); await p.waitForTimeout(1500);
   check(await p.isVisible('#dl'), '產生連結後有下載按鈕');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#dl')]);
@@ -29,6 +30,9 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
   check(/給小安的卡片\.html/.test(await p.textContent('#dl-msg')), `檔名 ${await p.textContent('#dl-msg')}`);
   check(!/src="view\.js|href="view\.css/.test(html) && html.includes('__SASA_CARD'), `單一檔案（${Math.round(html.length / 1024)} KB）`);
   check(!html.includes('祕密在檔案裡'), '檔案裡沒有祕密明文');
+  // 2026-12-22：下載檔和連結都不帶通行碼
+  const packed = lib.decode(JSON.parse(html.match(/window\.__SASA_CARD = (\{.*?\});\n/s)[1]).d);
+  check(!html.includes(code) && !('k' in packed) && lib.stampOk(packed), '下載檔裡沒有賀卡碼，只有互動版標記');
   // 斷網打開：只放行字型
   const off = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const blocked = [];

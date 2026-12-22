@@ -36,7 +36,9 @@ export function clean(d) {
   d = d || {};
   const out = { v: 1, n: s(d.n, MAX.n).replace(/\n/g, '').trim() || t('壽星', 'Birthday Star'), c: county(d.c)[0], m: s(d.m, MAX.m).trim(), f: s(d.f, MAX.f).replace(/\n/g, '').trim(), s: SCRIPT_IDS.includes(d.s) ? d.s : 'warm' };
   if (/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d.md || '')) out.md = d.md;
+  // 舊連結（2026-12-22 以前產生的）把通行碼放在 k，照樣認；新連結不放碼，只放完整版標記 p
   if (d.k) out.k = s(d.k, 40).trim().toUpperCase();
+  if (typeof d.p === 'string' && /^[A-Z2-9]{10}$/.test(d.p)) out.p = d.p;
   return out;
 }
 const b64u = {
@@ -47,6 +49,26 @@ export const encode = (d) => b64u.enc(new TextEncoder().encode(JSON.stringify(cl
 export function decode(str) { try { return clean(JSON.parse(new TextDecoder().decode(b64u.dec(str)))); } catch { return null; } }
 
 export const isGumroadKey = (k) => /^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/.test(String(k || '').trim().toUpperCase());
+
+// ---- 完整版標記（連結裡的 p）----
+// 通行碼只在製作頁用，不放進連結：連結會傳給壽星和朋友，碼跟著外流的話，
+// 拿到連結的人能用掉買家的次數，還能拿碼去查買家的購買資料。
+// 改放一個綁定內容的短標記：內容被改過標記就失效（防君子）。
+const A32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function mix(str) { // cyrb53 雜湊，取兩個 32 位元數
+  let a = 0xdeadbeef ^ 99, b = 0x41c6ce57 ^ 99;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return [a >>> 0, b >>> 0];
+}
+export function stamp(d) {
+  const c = clean(d); delete c.k; delete c.p;
+  let out = '';
+  for (const n of mix('沙沙生日氣象台完整版' + JSON.stringify(c))) for (let i = 0; i < 5; i++) out += A32[(n >>> (i * 5)) & 31];
+  return out;
+}
+export const stampOk = (d) => !!(d && d.p) && d.p === stamp(d);
 
 // 站名：「臺南・小葵生日氣象站」；天上／海上不加「・」前的地名感覺怪，照樣顯示
 export const station = (d) => t(`${county(d.c)[1]}・${d.n}生日氣象站`, `${d.n}’s Birthday Station`);

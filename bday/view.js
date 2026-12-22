@@ -1,6 +1,6 @@
 // 生日氣象站觀看頁：溫馨篇《零點，替你留一盞星光》7 幕＋紀念卡。
 // 使用者內容一律用 textContent 放進畫面（網址可被任何人改，當不可信資料）。
-import { decode, clean, station, forecast, dateText, isGumroadKey, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20261222b';
+import { decode, clean, station, forecast, dateText, isGumroadKey, stampOk, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20261222c';
 import { LINES } from './scripts.js?v=20261222b';
 
 const $ = (s) => document.querySelector(s);
@@ -10,12 +10,14 @@ const D = (raw && decode(raw)) || clean(t({ n: '小葵', c: 'TNN', m: '生日快
   { n: 'Sunny', c: 'TNN', m: 'Happy birthday! Thanks for being there all year.\nLet’s go see the sea again next year.', f: 'Jay', md: '12-24' }));
 const DEMO = !raw;
 const PREVIEW = params.has('preview') && !DEMO;
-let paid = DEMO || (!PREVIEW && isGumroadKey(D.k));   // 沒帶內容＝範例，整套給人看
+// 沒帶內容＝範例，整套給人看。新連結帶完整版標記（離線就能判斷）；舊連結帶通行碼，要上網再確認
+const STAMPED = stampOk(D);
+let paid = DEMO || (!PREVIEW && (STAMPED || isGumroadKey(D.k)));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- 網路上再確認一次通行碼（不增加使用次數）；網路不通先當有效 ----
+// ---- 舊連結：網路上再確認一次通行碼（不增加使用次數）；網路不通先當有效 ----
 async function verify() {
-  if (DEMO || !paid || !GUMROAD.product_id) return;
+  if (DEMO || STAMPED || !paid || !GUMROAD.product_id) return;
   try {
     const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: new URLSearchParams({ product_id: GUMROAD.product_id, license_key: D.k, increment_uses_count: 'false' }) });
     const j = await r.json();
@@ -97,6 +99,8 @@ const N = D.n, F = forecast(D), C = countyName(D.c);
 // 劇本台詞：{N}{C}{F}{D} 一次代入（壽星名字裡就算有 {C} 也不會被再換一次）
 const L = LINES[D.s] || LINES.warm;
 const T = (k) => t(...L[k]).replace(/\{([NCFD])\}/g, (_, x) => ({ N, C, F: D.f, D: dateText(D) })[x]);
+// 放進 innerHTML 的台詞一律先跳脫：台詞可以代入壽星名字、署名，網址內容是不可信資料
+const H = (k) => T(k).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 if (D.s !== 'warm') document.body.classList.add('s-' + D.s);
 $('#stationName').textContent = station(D);
 document.title = t(`${station(D)}｜今晚只為你播報`, `${station(D)} | On air just for you tonight`);
@@ -104,14 +108,14 @@ document.title = t(`${station(D)}｜今晚只為你播報`, `${station(D)} | On 
 // ---- 7 幕 ----
 const SCENES = [
   async function open() {
-    setScene(`<div><p class="big">${L.clockStart.join(':')}</p><p class="sub">${T('openSub')}</p></div>`);
+    setScene(`<div><p class="big">${L.clockStart.join(':')}</p><p class="sub">${H('openSub')}</p></div>`);
     say('sasa_hi2', T('openSay'));
     await wait(700); $('#sign').classList.add('on');
     await nextBtn(T('openBtn'));
     if (!musicOn && !params.has('mute')) setMusic(true);
   },
   async function countdown() {
-    setScene(`<div><div class="clock" id="clk">${L.clockStart.join(':')}:57</div><p class="sub">${T('cdSub')}</p><button type="button" class="btn tapme" id="tap">${t('再一秒', 'One more second')}</button></div>`);
+    setScene(`<div><div class="clock" id="clk">${L.clockStart.join(':')}:57</div><p class="sub">${H('cdSub')}</p><button type="button" class="btn tapme" id="tap">${t('再一秒', 'One more second')}</button></div>`);
     say('mimi_stand', T('cdSay'));
     const clk = $('#clk'), tap = $('#tap');
     for (let i = 58; i <= 60; i++) {
@@ -169,7 +173,7 @@ const SCENES = [
     await nextBtn(T('alertBtn'));
   },
   async function wish() {
-    setScene(`<div><button type="button" class="cake" id="cake" aria-label="${t('吹熄蠟燭', 'Blow out the candle')}">${cakeSVG()}</button><p class="sub" id="wh">${T('wishHint')}</p></div>`);
+    setScene(`<div><button type="button" class="cake" id="cake" aria-label="${t('吹熄蠟燭', 'Blow out the candle')}">${cakeSVG()}</button><p class="sub" id="wh">${H('wishHint')}</p></div>`);
     say('mimi_laugh', T('wishSay'));
     const cake = $('#cake'); await new Promise((r) => cake.addEventListener('click', r, { once: true }));
     cake.classList.add('out'); chime(84); await wait(300); confetti(innerWidth / 2, innerHeight * .4, 110); glow = 3;
@@ -238,7 +242,7 @@ function wrap(x, text, w) {
 const img = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(new Image()); i.src = src; });
 
 async function ending() {
-  setScene(`<div class="end-card"><p class="sub">${T('endSub')}</p></div>`);
+  setScene(`<div class="end-card"><p class="sub">${H('endSub')}</p></div>`);
   say('mimi_laugh', T('endSay'));
   const url = await card(); const box = scene.querySelector('.end-card');
   const im = el('img'); im.src = url; im.alt = t(`${station(D)}紀念卡`, `${station(D)} keepsake card`); box.append(im);

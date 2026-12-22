@@ -3,7 +3,8 @@
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8765/card/';
 (async () => {
-  const { makeCode } = await import('../lib.js');
+  const { makeCode } = await import('./code.mjs'); const lib = await import('../lib.js');
+  const inLink = (url) => lib.decode(new URL(url).hash.slice(3));
   const b = await chromium.launch(); let fail = 0;
   const check = (ok, name) => { if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', name); };
   for (const vp of [{ width: 390, height: 844, isMobile: true, hasTouch: true }, { width: 1280, height: 900 }]) {
@@ -39,17 +40,37 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     check(/剩 27 張/.test(await p.textContent('#code-msg')) && await p.isVisible('#make-link'), `${vp.width} Gumroad 通行碼解鎖`);
     await p.click('#make-link'); await p.waitForTimeout(400);
     check(calls.includes('true:600D') && /view\.html#d=/.test(await p.inputValue('#r-link')), `${vp.width} 產生連結時計次一次`);
+    // 2026-12-22：通行碼不放進連結（連結是要傳給別人的），改放互動版標記
+    const gl = await p.inputValue('#r-link'); const gd = inLink(gl);
+    check(!('k' in gd) && lib.stampOk(gd) && !/600D/i.test(JSON.stringify(gd)) && !gl.includes(Buffer.from('600DAAAA').toString('base64url').slice(0, 8)), `${vp.width} 連結裡沒有通行碼，只有互動版標記`);
+    const n1 = calls.filter((c) => c === 'true:600D').length;
+    await p.click('#make-link'); await p.waitForTimeout(400);
+    check(calls.filter((c) => c === 'true:600D').length === n1, `${vp.width} 同一張卡重按一次不會再扣張數`);
+    await p.fill('#f-m', '第一行\n第二行\n多寫一行'); await p.waitForTimeout(100); await p.click('#make-link'); await p.waitForTimeout(400);
+    check(calls.filter((c) => c === 'true:600D').length === n1 + 1, `${vp.width} 內容改了再產生才扣下一張`);
+    await p.fill('#f-m', '第一行\n第二行');
+    let viewCalls = 0; const countView = (r) => { viewCalls++; return r.abort(); };
+    await ctx.route('https://api.gumroad.com/**', countView);   // 製作頁自己的假回應優先，這裡只會接到看卡頁的連線
+    const gv = await ctx.newPage(); await gv.goto(gl); await gv.waitForTimeout(600);
+    check(await gv.isHidden('#ribbon') && viewCalls === 0, `${vp.width} Gumroad 買的卡打開是正式版，看卡頁不會再連收款平台`);
+    await gv.close(); await ctx.unroute('https://api.gumroad.com/**', countView);
     await p.unroute('https://api.gumroad.com/**'); await p.route('https://api.gumroad.com/**', (r) => r.abort());
     await p.reload(); await p.waitForTimeout(600);
     check(await p.isVisible('#make-link'), `${vp.width} 重新整理後通行碼還在、網路不通先放行`);
+    // 從沒確認成功過的碼，連不上收款平台時不能放行（不然斷網就能免費用）
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('sasa-card-draft-v1')); d.k = ''; localStorage.setItem('sasa-card-draft-v1', JSON.stringify(d)); });
+    await p.reload(); await p.waitForTimeout(500);
+    await p.fill('#code', key('0FF1')); await p.click('#code-go'); await p.waitForTimeout(400);
+    check(/連不上/.test(await p.textContent('#code-msg')) && await p.isVisible('#send-paid') && await p.isHidden('#make-link'), `${vp.width} 沒確認過的碼遇到網路不通不放行`);
     await p.unroute('https://api.gumroad.com/**');
-    check(await p.getAttribute('#buy-gumroad', 'href') === 'https://sasastudio.gumroad.com/l/sasa-card', `${vp.width} 購買按鈕連到 Gumroad`);
+    check((await p.getAttribute('#buy-gumroad', 'href')).startsWith('https://sasastudio.gumroad.com/l/sasa-card'), `${vp.width} 購買按鈕連到 Gumroad`);
     await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('sasa-card-draft-v1')); d.k = ''; d.t = 'candle'; localStorage.setItem('sasa-card-draft-v1', JSON.stringify(d)); });
     await p.reload(); await p.waitForTimeout(500);
     await p.fill('#code', makeCode()); await p.click('#unlock button'); await p.waitForTimeout(300);
     check(await p.isVisible('#make-link'), `${vp.width} 對的碼解鎖`);
     await p.click('#make-link'); await p.waitForTimeout(300);
     const paid = await p.inputValue('#r-link');
+    check(!('k' in inLink(paid)) && lib.stampOk(inLink(paid)), `${vp.width} 賀卡碼也不放進連結`);
     const v = await ctx.newPage(); await v.goto(paid); await v.waitForTimeout(500);
     check(await v.isHidden('#ribbon') && (await v.$$('.flame')).length === 3, `${vp.width} 付費卡片打開沒有預覽版、3 根蠟燭`);
     // 重新整理後草稿還在
