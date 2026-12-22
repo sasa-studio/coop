@@ -58,8 +58,11 @@
 ## 沙沙小檢定（mini/）
 學台灣詞洞的做法：一分鐘玩完、玩完拿一張可分享的成績單，題材是台灣日常＋天氣。目錄 https://sasa-games.web.app/mini/ 。正本就放這裡。
 - `mini/laundry/`：午後雷陣雨收衣服檢定（三個下午，數值在 `laundry.js` 最上面的 `ROUNDS`、`KIND`）。
-- 角色圖 `mini/art/` 由 sasa-studio 的 `assets/characters/sasa/expressions/` 縮成 256px。
-- 試玩測試：在 coop 根目錄開 `python3 -m http.server 8765`，再跑 `node mini/tests/laundry_playtest.cjs 快手|慢手|亂點`。
+- 角色圖 `mini/art/` 由 sasa-studio 的 `assets/characters/sasa/expressions/` 縮成 256px（遊戲裡用）。結果卡和分享預覽圖要大圖，用 `sasa_<表情>_512.webp`，要用 `python3 mini/tests/import_face.py <來源> <目的>` 搬進來，不要直接複製：原圖去背後在手臂和身體之間留了透明小洞和洋紅細線，放大就看得到，這支會補掉。
+- 試玩測試：在 coop 根目錄開 `python3 -m http.server 8765`，再跑 `node mini/tests/laundry_playtest.cjs 快手|慢手|亂點`。分七段（真的玩完、五個等第的結果頁、朋友戰帖、分享頁、舊版頁面相容、各種手機尺寸、雲端連不上），只跑幾段用 `ONLY=2,3`。雲端用 `mini/tests/fake_cloud.cjs` 的假伺服器，不碰真資料。
+- 結果卡 `mini/card.js`（1080×1350，各作品只給文字和數字）；玩完之後的流程 `mini/quiz.js`（朋友戰帖、個人最佳紀錄、輸贏那一行）。
+- 等第與稱號寫在各作品的 `grades.js`。分享出去的網址是 `/mini/<作品>/r/<等第 id>/?s=<分數>`：那是每個等第一頁的靜態頁，預覽圖和標題寫的是「我拿到某某稱號，換你」，人點進來會被帶回作品首頁並看到朋友的成績。改了稱號或講評要重跑 `node mini/tests/make_share_pages.cjs`（要先裝 Noto Serif TC、Noto Sans TC，檔頭有說明），不然試玩測試第 4 段會擋。
+- 計數（`mini/plays/<代號>/<日>`，主控台「資料」看）：`laundry` 開始一局、`laundryg<等第>` 玩完拿到哪個等第（加起來就是完成局數）、`laundryagain` 再玩一次、`laundryin` 從朋友的分享連結進來、`laundryshare` 按了分享。代號只能小寫英數、最多 16 個字。
 - 縣市大賽：`mini/rally.js`（mini/rally/<週>/<縣市> 每週積分、mini/plays/<作品>/<日> 遊玩次數，規則在 firebase/database.rules.json 的 mini 區塊）。
 - `mini/tug/`：沙沙世紀大拔河（每週題目在 `topics.json`，規則與計分 `tug_core.js`，測試 `node mini/tests/tug_core_test.mjs`、`node mini/tests/tug_playtest.cjs`；網址加 `?mock` 用假資料）。玩法是「嘿咻節奏」：跟著節拍按才有力、狂點會「太急了」，每人每回合 120 點力氣。防作弊靠資料庫規則：每人 1.8 秒最多寫一次、每回合最多 900、只能寫伺服器時間算出的這一回合、選邊鎖定；資料週路徑是 `w2972` 這種（1970 年起第幾個台北週）。付費支持「沙沙加油團」設定在 `mini/support.js`（Gumroad 商品上架後把 LIVE 改 true），謝禮桌布在 `mini/gift/`。
 - 拔河的自動試玩分四段（主流程、六種螢幕版面、換回合、只有一個人），只跑其中幾段用 `ONLY=2,3 node mini/tests/tug_playtest.cjs`；`?mock=solo` 是「全台只有我一個人在拉」的樣子。
