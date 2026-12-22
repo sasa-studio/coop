@@ -25,7 +25,10 @@ const input = new Input();
 const sfx = new Sfx();
 const ME = myId();
 const isTouch = matchMedia('(pointer: coarse)').matches || Q.has('touch');
+document.body.classList.toggle('touch', isTouch);
 setupTouch(input, $('touch'));
+// 鏡頭擺廚房時要避開的 HUD：觸控鈕、暫停鈕、單人換人提示（畫面上看得到的才算）
+world.hudRects = () => [...document.querySelectorAll('#touch .tb, #btn-pause, #solo-tag')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
 
 // ---------- 存檔 ----------
 const SAVE = 'sasa-bakery-save-v1';
@@ -316,6 +319,7 @@ function beginPlay(lv, chars, asGuest) {
   $('touch').classList.toggle('hidden', !isTouch);
   $('touch-swap').classList.toggle('hidden', !(isTouch && G.solo));
   $('solo-tag').classList.toggle('hidden', !G.solo || isTouch);
+  world.fitCamera(); // 按鈕出現了：廚房重新擺一次，避開它們
   $('orders').innerHTML = ''; G.tickets = new Map(); G.bubbles.forEach((b) => b.el.remove()); G.bubbles = []; G.pops.forEach((p) => p.el.remove()); G.pops = [];
   $('marks').innerHTML = ''; G.markEls = new Map(); G.guideEls = new Map();
   banner('準備…', 1.4);
@@ -683,7 +687,10 @@ function endLevel(S) {
     $('scr-result').classList.remove('hidden');
     $('res-score').textContent = '0'; $('res-served').textContent = S.sv; $('res-failed').textContent = S.fl;
     $('res-best').textContent = S.s > prevHi && prevHi > 0 ? `新紀錄！（之前 ${prevHi}）` : prevHi > 0 ? `最高 ${Math.max(prevHi, S.s)}　目標 ${st[0]}／${st[1]}／${st[2]}` : `目標 ${st[0]}／${st[1]}／${st[2]}`;
-    $('res-quip').textContent = QUIPS[stars][1] + (stars === 0 && !save.assist && !(G.net && G.net.role === 'guest') ? '　手忙腳亂的話，大廳可以開「輕鬆模式」喔。' : '');
+    // 一般模式拿不到星：直接給一顆「開輕鬆模式再一次」（原本只有一句話叫人回大廳自己找開關；12/19 稽查：2-2、2-3 一般模式新手多半 0 星）
+    const easy = stars === 0 && !save.assist && !(G.net && G.net.role === 'guest');
+    $('res-quip').textContent = QUIPS[stars][1] + (easy ? '　手忙腳亂的話，開「輕鬆模式」再試一次吧。' : '');
+    if ($('btn-easy')) { $('btn-easy').classList.toggle('hidden', !easy); $('btn-next').classList.toggle('primary', !easy); } // 瀏覽器還留著舊版網頁時沒有這顆鈕
     $('res-title').textContent = save.assist ? '打烊囉（輕鬆模式）' : '打烊囉';
     const starEls = [...$('res-stars').children]; starEls.forEach((e) => { e.classList.remove('on'); e.style.transform = 'scale(.6)'; });
     $('btn-next').classList.toggle('hidden', G.levelIndex >= LEVELS.length - 1 || (G.net && G.net.role === 'guest'));
@@ -708,6 +715,7 @@ function endLevel(S) {
   }, 1100);
 }
 $('btn-again').onclick = () => { $('scr-result').classList.add('hidden'); startGame(); };
+if ($('btn-easy')) $('btn-easy').onclick = () => { save.assist = true; persist(); syncAssist(); sfx.play('ui'); $('scr-result').classList.add('hidden'); startGame(); };
 $('btn-next').onclick = () => { $('scr-result').classList.add('hidden'); G.levelIndex = Math.min(LEVELS.length - 1, G.levelIndex + 1); if (G.net && G.net.role === 'host') sendLobby(); startGame(); };
 // 輕鬆模式：客人比較有耐心、火不會蔓延、錯過不扣分（房主決定，記在本機）
 function syncAssist() { const b = $('btn-assist'); b.textContent = save.assist ? '輕鬆模式：開' : '輕鬆模式：關'; b.classList.toggle('on', !!save.assist); b.setAttribute('aria-pressed', save.assist ? 'true' : 'false'); b.classList.toggle('hidden', !!(G.net && G.net.role === 'guest')); }
@@ -738,6 +746,7 @@ if (Q.has('demo')) {
     G.sim = new BakerySim(lv, TUNING, chars, 5); G.bots = new Bots(G.sim, chars.map((_, i) => i));
     world.setLevel(lv, chars); G.chars = chars; G.playSlots = chars.map((c, i) => ({ owner: ME, ctrl: 'kb1', local: i, char: c }));
     show('none'); $('hud').classList.remove('hidden');
+    world.zoom.value = world.zoom.target = 1; world.fitCamera(); // 跟真的進關一樣的鏡頭（原本沿用標題的拉近 0.92，量出來的角色比實際大）
     $('orders').innerHTML = ''; G.tickets = new Map(); G.markEls = new Map(); $('marks').innerHTML = '';
     for (let i = 0; i < seconds / DT; i++) { G.sim.events.length = 0; G.sim.step(G.bots.inputs()); }
     const S = G.sim.snapshot();
