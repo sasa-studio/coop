@@ -14,7 +14,8 @@ const BASE = 'http://localhost:8765';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const dataUri = (buf, type) => `data:${type};base64,${buf.toString('base64')}`;
 
-// 各作品怎麼拍左邊那張遊戲畫面：回傳 { sunny, rainy } 兩張 PNG（高分用放晴的、低分用下雨的）
+// 各作品怎麼拍左邊那張遊戲畫面：回傳 { good, bad } 兩張 PNG（前兩個等第用 good、其他用 bad），
+// 另外可以給 top（畫面往上切掉多少，預設 76，剛好切掉收衣服上面那排數字）和 bg（圖還沒蓋到的底色）。
 const SHOOT = {
   async laundry(page) {
     const snap = async (round, wait, taps) => {
@@ -39,11 +40,33 @@ const SHOOT = {
       await page.waitForFunction((w) => window.__laundry.t >= w, wait, { timeout: 30000 });
       return page.screenshot({ type: 'png' });
     };
-    return { sunny: await snap(0, 3.4, 4), rainy: await snap(2, 8.3, 3) };
+    return { good: await snap(0, 3.4, 4), bad: await snap(2, 8.3, 3) };
+  },
+  // 穿雨衣：直接把遊戲擺到想拍的那一刻（第幾晚、做到第幾步、淋多濕、紅燈剩幾秒）
+  async raincoat(page) {
+    const snap = async (round, set) => {
+      await page.goto(`${BASE}/mini/raincoat/`);
+      await page.waitForFunction(() => window.__raincoat && window.__raincoat.showResult);
+      await page.click('#btn-start');
+      await page.waitForSelector('#scr-round:not([hidden])');
+      await page.evaluate((r) => { window.__raincoat.round = r; }, round);
+      await page.click('#btn-go');
+      await page.waitForTimeout(1100); // 等雨下滿畫面
+      await page.evaluate((st) => Object.assign(window.__raincoat, st), set);
+      await page.waitForTimeout(120);
+      return page.screenshot({ type: 'png' });
+    };
+    return {
+      // 第一晚：黃雨衣已經套好，只差蓋坐墊，紅燈還有四十幾秒
+      good: await snap(0, { step: 4, prog: 0, parts: { top: true }, t: 5, wet: 0.05, say: '' }),
+      // 第三晚：西北雨，安全帽脫了、雨衣還沒穿，紅燈剩 4 秒
+      bad: await snap(2, { step: 3, prog: 1, parts: { pants: true, noHelmet: true }, t: 12, wet: 0.78, say: '' }),
+      top: 40, bg: '#3a3f52',
+    };
   },
 };
 
-function ogHtml({ quiz, grade, shot, face }) {
+function ogHtml({ quiz, grade, shot, face, top = 76, bg = '#9fd6f5' }) {
   // 講評有逗號就在逗號後面換行（跟結果卡同一個斷法）
   const i = grade.say.indexOf('，');
   const say = i > 0 ? `${esc(grade.say.slice(0, i + 1))}<br>${esc(grade.say.slice(i + 1))}` : esc(grade.say);
@@ -51,7 +74,7 @@ function ogHtml({ quiz, grade, shot, face }) {
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1200px;height:630px;background:#f6efe3;color:#3b2a20;font-family:"Noto Sans TC",sans-serif;overflow:hidden}
 .frame{position:absolute;left:22px;top:22px;width:1156px;height:586px;border:8px solid #3b2a20;border-radius:36px;background:#fffaf1;overflow:hidden}
-.shot{position:absolute;left:0;top:0;width:360px;height:570px;border-right:7px solid #3b2a20;background:#9fd6f5 url("${shot}") 0 -76px/360px auto no-repeat}
+.shot{position:absolute;left:0;top:0;width:360px;height:570px;border-right:7px solid #3b2a20;background:${bg} url("${shot}") 0 -${top}px/360px auto no-repeat}
 .main{position:absolute;left:360px;top:0;width:780px;height:570px;padding:40px 0 0 46px}
 .k{font-size:27px;font-weight:700;color:#e8743b;letter-spacing:.04em;white-space:nowrap}
 h1{margin-top:6px;width:706px;font-family:"Noto Serif TC",serif;font-weight:900;font-size:118px;line-height:1.16;white-space:nowrap;letter-spacing:-.01em}
@@ -145,10 +168,10 @@ a{display:block;margin-top:18px;padding:13px 16px;border:3px solid #3b2a20;borde
       const dir = path.join(ROOT, 'mini', id, 'r', grade.id);
       fs.mkdirSync(dir, { recursive: true });
       const face = dataUri(fs.readFileSync(path.join(ROOT, 'mini', 'art', `sasa_${grade.face}_512.webp`)), 'image/webp');
-      // 前兩個等第用放晴的畫面，其他用下雨的
-      const shot = dataUri(gi < 2 ? shots.sunny : shots.rainy, 'image/png');
+      // 前兩個等第用順利的畫面，其他用狼狽的
+      const shot = dataUri(gi < 2 ? shots.good : shots.bad, 'image/png');
       const p = await og.newPage();
-      await p.setContent(ogHtml({ quiz: QUIZ, grade, shot, face }), { waitUntil: 'load' });
+      await p.setContent(ogHtml({ quiz: QUIZ, grade, shot, face, top: shots.top, bg: shots.bg }), { waitUntil: 'load' });
       const fonts = await p.evaluate(async () => {
         await document.fonts.ready;
         const has = (f) => { const c = document.createElement('canvas').getContext('2d'); c.font = `40px ${f}, monospace`; const a = c.measureText('沙沙abc').width; c.font = '40px monospace'; return a !== c.measureText('沙沙abc').width; };

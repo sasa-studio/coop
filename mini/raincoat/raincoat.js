@@ -1,8 +1,11 @@
 // 紅燈 60 秒穿雨衣檢定（沙沙小檢定・天氣系列第 2 件）
 // 玩法：騎到一半下雨、剛好紅燈。照畫面下方的指示一步一步穿雨衣（點、連點、左右交替、按住、抓時機套頭），
 // 綠燈亮之前穿好。穿越慢淋越濕。三個晚上難度遞增，結束開一張可分享的結果卡（1080×1350）。
+import '../compat.js';
 import { Ease, Spring } from '../../js/feel.js';
-import { COUNTIES, countyName, myCounty, setMyCounty, rallyPoints, addRally, board, logPlay } from '../rally.js';
+import { logPlay } from '../rally.js';
+import { setupQuiz } from '../quiz.js?v=20261222b'; // 帶版本號：瀏覽器裡還留著舊 quiz.js（沒有 setupQuiz）的人也拿得到新的
+import { QUIZ, GRADES, gradeOf } from './grades.js';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
 // 每一步：k 種類（tap 點一下／mash 連點 n 下／alt 左右交替 n 下／hold 按住 sec 秒／aim 抓時機）、label 指示、part 完成後穿上哪個部位
@@ -59,7 +62,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const imgs = {};
-for (const n of ['hi2', 'wow2', 'cry2', 'great2', 'congrats2', 'think2', 'huh2']) { const im = new Image(); im.src = `../art/sasa_${n}.webp`; imgs[n] = im; }
+for (const n of ['hi2', 'wow2', 'cry2', 'great2', 'think2', 'huh2']) { const im = new Image(); im.src = `../art/sasa_${n}.webp`; imgs[n] = im; }
 
 // ───────── 聲音 ─────────
 let ac = null, rainGain = null;
@@ -101,7 +104,7 @@ const G = {
   holding: false, stun: 0, lastAlt: '', drops: [], results: [], misses: 0,
   bob: new Spring(0, 420, 12), btnSq: new Spring(1, 520, 14), flash: 0, say: '',
 };
-window.__raincoat = G;
+window.__raincoat = G; // 給自動試玩測試讀狀態（測試也用 G.showResult 直接開結果頁）
 const def = () => ROUNDS[G.round];
 const cur = () => STEP[def().steps[G.step]];
 function startRound(i) {
@@ -330,155 +333,31 @@ function showRound(i) {
   show('scr-round');
 }
 $('btn-start').onclick = () => { audio(); G.results = []; logPlay('raincoat'); showRound(0); };
-$('btn-go').onclick = () => { audio(); show(null); startRound(G.round); };
-$('btn-again').onclick = () => { G.results = []; logPlay('raincoat'); showRound(0); };
+$('btn-go').onclick = () => { audio(); show(null); if (G.round === ROUNDS.length - 1) quizUI.preloadFaces(G.results); startRound(G.round); };
+$('btn-again').onclick = () => { audio(); G.results = []; logPlay('raincoat'); logPlay('raincoatagain'); showRound(0); };
 
-// ───────── 結果卡 ─────────
-const GRADES = [
-  { min: 90, g: '甲上', name: '雨衣快打旋風', face: 'congrats2', say: '紅燈還沒跳一半，你已經穿好了。' },
-  { min: 75, g: '甲', name: '機車通勤老手', face: 'great2', say: '褲管有一點濕，其他完美。' },
-  { min: 58, g: '乙', name: '邊騎邊拉拉鍊', face: 'think2', say: '綠燈亮的時候，拉鍊還在半路上。' },
-  { min: 40, g: '丙', name: '後面在按喇叭', face: 'huh2', say: '穿到一半綠燈了，後面的人都在等你。' },
-  { min: 0, g: '丁', name: '乾脆淋回家', face: 'cry2', say: '算了，反正都濕了。' },
-];
+// ───────── 結果 ─────────
+// 等第與稱號在 grades.js；結果卡、分享、朋友戰帖、縣市大賽都在共用的 ../quiz.js
 function summary() {
   const R = G.results;
   const score = Math.round(R.reduce((a, r) => a + r.score, 0) / R.length);
-  const grade = GRADES.find((g) => score >= g.min);
+  const grade = gradeOf(score);
   const notes = [];
   if (R.some((r) => r.misses >= 2)) notes.push('套頭套歪好幾次，雨衣的帽子很會跑。');
   if (R[2] && !R[2].done) notes.push('鞋套最難穿，大家都這樣。');
   if (R.every((r) => r.done)) notes.push('三個晚上都在綠燈前穿好。');
   return { score, grade, notes, R };
 }
-const SHARE_URL = 'https://sasa-games.web.app/mini/raincoat/';
-function wrap(x, text, tx, ty, maxW, lh) {
-  let line = '', y = ty;
-  for (const ch of text) { if (x.measureText(line + ch).width > maxW && line) { x.fillText(line, tx, y); line = ch; y += lh; } else line += ch; }
-  x.fillText(line, tx, y);
-}
-function makeCard() {
-  const { score, grade, notes, R } = summary();
-  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
-  const x = c.getContext('2d');
-  const sans = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-  const serif = '"Noto Serif TC","Songti TC","PMingLiU",serif';
-  x.fillStyle = '#f6efe3'; x.fillRect(0, 0, 1080, 1350);
-  x.lineWidth = 8; x.strokeStyle = INK; x.strokeRect(40, 40, 1000, 1270);
-  x.lineWidth = 3; x.strokeRect(58, 58, 964, 1234);
-  x.fillStyle = INK; x.textAlign = 'left';
-  x.font = `700 34px ${sans}`; x.fillText('沙沙天氣台　檢定成績單', 100, 140);
-  x.font = `500 28px ${sans}`; x.fillStyle = '#e8743b'; x.fillText('紅燈 60 秒穿雨衣檢定', 100, 186);
-  x.beginPath(); x.moveTo(100, 214); x.lineTo(980, 214); x.strokeStyle = INK; x.lineWidth = 3; x.stroke();
-  x.save(); x.translate(820, 360); x.rotate(-0.12);
-  x.strokeStyle = '#c8402f'; x.lineWidth = 9; x.beginPath(); x.arc(0, 0, 118, 0, 7); x.stroke();
-  x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 100, 0, 7); x.stroke();
-  x.fillStyle = '#c8402f'; x.textAlign = 'center'; x.font = `900 ${grade.g.length > 1 ? 74 : 96}px ${serif}`; x.fillText(grade.g, 0, 30);
-  x.restore();
-  x.fillStyle = INK; x.textAlign = 'left';
-  x.font = `500 30px ${sans}`; x.fillText('你的穿雨衣稱號', 100, 290);
-  x.font = `900 88px ${serif}`; x.fillText(grade.name, 96, 400);
-  x.font = `700 40px ${sans}`; x.fillText(`乾爽度 ${score}%`, 100, 470);
-  const days = ['週二', '週四', '週五'];
-  R.forEach((r, i) => {
-    const y = 560 + i * 118;
-    x.fillStyle = '#fffaf1'; x.fillRect(100, y - 62, 880, 96); x.strokeStyle = INK; x.lineWidth = 3; x.strokeRect(100, y - 62, 880, 96);
-    x.fillStyle = INK; x.font = `800 34px ${sans}`; x.fillText(days[i], 130, y);
-    x.font = `500 30px ${sans}`;
-    x.fillText(`身上乾的 ${r.dry}%`, 270, y);
-    x.fillText(r.done ? `紅燈還剩 ${r.spare} 秒` : `綠燈了，還差 ${r.left} 步`, 620, y);
-    x.fillStyle = '#e4d6bd'; x.fillRect(130, y + 14, 820, 10);
-    x.fillStyle = r.score >= 75 ? '#2f8f5b' : r.score >= 50 ? '#e8a33b' : '#c8402f'; x.fillRect(130, y + 14, 820 * r.score / 100, 10);
-  });
-  const im = imgs[grade.face];
-  if (im && im.complete) x.drawImage(im, 90, 920, 260, 260);
-  x.fillStyle = '#fffaf1'; x.fillRect(370, 950, 610, 150); x.strokeStyle = INK; x.lineWidth = 4; x.strokeRect(370, 950, 610, 150);
-  x.fillStyle = INK; x.font = `700 34px ${sans}`; wrap(x, grade.say, 396, 1008, 560, 46);
-  x.font = `500 26px ${sans}`;
-  notes.slice(0, 2).forEach((n, i) => wrap(x, '・' + n, 370, 1150 + i * 40, 620, 34));
-  x.font = `500 26px ${sans}`; x.fillStyle = '#7a6a5c'; x.textAlign = 'center';
-  x.fillText('你也來穿穿看　sasa-games.web.app/mini/raincoat', 540, 1268);
-  return c;
-}
-let cardBlob = null;
-function showResult() {
-  const c = makeCard();
-  $('res-img').src = c.toDataURL('image/png');
-  cardBlob = null; c.toBlob((b) => { cardBlob = b; }, 'image/png');
-  show('scr-result'); G.scene = 'result';
-  rallyBox();
-}
+const quizUI = setupQuiz({
+  quiz: QUIZ, grades: GRADES, summary, rounds: ROUNDS.length,
+  // 沒在綠燈前穿好會扣 10 分，卡片上寫明白，不然「身上乾的」和橫條、總分對不起來
+  row: (r) => ({ a: `身上乾的 ${r.dry}%`, b: r.done ? `紅燈還剩 ${r.spare} 秒` : `綠燈了還差 ${r.left} 步，扣 10 分` }),
+  small: (face) => imgs[face] || imgs.great2,
+  enter: () => { G.scene = 'result'; show('scr-result'); },
+  live: () => G.scene === 'result',
+});
+function showResult() { quizUI.showResult(); }
+G.showResult = showResult;
 
-// ───────── 縣市大賽（跟收衣服同一套） ─────────
-let rallyDone = false;
-function rallyBox() {
-  const box = $('rally'); rallyDone = false;
-  const pts = rallyPoints(summary().score);
-  const c = myCounty();
-  if (!c) {
-    box.innerHTML = '<h3>沙沙天氣台 縣市大賽</h3><p>這次可以替你的縣市加 <b></b> 分。每週一重新計分。</p><select id="rally-pick"><option value="">選你的縣市</option></select><button class="btn primary" id="rally-go" type="button">替這個縣市加分</button>';
-    box.querySelector('b').textContent = pts;
-    const sel = $('rally-pick');
-    for (const [k, n] of COUNTIES) { const o = document.createElement('option'); o.value = k; o.textContent = n; sel.appendChild(o); }
-    $('rally-go').onclick = () => { if (!sel.value) { sel.focus(); return; } setMyCounty(sel.value); sendRally(sel.value, pts); };
-  } else sendRally(c, pts);
-}
-async function sendRally(c, pts) {
-  const box = $('rally');
-  if (rallyDone) return; rallyDone = true;
-  box.innerHTML = '<h3>沙沙天氣台 縣市大賽</h3><p>正在替你的縣市加分……</p>';
-  let ok = true;
-  try { await addRally(c, pts); } catch { ok = false; }
-  let list = [];
-  try { list = await board(); } catch { /* 讀不到就只顯示文字 */ }
-  const rank = list.findIndex((x) => x.c === c) + 1;
-  box.innerHTML = '';
-  const h = document.createElement('h3'); h.textContent = '沙沙天氣台 縣市大賽'; box.appendChild(h);
-  const p = document.createElement('p');
-  p.textContent = ok ? `你替${countyName(c)}加了 ${pts} 分。` + (rank ? `${countyName(c)}本週第 ${rank} 名。` : '') : '天氣台今天連不上，分數先沒加到，晚點再玩一次。';
-  box.appendChild(p);
-  if (list.length) {
-    const top = list[0].s || 1;
-    const ol = document.createElement('ol');
-    const show5 = list.slice(0, 5);
-    if (rank > 5) show5.push(list[rank - 1]);
-    for (const x of show5) {
-      const li = document.createElement('li'); if (x.c === c) li.className = 'me';
-      const i = document.createElement('i'); i.textContent = list.indexOf(x) + 1;
-      const sp = document.createElement('span'); sp.textContent = x.name;
-      const bar = document.createElement('div'); bar.className = 'bar';
-      const b = document.createElement('b'); b.style.width = '0%'; bar.appendChild(b);
-      const n = document.createElement('small'); n.textContent = x.s;
-      li.append(i, sp, bar, n); ol.appendChild(li);
-      requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = `${Math.max(2, (x.s / top) * 100)}%`; }));
-    }
-    box.appendChild(ol);
-  }
-  const f = document.createElement('p'); f.className = 'small';
-  f.innerHTML = '<a href="../#rally">看全台 22 縣市排行</a>　·　<a href="#" id="rally-change">換縣市</a>';
-  box.appendChild(f);
-  $('rally-change').onclick = (e) => { e.preventDefault(); changeCounty(); };
-}
-function changeCounty() {
-  const box = $('rally');
-  box.innerHTML = '<h3>換縣市</h3><p>這次的分數已經加過了，下次玩就替新的縣市加分。</p><select id="rally-pick"></select><button class="btn" id="rally-save" type="button">記住這個縣市</button>';
-  const sel = $('rally-pick');
-  for (const [k, n] of COUNTIES) { const o = document.createElement('option'); o.value = k; o.textContent = n; o.selected = k === myCounty(); sel.appendChild(o); }
-  $('rally-save').onclick = () => { setMyCounty(sel.value); box.querySelector('p').textContent = `好，下次替${countyName(sel.value)}加分。`; };
-}
-$('btn-save').onclick = () => { const a = document.createElement('a'); a.href = $('res-img').src; a.download = '穿雨衣檢定結果.png'; a.click(); };
-$('btn-share').onclick = async () => {
-  const { grade, score } = summary();
-  const text = `我的紅燈 60 秒穿雨衣檢定：${grade.name}（乾爽度 ${score}%）。綠燈亮之前你穿得好嗎？`;
-  try {
-    if (cardBlob && navigator.canShare) {
-      const file = new File([cardBlob], 'raincoat.png', { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: text + ' ' + SHARE_URL }); return; }
-    }
-    if (navigator.share) { await navigator.share({ text, url: SHARE_URL }); return; }
-    await navigator.clipboard.writeText(text + ' ' + SHARE_URL);
-    $('btn-share').textContent = '已複製連結';
-  } catch { /* 使用者取消分享 */ }
-};
 requestAnimationFrame(frame);
 void Ease;
