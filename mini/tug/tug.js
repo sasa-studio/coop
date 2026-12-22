@@ -10,8 +10,8 @@
 // 每次送出用一個 PATCH 同時改上面幾格，規則檢查「回合加的力＝帳本加的力」，機器人不能繞過限速與上限。
 // 網址加 ?mock 用假資料（自動測試、離線看畫面），假後端也照同一套規則擋。
 //
-// 注意：主機上目錄網址的 HTML 會被瀏覽器快取一小時，所以這支程式要能配「上一版的 index.html」跑
-// （新加的元素都用 $opt 取，沒有就跳過），不然剛上線那一小時回訪的人會壞掉。
+// 注意：主機上網頁和程式都會被瀏覽器快取五分鐘（firebase.json），而且兩個是分開過期的，
+// 所以這支程式要能配「上一版的 index.html」跑（新加的元素都用 $opt 取，沒有就跳過），不然剛上線那幾分鐘回訪的人會壞掉。
 import '../compat.js';
 import { Ease, Spring } from '../../js/feel.js';
 import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, dayKey, patch, myUid, readPath, logPlay } from '../rally.js';
@@ -29,7 +29,21 @@ const WEEK = weekKey(new Date(serverNow() + 8 * 3600e3)); // 題目與手機紀�
 const DW = dataWeek();           // 資料庫路徑用（w2972 這種：1970 年起第幾個台北週，規則算得出來）
 const LS = `sasa-tug-${WEEK}`;
 const SHARE_URL = 'https://sasa-games.web.app/mini/tug/';
-const TOPICS_URL = 'topics.json?v=20261222d';
+const TOPICS_URL = 'topics.json?v=20261223a';
+// 分享出去的網址：這一週在 topics.json 有寫題目，就用「這一週、自己那一邊」的分享頁（w/<週>/<a|b>/，
+// 預覽圖是這一週的題目和自己站的那一邊，由 mini/tests/make_tug_pages.cjs 產生）；沒寫的週沒有那一頁，用首頁。
+const shareUrl = () => (TOPICS && TOPICS[WEEK] ? `${SHARE_URL}w/${WEEK}/${me.side ? `${me.side}/` : ''}` : SHARE_URL);
+// 從分享頁被帶進來的（網址帶 ?in=）：這個分頁記一筆，主控台看得到分享帶了多少人進來；記完把網址清乾淨，重新整理不會重複算
+(() => {
+  const qs = new URLSearchParams(location.search);
+  if (!qs.has('in')) return;
+  try {
+    if (!MOCK && !sessionStorage.getItem('sasa-tug-in')) { sessionStorage.setItem('sasa-tug-in', '1'); logPlay('tugin'); }
+  } catch { /* 無痕模式存不了就不記 */ }
+  qs.delete('in');
+  const rest = qs.toString().replace(/=(?=&|$)/g, ''); // ?mock 這種沒有值的參數不要多一個等號
+  try { history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash); } catch { /* 改不了網址就算了 */ }
+})();
 
 // ───────── 題目 ─────────
 let T = null, TOPICS = null;
@@ -311,6 +325,36 @@ function paintWeather() {
 const cv = $('cv'), ctx = cv.getContext('2d');
 const img = {};
 function loadImg(n) { if (!img[n]) { img[n] = new Image(); img[n].src = `../art/${n}.webp`; } return img[n]; }
+// 隊長的圖各有胖瘦（賓士貓的尾巴、黑熊舉起來的手、藍鵲張開的翅膀），照圖上真的有畫東西的範圍，
+// 算出牠站在場邊時「往外最多占多寬」，站位才能剛好貼著螢幕邊又不被切到。
+// 回傳 [站左邊時往左占多寬, 站右邊時往右占多寬]（圖寬算 1、從圖的中線算起，已經把往後仰的角度算進去）。
+// 三種表情取最大的那個：贏了換成大笑的圖，位置才不會跳一下。
+const LEAN = 0.12; // 隊長往後仰的角度（弧度）
+const capExt = {};
+function capExtent(cap) {
+  if (capExt[cap]) return capExt[cap];
+  const faces = ['stand', 'laugh', 'sad'].map((f) => loadImg(`${cap}_${f}`));
+  if (!faces.every((im) => im.complete && im.naturalWidth)) return [0.46, 0.46]; // 還沒載完先用大概的寬度
+  let l = 0, r = 0;
+  try {
+    const n = 64, cv2 = document.createElement('canvas'); cv2.width = cv2.height = n;
+    const x = cv2.getContext('2d', { willReadFrequently: true });
+    const c = Math.cos(LEAN), sn = Math.sin(LEAN);
+    for (const im of faces) {
+      x.clearRect(0, 0, n, n); x.drawImage(im, 0, 0, n, n);
+      const d = x.getImageData(0, 0, n, n).data;
+      for (let j = 0; j < n; j++) {
+        const up = (1 - j / n) * sn; // 越高的地方，往後仰時往外甩得越多
+        for (let i = 0; i < n; i++) {
+          if (d[(j * n + i) * 4 + 3] < 40) continue;
+          r = Math.max(r, ((i + 1) / n - 0.5) * c + up);
+          l = Math.max(l, (0.5 - i / n) * c + up);
+        }
+      }
+    }
+  } catch { l = r = 0; /* 讀不到像素（少數瀏覽器會擋）就用大概的寬度 */ }
+  return (capExt[cap] = [l || 0.46, r || 0.46]);
+}
 let W = 400, H = 300, dpr = 1;
 function resize() {
   dpr = Math.min(devicePixelRatio || 1, 2.5);
@@ -405,9 +449,12 @@ function draw(t) {
   ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(cx, gy - size * 0.92); ctx.lineTo(cx, gy + 4); ctx.strokeStyle = 'rgba(59,42,32,.4)'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
   // 繩子
   const ry = gy - size * 0.36;
+  // 兩邊隊長最靠外能站到哪（照各自的圖有多寬算，離螢幕邊留 5px，尾巴和手都不會被切到）
+  const minA = 5 + size * (0.22 + capExtent(T.a.cap)[0]), maxB = W - 5 - size * (0.22 + capExtent(T.b.cap)[1]);
+  const half = Math.min(W * 0.3, cx - minA, maxB - cx); // 平手時兩邊離中線一樣遠
   // 贏的那邊往後退，但隊長不會被擠出畫面
-  const ax = Math.max(size * 0.62, cx - W * 0.3 + shift) + S.jerkA.value * 0.15;
-  const bx = Math.min(W - size * 0.62, cx + W * 0.3 + shift) + S.jerkB.value * 0.15;
+  const ax = Math.max(minA, cx - half + shift) + S.jerkA.value * 0.15;
+  const bx = Math.min(maxB, cx + half + shift) + S.jerkB.value * 0.15;
   ctx.beginPath(); ctx.moveTo(ax, ry);
   ctx.quadraticCurveTo(cx + shift, ry + 6 + Math.sin(t * 6) * 1.5, bx, ry);
   ctx.lineWidth = 9; ctx.strokeStyle = INK; ctx.stroke();
@@ -517,21 +564,27 @@ function drawFlag(side, gy, t, size) {
   const team = T[side];
   const fx = side === 'a' ? 16 : W - 16, top = Math.max(2, gy - size * 1.02 - 22); // 旗子在隊長頭頂上方，隊名不會被耳朵擋住
   ctx.beginPath(); ctx.moveTo(fx, gy); ctx.lineTo(fx, top); stroke(3);
-  ctx.fillStyle = team.color;
-  const wave = Math.sin(t * 3 + (side === 'a' ? 0 : 1.5)) * 4;
+  const wave = Math.sin(t * 3 + (side === 'a' ? 0 : 1.5)) * 3;
   const dir = side === 'a' ? 1 : -1;
   ctx.font = '800 12px "Noto Sans TC",sans-serif';
-  const fw = Math.max(62, ctx.measureText(team.name).width + 22);
-  ctx.beginPath(); ctx.moveTo(fx, top); ctx.lineTo(fx + dir * fw, top + 8 + wave); ctx.lineTo(fx, top + 26); ctx.closePath(); ctx.fill(); stroke(2.5);
+  // 燕尾旗：寫字的那一段一樣高，隊名幾個字都放得進去（以前是三角旗，字會從尖端跑出去）；尾端多 9px 剪一個缺口
+  const fh = 24, fw = Math.max(46, ctx.measureText(team.name).width + 15) + 9, ex = fx + dir * fw, mid = fx + dir * fw * 0.5;
+  ctx.fillStyle = team.color;
+  ctx.beginPath(); ctx.moveTo(fx, top);
+  ctx.quadraticCurveTo(mid, top - wave, ex, top + wave);                 // 上緣：中段和尾端反方向飄
+  ctx.lineTo(ex - dir * 9, top + fh / 2 + wave * 0.8);                   // 燕尾的缺口
+  ctx.lineTo(ex, top + fh + wave);
+  ctx.quadraticCurveTo(mid, top + fh - wave, fx, top + fh);              // 下緣
+  ctx.closePath(); ctx.fill(); stroke(2.5);
   ctx.fillStyle = '#fff'; ctx.textAlign = side === 'a' ? 'left' : 'right';
-  ctx.fillText(team.name, fx + dir * 5, top + 17 + wave * 0.4);
+  ctx.fillText(team.name, fx + dir * 7, top + 16.5 + wave * 0.15);
 }
 function drawTeam(side, x, gy, size) {
   const team = T[side];
   const winning = side === 'a' ? S.pos.value < -0.15 : S.pos.value > 0.15;
   const losing = side === 'a' ? S.pos.value > 0.15 : S.pos.value < -0.15;
   const face = loadImg(`${team.cap}_${losing ? 'sad' : winning ? 'laugh' : 'stand'}`);
-  const lean = (side === 'a' ? -1 : 1) * (0.12 + Math.abs(side === 'a' ? S.jerkA.value : S.jerkB.value) * 0.002);
+  const lean = (side === 'a' ? -1 : 1) * (LEAN + Math.abs(side === 'a' ? S.jerkA.value : S.jerkB.value) * 0.002);
   ctx.save(); ctx.translate(x + (side === 'a' ? -size * 0.22 : size * 0.22), gy); ctx.rotate(lean);
   if (face.complete && face.naturalWidth) ctx.drawImage(face, -size / 2, -size, size, size);
   ctx.restore();
@@ -663,7 +716,7 @@ function openCard() {
     $('c-img').after(box);
     for (const id of ['btn-share', 'btn-save']) $opt(id, (el) => { el.style.display = 'none'; });
   }
-  if (!shareUi) shareUi = mountShare(box, { game: 'tug', text: shareText, url: () => SHARE_URL, blob: () => cardBlob, img: $('c-img'), fileName: 'tug.png', saveName: '拔河戰報.png' });
+  if (!shareUi) shareUi = mountShare(box, { game: 'tug', text: shareText, url: shareUrl, blob: () => cardBlob, img: $('c-img'), fileName: 'tug.png', saveName: '拔河戰報.png' });
   else shareUi.update();
   $('sh-card').hidden = false;
 }

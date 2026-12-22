@@ -4,6 +4,7 @@
 // 在 coop 根目錄開 python3 -m http.server 8765 後執行：node mini/tests/tug_live_test.cjs
 // 重點是「手機時鐘不準的人」：快 40 秒、慢 40 秒、快 0.7 秒、日期錯到下一週，
 // 都要能對好時、寫進伺服器認定的那一回合、一筆都不被擋，而且不會一直重新整理。
+// 另外測「從分享頁點進來」：會被帶到拔河、記一筆 tugin、網址清乾淨、重新整理不重複算。
 const { chromium } = require('playwright');
 const PAGE = 'http://localhost:8765/mini/tug/';
 const errs = [];
@@ -140,8 +141,44 @@ async function scenario(b, name, skewMs, maxLoads = 1) {
   await ctx.close();
 }
 
+// 從分享頁點進來：分享頁（mini/tug/w/<週>/<邊>/）把人帶到拔河、網址帶 ?in=，拔河頁記一筆 tugin 再把網址清乾淨。
+// 同一個分頁重新整理不重複算；直接開拔河首頁的人不算。
+async function fromSharePage(b) {
+  const name = '從分享頁進來';
+  const fs = require('fs'), path = require('path');
+  const dir = path.resolve(__dirname, '..', 'tug', 'w');
+  const week = fs.existsSync(dir) ? fs.readdirSync(dir).sort()[0] : '';
+  if (!week) { errs.push(`[${name}] mini/tug/w/ 裡沒有任何一週的分享頁（跑 node mini/tests/make_tug_pages.cjs）`); return; }
+  const fb = fakeFirebase();
+  const count = () => Object.values(fb.db.plays.tugin || {}).reduce((a, n) => a + n, 0);
+  const open = async (url) => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await fb.attach(ctx);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(`[${name}] ${e}`));
+    await p.goto(url);
+    await p.waitForURL((u) => u.pathname === '/mini/tug/' && !u.search, { timeout: 8000 }).catch(() => errs.push(`[${name}] ${url} 沒有把人帶到乾淨的拔河網址，停在 ${p.url()}`));
+    await p.waitForSelector('#sh-join:not([hidden])', { timeout: 8000 }).catch(() => errs.push(`[${name}] 被帶到拔河以後沒有出現選邊面板`));
+    await p.waitForTimeout(800);
+    return { ctx, p };
+  };
+  const a = await open(`${PAGE}w/${week}/b/`);
+  if (count() !== 1) errs.push(`[${name}] 從某一邊的分享頁進來應該記 1 筆，實際 ${count()}`);
+  await a.p.reload(); await a.p.waitForTimeout(1200);
+  if (count() !== 1) errs.push(`[${name}] 重新整理後變成 ${count()} 筆（重複算了）`);
+  await a.ctx.close();
+  const n = await open(`${PAGE}w/${week}/`);
+  if (count() !== 2) errs.push(`[${name}] 從不分邊的分享頁進來應該再記 1 筆，實際共 ${count()}`);
+  await n.ctx.close();
+  const d = await open(PAGE);
+  if (count() !== 2) errs.push(`[${name}] 直接開拔河首頁不該算，實際共 ${count()}`);
+  await d.ctx.close();
+  console.log(JSON.stringify({ 情境: name, 用的分享頁: `w/${week}`, 記到的筆數: count() }));
+}
+
 (async () => {
   const b = await chromium.launch();
+  await fromSharePage(b);
   await scenario(b, '時鐘正常', 0);
   await scenario(b, '手機快 40 秒', 40000);
   await scenario(b, '手機慢 40 秒', -40000);

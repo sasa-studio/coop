@@ -69,7 +69,8 @@
 - 計數（`mini/plays/<代號>/<日>`，主控台「資料」看）：`<作品>` 開始一局、`<作品>g<等第>` 玩完拿到哪個等第（加起來就是完成局數）、`<作品>again` 再玩一次、`<作品>in` 從朋友的分享連結進來、`<作品>share` 按了分享。代號只能小寫英數、最多 16 個字，所以作品代號最多 11 個字。
 - 縣市大賽：`mini/rally.js`（mini/rally/<週>/<縣市> 每週積分、mini/plays/<作品>/<日> 遊玩次數，規則在 firebase/database.rules.json 的 mini 區塊）。
 - `mini/tug/`：沙沙世紀大拔河（每週題目在 `topics.json`，規則與計分 `tug_core.js`，測試 `node mini/tests/tug_core_test.mjs`、`node mini/tests/tug_playtest.cjs`；網址加 `?mock` 用假資料）。玩法是「嘿咻節奏」：跟著節拍按才有力、狂點會「太急了」，每人每回合 120 點力氣。防作弊靠資料庫規則：每人 1.8 秒最多寫一次、每回合最多 900、只能寫伺服器時間算出的這一回合、選邊鎖定；資料週路徑是 `w2972` 這種（1970 年起第幾個台北週）。付費支持「沙沙加油團」設定在 `mini/support.js`（Gumroad 商品上架後把 LIVE 改 true），謝禮桌布在 `mini/gift/`。
-- 拔河的自動試玩分四段（主流程、六種螢幕版面、換回合、只有一個人），只跑其中幾段用 `ONLY=2,3 node mini/tests/tug_playtest.cjs`；`?mock=solo` 是「全台只有我一個人在拉」的樣子。
+- 拔河每週換題目的做法：在 `mini/tug/topics.json` 加新的一週（key 像 `2027w03`），再跑 `node mini/tests/make_tug_pages.cjs`（要先開本機伺服器）。它會替每一個寫了題目的週產生三個分享頁和預覽圖：`mini/tug/w/<週>/`（不分邊）、`.../a/`、`.../b/`（分享的人站哪邊），拔河頁的分享按鈕會自己用「這一週、自己那一邊」的網址，所以 LINE／Threads 上的預覽圖每週跟著題目換。沒寫題目的週（用 `default`）沒有分享頁，分享按鈕會退回拔河首頁，首頁的預覽圖 `mini/tug/og.png` 不寫任何一週的題目。改了 `topics.json` 沒重跑，`tug_core_test.mjs` 會擋。從分享頁點進來的人記在 `mini/plays/tugin/<日>`（按分享的次數是 `tugshare`）。
+- 拔河的自動試玩分五段（主流程、六種螢幕版面、換回合、只有一個人、隊長站位），只跑其中幾段用 `ONLY=2,3 node mini/tests/tug_playtest.cjs`；`?mock=solo` 是「全台只有我一個人在拉」的樣子。第五段把每一週的兩位隊長、繩子在最左／中間／最右都擺一次，檢查隊長的尾巴和手沒有被螢幕邊切到（站位是照隊長圖片實際有畫東西的寬度算的，見 tug.js 的 `capExtent`，所以換新隊長的圖不用調數字）。
 - `node mini/tests/tug_live_test.cjs`：拔河的「真實連線路徑」測試（不用 `?mock`）。測試裡有一個照資料庫規則擋寫入的假 Firebase，再把頁面時鐘撥快、撥慢、撥到下一週，確認都對得好時、寫進伺服器認定的回合、不會一直重新整理。改到對時、送出、規則相關的程式都要跑。
 - `mini/share.js`：分享按鈕組（傳到 LINE、發到 Threads、存圖或分享圖片、複製連結），小檢定與拔河共用。圖檔和連結分開分享，是因為把圖丟給 LINE 時文字和網址常被丟掉。分享次數記在 `mini/plays/<作品>share/<日>`。
 - `mini/compat.js`：舊手機相容（iOS 15 以下的畫布沒有 `roundRect`，沒補整個畫面會停住），用到畫布圓角的頁面都要 import。
