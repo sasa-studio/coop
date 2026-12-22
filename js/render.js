@@ -1456,7 +1456,7 @@ export class Renderer {
       for (let k = 0; k < n; k++) {
         const u = (t * 3 + k * gap) % (n * gap) - 0.3, a = fade(u);
         if (a <= 0.02) continue;
-        const yy = y1 - u * S, grow = 0.75 + 0.25 * Math.min(1, u / 1.5);
+        const yy = y1 - u * S, grow = 0.75 + 0.25 * Ease.outCubic(u / 1.5);
         c.beginPath(); c.moveTo(mx - hw * grow, yy + S * 0.26); c.quadraticCurveTo(mx - hw * 0.3, yy + S * 0.02, mx, yy - S * 0.04); c.quadraticCurveTo(mx + hw * 0.3, yy + S * 0.02, mx + hw * grow, yy + S * 0.26);
         c.strokeStyle = `rgba(74, 150, 132, ${(a * 0.55).toFixed(2)})`; c.lineWidth = S * 0.2; c.stroke();
         c.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`; c.lineWidth = S * 0.12; c.stroke();
@@ -1475,9 +1475,9 @@ export class Renderer {
       c.restore();
       // 風口：底下一圈圈往外擴、慢慢變淡的橢圓（腳邊的草和灰塵被吹開）
       for (let k = 0; k < 3; k++) {
-        const ph = (t * 0.9 + k / 3) % 1;
-        c.strokeStyle = `rgba(255,255,255,${(0.9 * (1 - ph)).toFixed(2)})`; c.lineWidth = S * 0.07 * (1 - ph * 0.5);
-        c.beginPath(); c.ellipse(mx, y1 - S * 0.08, W * (0.18 + ph * 0.42), S * (0.05 + ph * 0.1), 0, 0, 7); c.stroke();
+        const ph = (t * 0.9 + k / 3) % 1, e = Ease.outCubic(ph);   // 一開始擴得快、越外圈越慢（不用線性）
+        c.strokeStyle = `rgba(255,255,255,${(0.9 * (1 - ph)).toFixed(2)})`; c.lineWidth = S * 0.07 * (1 - e * 0.5);
+        c.beginPath(); c.ellipse(mx, y1 - S * 0.08, W * (0.18 + e * 0.42), S * (0.05 + e * 0.1), 0, 0, 7); c.stroke();
       }
     }
   }
