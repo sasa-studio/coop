@@ -47,6 +47,7 @@ const tapMany = (p, mode, n) => p.evaluate(([mode, n]) => new Promise((done) => 
   next();
 }), [mode, n]);
 const at = (p, hhmmss) => p.clock.install({ time: new Date(`2026-12-22T${hhmmss}+08:00`) });
+const at2 = (p, iso) => p.clock.setFixedTime(new Date(`${iso}+08:00`)); // 同一頁已經裝過時鐘，之後改日期用這個
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('sasa-tug-2')))));
 
 (async () => {
@@ -135,11 +136,14 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem(Object.key
     await p.screenshot({ path: `${out}/6_card.png`, fullPage: true });
     const cardLen = await p.evaluate(() => document.getElementById('c-img').src.length);
     if (cardLen < 10000) errs.push('戰報卡沒畫出來');
-    const want = encodeURIComponent('https://sasa-games.web.app/mini/tug/');
+    // 分享網址要是「這一週、自己那一邊」的分享頁（預覽圖才會是這一週的題目），而且那一頁真的存在
+    const shareUrl = 'https://sasa-games.web.app/mini/tug/w/2026w51/a/';
     for (const [sel, host] of [['#share .shr-line', 'line.me'], ['#share .shr-threads', 'threads.net']]) {
       const href = (await p.getAttribute(sel, 'href')) || '';
-      if (!href.includes(host) || !href.includes(want) || !href.includes(encodeURIComponent('南部粽派'))) errs.push(`${sel} 的分享連結不對：${href.slice(0, 120)}`);
+      if (!href.includes(host) || !href.endsWith(encodeURIComponent(shareUrl)) || !href.includes(encodeURIComponent('南部粽派'))) errs.push(`${sel} 的分享連結不對：${decodeURIComponent(href).slice(0, 160)}`);
     }
+    const sharePage = await p.request.get(shareUrl.replace('https://sasa-games.web.app', 'http://localhost:8765'));
+    if (!sharePage.ok() || !(await sharePage.text()).includes('我是南部粽派，你站哪邊？')) errs.push(`分享出去的網址沒有對應的分享頁：${shareUrl}`);
     await p.click('#share .shr-copy'); await p.waitForTimeout(300);
     if (!(await p.textContent('#share .shr-msg')).trim()) errs.push('按複製連結沒有任何回應');
     await p.click('#sh-card [data-close]');
@@ -233,7 +237,21 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem(Object.key
     await p.click('#btn-card'); await p.waitForTimeout(500);
     const href = decodeURIComponent((await p.getAttribute('#share .shr-line', 'href')) || '');
     if (!href.includes('還沒有人敢來拉')) errs.push(`對面沒人時的分享文字不對：${href}`);
+    if (!href.endsWith('/mini/tug/w/2026w51/b/')) errs.push(`站另一邊的人，分享網址沒有換成那一邊：${href}`);
     await p.screenshot({ path: `${out}/8_solo_card.png`, fullPage: true });
+    // 從分享頁被帶進來（網址帶 ?in=）：進來以後網址要清乾淨，其他參數留著，畫面照常
+    await p.goto(PAGE + '=solo&in=a');
+    await p.waitForFunction(() => window.__tug);
+    const search = await p.evaluate(() => location.search);
+    if (search !== '?mock=solo') errs.push(`從分享頁進來以後，網址沒有清乾淨：${search}`);
+    if (await p.isVisible('#sh-join')) errs.push('已經選過邊的人從分享頁進來，又被要求選邊');
+    // 沒寫題目的週（用 default）沒有分享頁：分享網址要退回拔河首頁
+    await at2(p, '2027-03-02T12:03:00');
+    await p.goto(PAGE + '=solo');
+    await join(p, 'a', 'none');
+    await p.click('#btn-card'); await p.waitForTimeout(500);
+    const href2 = decodeURIComponent((await p.getAttribute('#share .shr-line', 'href')) || '');
+    if (!href2.endsWith('sasa-games.web.app/mini/tug/')) errs.push(`沒寫題目的週，分享網址應該是拔河首頁：${href2}`);
     await ctx.close();
   }
 

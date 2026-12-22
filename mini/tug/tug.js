@@ -29,7 +29,21 @@ const WEEK = weekKey(new Date(serverNow() + 8 * 3600e3)); // 題目與手機紀�
 const DW = dataWeek();           // 資料庫路徑用（w2972 這種：1970 年起第幾個台北週，規則算得出來）
 const LS = `sasa-tug-${WEEK}`;
 const SHARE_URL = 'https://sasa-games.web.app/mini/tug/';
-const TOPICS_URL = 'topics.json?v=20261222d';
+const TOPICS_URL = 'topics.json?v=20261223a';
+// 分享出去的網址：這一週在 topics.json 有寫題目，就用「這一週、自己那一邊」的分享頁（w/<週>/<a|b>/，
+// 預覽圖是這一週的題目和自己站的那一邊，由 mini/tests/make_tug_pages.cjs 產生）；沒寫的週沒有那一頁，用首頁。
+const shareUrl = () => (TOPICS && TOPICS[WEEK] ? `${SHARE_URL}w/${WEEK}/${me.side ? `${me.side}/` : ''}` : SHARE_URL);
+// 從分享頁被帶進來的（網址帶 ?in=）：這個分頁記一筆，主控台看得到分享帶了多少人進來；記完把網址清乾淨，重新整理不會重複算
+(() => {
+  const qs = new URLSearchParams(location.search);
+  if (!qs.has('in')) return;
+  try {
+    if (!MOCK && !sessionStorage.getItem('sasa-tug-in')) { sessionStorage.setItem('sasa-tug-in', '1'); logPlay('tugin'); }
+  } catch { /* 無痕模式存不了就不記 */ }
+  qs.delete('in');
+  const rest = qs.toString().replace(/=(?=&|$)/g, ''); // ?mock 這種沒有值的參數不要多一個等號
+  try { history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash); } catch { /* 改不了網址就算了 */ }
+})();
 
 // ───────── 題目 ─────────
 let T = null, TOPICS = null;
@@ -663,7 +677,7 @@ function openCard() {
     $('c-img').after(box);
     for (const id of ['btn-share', 'btn-save']) $opt(id, (el) => { el.style.display = 'none'; });
   }
-  if (!shareUi) shareUi = mountShare(box, { game: 'tug', text: shareText, url: () => SHARE_URL, blob: () => cardBlob, img: $('c-img'), fileName: 'tug.png', saveName: '拔河戰報.png' });
+  if (!shareUi) shareUi = mountShare(box, { game: 'tug', text: shareText, url: shareUrl, blob: () => cardBlob, img: $('c-img'), fileName: 'tug.png', saveName: '拔河戰報.png' });
   else shareUi.update();
   $('sh-card').hidden = false;
 }

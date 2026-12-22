@@ -83,4 +83,44 @@ clockRestore(999); assert.equal(clock.off, -120, '已經有細校正就不沿用
 resetClock();
 // 時鐘往回校正的那一下不會被當成狂點
 { const r = new Rhythm(); r.tap(100); const x = r.tap(99.6); assert.notEqual(x.kind, 'rush', '時間往回跳不算狂點'); assert.equal(r.tap(99.7).kind, 'rush', '之後照常判狂點'); }
+
+// 每一個寫了題目的週都要有分享頁（不分邊、a、b 各一頁＋一張 1200×630 的預覽圖），而且頁面上寫的是現在的題目。
+// 加了新的週、或改了題目任何一個字卻沒重跑 make_tug_pages.cjs，會在這裡擋下來（不然那一週分享出去的預覽會是錯的或 404）。
+import fs from 'node:fs';
+import gen from './make_tug_pages.cjs';
+import { weekKey } from '../rally.js';
+const root = new URL('../tug/', import.meta.url);
+const topics = JSON.parse(fs.readFileSync(new URL('topics.json', root), 'utf8'));
+const weeks = Object.keys(topics).filter((k) => gen.WEEK_RE.test(k)).sort();
+assert.ok(weeks.length > 0, 'topics.json 至少要有一週寫了題目');
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function jpegSize(buf) { // 讀 JPEG 的寬高
+  for (let i = 2; i + 9 < buf.length;) {
+    if (buf[i] !== 0xff) return null;
+    const m = buf[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
+for (const k of weeks) {
+  assert.equal(weekKey(new Date(gen.monday(k).getTime() + 8 * 3600e3)), k, `${k}：算出來的星期一要落在那一週`);
+  assert.notEqual(weekKey(new Date(gen.monday(k).getTime() + 8 * 3600e3 - 1)), k, `${k}：前一毫秒還是上一週`);
+  const T = topics[k];
+  for (const side of ['', 'a', 'b']) {
+    const dir = new URL(`w/${k}/${side ? side + '/' : ''}`, root), tag = `mini/tug/w/${k}/${side}`;
+    const hint = '（跑 node mini/tests/make_tug_pages.cjs 重新產生）';
+    assert.ok(fs.existsSync(new URL('index.html', dir)), `${tag} 沒有分享頁${hint}`);
+    const html = fs.readFileSync(new URL('index.html', dir), 'utf8');
+    assert.ok(html.includes(`<meta name="sasa-topic" content="${gen.topicHash(T)}">`), `${tag} 的分享頁是舊題目做的${hint}`);
+    assert.ok(html.includes(`<meta property="og:title" content="${escHtml(gen.pageMeta(T, side).title)}">`), `${tag} 的標題不對${hint}`);
+    assert.ok(html.includes(`<meta property="og:image" content="https://sasa-games.web.app/mini/tug/w/${k}/${side ? side + '/' : ''}og.jpg">`), `${tag} 的預覽圖網址不對${hint}`);
+    assert.ok(html.includes(`location.replace('${side ? '../../../' : '../../'}?in=${side || 'w'}')`), `${tag} 沒有把人帶去拔河${hint}`);
+    assert.ok(fs.existsSync(new URL('og.jpg', dir)), `${tag} 沒有預覽圖${hint}`);
+    assert.deepEqual(jpegSize(fs.readFileSync(new URL('og.jpg', dir))), [1200, 630], `${tag} 的預覽圖要是 1200×630`);
+  }
+}
+const png = fs.readFileSync(new URL('og.png', root));
+assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], '拔河首頁的預覽圖要是 1200×630');
+console.log(`分享頁：${weeks.length} 週都齊（${weeks[0]}～${weeks[weeks.length - 1]}）`);
 console.log('拔河規則測試全部通過');
