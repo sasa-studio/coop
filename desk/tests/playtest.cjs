@@ -244,6 +244,10 @@ async function open(browser, { vp = { width: 600, height: 900 }, store = null, a
     console.log('8. 桌面版');
     const t = await open(browser, { app: true, vp: { width: 440, height: 360 } });
     ok(await t.page.evaluate(() => document.body.classList.contains('app')), '進入桌面模式');
+    // 小窗的排版：計時器整塊（含下面的陰影）在視窗裡、開始鈕和重來鈕排同一列、不會出現捲軸
+    const lay = await t.page.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), c = q('.timer-card'), g = q('#btn-go'), o = [...document.querySelectorAll('.ctrl .btn')].map((b) => b.getBoundingClientRect()).filter((r) => r.width); return { bottom: c.bottom, h: c.height, vh: innerHeight, rows: new Set(o.map((r) => Math.round((r.top + r.bottom) / 2 / 6))).size, sh: document.documentElement.scrollHeight, scene: q('#scene').height, goW: g.width }; });
+    ok(lay.bottom + 16 <= lay.vh && lay.h < 100, `計時器沒被小窗切掉：底 ${Math.round(lay.bottom)}＋陰影 16／${lay.vh}，高 ${Math.round(lay.h)}`);
+    ok(lay.rows === 1 && lay.sh <= lay.vh && lay.scene > 200, `按鈕排同一列、沒有捲軸、場景夠高（${Math.round(lay.scene)}）`);
     await t.run(1500);
     ok((await t.st()).bubble.text === '嗨，我搬來你的桌面了', '第一次開會自我介紹：' + (await t.st()).bubble.text);
     await t.run(14000);
