@@ -64,8 +64,26 @@ button { font-family: inherit; color: inherit; }
 #mcv { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
 #info { height: calc(var(--hud-h) - 22px); margin-bottom: 8px; background: var(--cream); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 rgba(43,34,48,0.5); padding: 10px 12px; display: flex; gap: 12px; overflow: hidden; min-width: 0; }
 #info.empty { justify-content: center; align-items: center; color: #8b7660; font-weight: 700; font-size: 14px; }
+/* 沒選東西時的基地總覽 */
+#info.ov { display: block; }
+.ov-root { height: 100%; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ov-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.ov-head h3 { margin: 0; font-size: 18px; white-space: nowrap; }
+.ov-tip { font-size: 12px; font-weight: 700; color: #8b7660; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-row { flex: 1; display: flex; gap: 8px; min-height: 0; min-width: 0; }
+.qk { flex: 1 1 0; min-width: 0; max-width: 210px; display: flex; align-items: center; gap: 8px; text-align: left; border: 2.5px solid var(--ink); border-radius: 13px; background: linear-gradient(#fffaf0, #f1ddb6); box-shadow: 0 3px 0 rgba(61,43,34,0.55); padding: 4px 10px 4px 6px; cursor: pointer; transition: transform .12s cubic-bezier(.34,1.56,.64,1); }
+.qk:hover { transform: translateY(-2px); }
+.qk:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(61,43,34,0.55); }
+.qk > * { pointer-events: none; }
+.qk img { width: 46px; height: 46px; object-fit: contain; flex: none; }
+.qk span { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.qk b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qk small { font-size: 12px; font-weight: 700; color: #6b5645; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qk.warn { background: linear-gradient(#fff6c9, #ffe27a); animation: wobble 1.6s ease-in-out infinite; }
+.qk.off { filter: grayscale(.7); opacity: .6; }
+.cb > * { pointer-events: none; }
 .pf { width: 92px; height: 92px; flex: none; border-radius: 14px; background: linear-gradient(#fff7e6, #f1ddb6); border: 2.5px solid var(--ink); display: grid; place-items: center; overflow: hidden; position: relative; }
-.pf img, .pf canvas { max-width: 86%; max-height: 86%; }
+.pf img, .pf canvas { width: 86%; height: 86%; object-fit: contain; }
 .pf.enemy { background: linear-gradient(#eef3e6, #c9d6bd); }
 .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; }
 .meta > * { flex: none; }
@@ -104,6 +122,7 @@ button { font-family: inherit; color: inherit; }
 .cb .cd { position: absolute; inset: 0; background: rgba(43,34,48,.55); transform-origin: bottom; }
 .cb .tx { font-size: 12px; font-weight: 900; }
 .cb.empty { visibility: hidden; }
+#cmds.none { visibility: hidden; }
 
 #tip { position: absolute; z-index: 20; max-width: 260px; background: var(--cream); border: 2.5px solid var(--ink); border-radius: 12px; padding: 8px 10px; box-shadow: 0 4px 0 rgba(43,34,48,0.45); font-size: 13px; pointer-events: none; }
 #tip b { font-size: 15px; }
@@ -123,6 +142,11 @@ button { font-family: inherit; color: inherit; }
 #title { background: radial-gradient(ellipse at 50% 40%, rgba(43,34,48,0.05), rgba(43,34,48,0.55)); }
 .card { background: var(--cream); border: 3.5px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 rgba(43,34,48,0.55); padding: 22px 26px 18px; width: min(600px, 100%); text-align: center; animation: cin .6s cubic-bezier(.34,1.56,.64,1) both; }
 .card.slim { width: min(320px, 100%); display: grid; gap: 10px; }
+/* 先問一次的卡片（重新開始、回標題）：「確定」那顆剛跳出來是淡的、按不到，0.6 秒後才亮 */
+.card.ask p { margin: 0 0 6px; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.card.ask .btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+#ask-yes { transition: opacity .3s cubic-bezier(.3,.7,.3,1), transform .12s; }
+#ask-yes.arming { opacity: .4; pointer-events: none; }
 @keyframes cin { from { opacity: 0; transform: translateY(24px) scale(.94); } }
 .logo .kicker { margin: 0; font-weight: 800; color: var(--teal); letter-spacing: .1em; font-size: 13px; }
 .logo h1 { margin: 2px 0 0; font-size: clamp(46px, 11vw, 76px); line-height: 1; letter-spacing: .06em; color: #f6c453; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--ink), 0 6px 14px rgba(0,0,0,.25); font-weight: 900; }
@@ -268,10 +292,38 @@ button { font-family: inherit; color: inherit; }
   .cast { height: 96px; } .cast img { height: 66px; } .cast img.lead { height: 92px; }
   .card { padding: 16px 16px 14px; }
 }
+@media (max-width: 860px), (max-height: 560px) {
+  /* 總覽的快捷鈕：小螢幕只留圖和一行字 */
+  .ov-root { gap: 5px; } .ov-head h3 { font-size: 15px; } .ov-tip { display: none; }
+  .ov-row { gap: 5px; }
+  .qk { padding: 3px 6px 3px 4px; gap: 4px; border-radius: 11px; }
+  .qk img { width: 30px; height: 30px; }
+  .qk small { display: none; }
+  .qk b { font-size: 13px; }
+}
 @media (max-width: 600px) {
-  #hud { grid-template-columns: 0 1fr auto; gap: 6px; }
+  /* 小地圖收起來後只剩兩欄（以前還留著 0 寬的第一欄，資訊卡被擠到看不見） */
+  #hud { grid-template-columns: 1fr auto; gap: 6px; }
   #mini { display: none; }
   .mid .clock { display: none; }
+  /* 快捷鈕很窄：圖在上、字在下 */
+  .qk { flex-direction: column; justify-content: center; gap: 0; padding: 2px; }
+  .qk img { width: 26px; height: 26px; }
+  .qk span { align-items: center; max-width: 100%; }
+  .qk b { font-size: 12px; }
+}
+/* 手機橫拿（畫面很矮）：面板壓扁、指令改 6 格 × 2 排、快捷鈕橫排；沒選東西時把畫面還給地圖 */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  :root { --hud-h: 104px; }
+  #cmds { grid-template-columns: repeat(6, 44px); grid-template-rows: repeat(2, 38px); gap: 4px; padding: 6px; }
+  #info { padding: 6px 9px; }
+  #info.ov { visibility: hidden; }
+  .pf { width: 54px; height: 54px; }
+  .role { display: none; }
+  .stat { gap: 7px; font-size: 12px; }
+  #touchbar { flex-direction: row; bottom: calc(var(--hud-h) + 4px + env(safe-area-inset-bottom)); }
+  #touchbar button { padding: 5px 9px; }
+  #goal { max-width: 210px; padding: 4px 30px 4px 6px; }
 }
 
 @media (max-aspect-ratio: 3/4) {
@@ -281,5 +333,17 @@ button { font-family: inherit; color: inherit; }
   #goal { top: calc(max(8px, env(safe-area-inset-top)) + 96px); }
   #toasts { top: calc(max(8px, env(safe-area-inset-top)) + 160px); }
   #touchbar { flex-direction: row; left: 10px; justify-content: flex-end; }
+  /* 直拿：資訊卡一整排、指令在下面一整排（6 格 × 2 排） */
+  :root { --hud-h: 222px; }
+  #hud { grid-template-columns: 1fr; grid-template-rows: auto auto; gap: 6px; align-content: end; }
+  #mini { display: none; }
+  #info { height: 104px; margin-bottom: 0; }
+  .qi { width: 32px; height: 32px; } /* 排隊中的小圖縮一點，資訊卡才放得下名字、血條、排隊三排 */
+  /* 直拿很窄：長說明收起來，只留名字、血條、數值、現在在做什麼；「視野」那格放不下也收起來 */
+  #info .desc, #info .role { display: none; }
+  #info .stat span:nth-child(n+5) { display: none; }
+  #cmds { grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(2, 40px); }
+  #cmds.none { display: none; }
+  #hud.nocmd ~ #touchbar { bottom: calc(122px + env(safe-area-inset-bottom)); }
 }
 #codex { z-index: 40; }

@@ -22,10 +22,14 @@ export const ease = {
 };
 
 // 臨界阻尼彈簧：x 追 target，回傳新 [x, v]
+// 一步太大會越彈越遠（k=180、damp=26 時，一步超過 0.063 秒就發散：畫面每秒不到 16 格的電腦會中），
+// 所以大步自動切成每步最多 1/120 秒
 export function spring(x, v, target, k, damp, dt) {
-  const a = -k * (x - target) - damp * v;
-  v += a * dt;
-  x += v * dt;
+  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    v += (-k * (x - target) - damp * v) * h;
+    x += v * h;
+  }
   return [x, v];
 }
 
