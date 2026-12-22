@@ -1,27 +1,28 @@
 // 生日氣象台製作頁：填資料 → 試看前兩幕 → 貼 Gumroad 通行碼 → 產生完整連結。
-import { COUNTIES, SCRIPTS, encode, clean, isGumroadKey, GUMROAD } from './lib.js?v=20261221a';
+import { COUNTIES, SCRIPTS, encode, clean, isGumroadKey, GUMROAD, t, isEN } from './lib.js?v=20261222b';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
-$('#county').innerHTML = COUNTIES.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
-$('#scripts').innerHTML = SCRIPTS.map((s, i) => `<label class="${s.open ? '' : 'off'}"><input type="radio" name="s" value="${s.id}" ${i === 0 ? 'checked' : ''} ${s.open ? '' : 'disabled'}>${s.name}${s.open ? '' : '<small>製作中</small>'}</label>`).join('');
+$('#county').innerHTML = COUNTIES.map(([c, n, e]) => `<option value="${c}">${isEN() ? e : n}</option>`).join('');
+$('#scripts').innerHTML = SCRIPTS.map((s, i) => `<label class="${s.open ? '' : 'off'}"><input type="radio" name="s" value="${s.id}" ${i === 0 ? 'checked' : ''} ${s.open ? '' : 'disabled'}>${t(s.name, s.en)}${s.open ? '' : `<small>${t('製作中', 'Coming soon')}</small>`}</label>`).join('');
 
 const KEY = 'sasa-bday-draft-v1';
 function data() { const f = new FormData(form); return clean(Object.fromEntries(f.entries())); }
 // 草稿存在本機（重新整理不會不見）
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) for (const [k, v] of Object.entries(d)) if (form.elements[k] && k !== 's') form.elements[k].value = v; } catch {}
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) for (const [k, v] of Object.entries(d)) if (form.elements[k]) form.elements[k].value = v; } catch {}
 form.addEventListener('input', () => { try { const d = Object.fromEntries(new FormData(form).entries()); localStorage.setItem(KEY, JSON.stringify(d)); } catch {} keyOk = ''; });
 
-const viewUrl = (d, preview) => new URL(`view.html${preview ? '?preview' : ''}#d=${encode(d)}`, location.href).href;
+// 英文版做的連結帶 ?lang=en（收禮的人自己切過語言就照他的）
+const viewUrl = (d, preview, mute) => { const q = [preview && 'preview', mute && 'mute', isEN() && 'lang=en'].filter(Boolean).join('&'); return new URL(`view.html${q ? '?' + q : ''}#d=${encode(d)}`, location.href).href; };
 const pv = $('#pv');
 function preview(open) {
   const u = viewUrl({ ...data(), k: '' }, true);
   if (open || getComputedStyle($('.side')).display === 'none') window.open(u, '_blank', 'noopener');
-  else pv.src = u + '&r=' + Date.now();
+  else pv.src = u.replace('#d=', (u.includes('?') ? '&' : '?') + 'r=' + Date.now() + '#d=');
 }
 $('#preview').addEventListener('click', () => preview(false));
-let t = 0; form.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (getComputedStyle($('.side')).display !== 'none') pv.src = viewUrl({ ...data(), k: '' }, true).replace('?preview', '?preview&mute'); }, 900); });
-pv.src = viewUrl({ ...data(), k: '' }, true).replace('?preview', '?preview&mute');
+let deb = 0; form.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => { if (getComputedStyle($('.side')).display !== 'none') pv.src = viewUrl({ ...data(), k: '' }, true, true); }, 900); });
+pv.src = viewUrl({ ...data(), k: '' }, true, true);
 
 // ---- Gumroad 通行碼：先查（不計次），產生連結時才計次；網路不通就放行 ----
 let keyOk = '';
@@ -30,11 +31,11 @@ async function gumroad(key, inc) {
   try {
     const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: new URLSearchParams({ product_id: GUMROAD.product_id, license_key: key, increment_uses_count: inc ? 'true' : 'false' }) });
     const j = await r.json();
-    if (!j.success) return { ok: false, why: '找不到這個通行碼，請確認有完整貼上（四段英數字）。' };
+    if (!j.success) return { ok: false, why: t('找不到這個通行碼，請確認有完整貼上（四段英數字）。', 'We can’t find this pass code. Please paste the whole thing (four groups of letters and numbers).') };
     const pu = j.purchase || {};
-    if (pu.refunded || pu.chargebacked || pu.disputed) return { ok: false, why: '這個通行碼已經退款，不能使用。' };
+    if (pu.refunded || pu.chargebacked || pu.disputed) return { ok: false, why: t('這個通行碼已經退款，不能使用。', 'This pass code was refunded and can’t be used.') };
     const cap = GUMROAD.usesPerCopy * Math.max(1, pu.quantity || 1), uses = j.uses || 0;
-    if (uses > cap || (!inc && uses >= cap)) return { ok: false, why: `這個通行碼的 ${cap} 次已經用完了。再開一座要再買一份。` };
+    if (uses > cap || (!inc && uses >= cap)) return { ok: false, why: t(`這個通行碼的 ${cap} 次已經用完了。再開一座要再買一份。`, `All ${cap} uses of this pass code are used up. Buy another copy to open a new station.`) };
     return { ok: true, left: cap - uses };
   } catch { return { ok: true }; }
 }
@@ -42,9 +43,9 @@ const msg = $('#keymsg');
 async function checkKey() {
   const k = $('#key').value.trim().toUpperCase();
   if (!k) { msg.textContent = ''; return false; }
-  if (!isGumroadKey(k)) { msg.className = 'msg bad'; msg.textContent = '格式不對：通行碼是四段英數字（XXXXXXXX-XXXXXXXX-…），在 Gumroad 收據信裡。'; return false; }
+  if (!isGumroadKey(k)) { msg.className = 'msg bad'; msg.textContent = t('格式不對：通行碼是四段英數字（XXXXXXXX-XXXXXXXX-…），在 Gumroad 收據信裡。', 'Wrong format: the pass code is four groups of letters and numbers (XXXXXXXX-XXXXXXXX-…), found in your Gumroad receipt.'); return false; }
   const r = await gumroad(k, false);
-  msg.className = 'msg ' + (r.ok ? 'ok' : 'bad'); msg.textContent = r.ok ? `通行碼可以用${r.left != null ? `（還能產生 ${r.left} 次）` : ''}。` : r.why;
+  msg.className = 'msg ' + (r.ok ? 'ok' : 'bad'); msg.textContent = r.ok ? t(`通行碼可以用${r.left != null ? `（還能產生 ${r.left} 次）` : ''}。`, `Pass code OK${r.left != null ? ` (${r.left} ${r.left === 1 ? 'use' : 'uses'} left)` : ''}.`) : r.why;
   if (r.ok) keyOk = k; return r.ok;
 }
 $('#key').addEventListener('change', checkKey);
@@ -53,7 +54,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!form.elements.n.value.trim()) { form.elements.n.focus(); return; }
   const k = $('#key').value.trim().toUpperCase();
-  if (!k) { msg.className = 'msg bad'; msg.textContent = '還沒有通行碼：先按「用信用卡購買」，或按「試看前兩幕」看看效果。'; $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (!k) { msg.className = 'msg bad'; msg.textContent = t('還沒有通行碼：先按「用信用卡購買」，或按「試看前兩幕」看看效果。', 'No pass code yet: tap “Buy with card” first, or “Preview 2 scenes” to try it out.'); $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const btn = $('#make-link'); btn.disabled = true;
   if (keyOk !== k && !(await checkKey())) { btn.disabled = false; return; }
   const r = await gumroad(k, true); btn.disabled = false;
@@ -66,6 +67,6 @@ form.addEventListener('submit', async (e) => {
 $('#copy').addEventListener('click', async () => {
   const b = $('#copy');
   try { await navigator.clipboard.writeText($('#link').value); } catch { $('#link').select(); document.execCommand('copy'); }
-  b.textContent = '已複製'; setTimeout(() => { b.textContent = '複製連結'; }, 1600);
+  b.textContent = t('已複製', 'Copied'); setTimeout(() => { b.textContent = t('複製連結', 'Copy link'); }, 1600);
 });
 window.__bdayMaker = { data };

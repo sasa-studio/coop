@@ -1,9 +1,9 @@
 // 《颱風假》雛型的規則測試：node typhoon/tests/test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildCity, ColliderGrid, addressOf } from '../js/citydata.js';
+import { buildCity, ColliderGrid, addressOf, SIGNS } from '../js/citydata.js';
 import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext } from '../js/sim.js';
-import { Story } from '../js/story.js';
+import { Story, TASK_ROUTES } from '../js/story.js';
 import { rng } from '../js/util.js';
 
 const T = JSON.parse(readFileSync(new URL('../data/tuning.json', import.meta.url)));
@@ -128,7 +128,17 @@ ok('台詞與互助任務：12 種店都有台詞，颱風任務能生成且起�
     const j = makeTaskJob(city, rng(3), city.P(2), city.P(2), k, T.jobs);
     assert.ok(j.dist > 20, k.title + ' 太近'); st.done.add(k.title); cnt++;
   }
-  assert.ok(cnt >= 5, '颱風任務 ' + cnt);
+  assert.ok(cnt >= 6, '颱風任務 ' + cnt);
+  const signTypes = new Set(city.lots.filter((l) => l.sign >= 0).map((l) => SIGNS[l.sign].t));
+  const pre = st.nextTask('pre', types, signTypes); assert.equal(pre.title, '幫阿寬收雞排招牌'); assert.ok(pre.hold > 0 && pre.oneStop);
+  const st2 = new Story(text); let rack = null, k2;
+  while ((k2 = st2.nextTask('typhoon', types, signTypes))) { if (k2.pickSign) rack = k2; st2.done.add(k2.title); }
+  const rj = makeTaskJob(city, rng(4), 0, 0, rack, T.jobs);
+  assert.equal(rj.item, '曬衣架'); assert.ok(rj.heavy); assert.equal(rj.shop.name, '洗衣店');
+  const lot = city.lots.find((l) => Math.abs(l.fx + l.dir[0] * 1.8 - rj.shop.x) < 1e-9 && Math.abs(l.fz + l.dir[1] * 1.8 - rj.shop.z) < 1e-9);
+  assert.equal(SIGNS[lot.sign].t, '洗衣店');
+  // 10 個互助任務全部有路線
+  for (const t of text.typhoonTasks) assert.ok(TASK_ROUTES[t.title], '沒有路線 ' + t.title);
   assert.equal(st.nextTask('after', types).title, '這一趟換你收餐');
   assert.ok(st.pushFor(0, 0, 'weather')); assert.equal(st.pushFor(0, 0, 'weather'), null);
 });

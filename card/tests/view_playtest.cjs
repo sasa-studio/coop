@@ -13,6 +13,7 @@ const CASES = [
   { t: 'story', o: 'love', m: LONG, k: 'PAID', fx: 'heart', st: 'sasa_love' }, { t: 'ticket', o: 'cheer', m: LONG, k: 'PAID', fx: 'star' },
   { t: 'delivery', o: 'bday', k: 'PAID', fx: 'confetti', st: 'f_hulu', ch: '我：明天要不要去看海\n小安：好啊！\n我：那七點見', qq: '我們第一次見面在哪？', qa: ['圖書館', '夜市', '公車上'] },
   { t: 'letter', o: 'xmas', fx: 'snow', st: 'sasa_hi' },
+  { t: 'bouquet', o: 'valentine', m: LONG, k: 'PAID', fx: 'petal', st: 'sasa_love' }, { t: 'stars', o: 'valentine', k: 'PAID' },
 ];
 (async () => {
   const { makeCode } = await import('../lib.js');
@@ -53,6 +54,12 @@ const CASES = [
           if (!(await page.isDisabled('.deck-nav .primary'))) throw new Error('答錯也能下一張');
           await page.click('.dcard.on .qo >> text=圖書館'); await page.waitForTimeout(300); await page.click('.deck-nav .primary'); await page.waitForTimeout(1500); await page.click('.deck-nav .primary');
         }
+        if (cs.t === 'bouquet') {
+          const fl = await page.$$('.flower'); if (fl.length !== 3) throw new Error('花數不對 ' + fl.length);
+          await fl[0].click({ force: true }); await page.waitForTimeout(600);
+          if (!/第一頁/.test(await page.textContent('.bq-note'))) throw new Error('花沒說話');
+          for (const f of fl.slice(1)) { await f.click({ force: true }); await page.waitForTimeout(300); }
+        }
         if (cs.t === 'capsule') {
           if (cs.at > '2050') { const t = await page.textContent('.cap-text'); if (!/2099/.test(t) || !/天/.test(t)) throw new Error('鎖住的膠囊沒顯示倒數：' + t); }
           else for (let i = 0; i < 3; i++) { await page.click('.capsule', { force: true }); await page.waitForTimeout(250); }
@@ -61,7 +68,7 @@ const CASES = [
         if (!(cs.at > '2050')) {
           await page.waitForSelector('#after:not([hidden])', { timeout: 9000 });
           await page.waitForTimeout(800);
-          const multi = cs.t === 'story' || cs.t === 'ticket';
+          const multi = cs.t === 'story' || cs.t === 'ticket' || cs.t === 'bouquet';
           const txt = await page.textContent(multi ? '.endpage' : '#sheet');
           if (!txt.includes('阿哲') || (!multi && !cs.m && !txt.includes('再撐一下下就好'))) throw new Error('結尾內容不對：' + txt.slice(0, 60));
           if (cs.st && !(await page.isVisible('img.sticker'))) throw new Error('貼紙沒出現');

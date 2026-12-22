@@ -82,3 +82,16 @@ body { background: linear-gradient(180deg, var(--night) 0%, var(--night2) 70%, #
 .lock p { margin: 0; }
 @media (max-height: 640px) { .cast { min-height: 100px; grid-template-columns: 86px 1fr; } .who { width: 86px; height: 96px; } .bubble { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* 中英切換鈕：音樂鈕正下方的小圓鈕（不擋站名） */
+body .sasa-lang.float { right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 48px); width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; border: 1.5px solid rgba(255,246,227,.4); background: rgba(0,0,0,.2); color: var(--cream); font-size: 13px; }
+/* 英文用拉丁字型，撇號、引號才不會變全形 */
+html[lang="en"] { --serif: Georgia, "Times New Roman", "Noto Serif TC", serif; }
+html[lang="en"] .sign { max-width: calc(100vw - 150px); }
+html[lang="en"] .sign small { letter-spacing: .16em; }
+html[lang="en"] .mark { letter-spacing: .1em; }
+/* 搞笑篇：糖果紫；敬長輩篇：清晨天色、字大一點 */
+body.s-fun { background: linear-gradient(180deg, #33204f 0%, #6a3470 70%, #b0577a 100%); }
+body.s-elder { background: linear-gradient(180deg, #25335f 0%, #6c6896 62%, #d79a7e 100%); }
+body.s-elder .bubble { font-size: 18px; line-height: 1.7; }
+body.s-elder .sub { font-size: 17px; }

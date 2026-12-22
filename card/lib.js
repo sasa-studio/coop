@@ -2,7 +2,7 @@
 // 卡片內容整包放在網址 # 後面（瀏覽器不會把 # 後面送到伺服器），所以心裡話不會上傳、我們也看不到。
 // 這支檔案同時給製作頁、看卡頁、node 測試用（不碰 DOM）。
 
-export const PRICE = 49;          // 精選互動版型，一張的價格（NT$）
+export const PRICE = 150;         // 互動版通行碼一組的價格（NT$，30 張）
 export const CUSTOM_FROM = 1290;  // 客製賀卡起價（NT$）
 export const MAX = { to: 16, ti: 20, m: 500, f: 16, ch: 300, qq: 40, qa: 20, sh: 30 };
 
@@ -17,6 +17,7 @@ export const TEMPLATES = [
   { id: 'story', name: '限時動態', free: false, line: '像看朋友的限動，一頁一句，點一下換下一頁。' },
   { id: 'ticket', name: '演唱會門票', free: false, line: '撕開門票進場，每段回憶是一首歌。' },
   { id: 'delivery', name: '特別快遞', free: false, line: '一疊卡片：吹蠟燭、聊天紀錄、小測驗，最後才是信。' },
+  { id: 'bouquet', name: '一束花', free: false, line: '點花苞一朵一朵開，每朵藏一句話，開滿才綁上緞帶。' },
 ];
 
 // 背景動態（所有版型都能選）
@@ -29,7 +30,7 @@ export const STICKERS = [
   { id: 'none', name: '不要' }, { id: 'sasa_love', name: '沙沙比心' }, { id: 'sasa_congrats', name: '沙沙恭喜' }, { id: 'sasa_hi', name: '沙沙揮手' },
   { id: 'sasa_wow', name: '沙沙驚喜' }, { id: 'f_hulu', name: '呼嚕' }, { id: 'f_mimi', name: '米米' }, { id: 'f_mianmian', name: '棉棉' }, { id: 'f_dangdang', name: '噹噹' }, { id: 'f_guadi', name: '呱滴' },
 ];
-// 訊息分頁：空一行＝下一頁（限時動態、演唱會門票用）
+// 訊息分頁：空一行＝下一頁（限時動態、演唱會門票、一束花用）
 export const pages = (m) => String(m || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
 export const tpl = (id) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
 
@@ -39,6 +40,7 @@ export const OCCASIONS = [
   { id: 'xmas', name: '聖誕', title: '聖誕快樂', c: { bg: '#2f4a3c', paper: '#fbf6ec', ink: '#2c3a30', accent: '#c4433a', accent2: '#e7c36a' } },
   { id: 'newyear', name: '新年', title: '新年快樂', c: { bg: '#b8352c', paper: '#fff6e8', ink: '#4a2219', accent: '#d2412f', accent2: '#e9b949' } },
   { id: 'thanks', name: '謝謝你', title: '謝謝你', c: { bg: '#dfe7d3', paper: '#fdfcf6', ink: '#33402c', accent: '#6f9a5a', accent2: '#e2a85b' } },
+  { id: 'valentine', name: '情人節', title: '情人節快樂', c: { bg: '#5a1f2e', paper: '#fff7f5', ink: '#4a1d27', accent: '#d8435f', accent2: '#f5b3a6' } },
   { id: 'love', name: '想你／告白', title: '給你的心裡話', c: { bg: '#f3d3d6', paper: '#fffafa', ink: '#4b2a32', accent: '#d65a73', accent2: '#f0a8b4' } },
   { id: 'sorry', name: '對不起', title: '對不起', c: { bg: '#d9dfea', paper: '#fbfcfe', ink: '#2f3747', accent: '#5f7aa8', accent2: '#e6b980' } },
   { id: 'cheer', name: '加油／畢業', title: '你一定可以', c: { bg: '#f4e3b5', paper: '#fffdf4', ink: '#45361c', accent: '#d68a24', accent2: '#5e9bc2' } },

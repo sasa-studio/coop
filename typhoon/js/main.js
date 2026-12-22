@@ -1,7 +1,7 @@
 // 《颱風假》試玩雛型主程式：載入、主迴圈、鏡頭、外送、警察、介面
 import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
-import { buildCity, ColliderGrid, addressOf, inArcade } from './citydata.js';
+import { buildCity, ColliderGrid, addressOf, inArcade, SIGNS } from './citydata.js';
 import { buildCityMesh } from './citymesh.js';
 import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext } from './sim.js';
 import { Story } from './story.js';
@@ -46,6 +46,7 @@ addEventListener('resize', resize); resize();
 
 const city = buildCity(T.city);
 const shopTypes = new Set(city.shops.map((s) => s.name));
+const signTypes = new Set(city.lots.filter((l) => l.sign >= 0).map((l) => SIGNS[l.sign].t));
 const grid = new ColliderGrid(city.colliders);
 loadBar(0.3, '正在蓋樓…'); await frame();
 const cm = buildCityMesh(city, scene);
@@ -220,9 +221,13 @@ $('btn-shake').addEventListener('click', (e) => { G.shakeOn = !G.shakeOn; e.targ
 
 // ---- 外送 ----
 function newJob(w) {
-  const task = (w.id === 'typhoon' || w.id === 'after') && G.rnd() < 0.6 ? story.nextTask(w.id, shopTypes) : null;
+  const task = (w.id === 'pre' || w.id === 'typhoon' || w.id === 'after') && G.rnd() < 0.6 ? story.nextTask(w.id, shopTypes, signTypes) : null;
   G.job = task ? makeTaskJob(city, G.rnd, player.x, player.z, task, T.jobs) : makeJob(city, G.rnd, player.x, player.z, w.id, T.jobs);
   const j = G.job;
+  if (task && task.cat) {   // 送到那隻貓待的地方
+    const c = extras.cats.find((q) => q.look.name === task.cat);
+    if (c) { j.to = { x: c.x, z: c.z, addr: `${task.cat}的紙箱` }; j.dist = Math.abs(c.x - j.shop.x) + Math.abs(c.z - j.shop.z); j.time = Math.round(T.jobs.timeBase + j.dist * T.jobs.timePerMeter + 12); j.pay = Math.round((T.jobs.base + j.dist * T.jobs.perMeter) * j.mult); }
+  }
   if (!j.shop.type) j.shop.type = j.item === '沙包' ? '' : j.shop.name;
   const sh = story.shop(j.shop.type);
   if (sh && j.shop.name !== '區公所沙包站') j.shop.name = sh.name;
@@ -253,6 +258,12 @@ function updateJob(dt, w) {
   const d = Math.hypot(player.x - tgt.x, player.z - tgt.z);
   if (j.stage === 'pickup' && d < 22 && Math.abs(player.speed) > 9 && !j.slowHint) { j.slowHint = true; toast('快到了，放慢速度取餐', 'info', 2.4); }
   if (d < 3.4 && Math.abs(player.speed) < 9) {
+    if (j.stage === 'pickup' && j.oneStop && j.hold) {
+      // 扶住：停穩在門口才會累積，騎走就慢慢掉回去
+      if (Math.abs(player.speed) < 1.5) { j.held += dt; if (!j.holdHint) { j.holdHint = true; toast('停穩扶住，別被風吹走', 'info', 2.4); } }
+      else j.held = Math.max(0, j.held - dt * 2);
+      if (j.held < j.hold) { $('job-detail').textContent = `扶住招牌　${Math.round(j.held / j.hold * 100)}%`; return tgt; }
+    }
     if (j.stage === 'pickup' && j.oneStop) {
       sfx.ding(); story.done.add(j.task);
       banner(j.task, '颱風假，辛苦了', 4.2);
@@ -263,7 +274,7 @@ function updateJob(dt, w) {
     }
     if (j.stage === 'pickup') {
       j.stage = 'drop'; player.heavy = j.heavy; sfx.pickup();
-      toast(j.heavy ? '沙包上車，好重！' : `${j.task ? '拿好了' : j.item + ' 取好了'}，送去 ${j.to.addr}`, 'good');
+      toast(j.item === '沙包' ? '沙包上車，好重！' : j.heavy ? `${j.item}上車，好重！送去 ${j.to.addr}` : j.fragile ? `老三上車了，騎慢一點，送去 ${j.to.addr}` : `${j.task ? '拿好了' : j.item + ' 取好了'}，送去 ${j.to.addr}`, 'good');
       const pl = !j.task && story.pickupLine(j.shop.type); if (pl) setTimeout(() => toast(pl, 'say', 3.2), 700);
       if (!save.tutorial) setTimeout(() => toast('跟著綠色光柱送過去，越快、越少碰撞，小費越多', 'info', 4.5), 1800);
     } else {
@@ -282,7 +293,7 @@ function updateJob(dt, w) {
     }
   }
   // 介面
-  $('job-step').textContent = j.stage === 'pickup' ? `去 ${j.shop.name} 取${j.heavy ? '沙包' : '餐'}` : `送到 ${j.to.addr}`;
+  $('job-step').textContent = j.stage === 'pickup' ? `去 ${j.shop.name} ${j.task ? (j.hold ? '收招牌' : '拿' + (j.item === j.task ? '東西' : j.item)) : '取' + (j.item === '沙包' ? '沙包' : '餐')}` : `送到 ${j.to.addr}`;
   $('job-detail').textContent = `${j.task || j.item}　·　還有 ${Math.round(d)} 公尺`;
   const s = Math.max(0, Math.ceil(j.left));
   $('job-timer').textContent = j.stage === 'pickup' ? '取貨中' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -451,7 +462,7 @@ function step(dt) {
         else { impact = Math.max(impact, 5); toast(d.k === 'umbrella' ? '被飛來的雨傘打到' : '被飛來的東西打到', 'bad', 1.6); }
       }
     }
-    if (impact > 3.5) { sfx.bump(); if (G.job && G.job.stage === 'drop') { G.job.bumps++; } }
+    if (impact > 3.5) { sfx.bump(); if (G.job && G.job.stage === 'drop') { G.job.bumps += G.job.fragile ? 3 : 1; if (G.job.fragile) toast('老三晃了一下，慢一點', 'bad', 2); } }
     if (puddle && Math.abs(player.speed) > 5) emitSplash(player.x, player.z, 3, Math.abs(player.speed));
     // 闖紅燈、騎樓騎車
     if (!G.chase && Math.abs(player.speed) > T.police.redLightMinSpeed) {

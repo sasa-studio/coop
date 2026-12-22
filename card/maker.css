@@ -161,3 +161,15 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .pwrow input { flex: 1; min-width: 0; }
 .xsecret .msg { color: var(--accent); margin: 8px 0 0; }
 .xsecret .msg:empty { display: none; }
+.xsecret + .xsecret { margin-top: 10px; }
+.xsecret .cam { width: 18px; height: 13px; border-radius: 4px; background: var(--accent); position: relative; flex: none; }
+.xsecret .cam::after { content: ''; position: absolute; left: 5px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: #fffaf3; }
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin: 10px 0; }
+.ph-grid:empty { display: none; }
+.ph { position: relative; }
+.ph img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+.ph-x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+#ph-add { display: inline-flex; cursor: pointer; margin-top: 6px; }
+#ph-add[hidden] { display: none; }
+.dlbox { border-top: 1.5px dashed var(--line); margin-top: 6px; padding-top: 12px; display: grid; gap: 6px; justify-items: start; }
+.dlbox .msg:empty { display: none; }

@@ -1,6 +1,6 @@
 // 遊戲規則（純函式）：紅綠燈、天氣時間軸、外送單、闖紅燈判定。node 測試可以直接跑。
 import { Ease } from './ease.js';
-import { addressOf } from './citydata.js';
+import { addressOf, SIGNS } from './citydata.js';
 
 // 紅綠燈：x＝東西向車流、z＝南北向。回傳 'g' | 'y' | 'r'
 export function lightState(inter, t, tr) {
@@ -125,7 +125,9 @@ export function navNext(route, px, pz, reach = 7) {
 // 颱風互助任務 → 外送單格式（task 來自 story.nextTask）
 export function makeTaskJob(city, rnd, px, pz, task, J) {
   const near = (list) => list.slice().sort((a, b) => (Math.abs(a.x - px) + Math.abs(a.z - pz)) - (Math.abs(b.x - px) + Math.abs(b.z - pz)));
-  const pickList = task.pick === '沙包站' ? city.shops : city.shops.filter((s) => s.name === task.pick);
+  const pickList = task.pick === '沙包站' ? city.shops
+    : task.pickSign ? city.lots.filter((l) => l.sign >= 0 && SIGNS[l.sign].t === task.pick).map((l) => ({ name: task.pick, x: l.fx + l.dir[0] * 1.8, z: l.fz + l.dir[1] * 1.8 }))
+    : city.shops.filter((s) => s.name === task.pick);
   const shop = near(pickList.filter((s) => Math.abs(s.x - px) + Math.abs(s.z - pz) > 25))[0] || near(pickList)[0];
   let to;
   if (task.oneStop) to = { x: shop.x, z: shop.z, addr: shop.name };
@@ -142,8 +144,8 @@ export function makeTaskJob(city, rnd, px, pz, task, J) {
   const dist = Math.abs(to.x - shop.x) + Math.abs(to.z - shop.z);
   const mult = J.typhoonPay;
   return {
-    task: task.title, desc: task.desc, oneStop: !!task.oneStop,
-    item: task.heavy ? '沙包' : task.title, heavy: !!task.heavy,
+    task: task.title, desc: task.desc, oneStop: !!task.oneStop, hold: task.hold || 0, held: 0, fragile: !!task.fragile,
+    item: task.item || (task.heavy ? '沙包' : task.title), heavy: !!task.heavy,
     shop: { x: shop.x, z: shop.z, name: task.pick === '沙包站' ? '區公所沙包站' : shop.name, type: task.pick },
     to, dist, mult,
     time: Math.round(J.timeBase + dist * J.timePerMeter + 12),

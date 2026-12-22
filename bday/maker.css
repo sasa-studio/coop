@@ -52,3 +52,8 @@ textarea { resize: vertical; line-height: 1.7; }
 footer { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; font-size: 13px; color: var(--soft); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 860px) { .hero, .make { grid-template-columns: 1fr; } .side { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* 中英切換鈕放在右上 */
+.hnav { display: flex; align-items: center; gap: 14px; }
+.sasa-lang { --lang-on: #fff; color: var(--ink); }
+html[lang="en"] { --serif: Georgia, "Times New Roman", "Noto Serif TC", serif; }

@@ -6,7 +6,9 @@ import { motif } from './art.js';
 const $ = (s) => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 120) : ms));
-const params = new URLSearchParams(location.hash.slice(1));
+// 下載版網頁檔：卡片內容、照片、貼紙都包在檔案裡（window.__SASA_CARD / __SASA_ART），不讀網址
+const packed = window.__SASA_CARD || null;
+const params = new URLSearchParams(packed ? 'd=' + packed.d : location.hash.slice(1));
 const preview = params.get('p') === '1'; // 製作頁的即時預覽（放在 iframe 裡）
 const demo = params.get('demo') === '1';  // 賀卡頁的範例卡片
 const stage = $('#stage');
@@ -32,8 +34,10 @@ function start(d) {
   if (d.fx) effects(d.fx, o.c);
   if (d.st) sticker(d.st);
   if (d.sx) secretBox(d, o);
-  if (!demo && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
-  ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery })[tpl(d.t).id](d, o);
+  if (!demo && !packed && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
+  if (packed) { $('#make').href = 'https://sasa-games.web.app/card/'; $('.brand').textContent = '沙漏工作室・電子賀卡　·　這張卡片整個存在這個檔案裡'; if (packed.photos && packed.photos.length) album(packed.photos); }
+  if (preview) addEventListener('message', (e) => { if (e.origin === location.origin && e.data && Array.isArray(e.data.sasaPhotos)) album(e.data.sasaPhotos); });
+  ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery, bouquet })[tpl(d.t).id](d, o);
 }
 
 // ---- 信紙 ----
@@ -58,6 +62,29 @@ async function showSheet({ typing = true } = {}) {
   const after = $('#after'); after.hidden = false; after.classList.add('enter');
 }
 $('#replay').addEventListener('click', () => location.reload());
+
+// ---- 照片相簿（只在下載版網頁檔裡；照片從來不上傳）----
+function album(list) {
+  const old = $('#album'); if (old) old.remove();
+  const photos = list.filter((u) => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u)).slice(0, 9);
+  if (!photos.length) return;
+  const box = el('section', 'album'); box.id = 'album';
+  box.appendChild(el('p', 'album-t', '我們的照片'));
+  const grid = el('div', 'album-grid');
+  photos.forEach((u, i) => {
+    const b = el('button', 'polaroid'); b.type = 'button'; b.style.setProperty('--r', `${((i * 37) % 9) - 4}deg`); b.setAttribute('aria-label', `放大第 ${i + 1} 張照片`);
+    const img = el('img'); img.src = u; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
+    b.addEventListener('click', () => zoom(u));
+    grid.appendChild(b);
+  });
+  box.appendChild(grid);
+  $('#after').insertBefore(box, $('#after').firstChild);
+}
+function zoom(u) {
+  const ov = el('div', 'zoom'); const img = el('img'); img.src = u; img.alt = ''; ov.appendChild(img);
+  ov.addEventListener('click', () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), reduce ? 0 : 300); });
+  document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+}
 
 // ---- 祕密內容：密碼在這台手機上解開，不會送到任何地方 ----
 function secretBox(d, o) {
@@ -460,7 +487,7 @@ function effects(kind, c) {
 
 // ---- 角色貼紙：從右下角探出頭，點一下會跳 ----
 function sticker(id) {
-  const img = el('img', 'sticker'); img.src = `art/${id}.webp`; img.alt = ''; img.setAttribute('aria-hidden', 'true');
+  const img = el('img', 'sticker'); img.src = (window.__SASA_ART && window.__SASA_ART[id]) || `art/${id}.webp`; img.alt = ''; img.setAttribute('aria-hidden', 'true');
   img.addEventListener('click', () => { img.classList.remove('hop'); void img.offsetWidth; img.classList.add('hop'); if (navigator.vibrate) navigator.vibrate(8); });
   document.body.appendChild(img);
   setTimeout(() => img.classList.add('in'), reduce ? 0 : 900);
@@ -516,8 +543,8 @@ function ticket(d, o) {
   const c = o.c, ps = pages(d.m); if (!ps.length) ps.push('（寄件人沒有寫字，但他想到你了）');
   document.body.classList.add('concert');
   const today = new Intl.DateTimeFormat('zh-TW', { month: '2-digit', day: '2-digit' }).format(new Date());
-  stage.innerHTML = `<div class="tk-wrap"><div class="tk"><div class="tk-main"><div class="tk-top"><span>LIVE MEMOIR</span><span>ADMIT ONE</span></div>
-    <h1 class="tk-title"></h1><p class="tk-sub"></p><div class="tk-meta"><div><small>DATE</small><b>${today}</b></div><div><small>SEAT</small><b>你身邊</b></div><div><small>TRACKS</small><b>${ps.length}</b></div></div></div>
+  stage.innerHTML = `<div class="tk-wrap"><div class="tk"><div class="tk-main"><div class="tk-top"><span>回憶演唱會</span><span>憑票入場</span></div>
+    <h1 class="tk-title"></h1><p class="tk-sub"></p><div class="tk-meta"><div><small>日期</small><b>${today}</b></div><div><small>座位</small><b>你身邊</b></div><div><small>曲目</small><b>${ps.length}</b></div></div></div>
     <button class="tk-stub" type="button" aria-label="撕開票根進場"><span class="bar-code"></span><b>撕開進場</b></button></div><p class="hint">往下拉票根，或點一下撕開</p></div>`;
   $('.tk-title').textContent = d.ti || o.title; $('.tk-sub').textContent = d.to ? `給 ${d.to}` : '給你';
   const code = $('.bar-code'); for (let i = 0; i < 34; i++) { const s = el('i'); s.style.width = `${1 + (i * 7 % 4)}px`; code.appendChild(s); }
@@ -548,6 +575,51 @@ function ticket(d, o) {
   }
 }
 
+// ================= 一束花（付費）：點花苞開花，每朵一句話，開滿綁緞帶 =================
+function bouquet(d, o) {
+  const c = o.c;
+  let lines = pages(d.m);
+  if (lines.length < 3) lines = String(d.m || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 9);
+  if (!lines.length) lines = ['（寄件人沒有寫字，但他想到你了）'];
+  const n = Math.max(3, Math.min(9, lines.length));
+  const cols = [c.accent, c.accent2, `color-mix(in srgb, ${c.accent} 60%, #fff)`];
+  document.body.classList.add('bqmode');
+  stage.textContent = '';
+  const wrap = el('div', 'bq-wrap'); const box = el('div', 'bq'); const note = el('div', 'bq-note'); const hint = el('p', 'hint', '點花苞，一朵一朵打開');
+  // 花的位置：從花束口往上排成扇形（前後兩排）
+  const pos = Array.from({ length: n }, (_, i) => {
+    const t = n === 1 ? 0.5 : i / (n - 1), a = (-58 + t * 116) * Math.PI / 180, r = i % 2 ? 0.5 : 0.62;
+    return [50 + Math.sin(a) * r * 62, 68 - Math.cos(a) * r * 74];
+  });
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const stems = document.createElementNS(svgNS, 'svg'); stems.setAttribute('viewBox', '0 0 100 100'); stems.setAttribute('preserveAspectRatio', 'none'); stems.setAttribute('class', 'bq-stems'); stems.setAttribute('aria-hidden', 'true');
+  stems.innerHTML = pos.map(([x, y]) => `<path d="M50 74 Q${(x + 50) / 2 + (x < 50 ? 4 : -4)} ${(y + 74) / 2} ${x} ${y}" />`).join('');
+  box.appendChild(stems);
+  const petals = (col) => `<svg viewBox="-30 -30 60 60" aria-hidden="true">${[0, 60, 120, 180, 240, 300].map((r) => `<g class="pt" style="--r:${r}deg"><ellipse cx="0" cy="-13" rx="9.5" ry="14" fill="${col}"/></g>`).join('')}<circle class="core" r="7" fill="#ffd36a"/><circle class="core" r="3" cx="-2" cy="-2" fill="#fff3c4"/></svg>`;
+  let opened = 0;
+  pos.forEach(([x, y], i) => {
+    const f = el('button', 'flower'); f.type = 'button'; f.style.left = x + '%'; f.style.top = y + '%'; f.style.setProperty('--d', `${i * 70}ms`);
+    f.setAttribute('aria-label', `第 ${i + 1} 朵花苞`); f.innerHTML = petals(cols[i % cols.length]);
+    f.addEventListener('click', () => {
+      if (f.classList.contains('open')) { if (lines[i]) say(lines[i]); return; }
+      f.classList.add('open'); opened++; if (navigator.vibrate) navigator.vibrate(10);
+      if (lines[i]) say(lines[i]);
+      if (opened === n) setTimeout(done, reduce ? 0 : 1400);
+    });
+    box.appendChild(f);
+  });
+  const wrapper = el('div', 'bq-paper'); wrapper.innerHTML = '<svg viewBox="0 0 100 70" aria-hidden="true"><path d="M8 0 L92 0 L62 70 L38 70Z" fill="#dcb68c"/><path d="M8 0 L50 26 L92 0" fill="#e9caa4"/><path d="M8 0 L50 26 L92 0" fill="none" stroke="#b98d62" stroke-width="1.2"/></svg>';
+  const ribbon = el('div', 'bq-ribbon'); ribbon.innerHTML = `<svg viewBox="0 0 60 40" aria-hidden="true"><path d="M30 20 C18 4 4 6 8 18 C10 26 22 24 30 20Z M30 20 C42 4 56 6 52 18 C50 26 38 24 30 20Z" fill="${c.accent}"/><path d="M28 22 L18 40 M32 22 L42 40" stroke="${c.accent}" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="20" r="5" fill="${c.accent2}"/></svg>`;
+  box.append(wrapper, ribbon);
+  wrap.append(el('p', 'bq-to', d.to ? `給 ${d.to}` : '給你'), box, note, hint); stage.appendChild(wrap);
+  function say(t) { note.classList.remove('on'); void note.offsetWidth; note.textContent = t; note.classList.add('on'); }
+  function done() {
+    hint.style.visibility = 'hidden'; box.classList.add('tied');
+    confetti([c.accent, c.accent2, '#fff'], { y: 0.45, n: 90 });
+    setTimeout(() => { note.classList.remove('on'); endPage(d, o, stage); }, reduce ? 0 : 1100);
+  }
+}
+
 // ================= 特別快遞（付費）：吹蠟燭 → 聊天紀錄 → 小測驗 → 信 =================
 function delivery(d, o) {
   const c = o.c;
@@ -559,7 +631,7 @@ function delivery(d, o) {
   const mk = (cls) => { const s = el('section', 'dcard ' + cls); s.appendChild(el('span', 'tape')); deck.appendChild(s); cards.push({ el: s, done: false }); return cards[cards.length - 1]; };
   // 1 封面＋蠟燭
   const c1 = mk('cover');
-  c1.el.append(el('p', 'sd', 'SPECIAL DELIVERY'), el('h2', 'dt', d.ti || `${o.title}${d.to ? '，' + d.to : ''}！`));
+  c1.el.append(el('p', 'sd', '限時專送'), el('h2', 'dt', d.ti || `${o.title}${d.to ? '，' + d.to : ''}！`));
   const cd = el('button', 'one-candle'); cd.type = 'button'; cd.setAttribute('aria-label', '吹熄蠟燭');
   cd.innerHTML = `<svg viewBox="0 0 60 120"><g class="flame"><path d="M30 6 C40 22 38 38 30 40 C22 38 20 22 30 6Z" fill="#ffb53a"/><path d="M30 20 C34 28 34 35 30 36 C26 35 26 28 30 20Z" fill="#fff1b8"/></g><path d="M30 40 v8" stroke="${c.ink}" stroke-width="2"/><rect x="22" y="48" width="16" height="64" rx="4" fill="${c.accent2}"/><path d="M22 62 l16-8 M22 80 l16-8 M22 98 l16-8" stroke="#fff" stroke-width="4" opacity=".7"/></svg>`;
   c1.el.append(cd, el('p', 'hint2', '點一下蠟燭，許個願'));

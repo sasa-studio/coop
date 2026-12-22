@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@600;900&display=swap">
-<link rel="stylesheet" href="maker.css?v=20261221d">
+<link rel="stylesheet" href="maker.css?v=20261222a">
 </head>
 <body>
 <header class="top">
@@ -76,6 +76,13 @@
         <p class="hint">答對才拆得開最後的信。選項順序會打亂。</p>
       </div>
       <label id="x-capsule" hidden>什麼時候才能打開<input id="f-at" type="datetime-local"><small class="hint">時間到之前，對方只看得到倒數。可以留空＝馬上能開。</small></label>
+      <details class="xsecret" id="x-photos">
+        <summary><span class="cam" aria-hidden="true"></span>加照片相簿（最多 9 張）<small>互動版</small></summary>
+        <p class="hint">照片會放進「下載的網頁檔」，對方打開檔案就看得到相簿。照片只在你的裝置上縮小打包，不會上傳，也不會放進連結（連結版看不到照片）。</p>
+        <div class="ph-grid" id="ph-grid"></div>
+        <label class="btn" id="ph-add">選照片<input id="ph-file" type="file" accept="image/*" multiple hidden></label> <small id="ph-count">0 / 9</small>
+        <p class="msg" id="ph-msg" role="status"></p>
+      </details>
       <details class="xsecret" id="x-secret">
         <summary><span class="lk" aria-hidden="true"></span>加一段祕密（要密碼才看得到）<small>互動版</small></summary>
         <p class="hint">對方看完卡片後，要輸入你設的密碼才打得開這段。適合只有你們兩個懂的話。</p>
@@ -95,7 +102,7 @@
         <button class="btn primary big" type="button" id="make-link">完成，產生卡片連結</button>
       </div>
       <div id="send-paid" hidden>
-        <p class="paid-head"><b id="paid-name"></b><span id="paid-kind">是互動版型</span>，用<b>通行碼</b>解鎖。<b>NT$150 一次 30 張</b>（一張 5 塊），9 款互動版型都能用。預覽上的「預覽版」字樣，解鎖後就會拿掉。</p>
+        <p class="paid-head"><b id="paid-name"></b><span id="paid-kind">是互動版型</span>，用<b>通行碼</b>解鎖。<b>NT$150 一次 30 張</b>（一張 5 塊），8 款互動版型、照片相簿、祕密內容都能用。預覽上的「預覽版」字樣，解鎖後就會拿掉。</p>
         <a class="btn primary big" id="buy-gumroad" href="https://sasastudio.gumroad.com/l/sasa-card" target="_blank" rel="noopener">買通行碼 NT$150／30 張</a>
         <p class="hint">用信用卡付款，付完馬上在頁面和信箱看到通行碼，回來貼在下面就好。</p>
         <form class="unlock" id="unlock" autocomplete="off">
@@ -107,7 +114,7 @@
           <summary>沒有信用卡？用轉帳下單</summary>
           <form class="form order" id="order" novalidate>
             <p class="hint">一樣 NT$150／30 張。送出後我們寄轉帳方式給你，確認收款後寄賀卡碼（CARD-XXXX-XX，通常當天）。</p>
-            <label>Email（寄付款方式和賀卡碼）<input id="o-email" type="email" maxlength="100" autocomplete="email"></label>
+            <label>電子信箱（寄付款方式和賀卡碼）<input id="o-email" type="email" maxlength="100" autocomplete="email"></label>
             <label class="agree"><input type="checkbox" id="o-agree"> 我了解：賀卡碼是數位內容，寄出後不適用七天解除權；寄出前可以全額取消。</label>
             <p class="msg" id="o-msg" role="status"></p>
             <button class="btn primary" type="submit" id="o-send">送出，現在不用付款</button>
@@ -125,6 +132,11 @@
           <a class="btn" id="open-card" target="_blank" rel="noopener">自己先打開看看</a>
         </div>
         <p class="hint">改了內容要重新按一次「產生」，舊連結還是舊內容。連結不會過期。</p>
+        <div class="dlbox">
+          <button class="btn" type="button" id="dl">下載成網頁檔（.html）</button>
+          <p class="hint">一個檔案就是整張卡片，加了照片的話相簿也在裡面。可以用 LINE、email 傳檔案，或自己存一份當紀念。用電腦開最穩；手機要用瀏覽器開啟檔案（有些 App 的預覽不會動）。</p>
+          <p class="msg" id="dl-msg" role="status"></p>
+        </div>
       </div>
     </fieldset>
   </div>
@@ -150,7 +162,7 @@
   <form class="form ask" id="ask" novalidate>
     <div class="two">
       <label>怎麼稱呼你<input id="a-name" maxlength="30" autocomplete="name"></label>
-      <label>Email<input id="a-email" type="email" maxlength="100" autocomplete="email"></label>
+      <label>電子信箱<input id="a-email" type="email" maxlength="100" autocomplete="email"></label>
     </div>
     <div class="two">
       <label>場合<input id="a-occ" maxlength="30" placeholder="例：結婚五週年"></label>
@@ -168,9 +180,10 @@
   <h2>常見問題</h2>
   <details><summary>對方要下載 App 或註冊嗎？</summary><p>不用。對方點你傳的連結，手機或電腦的瀏覽器就能打開。</p></details>
   <details><summary>我寫的內容誰看得到？</summary><p>卡片內容整個放在連結「#」後面那一段，瀏覽器不會把這段送到任何伺服器，所以我們也看不到。拿到連結的人都能看，請只傳給你想給的人。</p></details>
-  <details><summary>免費版和付費互動版差在哪？</summary><p>免費版是「拆一封信」和「對摺卡片」兩種翻開的動畫。互動版型要對方動手：吹熄蠟燭、刮開、連星星、等時間到才敲開膠囊、像限時動態一頁頁點、撕開演唱會門票、拆一份特別快遞，收到的人會記比較久。NT$150 的通行碼可以做 30 張，一張 5 塊。</p></details>
+  <details><summary>免費版和付費互動版差在哪？</summary><p>免費版是「拆一封信」和「對摺卡片」兩種翻開的動畫。互動版型要對方動手：吹熄蠟燭、刮開、連星星、等時間到才敲開膠囊、像限時動態一頁頁點、撕開演唱會門票、拆一份特別快遞、一朵朵打開一束花，收到的人會記比較久。NT$150 的通行碼可以做 30 張，一張 5 塊。</p></details>
   <details><summary>連結會過期嗎？可以改內容嗎？</summary><p>不會過期，比紙本好保存：留在 LINE 聊天室、存到記事本或加入書籤，幾年後點開還是一樣會動。改內容要重新產生連結，再傳一次新的；舊連結還是舊內容。改內容重新產生會再用掉一次，30 張很夠改。</p></details>
   <details><summary>怎麼付款？可以退費嗎？</summary><p>信用卡走 Gumroad，付完馬上拿到通行碼。沒有信用卡可以用轉帳下單，我們確認收款後寄賀卡碼。通行碼是數位內容，拿到後不適用七天解除權；有問題寫信到 sasastudio.tw@gmail.com。</p></details>
+  <details><summary>可以下載下來保存嗎？</summary><p>可以。產生連結後按「下載成網頁檔」，整張卡片（動畫、貼紙、祕密內容，還有你加的照片相簿）會變成一個 .html 檔，不靠我們的網站也打得開，可以用 LINE、email 傳，或自己存一份。照片只會放進這個檔案，不會上傳。用電腦開最穩，手機請用瀏覽器開啟檔案。</p></details>
   <details><summary>「祕密內容」安全嗎？</summary><p>祕密在你的手機上用密碼加密（AES-256），連結裡只有亂碼，密碼不會存在任何地方，連我們都解不開。對方輸入密碼才在他的手機上打開。忘了密碼就救不回來；也請別放帳號、證件這類重要資料。詳細看<a href="privacy.html">隱私權說明</a>。</p></details>
   <details><summary>吹蠟燭一定要開麥克風嗎？</summary><p>不用。不想開麥克風就直接點火焰。麥克風只在對方的手機上判斷音量，不錄音也不上傳。</p></details>
 </section>
@@ -178,7 +191,7 @@
 <footer class="foot">
   <p><a href="../store/">沙漏工作室所有作品</a>　·　<a href="../studio/">網站、貼圖接案</a>　·　客服 sasastudio.tw@gmail.com　·　<a href="privacy.html">隱私權說明</a></p>
 </footer>
-<script type="module" src="maker.js?v=20261221d"></script>
+<script type="module" src="maker.js?v=20261222a"></script>
 <script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
 </body>
 </html>

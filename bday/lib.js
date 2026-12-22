@@ -8,26 +8,33 @@ export const MAX = { n: 8, m: 200, f: 12 };
 export const GUMROAD = { product_id: 'aHSNgRO083pfyYaO7foXNg==', url: 'https://sasastudio.gumroad.com/l/sasa-bday', usesPerCopy: 3 };
 export const FREE_SCENES = 2;          // 沒解鎖只能看前兩幕
 
+// 中英切換：網頁有載 js/i18n.js 就跟著它；node 測試沒有就一律中文
+export const isEN = () => !!(globalThis.SasaI18n && globalThis.SasaI18n.lang === 'en');
+export const t = (zh, en) => (isEN() ? en : zh);
+
+// [代碼, 中文, 英文]
 export const COUNTIES = [
-  ['TPE', '臺北'], ['NWT', '新北'], ['KEE', '基隆'], ['TAO', '桃園'], ['HSZ', '新竹'], ['MIA', '苗栗'],
-  ['TXG', '臺中'], ['CHA', '彰化'], ['NAN', '南投'], ['YUN', '雲林'], ['CYI', '嘉義'], ['TNN', '臺南'],
-  ['KHH', '高雄'], ['PIF', '屏東'], ['ILA', '宜蘭'], ['HUA', '花蓮'], ['TTT', '臺東'], ['PEN', '澎湖'],
-  ['KIN', '金門'], ['LIE', '馬祖'], ['SEA', '海上'], ['SKY', '天上'],
+  ['TPE', '臺北', 'Taipei'], ['NWT', '新北', 'New Taipei'], ['KEE', '基隆', 'Keelung'], ['TAO', '桃園', 'Taoyuan'], ['HSZ', '新竹', 'Hsinchu'], ['MIA', '苗栗', 'Miaoli'],
+  ['TXG', '臺中', 'Taichung'], ['CHA', '彰化', 'Changhua'], ['NAN', '南投', 'Nantou'], ['YUN', '雲林', 'Yunlin'], ['CYI', '嘉義', 'Chiayi'], ['TNN', '臺南', 'Tainan'],
+  ['KHH', '高雄', 'Kaohsiung'], ['PIF', '屏東', 'Pingtung'], ['ILA', '宜蘭', 'Yilan'], ['HUA', '花蓮', 'Hualien'], ['TTT', '臺東', 'Taitung'], ['PEN', '澎湖', 'Penghu'],
+  ['KIN', '金門', 'Kinmen'], ['LIE', '馬祖', 'Matsu'], ['SEA', '海上', 'At Sea'], ['SKY', '天上', 'In the Sky'],
 ];
 export const county = (c) => (COUNTIES.find((x) => x[0] === c) || COUNTIES[0]);
+export const countyName = (c) => { const x = county(c); return isEN() ? x[2] : x[1]; };
 
-// 劇本：第一週只開溫馨篇（企劃 G-P9：先賣 NT$99 溫馨篇，有人買再做搞笑篇、敬長輩篇）
+// 劇本（老闆 12/22「全部持續推進」→ 搞笑篇、敬長輩篇也開放；三篇同價、同樣 7 幕，台詞與預報不同，台詞在 scripts.js）
 export const SCRIPTS = [
-  { id: 'warm', name: '溫馨篇：零點，替你留一盞星光', open: true },
-  { id: 'fun', name: '搞笑篇：今日局部地區降蛋糕', open: false },
-  { id: 'elder', name: '敬長輩篇：今天，換我們準備', open: false },
+  { id: 'warm', name: '溫馨篇：零點，替你留一盞星光', en: 'Heartfelt: a starlight saved for you at midnight', open: true },
+  { id: 'fun', name: '搞笑篇：今日局部地區降蛋糕', en: 'Silly: scattered cake showers today', open: true },
+  { id: 'elder', name: '敬長輩篇：早上七點，換我們準備', en: 'For elders: 7 a.m., it’s our turn', open: true },
 ];
+const SCRIPT_IDS = SCRIPTS.map((x) => x.id);
 
 const s = (v, n) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').slice(0, n);
 // 只留認得的欄位、截長度（觀看頁拿到的是陌生人可改的網址，一律當不可信資料）
 export function clean(d) {
   d = d || {};
-  const out = { v: 1, n: s(d.n, MAX.n).replace(/\n/g, '').trim() || '壽星', c: county(d.c)[0], m: s(d.m, MAX.m).trim(), f: s(d.f, MAX.f).replace(/\n/g, '').trim(), s: 'warm' };
+  const out = { v: 1, n: s(d.n, MAX.n).replace(/\n/g, '').trim() || t('壽星', 'Birthday Star'), c: county(d.c)[0], m: s(d.m, MAX.m).trim(), f: s(d.f, MAX.f).replace(/\n/g, '').trim(), s: SCRIPT_IDS.includes(d.s) ? d.s : 'warm' };
   if (/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d.md || '')) out.md = d.md;
   if (d.k) out.k = s(d.k, 40).trim().toUpperCase();
   return out;
@@ -42,24 +49,41 @@ export function decode(str) { try { return clean(JSON.parse(new TextDecoder().de
 export const isGumroadKey = (k) => /^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/.test(String(k || '').trim().toUpperCase());
 
 // 站名：「臺南・小葵生日氣象站」；天上／海上不加「・」前的地名感覺怪，照樣顯示
-export const station = (d) => `${county(d.c)[1]}・${d.n}生日氣象站`;
+export const station = (d) => t(`${county(d.c)[1]}・${d.n}生日氣象站`, `${d.n}’s Birthday Station`);
 
 // 今日預報（每個名字固定一組，同一張卡每次看都一樣）
 function hash(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
-const FEELS = ['被想念的溫度', '剛好想抱抱的溫度', '熱可可的溫度', '被記得的溫度'];
-const SKIES = ['晴時多祝福', '滿天星光', '晴，偶有感動陣雨', '萬里無雲的好心情'];
-const WINDS = ['東北季風帶來祝福', '微風，適合許願', '風速：剛好吹熄蠟燭'];
+const WX = {
+  warm: {
+    feels: [['被想念的溫度', 'Missed-by-someone warm'], ['剛好想抱抱的溫度', 'Just-right-for-hugs warm'], ['熱可可的溫度', 'Hot-cocoa warm'], ['被記得的溫度', 'Remembered warm']],
+    skies: [['晴時多祝福', 'Sunny with lots of wishes'], ['滿天星光', 'Starry all over'], ['晴，偶有感動陣雨', 'Clear, with passing happy tears'], ['萬里無雲的好心情', 'Cloudless good mood']],
+    winds: [['東北季風帶來祝福', 'Monsoon carrying good wishes'], ['微風，適合許願', 'Light breeze, perfect for wishes'], ['風速：剛好吹熄蠟燭', 'Just enough to blow out candles']],
+  },
+  fun: {
+    feels: [['剛出爐的溫度', 'Fresh-out-of-the-oven warm'], ['巧克力剛好融化的溫度', 'Chocolate-just-melting warm'], ['笑到發熱的溫度', 'Laughed-till-warm'], ['奶油不會塌的溫度', 'Frosting-safe cool']],
+    skies: [['局部地區降蛋糕', 'Scattered cake showers'], ['奶油雲，午後轉晴', 'Whipped-cream clouds, clearing later'], ['多雲時有糖霜', 'Cloudy with a chance of frosting'], ['晴，偶有彩色糖粒', 'Sunny with occasional sprinkles']],
+    winds: [['東北風吹來蠟燭香', 'Northeasterly, smelling of candles'], ['陣風：小心生日帽', 'Gusty: hold on to your party hat'], ['風速：剛好把奶油吹歪', 'Just enough to tilt the frosting']],
+  },
+  elder: {
+    feels: [['剛泡好的茶的溫度', 'Fresh-tea warm'], ['全家圍桌的溫度', 'Whole-family-at-the-table warm'], ['曬過太陽的棉被的溫度', 'Sun-dried-quilt warm'], ['熱湯剛好入口的溫度', 'Just-right-soup warm']],
+    skies: [['晴，適合出門走走', 'Sunny, nice for a walk'], ['風和日麗', 'Calm and bright'], ['晴時多福氣', 'Sunny with plenty of blessings'], ['萬里晴空', 'Clear skies all around']],
+    winds: [['微風，適合散步', 'Light breeze, good for a stroll'], ['南風帶來好消息', 'Southerly, bringing good news'], ['風速：剛好吹動門口的紅布條', 'Just enough to flutter the red banner']],
+  },
+};
+const pick = (a, i) => t(a[i][0], a[i][1]);
 export function forecast(d) {
-  const h = hash(d.n + d.c);
+  const h = hash(d.n + d.c), w = WX[d.s] || WX.warm;
   return {
-    sky: SKIES[h % SKIES.length],
+    sky: pick(w.skies, h % w.skies.length),
     rain: 0, gift: 100, smile: 99 + (h % 2),
-    feel: FEELS[(h >> 3) % FEELS.length],
-    wind: WINDS[(h >> 6) % WINDS.length],
+    feel: pick(w.feels, (h >>> 3) % w.feels.length),
+    wind: pick(w.winds, (h >>> 6) % w.winds.length),
   };
 }
 // 日期字：有填生日用生日，沒填用今天
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export function dateText(d, now = new Date()) {
-  if (d.md) { const [m, dd] = d.md.split('-').map(Number); return `${m} 月 ${dd} 日`; }
-  return `${now.getMonth() + 1} 月 ${now.getDate()} 日`;
+  let m = now.getMonth() + 1, dd = now.getDate();
+  if (d.md) [m, dd] = d.md.split('-').map(Number);
+  return t(`${m} 月 ${dd} 日`, `${MONTHS[m - 1]} ${dd}`);
 }

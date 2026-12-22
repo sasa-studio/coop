@@ -41,4 +41,7 @@ assert.ok(bot.power <= ROUND_CAP, '就算完美外掛，一回合也不會超過
 assert.equal(new Rhythm().stamina, STAMINA);
 let ev = 0; for (let m2 = 0; m2 < 60; m2++) if (weatherNow(tw(`2026-12-21T05:${String(m2).padStart(2, '0')}:00`))) ev++;
 assert.ok(ev === 0 || ev === 10, '突發天氣只在 20～29 分');
+import { lastWeekResult } from '../tug/tug_core.js';
+assert.equal(lastWeekResult({}), null, '沒資料不顯示');
+assert.deepEqual(lastWeekResult({ '0000': { a: 5, b: 1 }, '1007': { a: 3, b: 1 }, '0002': { b: 9 } }), { a: 2, b: 1, winner: 'a' }, '最後一回合也算');
 console.log('拔河規則測試全部通過');

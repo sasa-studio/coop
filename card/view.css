@@ -293,3 +293,47 @@ body.night { background: radial-gradient(ellipse at 50% 120%, #3a2f5c, #171a35 6
 .secret.shake { animation: secShake .5s cubic-bezier(.36,.07,.19,.97); }
 @keyframes secShake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
 @media (prefers-reduced-motion: reduce) { .secret.shake { animation: none; } }
+
+/* ---- 照片相簿（下載版）---- */
+.album { box-sizing: border-box; width: min(92vw, 560px); display: grid; gap: 10px; justify-items: center; margin: 4px 0 8px; }
+.album-t { margin: 0; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 20px; color: var(--ink); background: var(--paper); padding: 4px 16px; border-radius: 999px; }
+.album-grid { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.polaroid { border: 0; padding: 6px 6px 18px; background: #fffdf8; border-radius: 6px; box-shadow: 0 8px 18px rgba(0,0,0,.2); transform: rotate(var(--r)); transition: transform .45s var(--spring); cursor: zoom-in; }
+.polaroid:hover, .polaroid:focus-visible { transform: rotate(0deg) scale(1.06); }
+.polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 2px; }
+.zoom { position: fixed; inset: 0; z-index: 50; background: rgba(20,14,10,.82); display: grid; place-items: center; padding: 18px; opacity: 0; transition: opacity .3s var(--out); cursor: zoom-out; }
+.zoom img { max-width: 100%; max-height: 100%; border-radius: 8px; transform: scale(.9); transition: transform .5s var(--spring); }
+.zoom.on { opacity: 1; }
+.zoom.on img { transform: none; }
+@media (max-width: 420px) { .album-grid { gap: 8px; } }
+
+/* ---- 一束花 ---- */
+.bqmode #stage { min-height: 100dvh; }
+.bq-wrap { display: grid; justify-items: center; gap: 10px; padding: 16px 0 8px; }
+.bq-to { margin: 0; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 20px; color: var(--paper); letter-spacing: .1em; }
+.bq { position: relative; width: min(90vw, 400px); aspect-ratio: 1 / 1.02; margin-bottom: 4%; }
+.bq-stems { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bq-stems path { fill: none; stroke: #6f9a5a; stroke-width: .9; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-width: 3; }
+.flower { position: absolute; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; animation: budIn .9s var(--spring) both; animation-delay: var(--d); -webkit-tap-highlight-color: transparent; z-index: 2; }
+.flower svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 6px rgba(0,0,0,.18)); }
+.flower .pt { transform-box: view-box; transform-origin: 0 0; transform: rotate(var(--r)) translateY(8px) scale(.42, .5); transition: transform .9s var(--spring); }
+.flower .core { transform-box: view-box; transform-origin: 0 0; transform: scale(0); transition: transform .6s var(--spring) .15s; }
+.flower:not(.open) { animation: budIn .9s var(--spring) both, budBob 2.6s ease-in-out infinite; animation-delay: var(--d), calc(var(--d) + .9s); }
+.flower.open .pt { transform: rotate(var(--r)) scale(1); }
+.flower.open .core { transform: scale(1); }
+.flower:active { transform: translate(-50%, -50%) scale(.92); }
+@keyframes budIn { from { transform: translate(-50%, -20%) scale(0); } }
+@keyframes budBob { 50% { transform: translate(-50%, -54%) rotate(3deg); } }
+.bq-paper { position: absolute; left: 28%; width: 44%; top: 66%; z-index: 3; }
+.bq-paper svg { width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.25)); }
+.bq-ribbon { position: absolute; left: 50%; top: 72%; width: 22%; z-index: 4; transform: translate(-50%, -50%) scale(0) rotate(-30deg); transition: transform .9s var(--spring); }
+.bq-ribbon svg { width: 100%; display: block; }
+.bq.tied .bq-ribbon { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+.bq.tied { animation: bqHug 1s var(--spring); }
+@keyframes bqHug { 40% { transform: scale(.96); } }
+.bq-note { box-sizing: border-box; width: min(90vw, 400px); min-height: 72px; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 14px 18px; font-family: 'LXGW WenKai TC', serif; font-size: 18px; line-height: 1.7; text-align: center; box-shadow: 0 10px 24px rgba(0,0,0,.2); opacity: 0; transform: translateY(10px) scale(.97); transition: opacity .4s var(--out), transform .6s var(--spring); white-space: pre-wrap; }
+.bq-note.on { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .flower, .flower:not(.open) { animation: none; } }
+.bqmode .endpage { padding-top: 6vh; color: var(--paper); }
+.bqmode .endpage .end-title { color: var(--paper); }
+.bqmode .endpage .end-to, .bqmode .endpage .end-from { color: color-mix(in srgb, var(--paper) 80%, transparent); }

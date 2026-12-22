@@ -15,12 +15,17 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(draft)); } c
 // 祕密內容的文字和密碼只放在這個分頁的記憶體裡，不存進 localStorage，關掉就沒了
 const secret = { text: '', pw: '' };
 const hasSecret = () => !!secret.text.trim();
+// 照片只放在記憶體，只會進「下載的網頁檔」，不上傳、不進連結
+const photos = [];
+const MAX_PHOTOS = 9;
+let lastD = '';
 
 // ---- 首頁三張疊起來的示意卡、範例 ----
 const SAMPLES = [
   { t: 'letter', o: 'bday', to: '小安', m: '二十五歲生日快樂！\n今年換你許三個願望，我負責幫你吹蠟燭。\n晚上七點，老地方見。', f: '阿哲' },
   { t: 'fold', o: 'thanks', to: '王老師', ti: '謝謝老師', m: '高三那年您說「慢慢來比較快」，\n我後來才懂。\n考上了，第一個想告訴您。', f: '307 的小瑜' },
   { t: 'candle', o: 'bday', n: 5, to: '阿嬤', ti: '阿嬤生日快樂', m: '阿嬤，今年過年我會早點回去。\n幫我留一碗妳煮的麻油雞。\n要健健康康的喔！', f: '乖孫 小宇' },
+  { t: 'bouquet', o: 'valentine', to: '小安', fx: 'petal', m: '第一次見面，你遲到了十分鐘\n\n但我一點都不在意\n\n因為你笑起來很好看\n\n往後的每個情人節\n\n都想跟你一起過', f: '阿哲' },
   { t: 'scratch', o: 'love', to: '你', ti: '其實……', m: '其實從去年冬天，\n你借我那把傘開始，\n我就一直想跟你說：\n我喜歡你。', f: '' },
   { t: 'stars', o: 'xmas', to: '芊芊', m: '今年辛苦了。\n你說想看雪，\n明年我們存錢去北海道吧。\n聖誕快樂。', f: '大熊' },
   { t: 'capsule', o: 'newyear', to: '十年後的我們', ti: '新年快樂', at: '2027-01-01T00:00', m: '如果你在 2027 年第一天打開這顆膠囊：\n我們今年說好的事，做到幾件了？', f: '2026 年的我們' },
@@ -43,7 +48,7 @@ function renderTpl() {
   for (const t of TEMPLATES) {
     const b = el('button', 'tpl'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(draft.t === t.id));
     b.innerHTML = thumb(t.id, occ(draft.o).c);
-    const name = el('b', '', t.name); name.appendChild(el('i', `tag ${t.free ? 'free' : 'paid'}`, t.free ? '免費' : 'NT$49'));
+    const name = el('b', '', t.name); name.appendChild(el('i', `tag ${t.free ? 'free' : 'paid'}`, t.free ? '免費' : '互動版'));
     b.append(name, el('span', '', t.line));
     b.addEventListener('click', () => { draft.t = t.id; changed(); renderTpl(); });
     grid.appendChild(b);
@@ -93,7 +98,7 @@ document.querySelectorAll('[data-idea]').forEach((b) => b.addEventListener('clic
 
 // ---- 預覽與狀態 ----
 let pvTimer = 0, pvN = 0;
-function refreshPreview() { $('#pv').src = `view.html?pv=${++pvN}#d=${encode(hasSecret() ? { ...draft, sx: 'preview' } : draft)}&p=1`; }
+function refreshPreview() { $('#pv').onload = sendPhotos; $('#pv').src = `view.html?pv=${++pvN}#d=${encode(hasSecret() ? { ...draft, sx: 'preview' } : draft)}&p=1`; }
 $('#replay').addEventListener('click', refreshPreview);
 function changed() {
   save();
@@ -103,10 +108,10 @@ function changed() {
   $('#x-candle').hidden = t.id !== 'candle';
   $('#x-capsule').hidden = t.id !== 'capsule';
   $('#x-delivery').hidden = t.id !== 'delivery';
-  $('#page-tip').hidden = !['story', 'ticket'].includes(t.id);
-  const ok = (t.free && !hasSecret()) || validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
+  $('#page-tip').hidden = !['story', 'ticket', 'bouquet'].includes(t.id);
+  const ok = (t.free && !hasSecret() && !photos.length) || validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
   $('#send-free').hidden = !ok; $('#send-paid').hidden = ok;
-  $('#paid-name').textContent = t.free ? '「祕密內容」' : `「${t.name}」`;
+  $('#paid-name').textContent = t.free ? (hasSecret() ? '「祕密內容」' : '「照片相簿」') : `「${t.name}」`;
   $('#paid-kind').textContent = t.free ? '是互動版功能' : '是互動版型';
   $('#sx-count').textContent = `${secret.text.length} / ${SECRET_MAX}`;
   $('#result').hidden = true;
@@ -120,6 +125,44 @@ $('#f-sh').value = draft.sh || '';
 $('#f-sh').addEventListener('input', (e) => { draft.sh = e.target.value; changed(); });
 $('#pw-show').addEventListener('click', () => { const i = $('#f-pw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#pw-show').textContent = show ? '隱藏' : '顯示'; });
 
+// ---- 照片相簿 ----
+function sendPhotos() { if (photos.length) $('#pv').contentWindow.postMessage({ sasaPhotos: photos }, location.origin); }
+function renderPhotos() {
+  const g = $('#ph-grid'); g.textContent = '';
+  photos.forEach((u, i) => {
+    const w = el('div', 'ph'); const img = el('img'); img.src = u; img.alt = `第 ${i + 1} 張`;
+    const x = el('button', 'ph-x', '×'); x.type = 'button'; x.setAttribute('aria-label', `拿掉第 ${i + 1} 張`);
+    x.addEventListener('click', () => { photos.splice(i, 1); renderPhotos(); changed(); });
+    w.append(img, x); g.appendChild(w);
+  });
+  $('#ph-count').textContent = `${photos.length} / ${MAX_PHOTOS}`;
+  $('#ph-add').hidden = photos.length >= MAX_PHOTOS;
+}
+$('#ph-file').addEventListener('change', async (e) => {
+  const files = [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, MAX_PHOTOS - photos.length);
+  e.target.value = ''; $('#ph-msg').textContent = files.length ? '處理中…' : '';
+  const { shrinkPhoto } = await import('./pack.js');
+  for (const f of files) { try { photos.push(await shrinkPhoto(f)); } catch { $('#ph-msg').textContent = `有一張讀不了（${f.name}），換一張試試。`; } }
+  if ($('#ph-msg').textContent === '處理中…') $('#ph-msg').textContent = '';
+  renderPhotos(); changed();
+});
+renderPhotos();
+
+// ---- 下載成網頁檔 ----
+$('#dl').addEventListener('click', async () => {
+  const b = $('#dl'), msg = $('#dl-msg'); if (!lastD) return;
+  b.disabled = true; msg.textContent = '打包中…';
+  try {
+    const { buildHtml } = await import('./pack.js');
+    const html = await buildHtml({ d: lastD, sticker: draft.st, photos });
+    const name = `給${(draft.to || '你').replace(/[\\/:*?"<>|\s]/g, '')}的卡片.html`;
+    const a = el('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    msg.textContent = `已下載「${name}」（${Math.max(1, Math.round(html.length / 1024))} KB）。`;
+  } catch { msg.textContent = '打包失敗，請檢查網路後再試一次。'; }
+  b.disabled = false;
+});
+
 // ---- 4 送出 ----
 async function linkFor() {
   let d = draft;
@@ -127,7 +170,8 @@ async function linkFor() {
     const { seal } = await import('./secret.js');
     d = { ...draft, sx: await seal(secret.text, secret.pw) };
   }
-  return new URL('view.html', location.href).href + '#d=' + encode(d);
+  lastD = encode(d);
+  return new URL('view.html', location.href).href + '#d=' + lastD;
 }
 function secretProblem() {
   if (!hasSecret()) return '';

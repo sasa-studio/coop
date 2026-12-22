@@ -237,6 +237,24 @@ console.log('劇情闖關');
   ok(H.campaign.joined && H.players[1].ctrl === 'ai' && !foe(H, 0, 1), '沙沙走到炭窯，呼嚕加入成為盟友');
   kill(H, kiln); run(H, 1);
   ok(H.over && !H.over.win, '炭窯被打壞就輸');
+  const ch4 = CHAPTERS[3];
+  const J = createGame(tuning, { ...ch4.config('easy'), seed: 5 });
+  J.mission = ch4; ch4.setup(J);
+  const towers = of(J, 1, 'sporetower');
+  ok(towers.length === 3 && of(J, 0, 'sand_ranged').length === 4, '第 4 章：3 座孢子塔、沙沙借的 4 個彈弓沙粒', towers.length);
+  towers.forEach((t) => kill(J, t)); run(J, 1);
+  ok(J.over && J.over.win, '第 4 章：拆光孢子塔就過關');
+  const ch5 = CHAPTERS[4];
+  const K = createGame(tuning, { ...ch5.config('normal'), seed: 5 });
+  K.mission = ch5; ch5.setup(K);
+  ok(!foe(K, 0, 1) && foe(K, 0, 2), '第 5 章：沙丘鎮是盟友、霉霉幫是敵人');
+  kill(K, coreOf(K, 0)); run(K, 1);
+  ok(K.over && !K.over.win, '第 5 章：自己的風車塔倒了就輸（盟友還在也一樣）');
+  const L = createGame(tuning, { ...ch5.config('normal'), seed: 5 });
+  L.mission = ch5; ch5.setup(L);
+  kill(L, of(L, 2, 'nest')[0]); run(L, 1);
+  ok(L.over && L.over.win, '第 5 章：打倒霉霉大巢就過關');
+  ok(CHAPTERS.every((c) => !c.locked), '五章都能玩');
 }
 
 console.log(`\n${pass} 過、${fail} 沒過`);

@@ -116,3 +116,10 @@ export class Rhythm {
     return { kind, power, combo: this.combo };
   }
 }
+
+// 上週結果：整週的回合表 → { a, b, winner }（winner 是 'a'／'b'／''；一回合都沒人拉回傳 null）
+export function lastWeekResult(rounds) {
+  if (!rounds || !Object.keys(rounds).length) return null;
+  const t = tally(rounds, ROUNDS_PER_WEEK);
+  return { ...t, winner: t.a > t.b ? 'a' : t.b > t.a ? 'b' : '' };
+}

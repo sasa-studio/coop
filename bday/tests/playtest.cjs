@@ -51,6 +51,21 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
     if (OUT) await page.screenshot({ path: `${OUT}/${vp.name}_maker.png`, fullPage: true });
     await page.goto(link.replace('view.html', 'view.html?mute')); await page.reload();
     ok((await page.textContent('#stationName')) === '高雄・小葵生日氣象站', `${vp.name} 連結內容正確`);
+    // 2026-12-22：搞笑篇、敬長輩篇（只在手機尺寸跑，省時間）
+    if (vp.name === 'phone') {
+      await page.goto(BASE); await page.check('input[name=s][value=elder]'); await page.fill('#key', KEY); await page.dispatchEvent('#key', 'change'); await page.waitForTimeout(300);
+      await page.click('#make-link'); await page.waitForTimeout(900);
+      const l2 = await page.inputValue('#link'); const { decode } = await import('../lib.js');
+      ok(decode(new URL(l2).hash.slice(3)).s === 'elder', 'phone 製作頁選敬長輩篇，連結帶劇本');
+      await page.reload(); ok(await page.isChecked('input[name=s][value=elder]'), 'phone 重新整理後劇本選擇還在');
+      for (const sc of ['fun', 'elder']) {
+        await page.goto(BASE + 'view.html?mute#d=' + encode({ ...d, s: sc, k: KEY })); await page.reload();
+        const first = await page.textContent('.big');
+        ok(first === (sc === 'elder' ? '06:59' : '23:59'), `phone ${sc} 開場時間 ${first}`);
+        ok((await play(page, `${vp.name}_${sc}`)) === 'end', `phone ${sc} 整套到紀念卡`);
+        ok(await page.evaluate((c) => document.body.classList.contains('s-' + c), sc), `phone ${sc} 換了底色`);
+      }
+    }
     ok(errs.length === 0, `${vp.name} 沒有頁面錯誤 ${errs.join(' | ')}`);
     await ctx.close();
   }
