@@ -35,6 +35,7 @@ export function motif(id, c) {
 
 // 版型縮圖（製作頁的版型卡用）
 export function thumb(tid, c) {
+  const en = !!(globalThis.SasaI18n && globalThis.SasaI18n.lang === 'en');
   const a = c.accent, b = c.accent2, p = c.paper, k = c.ink, bg = c.bg;
   const frame = (inner, sky) => `<svg viewBox="0 0 160 120" aria-hidden="true"><rect width="160" height="120" rx="12" fill="${sky || bg}"/>${inner}</svg>`;
   switch (tid) {
@@ -66,11 +67,11 @@ export function thumb(tid, c) {
         <rect x="30" y="22" width="16" height="78" rx="5" fill="${b}" opacity=".55"/><rect x="114" y="22" width="16" height="78" rx="5" fill="${k}" opacity=".35"/>`);
     case 'ticket':
       return frame(`<g transform="rotate(-6 80 60)"><rect x="28" y="30" width="104" height="58" rx="6" fill="#f4efe6"/><path d="M106 30 v58" stroke="#b9ad9c" stroke-width="1.6" stroke-dasharray="3 3"/>
-        <text x="36" y="44" font-size="6" font-weight="900" fill="${k}" font-family="system-ui" letter-spacing="1">回憶演唱會</text><text x="36" y="66" font-size="17" font-weight="900" fill="${a}" font-family="Noto Serif TC, serif">安可</text>
+        <text x="36" y="44" font-size="6" font-weight="900" fill="${k}" font-family="system-ui" letter-spacing="1">${en ? 'MEMORY LIVE' : '回憶演唱會'}</text><text x="36" y="66" font-size="${en ? 11 : 17}" font-weight="900" fill="${a}" font-family="Noto Serif TC, serif">${en ? 'ENCORE' : '安可'}</text>
         <g fill="${k}">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<rect x="${111 + i * 2.4}" y="54" width="${i % 3 ? 1 : 1.8}" height="18"/>`).join('')}</g><rect x="36" y="74" width="52" height="5" rx="2.5" fill="${b}"/></g>`, '#1e1527');
     case 'delivery':
       return frame(`<rect x="48" y="24" width="66" height="84" rx="8" fill="${p}" stroke="${k}" stroke-width="2" transform="rotate(8 80 66)"/><rect x="44" y="18" width="70" height="88" rx="8" fill="#fffdf8" stroke="${k}" stroke-width="2.4" transform="rotate(-3 80 60)"/>
-        <rect x="64" y="12" width="30" height="10" fill="${b}" opacity=".9" transform="rotate(-4 79 17)"/><text x="80" y="38" text-anchor="middle" font-size="5.4" font-weight="900" fill="${k}" font-family="system-ui" letter-spacing="1">限時專送</text>
+        <rect x="64" y="12" width="30" height="10" fill="${b}" opacity=".9" transform="rotate(-4 79 17)"/><text x="80" y="38" text-anchor="middle" font-size="5.4" font-weight="900" fill="${k}" font-family="system-ui" letter-spacing="1">${en ? 'DELIVERY' : '限時專送'}</text>
         <rect x="74" y="60" width="9" height="28" rx="2" fill="${b}"/><path d="M78.5 46 q5 7 0 12 q-5-5 0-12z" fill="#ffb53a"/><rect x="58" y="94" width="42" height="4" rx="2" fill="${a}" opacity=".5"/>`);
     case 'bouquet':
       return frame(`${[[56, 40, 0], [80, 30, 1], [104, 40, 0], [68, 54, 1], [92, 54, 0]].map(([x, y, j]) => `<path d="M80 96 Q${(x + 80) / 2} ${(y + 96) / 2 + 6} ${x} ${y}" stroke="#6f9a5a" stroke-width="2.4" fill="none"/>`).join('')}

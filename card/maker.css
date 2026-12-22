@@ -173,3 +173,12 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 #ph-add[hidden] { display: none; }
 .dlbox { border-top: 1.5px dashed var(--line); margin-top: 6px; padding-top: 12px; display: grid; gap: 6px; justify-items: start; }
 .dlbox .msg:empty { display: none; }
+
+/* 英文模式：彎引號、撇號改用西文字型，不然中文字型會排成全形、字中間空一格（can’ t） */
+@font-face { font-family: "SasaQuoteSerif"; src: local("Georgia"), local("Times New Roman"), local("Noto Serif"), local("DejaVu Serif"); unicode-range: U+2018-201D; }
+@font-face { font-family: "SasaQuoteSans"; src: local("Helvetica Neue"), local("Arial"), local("Segoe UI"), local("Noto Sans"), local("DejaVu Sans"); unicode-range: U+2018-201D; }
+html[lang="en"] {
+  --serif: "SasaQuoteSerif", "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --hand: "SasaQuoteSerif", "LXGW WenKai TC", "Kaiti TC", "DFKai-SB", "BiauKai", serif;
+  --sans: "SasaQuoteSans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}

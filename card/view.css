@@ -337,3 +337,12 @@ body.night { background: radial-gradient(ellipse at 50% 120%, #3a2f5c, #171a35 6
 .bqmode .endpage { padding-top: 6vh; color: var(--paper); }
 .bqmode .endpage .end-title { color: var(--paper); }
 .bqmode .endpage .end-to, .bqmode .endpage .end-from { color: color-mix(in srgb, var(--paper) 80%, transparent); }
+
+/* 英文模式：彎引號、撇號改用西文字型，不然中文字型會排成全形、字中間空一格（can’ t） */
+@font-face { font-family: "SasaQuoteSerif"; src: local("Georgia"), local("Times New Roman"), local("Noto Serif"), local("DejaVu Serif"); unicode-range: U+2018-201D; }
+@font-face { font-family: "SasaQuoteSans"; src: local("Helvetica Neue"), local("Arial"), local("Segoe UI"), local("Noto Sans"), local("DejaVu Sans"); unicode-range: U+2018-201D; }
+html[lang="en"] {
+  --serif: "SasaQuoteSerif", "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --hand: "SasaQuoteSerif", "LXGW WenKai TC", "Kaiti TC", "DFKai-SB", "BiauKai", serif;
+  --sans: "SasaQuoteSans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}

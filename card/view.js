@@ -1,6 +1,6 @@
 // 看卡頁：讀網址 # 後面的卡片內容，依版型播放互動，最後打開成信紙。
 // 卡片內容是陌生人可以改的網址，所有文字一律用 textContent 放進畫面，不用 innerHTML。
-import { decode, occ, tpl, isPaidOk, openTime, pages, isGumroadKey, GUMROAD } from './lib.js';
+import { decode, occ, tpl, isPaidOk, openTime, pages, isGumroadKey, GUMROAD, L, T, isEn } from './lib.js';
 import { motif } from './art.js';
 
 const $ = (s) => document.querySelector(s);
@@ -12,11 +12,13 @@ const params = new URLSearchParams(packed ? 'd=' + packed.d : location.hash.slic
 const preview = params.get('p') === '1'; // 製作頁的即時預覽（放在 iframe 裡）
 const demo = params.get('demo') === '1';  // 賀卡頁的範例卡片
 const stage = $('#stage');
+const EMPTY = () => T('（寄件人沒有寫字，但他想到你了）', '(The sender didn’t write anything, but they were thinking of you.)');
+const TO = (d) => (d.to ? T(`給 ${d.to}`, `To ${d.to}`) : T('給你', 'For you'));
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 const d = decode(params.get('d') || '');
 if (!d) {
-  stage.innerHTML = '<div class="notice"><h1>這張卡片的連結不完整</h1><p>可能是複製時少了一段。請寄件人重新傳一次完整的連結給你。</p><p><a class="btn" href="./">去做一張卡片</a></p></div>';
+  stage.innerHTML = T('<div class="notice"><h1>這張卡片的連結不完整</h1><p>可能是複製時少了一段。請寄件人重新傳一次完整的連結給你。</p><p><a class="btn" href="./">去做一張卡片</a></p></div>', '<div class="notice"><h1>This card link is incomplete</h1><p>Part of it may have been lost when copying. Please ask the sender to send the full link again.</p><p><a class="btn" href="./">Make a card</a></p></div>');
 } else {
   start(d);
 }
@@ -26,8 +28,8 @@ function start(d) {
   const root = document.documentElement.style;
   for (const [k, v] of Object.entries(c)) root.setProperty('--' + k, v);
   document.querySelector('meta[name=theme-color]').content = c.bg;
-  document.title = d.to ? `給${d.to}的卡片` : '有人寫了一張卡片給你';
-  if (demo) { $('#ribbon').textContent = '範例'; $('#ribbon').hidden = false; $('#make').textContent = '我也要做一張'; }
+  document.title = d.to ? T(`給${d.to}的卡片`, `A card for ${d.to}`) : T('有人寫了一張卡片給你', 'Someone wrote you a card');
+  if (demo) { $('#ribbon').textContent = T('範例', 'Sample'); $('#ribbon').hidden = false; $('#make').textContent = T('我也要做一張', 'Make one too'); }
   else if (!isPaidOk(d)) $('#ribbon').hidden = false;
   if (preview) { $('#make').hidden = true; $('.brand').hidden = true; }
   fillSheet(d, o);
@@ -35,17 +37,17 @@ function start(d) {
   if (d.st) sticker(d.st);
   if (d.sx) secretBox(d, o);
   if (!demo && !packed && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
-  if (packed) { $('#make').href = 'https://sasa-games.web.app/card/'; $('.brand').textContent = '沙漏工作室・電子賀卡　·　這張卡片整個存在這個檔案裡'; if (packed.photos && packed.photos.length) album(packed.photos); }
+  if (packed) { $('#make').href = 'https://sasa-games.web.app/card/'; $('.brand').textContent = T('沙漏工作室・電子賀卡　·　這張卡片整個存在這個檔案裡', 'Sasa Studio · E-cards · This whole card lives in this file'); if (packed.photos && packed.photos.length) album(packed.photos); }
   if (preview) addEventListener('message', (e) => { if (e.origin === location.origin && e.data && Array.isArray(e.data.sasaPhotos)) album(e.data.sasaPhotos); });
   ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery, bouquet })[tpl(d.t).id](d, o);
 }
 
 // ---- 信紙 ----
 function fillSheet(d, o) {
-  $('#s-to').textContent = d.to ? `給 ${d.to}` : '';
-  $('#s-title').textContent = d.ti || o.title;
+  $('#s-to').textContent = d.to ? TO(d) : '';
+  $('#s-title').textContent = d.ti || L(o, 'title');
   const box = $('#s-msg'); box.textContent = '';
-  const lines = (d.m || '（寄件人沒有寫字，但他想到你了）').split('\n');
+  const lines = (d.m || EMPTY()).split('\n');
   for (const line of lines) box.appendChild(el('p', '', line));
   $('#s-from').textContent = d.f ? `— ${d.f}` : '';
 }
@@ -69,10 +71,10 @@ function album(list) {
   const photos = list.filter((u) => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u)).slice(0, 9);
   if (!photos.length) return;
   const box = el('section', 'album'); box.id = 'album';
-  box.appendChild(el('p', 'album-t', '我們的照片'));
+  box.appendChild(el('p', 'album-t', T('我們的照片', 'Our photos')));
   const grid = el('div', 'album-grid');
   photos.forEach((u, i) => {
-    const b = el('button', 'polaroid'); b.type = 'button'; b.style.setProperty('--r', `${((i * 37) % 9) - 4}deg`); b.setAttribute('aria-label', `放大第 ${i + 1} 張照片`);
+    const b = el('button', 'polaroid'); b.type = 'button'; b.style.setProperty('--r', `${((i * 37) % 9) - 4}deg`); b.setAttribute('aria-label', T(`放大第 ${i + 1} 張照片`, `Enlarge photo ${i + 1}`));
     const img = el('img'); img.src = u; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
     b.addEventListener('click', () => zoom(u));
     grid.appendChild(b);
@@ -89,26 +91,26 @@ function zoom(u) {
 // ---- 祕密內容：密碼在這台手機上解開，不會送到任何地方 ----
 function secretBox(d, o) {
   $('#secret').hidden = false;
-  $('#sec-hint').textContent = d.sh ? `提示：${d.sh}` : '';
+  $('#sec-hint').textContent = d.sh ? T(`提示：${d.sh}`, `Hint: ${d.sh}`) : '';
   const form = $('#sec-form'), msg = $('#sec-msg'), pw = $('#sec-pw'), go = $('#sec-go');
-  if (preview || d.sx === 'preview') { pw.disabled = go.disabled = true; msg.textContent = '預覽：對方輸入你設的密碼後才看得到。'; return; }
+  if (preview || d.sx === 'preview') { pw.disabled = go.disabled = true; msg.textContent = T('預覽：對方輸入你設的密碼後才看得到。', 'Preview: they will see this after entering your password.'); return; }
   let tries = 0, busy = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); if (busy || !pw.value) return;
-    busy = true; go.disabled = true; msg.textContent = '解鎖中…';
+    busy = true; go.disabled = true; msg.textContent = T('解鎖中…', 'Unlocking…');
     const { unseal } = await import('./secret.js');
     // 每猜錯一次多等一下，手動亂猜會越來越慢
     if (tries) await wait(Math.min(4000, 400 * 2 ** (tries - 1)));
     const text = await unseal(d.sx, pw.value);
     busy = false; go.disabled = false;
     if (text == null) {
-      tries++; msg.textContent = '密碼不對，再想想看。';
+      tries++; msg.textContent = T('密碼不對，再想想看。', 'Wrong password. Think again.');
       const box = $('#secret'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
       return;
     }
     pw.value = ''; form.hidden = true; msg.textContent = '';
     const box = $('#secret'); box.classList.add('open');
-    $('.sec-t').textContent = '祕密打開了';
+    $('.sec-t').textContent = T('祕密打開了', 'Secret unlocked');
     const out = $('#sec-text'); out.textContent = ''; out.hidden = false;
     for (const line of text.split('\n')) out.appendChild(el('p', '', line));
     const ps = [...out.querySelectorAll('p')];
@@ -147,11 +149,11 @@ const leaveStage = async (ms = 600) => { await wait(ms); stage.classList.add('go
 function letter(d, o) {
   stage.innerHTML = `<div class="env-wrap"><div class="env"><div class="env-back"></div><div class="letter"><b></b><span></span></div>
     <div class="env-front"></div><div class="env-addr"></div><div class="env-stamp">${motif(o.id, { ...o.c, paper: o.c.accent, accent: o.c.paper })}</div>
-    <div class="flap"></div><button class="seal" type="button" aria-label="拆開封蠟"></button></div><p class="hint">點封蠟，拆開這封信</p></div>`;
+    <div class="flap"></div><button class="seal" type="button" aria-label="${T('拆開封蠟', 'Break the seal')}"></button></div><p class="hint">${T('點封蠟，拆開這封信', 'Tap the seal to open the letter')}</p></div>`;
   const env = $('.env');
-  $('.letter b').textContent = d.ti || o.title;
-  $('.letter span').textContent = d.f ? `${d.f} 寫的` : '';
-  $('.env-addr').textContent = d.to ? `給 ${d.to}` : '給你';
+  $('.letter b').textContent = d.ti || L(o, 'title');
+  $('.letter span').textContent = d.f ? T(`${d.f} 寫的`, `from ${d.f}`) : '';
+  $('.env-addr').textContent = TO(d);
   $('.seal').textContent = [...(d.f || '♥')][0];
   let opened = false;
   const open = async () => {
@@ -170,10 +172,10 @@ function letter(d, o) {
 
 // ================= 對摺卡片（免費）=================
 function fold(d, o) {
-  stage.innerHTML = `<div class="fold-wrap"><div class="fold" role="button" tabindex="0" aria-label="翻開卡片"><div class="inside"><span></span></div>
-    <div class="cover"><div class="cover-front">${motif(o.id, o.c)}<b></b></div><div class="cover-back"></div></div></div><p class="hint">點卡片翻開</p></div>`;
-  $('.cover-front b').textContent = d.ti || o.title;
-  $('.inside span').textContent = d.to ? `${d.to}：\n有些話想跟你說……` : '有些話想跟你說……';
+  stage.innerHTML = `<div class="fold-wrap"><div class="fold" role="button" tabindex="0" aria-label="${T('翻開卡片', 'Open the card')}"><div class="inside"><span></span></div>
+    <div class="cover"><div class="cover-front">${motif(o.id, o.c)}<b></b></div><div class="cover-back"></div></div></div><p class="hint">${T('點卡片翻開', 'Tap the card to open it')}</p></div>`;
+  $('.cover-front b').textContent = d.ti || L(o, 'title');
+  $('.inside span').textContent = d.to ? T(`${d.to}：\n有些話想跟你說……`, `${d.to},\nthere is something I want to tell you…`) : T('有些話想跟你說……', 'There is something I want to tell you…');
   $('.inside span').style.whiteSpace = 'pre-line';
   const f = $('.fold'); let opened = false;
   const open = async () => {
@@ -194,7 +196,7 @@ function candle(d, o) {
     <path d="M${x - 5} 70 l10 -6 M${x - 5} 82 l10 -6 M${x - 5} 94 l10 -6" stroke="${i % 2 ? '#fff' : c.accent}" stroke-width="3" opacity=".7"/><path d="M${x} 58 v-6" stroke="${c.ink}" stroke-width="1.6"/>
     <path class="smoke" d="M${x} 50 q-5 -8 0 -14 q5 -6 0 -14"/>
     <g class="flame" data-i="${i}"><circle cx="${x}" cy="40" r="16" fill="transparent"/><path d="M${x} 24 C${x + 9} 36 ${x + 8} 50 ${x} 52 C${x - 8} 50 ${x - 9} 36 ${x} 24Z" fill="#ffb53a"/><path d="M${x} 34 C${x + 4} 41 ${x + 4} 48 ${x} 49 C${x - 4} 48 ${x - 4} 41 ${x} 34Z" fill="#fff1b8"/></g></g>`).join('');
-  stage.innerHTML = `<div class="cake-wrap"><svg class="cake" viewBox="0 0 300 250" role="img" aria-label="生日蛋糕">
+  stage.innerHTML = `<div class="cake-wrap"><svg class="cake" viewBox="0 0 300 250" role="img" aria-label="${T('生日蛋糕', 'Birthday cake')}">
     <ellipse cx="150" cy="224" rx="132" ry="16" fill="${c.ink}" opacity=".12"/><ellipse cx="150" cy="214" rx="124" ry="14" fill="#fff"/>
     <rect x="46" y="112" width="208" height="98" rx="16" fill="${c.accent}"/>
     <path d="M46 128 q0 -18 18 -18 h172 q18 0 18 18 v8 q-13 18 -26 0 q-13 18 -26 0 q-13 20 -26 0 q-13 16 -26 0 q-13 20 -26 0 q-13 18 -26 0 q-13 20 -26 0 q-13 16 -24 4z" fill="${c.paper}"/>
@@ -202,8 +204,8 @@ function candle(d, o) {
     <g fill="${c.accent2}">${[70, 104, 140, 178, 214, 236].map((x, i) => `<circle cx="${x}" cy="${154 + (i % 2) * 34}" r="4"/>`).join('')}</g>
     <ellipse cx="150" cy="104" rx="104" ry="10" fill="${c.paper}"/>
     ${candles}</svg>
-    <div class="cake-ui"><button class="btn primary" type="button" id="mic">用吹的（開麥克風）</button><div class="mic-meter" hidden><i></i></div></div>
-    <p class="hint">對著手機吹氣，或直接點火焰</p></div><div class="dim-layer"></div>`;
+    <div class="cake-ui"><button class="btn primary" type="button" id="mic">${T('用吹的（開麥克風）', 'Blow (turn on mic)')}</button><div class="mic-meter" hidden><i></i></div></div>
+    <p class="hint">${T('對著手機吹氣，或直接點火焰', 'Blow at the phone, or just tap the flames')}</p></div><div class="dim-layer"></div>`;
   const flames = [...document.querySelectorAll('.flame')];
   let lit = flames.length, stream = null, done = false;
   const out = (f) => {
@@ -228,13 +230,13 @@ function candle(d, o) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch {
-      btn.textContent = '沒開麥克風也沒關係，點火焰就好'; btn.disabled = true; return;
+      btn.textContent = T('沒開麥克風也沒關係，點火焰就好', 'No mic? No problem, just tap the flames'); btn.disabled = true; return;
     }
     btn.hidden = true; const meter = $('.mic-meter'); meter.hidden = false;
     const ac = new (window.AudioContext || window.webkitAudioContext)();
     const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
     const buf = new Float32Array(an.fftSize); let hot = 0, lastOut = 0;
-    $('.hint').textContent = '用力吹～';
+    $('.hint').textContent = T('用力吹～', 'Blow harder~');
     (function listen(now) {
       if (done) { ac.close(); return; }
       an.getFloatTimeDomainData(buf);
@@ -254,12 +256,12 @@ function candle(d, o) {
 function scratch(d, o) {
   const sheet = $('#sheet');
   const wrap = el('div', 'scratch-wrap');
-  const top = el('p', 'scratch-top', d.to ? `${d.to}，刮開看看` : '刮開看看');
+  const top = el('p', 'scratch-top', d.to ? T(`${d.to}，刮開看看`, `${d.to}, scratch it off`) : T('刮開看看', 'Scratch it off'));
   stage.textContent = '';
   stage.style.display = 'block'; stage.style.minHeight = '0';
   stage.append(top, wrap);
   sheet.hidden = false; wrap.appendChild(sheet);
-  const cv = el('canvas'); cv.setAttribute('aria-label', '刮刮卡，用手指刮開'); wrap.appendChild(cv);
+  const cv = el('canvas'); cv.setAttribute('aria-label', T('刮刮卡，用手指刮開', 'Scratch card, scratch with your finger')); wrap.appendChild(cv);
   const g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
   let W, H;
   const paint = () => {
@@ -269,10 +271,10 @@ function scratch(d, o) {
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
     for (let i = 0; i < W * H / (90 * dpr * dpr); i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.06)'; g.fillRect(Math.random() * W, Math.random() * H, dpr * 1.5, dpr * 1.5); }
     g.save(); g.fillStyle = 'rgba(80,84,96,.16)'; g.font = `700 ${14 * dpr}px ${getComputedStyle(document.body).fontFamily}`; g.rotate(-0.35);
-    for (let y = -H; y < H * 2; y += 46 * dpr) for (let x = -W; x < W * 2; x += 110 * dpr) g.fillText('刮刮看', x + (y / dpr % 92 ? 55 * dpr : 0), y);
+    for (let y = -H; y < H * 2; y += 46 * dpr) for (let x = -W; x < W * 2; x += 110 * dpr) g.fillText(T('刮刮看', 'scratch'), x + (y / dpr % 92 ? 55 * dpr : 0), y);
     g.restore();
     g.fillStyle = 'rgba(60,62,70,.75)'; g.textAlign = 'center'; g.font = `900 ${22 * dpr}px ${getComputedStyle(document.body).fontFamily}`;
-    g.fillText('用手指刮開這裡', W / 2, Math.min(H / 2, 160 * dpr));
+    g.fillText(T('用手指刮開這裡', 'Scratch here'), W / 2, Math.min(H / 2, 160 * dpr));
   };
   paint();
   let down = false, lx = 0, ly = 0, strokes = 0, finished = false;
@@ -313,13 +315,13 @@ function shapePoints(occId) {
 function stars(d, o) {
   document.body.classList.add('night');
   stage.textContent = '';
-  const cv = el('canvas'); cv.id = 'sky'; cv.setAttribute('aria-label', '夜空，照順序點星星');
-  const title = el('div', 'sky-title', d.to ? `給 ${d.to}` : '給你');
+  const cv = el('canvas'); cv.id = 'sky'; cv.setAttribute('aria-label', T('夜空，照順序點星星', 'Night sky, tap the stars in order'));
+  const title = el('div', 'sky-title', TO(d));
   const ui = el('div', 'sky-ui'); const hint = el('p', 'hint');
   ui.appendChild(hint); stage.append(cv, title, ui);
   const g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
   const shape = shapePoints(o.id); const N = shape.length;
-  hint.textContent = `照數字順序點星星（1 → ${N}）`;
+  hint.textContent = T(`照數字順序點星星（1 → ${N}）`, `Tap the stars in number order (1 → ${N})`);
   let W, H, pts = [];
   const bg = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.3 + 0.3, ph: Math.random() * 6.3, sp: 0.6 + Math.random() * 1.6 }));
   const layout = () => {
@@ -388,7 +390,7 @@ function stars(d, o) {
 // ================= 時光膠囊（付費）=================
 function capsule(d, o) {
   const c = o.c, when = openTime(d.at);
-  stage.innerHTML = `<div class="cap-wrap"><svg class="capsule" viewBox="0 0 200 200" role="button" aria-label="時光膠囊">
+  stage.innerHTML = `<div class="cap-wrap"><svg class="capsule" viewBox="0 0 200 200" role="button" aria-label="${T('時光膠囊', 'Time capsule')}">
     <ellipse cx="100" cy="186" rx="50" ry="7" fill="#000" opacity=".12"/>
     <g class="bot"><rect x="56" y="70" width="88" height="112" rx="14" fill="${c.paper}" stroke="${c.ink}" stroke-width="4"/>
       <path d="M58 94 H142 M58 160 H142" stroke="${c.accent2}" stroke-width="7"/><path d="M58 94 H142 M58 160 H142" stroke="${c.ink}" stroke-width="2" opacity=".25"/>
@@ -400,28 +402,28 @@ function capsule(d, o) {
     <path class="crack" d="M132 74 l-8 12 9 8 -8 12 7 8 -5 12"/>
   </svg><div class="cap-text"></div></div>`;
   const cap = $('.capsule'), text = $('.cap-text');
-  const fmt = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  const fmt = new Intl.DateTimeFormat(T('zh-TW', 'en-US'), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
   let timer = 0;
   const locked = () => when && Date.now() < when;
   const showLocked = () => {
     text.textContent = '';
-    const p = el('p', 'cap-when', `${d.to ? d.to + '，' : ''}這顆膠囊要到\n${fmt.format(when)}\n才能打開`); p.style.whiteSpace = 'pre-line';
+    const p = el('p', 'cap-when', T(`${d.to ? d.to + '，' : ''}這顆膠囊要到\n${fmt.format(when)}\n才能打開`, `${d.to ? d.to + ', t' : 'T'}his capsule opens on\n${fmt.format(when)}`)); p.style.whiteSpace = 'pre-line';
     const count = el('div', 'count'); text.append(p, count);
-    if (preview || demo) { const b = el('button', 'btn', preview ? '寄件人預覽：先偷看' : '範例：直接打開看看'); b.type = 'button'; b.style.marginTop = '14px'; b.onclick = () => { clearInterval(timer); showOpenable(); }; text.appendChild(b); }
+    if (preview || demo) { const b = el('button', 'btn', preview ? T('寄件人預覽：先偷看', 'Sender preview: peek now') : T('範例：直接打開看看', 'Sample: open it now')); b.type = 'button'; b.style.marginTop = '14px'; b.onclick = () => { clearInterval(timer); showOpenable(); }; text.appendChild(b); }
     const tick = () => {
       let s = Math.max(0, Math.floor((when - Date.now()) / 1000));
       if (!s) { clearInterval(timer); showOpenable(); return; }
       const dd = Math.floor(s / 86400); s %= 86400; const hh = Math.floor(s / 3600); s %= 3600; const mm = Math.floor(s / 60), ss = s % 60;
       count.textContent = '';
       const part = (n, u) => { count.append(String(n).padStart(2, '0')); count.appendChild(el('small', '', u)); };
-      if (dd) part(dd, '天'); part(hh, '時'); part(mm, '分'); part(ss, '秒');
+      if (dd) part(dd, T('天', 'd')); part(hh, T('時', 'h')); part(mm, T('分', 'm')); part(ss, T('秒', 's'));
     };
     tick(); timer = setInterval(tick, 1000);
   };
   let hits = 0, opened = false;
   const showOpenable = () => {
     text.textContent = '';
-    text.appendChild(el('p', 'hint', '時間到了！敲三下，把膠囊敲開'));
+    text.appendChild(el('p', 'hint', T('時間到了！敲三下，把膠囊敲開', 'It’s time! Tap three times to crack it open')));
   };
   cap.addEventListener('click', async () => {
     if (opened || locked() && !text.querySelector('.hint')) { cap.classList.remove('shake'); void cap.offsetWidth; cap.classList.add('shake'); return; }
@@ -496,7 +498,7 @@ function sticker(id) {
 // 結尾頁（多頁版型用）：標題＋署名＋按鈕，不再重複整封信
 function endPage(d, o, host) {
   const end = el('div', 'endpage');
-  end.append(el('p', 'end-to', d.to ? `給 ${d.to}` : ''), el('h2', 'end-title', d.ti || o.title), el('p', 'end-from', d.f ? `— ${d.f}` : ''));
+  end.append(el('p', 'end-to', d.to ? TO(d) : ''), el('h2', 'end-title', d.ti || L(o, 'title')), el('p', 'end-from', d.f ? `— ${d.f}` : ''));
   host.appendChild(end);
   requestAnimationFrame(() => end.classList.add('on'));
   setTimeout(() => { const after = $('#after'); after.hidden = false; after.classList.add('enter'); host.appendChild(after); }, reduce ? 0 : 900);
@@ -504,12 +506,12 @@ function endPage(d, o, host) {
 
 // ================= 限時動態（付費）=================
 function story(d, o) {
-  const c = o.c, ps = pages(d.m); if (!ps.length) ps.push('（寄件人沒有寫字，但他想到你了）');
+  const c = o.c, ps = pages(d.m); if (!ps.length) ps.push(EMPTY());
   const bgs = [c.accent, c.ink, `color-mix(in srgb, ${c.accent} 55%, ${c.ink})`, `color-mix(in srgb, ${c.accent2} 70%, ${c.ink})`];
   document.body.classList.add('storymode');
   stage.textContent = '';
   const box = el('div', 'story'); const bars = el('div', 'bars'); const slide = el('div', 'slide'); const tapL = el('button', 'tap l'); const tapR = el('button', 'tap r');
-  tapL.setAttribute('aria-label', '上一頁'); tapR.setAttribute('aria-label', '下一頁');
+  tapL.setAttribute('aria-label', T('上一頁', 'Previous')); tapR.setAttribute('aria-label', T('下一頁', 'Next'));
   const total = ps.length + 1;
   for (let i = 0; i < total; i++) bars.appendChild(el('i')).appendChild(el('b'));
   box.append(bars, slide, tapL, tapR); stage.appendChild(box);
@@ -520,7 +522,7 @@ function story(d, o) {
     slide.textContent = ''; slide.style.background = bgs[i % bgs.length];
     const inner = el('div', 'slide-in');
     if (i === 0) {
-      inner.append(el('p', 'kick', d.to ? `給 ${d.to}` : '給你'), el('h1', 'big', d.ti || o.title), el('p', 'hint2', '點右邊下一頁，點左邊回上一頁'));
+      inner.append(el('p', 'kick', TO(d)), el('h1', 'big', d.ti || L(o, 'title')), el('p', 'hint2', T('點右邊下一頁，點左邊回上一頁', 'Tap right for next, left to go back')));
     } else {
       inner.append(el('p', 'count2', `${i} / ${ps.length}`), el('p', 'line', ps[i - 1]));
     }
@@ -540,13 +542,13 @@ function story(d, o) {
 
 // ================= 演唱會門票（付費）=================
 function ticket(d, o) {
-  const c = o.c, ps = pages(d.m); if (!ps.length) ps.push('（寄件人沒有寫字，但他想到你了）');
+  const c = o.c, ps = pages(d.m); if (!ps.length) ps.push(EMPTY());
   document.body.classList.add('concert');
-  const today = new Intl.DateTimeFormat('zh-TW', { month: '2-digit', day: '2-digit' }).format(new Date());
-  stage.innerHTML = `<div class="tk-wrap"><div class="tk"><div class="tk-main"><div class="tk-top"><span>回憶演唱會</span><span>憑票入場</span></div>
-    <h1 class="tk-title"></h1><p class="tk-sub"></p><div class="tk-meta"><div><small>日期</small><b>${today}</b></div><div><small>座位</small><b>你身邊</b></div><div><small>曲目</small><b>${ps.length}</b></div></div></div>
-    <button class="tk-stub" type="button" aria-label="撕開票根進場"><span class="bar-code"></span><b>撕開進場</b></button></div><p class="hint">往下拉票根，或點一下撕開</p></div>`;
-  $('.tk-title').textContent = d.ti || o.title; $('.tk-sub').textContent = d.to ? `給 ${d.to}` : '給你';
+  const today = new Intl.DateTimeFormat(T('zh-TW', 'en-US'), { month: '2-digit', day: '2-digit' }).format(new Date());
+  stage.innerHTML = `<div class="tk-wrap"><div class="tk"><div class="tk-main"><div class="tk-top"><span>${T('回憶演唱會', 'MEMORY LIVE')}</span><span>${T('憑票入場', 'ADMIT ONE')}</span></div>
+    <h1 class="tk-title"></h1><p class="tk-sub"></p><div class="tk-meta"><div><small>${T('日期', 'DATE')}</small><b>${today}</b></div><div><small>${T('座位', 'SEAT')}</small><b>${T('你身邊', 'Next to you')}</b></div><div><small>${T('曲目', 'TRACKS')}</small><b>${ps.length}</b></div></div></div>
+    <button class="tk-stub" type="button" aria-label="${T('撕開票根進場', 'Tear the stub to enter')}"><span class="bar-code"></span><b>${T('撕開進場', 'TEAR TO ENTER')}</b></button></div><p class="hint">${T('往下拉票根，或點一下撕開', 'Pull the stub down, or tap to tear')}</p></div>`;
+  $('.tk-title').textContent = d.ti || L(o, 'title'); $('.tk-sub').textContent = TO(d);
   const code = $('.bar-code'); for (let i = 0; i < 34; i++) { const s = el('i'); s.style.width = `${1 + (i * 7 % 4)}px`; code.appendChild(s); }
   const stub = $('.tk-stub'); let torn = false, y0 = null;
   const tear = async () => {
@@ -563,8 +565,8 @@ function ticket(d, o) {
     let i = 0;
     const show = () => {
       const card = el('div', 'track');
-      const band = el('div', 'band', `${d.ti || o.title}・${d.to ? '給' + d.to : 'LIVE'}・`.repeat(4));
-      card.append(el('p', 'tno', `TRACK ${String(i + 1).padStart(2, '0')}`), band, el('p', 'tline', ps[i]), el('p', 'hint2', i < ps.length - 1 ? '點一下，下一首' : '點一下，安可'));
+      const band = el('div', 'band', `${d.ti || L(o, 'title')}・${d.to ? T('給' + d.to, 'for ' + d.to) : 'LIVE'}・`.repeat(4));
+      card.append(el('p', 'tno', `TRACK ${String(i + 1).padStart(2, '0')}`), band, el('p', 'tline', ps[i]), el('p', 'hint2', i < ps.length - 1 ? T('點一下，下一首', 'Tap for the next song') : T('點一下，安可', 'Tap for the encore')));
       deck.textContent = ''; deck.appendChild(card);
     };
     deck.addEventListener('click', () => {
@@ -580,12 +582,12 @@ function bouquet(d, o) {
   const c = o.c;
   let lines = pages(d.m);
   if (lines.length < 3) lines = String(d.m || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 9);
-  if (!lines.length) lines = ['（寄件人沒有寫字，但他想到你了）'];
+  if (!lines.length) lines = [EMPTY()];
   const n = Math.max(3, Math.min(9, lines.length));
   const cols = [c.accent, c.accent2, `color-mix(in srgb, ${c.accent} 60%, #fff)`];
   document.body.classList.add('bqmode');
   stage.textContent = '';
-  const wrap = el('div', 'bq-wrap'); const box = el('div', 'bq'); const note = el('div', 'bq-note'); const hint = el('p', 'hint', '點花苞，一朵一朵打開');
+  const wrap = el('div', 'bq-wrap'); const box = el('div', 'bq'); const note = el('div', 'bq-note'); const hint = el('p', 'hint', T('點花苞，一朵一朵打開', 'Tap the buds to bloom them one by one'));
   // 花的位置：從花束口往上排成扇形（前後兩排）
   const pos = Array.from({ length: n }, (_, i) => {
     const t = n === 1 ? 0.5 : i / (n - 1), a = (-58 + t * 116) * Math.PI / 180, r = i % 2 ? 0.5 : 0.62;
@@ -599,7 +601,7 @@ function bouquet(d, o) {
   let opened = 0;
   pos.forEach(([x, y], i) => {
     const f = el('button', 'flower'); f.type = 'button'; f.style.left = x + '%'; f.style.top = y + '%'; f.style.setProperty('--d', `${i * 70}ms`);
-    f.setAttribute('aria-label', `第 ${i + 1} 朵花苞`); f.innerHTML = petals(cols[i % cols.length]);
+    f.setAttribute('aria-label', T(`第 ${i + 1} 朵花苞`, `Bud ${i + 1}`)); f.innerHTML = petals(cols[i % cols.length]);
     f.addEventListener('click', () => {
       if (f.classList.contains('open')) { if (lines[i]) say(lines[i]); return; }
       f.classList.add('open'); opened++; if (navigator.vibrate) navigator.vibrate(10);
@@ -611,7 +613,7 @@ function bouquet(d, o) {
   const wrapper = el('div', 'bq-paper'); wrapper.innerHTML = '<svg viewBox="0 0 100 70" aria-hidden="true"><path d="M8 0 L92 0 L62 70 L38 70Z" fill="#dcb68c"/><path d="M8 0 L50 26 L92 0" fill="#e9caa4"/><path d="M8 0 L50 26 L92 0" fill="none" stroke="#b98d62" stroke-width="1.2"/></svg>';
   const ribbon = el('div', 'bq-ribbon'); ribbon.innerHTML = `<svg viewBox="0 0 60 40" aria-hidden="true"><path d="M30 20 C18 4 4 6 8 18 C10 26 22 24 30 20Z M30 20 C42 4 56 6 52 18 C50 26 38 24 30 20Z" fill="${c.accent}"/><path d="M28 22 L18 40 M32 22 L42 40" stroke="${c.accent}" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="20" r="5" fill="${c.accent2}"/></svg>`;
   box.append(wrapper, ribbon);
-  wrap.append(el('p', 'bq-to', d.to ? `給 ${d.to}` : '給你'), box, note, hint); stage.appendChild(wrap);
+  wrap.append(el('p', 'bq-to', TO(d)), box, note, hint); stage.appendChild(wrap);
   function say(t) { note.classList.remove('on'); void note.offsetWidth; note.textContent = t; note.classList.add('on'); }
   function done() {
     hint.style.visibility = 'hidden'; box.classList.add('tied');
@@ -625,21 +627,21 @@ function delivery(d, o) {
   const c = o.c;
   stage.textContent = '';
   const deck = el('div', 'deck'); const dots = el('div', 'dots'); const nav = el('div', 'deck-nav');
-  const prevB = el('button', 'btn', '←'), nextB = el('button', 'btn primary', '下一張 →'); prevB.type = nextB.type = 'button';
+  const prevB = el('button', 'btn', '←'), nextB = el('button', 'btn primary', T('下一張 →', 'Next →')); prevB.type = nextB.type = 'button';
   nav.append(prevB, dots, nextB); stage.append(deck, nav);
   const cards = [];
   const mk = (cls) => { const s = el('section', 'dcard ' + cls); s.appendChild(el('span', 'tape')); deck.appendChild(s); cards.push({ el: s, done: false }); return cards[cards.length - 1]; };
   // 1 封面＋蠟燭
   const c1 = mk('cover');
-  c1.el.append(el('p', 'sd', '限時專送'), el('h2', 'dt', d.ti || `${o.title}${d.to ? '，' + d.to : ''}！`));
-  const cd = el('button', 'one-candle'); cd.type = 'button'; cd.setAttribute('aria-label', '吹熄蠟燭');
+  c1.el.append(el('p', 'sd', T('限時專送', 'SPECIAL DELIVERY')), el('h2', 'dt', d.ti || `${L(o, 'title')}${d.to ? T('，', ', ') + d.to : ''}${T('！', '!')}`));
+  const cd = el('button', 'one-candle'); cd.type = 'button'; cd.setAttribute('aria-label', T('吹熄蠟燭', 'Blow out the candle'));
   cd.innerHTML = `<svg viewBox="0 0 60 120"><g class="flame"><path d="M30 6 C40 22 38 38 30 40 C22 38 20 22 30 6Z" fill="#ffb53a"/><path d="M30 20 C34 28 34 35 30 36 C26 35 26 28 30 20Z" fill="#fff1b8"/></g><path d="M30 40 v8" stroke="${c.ink}" stroke-width="2"/><rect x="22" y="48" width="16" height="64" rx="4" fill="${c.accent2}"/><path d="M22 62 l16-8 M22 80 l16-8 M22 98 l16-8" stroke="#fff" stroke-width="4" opacity=".7"/></svg>`;
-  c1.el.append(cd, el('p', 'hint2', '點一下蠟燭，許個願'));
-  cd.addEventListener('click', () => { if (c1.done) return; cd.classList.add('out'); c1.done = true; confetti([c.accent, c.accent2, '#fff'], { y: 0.4, n: 80 }); c1.el.querySelector('.hint2').textContent = '願望收到了。下一張 →'; update(); });
+  c1.el.append(cd, el('p', 'hint2', T('點一下蠟燭，許個願', 'Tap the candle and make a wish')));
+  cd.addEventListener('click', () => { if (c1.done) return; cd.classList.add('out'); c1.done = true; confetti([c.accent, c.accent2, '#fff'], { y: 0.4, n: 80 }); c1.el.querySelector('.hint2').textContent = T('願望收到了。下一張 →', 'Wish received. Next →'); update(); });
   // 2 聊天紀錄
   const chat = String(d.ch || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 14);
   if (chat.length) {
-    const c2 = mk('chat'); c2.el.appendChild(el('h3', 'dh', '還記得這段對話嗎'));
+    const c2 = mk('chat'); c2.el.appendChild(el('h3', 'dh', T('還記得這段對話嗎', 'Remember this chat?')));
     const log = el('div', 'chatlog'); c2.el.appendChild(log);
     c2.play = async () => {
       if (c2.played) return; c2.played = true;
@@ -654,16 +656,16 @@ function delivery(d, o) {
   }
   // 3 小測驗（第一個選項是對的，顯示時打亂）
   if (d.qq && d.qa && d.qa[0]) {
-    const c3 = mk('quiz'); c3.el.append(el('h3', 'dh', '先回答一題'), el('p', 'qq', d.qq));
+    const c3 = mk('quiz'); c3.el.append(el('h3', 'dh', T('先回答一題', 'Answer one question first')), el('p', 'qq', d.qq));
     const opts = d.qa.map((t, i) => ({ t, ok: i === 0 })).filter((x) => x.t);
     for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
-    const row = el('div', 'qopts'); const fb = el('p', 'hint2', '答對才能拆最後一張');
+    const row = el('div', 'qopts'); const fb = el('p', 'hint2', T('答對才能拆最後一張', 'Get it right to open the last card'));
     for (const x of opts) {
       const b = el('button', 'btn qo', x.t); b.type = 'button';
       b.addEventListener('click', () => {
         if (c3.done) return;
-        if (x.ok) { b.classList.add('right'); c3.done = true; fb.textContent = '答對了！果然是你。'; confetti([c.accent, c.accent2, '#fff'], { y: 0.5, n: 70 }); update(); }
-        else { b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong'); fb.textContent = '再想想～'; if (navigator.vibrate) navigator.vibrate([10, 40, 10]); }
+        if (x.ok) { b.classList.add('right'); c3.done = true; fb.textContent = T('答對了！果然是你。', 'Correct! It really is you.'); confetti([c.accent, c.accent2, '#fff'], { y: 0.5, n: 70 }); update(); }
+        else { b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong'); fb.textContent = T('再想想～', 'Try again~'); if (navigator.vibrate) navigator.vibrate([10, 40, 10]); }
       });
       row.appendChild(b);
     }
@@ -678,7 +680,7 @@ function delivery(d, o) {
     [...dots.children].forEach((x, i) => x.classList.toggle('on', i === cur));
     prevB.disabled = cur === 0;
     const last = cur === cards.length - 1;
-    nextB.disabled = !cards[cur].done && !last; nextB.textContent = last ? '看完了' : '下一張 →';
+    nextB.disabled = !cards[cur].done && !last; nextB.textContent = last ? T('看完了', 'Done') : T('下一張 →', 'Next →');
     if (cards[cur].play) cards[cur].play();
   }
   prevB.addEventListener('click', () => { if (cur > 0) { cur--; update(); } });
