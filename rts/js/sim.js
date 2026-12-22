@@ -92,8 +92,15 @@ function setupMold(G, P, m) {
   let { tx, ty } = m.nest;
   for (let r = 0; r < 6 && !canPlaceRaw(G, 'nest', tx, ty); r++) { tx += r % 2 ? -r : r; ty += r % 2 ? r : -r; }
   addBuilding(G, 'nest', P.i, tx, ty, 1);
-  for (const s of m.spawners || []) if (canPlaceRaw(G, 'spawner', s.tx, s.ty)) addBuilding(G, 'spawner', P.i, s.tx, s.ty, 1);
-  for (const s of m.sporeTowers || []) if (canPlaceRaw(G, 'sporetower', s.tx, s.ty)) addBuilding(G, 'sporetower', P.i, s.tx, s.ty, 1);
+  // 菇菇窩、孢子塔：原位放不下就往旁邊找（最多 4 格）
+  const near = (type, s) => {
+    for (let r = 0; r <= 4; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      if (canPlaceRaw(G, type, s.tx + dx, s.ty + dy)) { addBuilding(G, type, P.i, s.tx + dx, s.ty + dy, 1); return; }
+    }
+  };
+  for (const s of m.spawners || []) near('spawner', s);
+  for (const s of m.sporeTowers || []) near('sporetower', s);
   moldInit(G, P);
 }
 

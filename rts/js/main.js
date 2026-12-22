@@ -17,7 +17,7 @@ const sfx = new Sfx();
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const tapWord = (t) => (isTouch ? t.replace(/右鍵點/g, '再點').replace(/按 ([QW])/g, '點「$1」按鈕') : t);
 
-const tuning = expandTuning(await fetch('data/tuning.json?v=20261221a').then((r) => r.json()));
+const tuning = expandTuning(await fetch('data/tuning.json?v=20261222a').then((r) => r.json()));
 const art = await loadArt();
 const T = tuning.map.tile;
 const W = () => (G ? G.N * T : 72 * T);
