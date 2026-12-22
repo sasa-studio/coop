@@ -65,6 +65,17 @@ const guideOverHero = (p) => p.evaluate(() => {
   for (const ms of holds) { const g0 = await gold(p); await humanClick(p, '#shop-detail .buy', ms); if (await gold(p) < g0) bought++; }
   ok(bought === holds.length, `按住 0.07～0.2 秒再放開，${holds.length} 次都買得到`, `只買到 ${bought} 次`);
   { const g0 = await gold(p); await humanClick(p, '#shop-list .it[data-id="tea"]', 110, 'right'); ok(await gold(p) < g0, '清單上按右鍵直接買'); }
+  // 連點：買完一杯馬上再點，按鈕不能在兩次點擊之間被換掉
+  {
+    await humanClick(p, '#shop-list .it[data-id="tea"]');
+    const n0 = await p.evaluate(() => __moba.sess.me.items.find((i) => i.id === 'tea').n);
+    const r = await p.evaluate(() => { const q = document.querySelector('#shop-detail .buy').getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; });
+    await p.mouse.move(r[0], r[1]);
+    for (let i = 0; i < 3; i++) { await p.mouse.down(); await p.waitForTimeout(70); await p.mouse.up(); await p.waitForTimeout(70); }
+    await p.waitForTimeout(350);
+    const n1 = await p.evaluate(() => __moba.sess.me.items.find((i) => i.id === 'tea').n);
+    ok(n1 - n0 === 3, '連點 3 下買到 3 杯精力茶', `買到 ${n1 - n0} 杯`);
+  }
   ok((await p.textContent('#guide small')).includes('2／7'), '買了東西，教學跳到第 2 步');
   await p.screenshot({ path: out + '/04_商店.png' });
   await p.keyboard.press('Escape');

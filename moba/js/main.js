@@ -606,7 +606,7 @@ function autoAim(k) {
 }
 
 // ================== 商店 ==================
-let shopSel = null, shopKey = '';
+let shopSel = null, shopKey = '', bagKey = '';
 function onStall(e) {
   const me = app.sess.me; if (!me) return false;
   const [x, y] = app.R.toWorld(e.clientX, e.clientY), [sx, sy] = app.R.stallAt(me.team);
@@ -638,15 +638,20 @@ function renderShop(soft = false) {
     b.classList.toggle('poor', me.gold < cost); b.classList.toggle('on', b.dataset.id === shopSel);
   }
   const I = T.items[shopSel], { cost } = priceFor(V, me, shopSel);
-  // 右邊說明與背包：選的東西或身上的東西變了才重畫。每 0.1 秒重畫的話，「買下來」會在滑鼠按下到放開之間被換成新的一顆，真人怎麼點都買不到
-  const key = shopSel + '|' + JSON.stringify(me.items) + '|' + JSON.stringify(me.stash || []);
+  // 右邊說明與背包：內容變了才重畫。每 0.1 秒重畫的話，「買下來」會在滑鼠按下到放開之間被換成新的一顆，真人怎麼點都買不到。
+  // 說明只看「選了哪一件、合成零件各有幾個」，所以連買好幾顆果子時按鈕也不會被換掉
+  const have = {}; for (const it of me.items.concat(me.stash || [])) have[it.id] = (have[it.id] || 0) + (it.n || 1);
+  const key = shopSel + '|' + (I.from ? I.from.map((p) => have[p] || 0).join(',') : '');
   if (key !== shopKey || !$('#shop-detail .buy')) {
     shopKey = key;
-    const have = {}; for (const it of me.items.concat(me.stash || [])) have[it.id] = (have[it.id] || 0) + (it.n || 1);
     const from = I.from ? `<div class="from">由 ${I.from.map((p) => { const ok = have[p] > 0; if (ok) have[p]--; return `<span class="${ok ? 'have' : ''}"><canvas data-i="${p}" width="44" height="44"></canvas>${T.items[p].name}${ok ? ' ✓' : ''}</span>`; }).join('＋')}＋${I.cost} 金合成</div>` : '';
     $('#shop-detail').innerHTML = `<div class="hd"><canvas data-i="${shopSel}" width="96" height="96"></canvas><div><h4>${I.name}</h4><b class="cost"></b></div></div>${from}<p>${I.desc}</p><button type="button" class="btn primary buy"></button>`;
     for (const c of $$('#shop-detail canvas[data-i]')) c.getContext('2d').drawImage(itemIcon(c.dataset.i, c.width / 2), 0, 0);
     $('#shop-detail .buy').onclick = () => send({ c: 'buy', i: shopSel });
+  }
+  const bKey = JSON.stringify(me.items) + '|' + (me.stash || []).length;
+  if (bKey !== bagKey) {
+    bagKey = bKey;
     $('#shop-bag').innerHTML = '';
     for (let i = 0; i < 6; i++) { const it = me.items[i]; const s = document.createElement('div'); s.className = 'slot' + (it ? '' : ' empty'); if (it) { s.style.backgroundImage = `url(${iconUrl(it.id)})`; if (it.n > 1) s.innerHTML = `<span class="n">${it.n}</span>`; } $('#shop-bag').appendChild(s); }
     if ((me.stash || []).length) { const s = document.createElement('span'); s.style.fontSize = '12px'; s.textContent = `快遞中 ${me.stash.length} 件`; $('#shop-bag').appendChild(s); }
