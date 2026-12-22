@@ -46,7 +46,7 @@ assert.equal(lastWeekResult({}), null, '沒資料不顯示');
 assert.deepEqual(lastWeekResult({ '0000': { a: 5, b: 1 }, '1007': { a: 3, b: 1 }, '0002': { b: 9 } }), { a: 2, b: 1, winner: 'a' }, '最後一回合也算');
 
 // 時鐘校正：粗校正只救差很多的手機；細校正不讓節拍跟著網路延遲抖
-import { clock, clockSample, clockCoarse, clockSettle, serverNow } from '../tug/tug_core.js';
+import { clock, clockSample, clockCoarse, clockSettle, clockRestore, serverNow } from '../tug/tug_core.js';
 const resetClock = () => { clock.off = 0; clock.est = 0; clock.samples.length = 0; };
 resetClock();
 clockCoarse(800); assert.equal(clock.off, 0, '手機只差 0.8 秒：Date 標頭只準到秒，不拿來校');
@@ -67,6 +67,19 @@ assert.equal(clock.samples.length, 1);
 for (let i = 0; i < 30; i++) clockSample(-50200 - i);
 assert.equal(clock.samples.length, 20, '只留最近 20 筆');
 clockSample(Infinity); assert.equal(clock.samples.length, 20, '怪值不收');
+resetClock();
+// 重新整理後沿用上次的結果；手機時間後來被調正了，粗校正要能把舊的結果蓋掉
+clockRestore(-86400000); assert.equal(clock.off, -86400000, '沿用上次對時的結果');
+clockCoarse(-86400300); assert.equal(clock.off, -86400000, '跟現在用的差不到 1.5 秒：不動');
+clockCoarse(120); assert.equal(clock.off, 120, '手機時間調正了：粗校正蓋掉舊結果');
+clockRestore(NaN); assert.equal(clock.off, 120);
+// 小誤差：設了門檻就不為一點點差距移動節拍
+resetClock(); clockSample(-30);
+clockSettle(40); assert.equal(clock.off, 0, '差 30 毫秒：不動');
+clockSample(-10); clockSample(-90); // 估計值是最大的那筆 -10
+clockSettle(40); assert.equal(clock.off, 0);
+resetClock(); clockSample(-120); clockSettle(40); assert.equal(clock.off, -120, '差 120 毫秒：空檔時對齊');
+clockRestore(999); assert.equal(clock.off, -120, '已經有細校正就不沿用舊的');
 resetClock();
 // 時鐘往回校正的那一下不會被當成狂點
 { const r = new Rhythm(); r.tap(100); const x = r.tap(99.6); assert.notEqual(x.kind, 'rush', '時間往回跳不算狂點'); assert.equal(r.tap(99.7).kind, 'rush', '之後照常判狂點'); }
