@@ -134,14 +134,15 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 @keyframes rain { to { background-position: -10px 40px; } }
 
 /* 手機、或視窗不高的筆電：計時圈和開始鈕並排，開始鈕不用往下捲就按得到 */
+/* 桌面版的小窗只有 360 高，也會符合這個條件，但它有自己的排法，所以一律排除（body:not(.app)） */
 @media (max-width: 420px), (max-height: 820px) {
-  .timer-card { grid-template-columns: auto 1fr; grid-template-areas: "modes modes" "ring ctrl" "len len"; align-items: center; column-gap: 16px; }
-  .modes { grid-area: modes; justify-self: center; }
-  .ring-wrap { grid-area: ring; width: 136px; height: 136px; justify-self: end; }
-  .time { font-size: 36px; }
-  .len-row { grid-area: len; justify-self: center; }
-  .ctrl { grid-area: ctrl; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 230px; }
-  .ctrl .btn.big { order: -1; flex: 1 0 100%; min-width: 0; padding: 15px 10px; }
+  body:not(.app) .timer-card { grid-template-columns: auto 1fr; grid-template-areas: "modes modes" "ring ctrl" "len len"; align-items: center; column-gap: 16px; }
+  body:not(.app) .modes { grid-area: modes; justify-self: center; }
+  body:not(.app) .ring-wrap { grid-area: ring; width: 136px; height: 136px; justify-self: end; }
+  body:not(.app) .time { font-size: 36px; }
+  body:not(.app) .len-row { grid-area: len; justify-self: center; }
+  body:not(.app) .ctrl { grid-area: ctrl; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 230px; }
+  body:not(.app) .ctrl .btn.big { order: -1; flex: 1 0 100%; min-width: 0; padding: 15px 10px; }
 }
 @media (max-width: 420px) {
   #app { gap: 14px; }
@@ -167,9 +168,12 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 /* 沙沙和朋友站在計時器那塊板子上；透明的地方滑鼠會穿過去（外殼負責），拖動也由外殼移動視窗 */
 html:has(body.app), body.app { background: transparent !important; overflow: hidden; }
 body.app { min-height: 0; user-select: none; }
-body.app #app { max-width: none; padding: 0 14px 18px; gap: 6px; }
+/* 計時器貼著小窗底部，上面剩下的高度都給沙沙站的場景：不管字型讓計時器高一點矮一點，都不會被切掉 */
+body.app #app { max-width: none; height: 100vh; box-sizing: border-box; padding: 0 14px 18px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+body.app .scene-wrap { flex: 1 1 0; min-height: 0; }
+body.app .timer-card { flex: none; }
 body.app .top, body.app .stats-card, body.app .foot, body.app .window, body.app .desk, body.app .len-row, body.app .weather-tag { display: none !important; }
-body.app .scene { --sasa-h: 150px; --sasa-bottom: -3px; --friend-h: 58px; height: 250px; border: none; box-shadow: none; background: transparent; border-radius: 0; overflow: visible; z-index: 2; }
+body.app .scene { --sasa-h: 150px; --sasa-bottom: -3px; --friend-h: 58px; height: 100%; border: none; box-shadow: none; background: transparent; border-radius: 0; overflow: visible; z-index: 2; }
 body.app .scene::before { display: none; }
 body.app .actor-shadow { margin-top: 7px; }
 body.app .bubble { font-size: 14px; padding: 5px 12px; }
