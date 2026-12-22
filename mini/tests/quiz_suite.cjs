@@ -1,11 +1,12 @@
 // 小檢定共用的自動試玩（收衣服、穿雨衣和之後的新作品都用這一份；各作品的 *_playtest.cjs 只交代「怎麼玩」和假成績）。
 // 雲端（匿名登入、遊玩計數、縣市大賽）用 fake_cloud.cjs 的假伺服器，不碰真資料。
-// 七段，ONLY=2,3 可以只跑其中幾段：
+// 一開始先查版本號（頁面與程式互相引用的 ?v= 要等於內容雜湊，見 stamp_versions.cjs），不對就不往下跑。
+// 接著七段，ONLY=2,3 可以只跑其中幾段：
 //   1 真的玩完三回合：結果卡、分享列、計數、縣市大賽
 //   2 五個等第的結果頁：分享文字與網址、存圖、複製、再玩一次、個人紀錄
 //   3 朋友戰帖：從分享連結進來的開場與輸贏那一行；網址被亂改也不會壞
 //   4 分享頁：五個等第的靜態頁與預覽圖都在，人點進來會被帶回遊戲
-//   5 舊版頁面（主機快取一小時內回訪的人）配新程式也能用
+//   5 舊版頁面（上線後幾分鐘內，回訪的人手上還是舊 HTML）配新程式也能用
 //   6 各種手機尺寸：開場的開始鍵、結果頁的分享鍵都按得到，沒有橫向捲動
 //   7 雲端連不上：照樣能玩到結果，只是不加分
 const { chromium } = require('playwright');
@@ -13,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { fakeCloud } = require('./fake_cloud.cjs');
+const { checkVersions } = require('./stamp_versions.cjs');
 const ROOT = path.resolve(__dirname, '..', '..');
 
 // cfg：{
@@ -20,7 +22,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 //   mode、out：玩法（快手…）與截圖資料夾
 //   play(p, mode, out)：從按下開始之後，把三回合真的玩完（結果頁出現前回來）
 //   sets：{ s, a, b, c, d } 五組假成績（每組三回合，平均要落在那個等第）
-//   oldHtml：上一版 index.html 所在的 commit（第 5 段用；沒有就跳過）
+//   oldHtml：上一版 index.html 所在的 commit，可以給好幾個（第 5 段每個都驗；沒有就跳過）
 // }
 async function runQuizSuite(cfg) {
   const { id, hook, mode, out } = cfg;
@@ -36,6 +38,9 @@ async function runQuizSuite(cfg) {
 
   const fails = [];
   const ok = (cond, what) => { if (!cond) { fails.push(what); console.log('  ✗', what); } return cond; };
+  // 版本號沒蓋對就先停：瀏覽器會拿到舊模組，後面測出來的結果也不準
+  const stale = checkVersions(id);
+  if (stale.length) { console.log(`版本號不對：\n- ${stale.join('\n- ')}\n請先跑 node mini/tests/stamp_versions.cjs`); process.exit(1); }
   for (const [k, s] of Object.entries(SC)) ok(gradeOf(s).id === k, `假成績 ${k} 的平均 ${s} 要落在等第 ${k}`);
 
   // 語系設成 UTF-8：容器預設語系不是 UTF-8 時，瀏覽器會把中文下載檔名換成 download，存圖那一項就驗不到
@@ -210,25 +215,28 @@ async function runQuizSuite(cfg) {
   // ───── 5 舊版頁面配新程式 ─────
   if (want(5)) {
     console.log('5 舊版頁面（上一版 index.html）配新程式');
-    let old = '';
-    try { old = cfg.oldHtml ? execSync(`git show ${cfg.oldHtml}:mini/${id}/index.html`, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) : ''; } catch { /* 沒有 git 歷史就跳過 */ }
-    if (!old) console.log('  （拿不到上一版頁面，跳過）');
-    else {
+    for (const rev of [].concat(cfg.oldHtml || [])) {
+      let old = '';
+      try { old = execSync(`git show ${rev}:mini/${id}/index.html`, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* 沒有 git 歷史就跳過 */ }
+      if (!old) { console.log(`  （拿不到 ${rev} 那一版頁面，跳過）`); continue; }
       const { ctx, p, errs } = await open({
         url: `${PAGE}old.html?from=s&s=${SC.s}`,
         routes: (c) => c.route(`**/mini/${id}/old.html*`, (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: old })),
       });
       const d = await p.evaluate(() => { const e = document.getElementById('dare'); return e && !e.hidden ? e.textContent : null; });
-      ok(d === dareText('s', SC.s), `舊頁面也看得到戰帖：${d}`);
+      ok(d === dareText('s', SC.s), `${rev} 舊頁面也看得到戰帖：${d}`);
+      ok(await reachable(p, '#btn-start'), `${rev} 舊頁面的開始鍵按得到`);
+      await p.screenshot({ path: `${out}/old_${rev}_title.png` });
       await result(p, cfg.sets.a); await p.waitForTimeout(500);
       const info = await shareInfo(p);
-      ok(!info.oldBtns, '舊的兩顆按鈕拿掉了');
-      ok(info.line.endsWith(shareUrl('a')) && info.verdict && info.next === QUIZ.next.length, `舊頁面也有新的分享列、輸贏那一行、別件入口：${info.verdict}`);
-      for (const sel of ['#share .shr-line', '#share .shr-copy', '#btn-again']) ok(await reachable(p, sel), `舊頁面 ${sel} 按得到`);
-      await p.screenshot({ path: `${out}/old_result.png` });
-      ok(!errs.length, `沒有錯誤：${errs}`);
+      ok(!info.oldBtns, `${rev} 舊的兩顆按鈕拿掉了`);
+      ok(info.line.endsWith(shareUrl('a')) && info.verdict && info.next === QUIZ.next.length, `${rev} 舊頁面也有新的分享列、輸贏那一行、別件入口：${info.verdict}`);
+      for (const sel of ['#share .shr-line', '#share .shr-copy', '#btn-again']) ok(await reachable(p, sel), `${rev} 舊頁面 ${sel} 按得到`);
+      await p.screenshot({ path: `${out}/old_${rev}_result.png` });
+      ok(!errs.length, `${rev} 沒有錯誤：${errs}`);
       await ctx.close();
     }
+    if (![].concat(cfg.oldHtml || []).length) console.log('  （沒有指定上一版頁面，跳過）');
   }
 
   // ───── 6 各種手機尺寸 ─────

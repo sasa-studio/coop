@@ -1,14 +1,16 @@
 // 產生頁面本身的分享預覽圖（1200×630）：
-//   node mini/tests/make_og.cjs [hub raincoat]   不給就全部重做
+//   node mini/tests/make_og.cjs [hub laundry raincoat]   不給就全部重做
 //   hub      → mini/og.png            小檢定首頁
-//   raincoat → mini/raincoat/og.png   穿雨衣首頁（左邊是真的遊戲畫面，要先在 coop 根目錄開 python3 -m http.server 8765）
+//   laundry  → mini/laundry/og.png    收衣服首頁
+//   raincoat → mini/raincoat/og.png   穿雨衣首頁（兩件作品左邊都是真的遊戲畫面，要先在 coop 根目錄開 python3 -m http.server 8765）
+// 同檔名的圖主機會讓瀏覽器留一天，社群平台也會記住舊圖：重做以後把那一頁 og:image 網址後面的 ?v= 往上加，平台才會重抓。
 // 每個等第的分享頁和預覽圖是另一支 make_share_pages.cjs。遊戲畫面重畫以後兩支都要重跑。
 // 這台機器要裝 Noto Serif TC 和 Noto Sans TC（見 make_share_pages.cjs 檔頭），沒裝會直接停下來，免得字跑掉。
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
-const { stageRaincoat } = require('./make_share_pages.cjs');
+const { stageRaincoat, stageLaundry } = require('./make_share_pages.cjs');
 const dataUri = (file, type) => `data:${type};base64,${fs.readFileSync(path.join(ROOT, file)).toString('base64')}`;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -65,6 +67,18 @@ h1{margin-top:8px;font-family:"Noto Serif TC",serif;font-weight:900;font-size:10
 </div>
 </div></body></html>`;
 }
+async function laundryHtml(browser) {
+  const game = await browser.newContext({ viewport: { width: 400, height: 720 }, deviceScaleFactor: 2, hasTouch: true });
+  await game.route(/googleapis\.com|firebasedatabase\.app/, (r) => r.abort());
+  const gp = await game.newPage();
+  // 第三個下午的第 3.6 秒：被單和花襯衫還掛著，烏雲剛從左上角飄進來（天還是藍的，畫面比較亮），籃子裡已經收了幾件
+  const shot = await stageLaundry(gp, 2, 3.6, 4);
+  await game.close();
+  return quizHtml({
+    k: '沙沙小檢定・天氣系列', title: ['午後雷陣雨', '收衣服檢定'], lines: ['西北雨說來就來。', '雲飄到陽台前，你收得完嗎？'], cta: '免費玩・一分鐘',
+    shot: `data:image/png;base64,${shot.toString('base64')}`, top: 76, bg: '#9fd6f5', face: dataUri('mini/art/sasa_wow2_512.webp', 'image/webp'),
+  });
+}
 async function raincoatHtml(browser) {
   const game = await browser.newContext({ viewport: { width: 400, height: 720 }, deviceScaleFactor: 2, hasTouch: true });
   await game.route(/googleapis\.com|firebasedatabase\.app/, (r) => r.abort());
@@ -78,7 +92,7 @@ async function raincoatHtml(browser) {
   });
 }
 
-const TARGETS = { hub: { html: hubHtml, out: 'mini/og.png' }, raincoat: { html: raincoatHtml, out: 'mini/raincoat/og.png' } };
+const TARGETS = { hub: { html: hubHtml, out: 'mini/og.png' }, laundry: { html: laundryHtml, out: 'mini/laundry/og.png' }, raincoat: { html: raincoatHtml, out: 'mini/raincoat/og.png' } };
 
 (async () => {
   const want = process.argv.slice(2);
