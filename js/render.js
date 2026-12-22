@@ -10,6 +10,13 @@ const SAND = '#efcf98', SAND_TOP = '#fbe5b6', SAND_D = '#ddb779';
 const CH_COLOR = { a: YELLOW, b: MINT, c: PINK, d: BLUE };
 const CH_SHAPE = { a: 'circle', b: 'tri', c: 'square', d: 'diamond' };
 const TERRAIN_PX = 72;   // 地形預先畫好的解析度（每格像素）
+// 擠壓伸長的幅度上限（1 ± 這個數）：分件紙偶、整張立繪、跟別人或牆黏在一起時
+const SQ_RIG = 0.26, SQ_WHOLE = 0.17, SQ_TIGHT = 0.07;
+// 軟上限：靠近 1 時幾乎照原值，越遠越難再變形，永遠不超過 1 ± lim（彈簧照樣彈，只是幅度收斂）
+export const softSquash = (v, lim) => 1 + lim * Math.tanh((v - 1) / lim);
+const overlapArea = (ax, ay, aw, ah, bx, by, bw, bh) => Math.max(0, Math.min(ax + aw, bx + bw) - Math.max(ax, bx)) * Math.max(0, Math.min(ay + ah, by + bh) - Math.max(ay, by));
+// 腳邊揚起的塵土：跟著各世界的地面顏色（雪原是雪花白，不再是沙色）
+const DUST = { town: '243,220,174', farm: '240,214,170', pond: '226,216,196', snow: '250,252,255', valley: '230,224,206', street: '238,218,200' };
 const TILE_M = 12;       // 機關格小圖四周留的邊（鼓出去的邊和外框畫得下）
 
 // 固定種子的亂數：背景每次長一樣
@@ -63,6 +70,12 @@ export class Renderer {
     this.hud = { gold: new Spring(1, 500, 16), bottles: [0, 0, 0].map(() => new Spring(0, 260, 13)), banner: 0 };
     this.reduceShake = false;
     this.resize();
+    // 粉圓體是網路字型，會比第一幀晚到：到了以後，預先畫好的招牌（老街背景）和量過寬度的看板要照新字型重來
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => this.fontsChanged());
+  }
+  fontsChanged() {
+    this.signLay = null;
+    if (this.level && this.bg && this.theme === 'street') { const keep = this.bg.clouds; this.bakeBackground(this.level.id); this.bg.clouds = keep; }
   }
 
   resize() {
@@ -77,9 +90,11 @@ export class Renderer {
   setLevel(sim, level) {
     this.sim = sim; this.level = level;
     this.fx = [0, 1].map(() => ({
-      sq: new Spring(1, 420, 13), tilt: new Spring(0, 260, 14), wall: new Spring(0, 300, 18), flip: new Spring(1, 320, 20), walk: 0, poseT: 0, pose: '', spin: 0,
+      sq: new Spring(1, 420, 13), tilt: new Spring(0, 260, 14), wall: new Spring(0, 300, 18), flip: new Spring(1, 320, 30), face: 0, walk: 0, poseT: 0, pose: '', spin: 0,
       bones: null, blink: 0, bubbleWob: new Spring(1, 200, 6), tag: new Spring(0, 260, 16), visible: 1, laughT: 0,
+      lim: new Spring(SQ_WHOLE, 260, 32), tagLift: new Spring(0, 300, 32), nearT: 0,
     }));
+    this.signLay = null; this.signRects = [];
     this.fallCount = [0, 0];
     this.gateOpen = sim.gates.map(() => new Spring(0, 160, 15));
     this.bridgeK = sim.bridges.map(() => 0);
@@ -890,7 +905,7 @@ export class Renderer {
 
   dust(x, y, n, s) { for (let i = 0; i < n; i++) { const a = Math.PI + Math.random() * Math.PI; this.parts.push({ k: 'dust', x, y: y - 0.05, vx: Math.cos(a) * (1 + Math.random() * 2.5) * s, vy: Math.sin(a) * 1.5 * s - 0.4, r: (0.09 + Math.random() * 0.1) * Math.min(1.5, s + 0.3), t: 0, dur: 0.35 + Math.random() * 0.3 }); } }
   sparkle(x, y, n, col) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4; this.parts.push({ k: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, r: 0.1 + Math.random() * 0.1, t: 0, dur: 0.45 + Math.random() * 0.3, col }); } }
-  sandBurst(x, y) { for (let i = 0; i < 10; i++) this.parts.push({ k: 'dust', x: x + (Math.random() - 0.5) * 0.7, y: y + (Math.random() - 0.5) * 0.7, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 4, r: 0.1 + Math.random() * 0.1, t: 0, dur: 0.5 + Math.random() * 0.3 }); }
+  sandBurst(x, y) { for (let i = 0; i < 10; i++) this.parts.push({ k: 'dust', col: DUST.town, x: x + (Math.random() - 0.5) * 0.7, y: y + (Math.random() - 0.5) * 0.7, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 4, r: 0.1 + Math.random() * 0.1, t: 0, dur: 0.5 + Math.random() * 0.3 }); }
   star(x, y) { this.parts.push({ k: 'spark', x, y, vx: 0, vy: -1, r: 0.22, t: 0, dur: 0.4, col: YELLOW }); }
   debris(x, y) { for (let i = 0; i < 6; i++) this.parts.push({ k: 'rock', x: x + (Math.random() - 0.5) * 0.6, y, vx: (Math.random() - 0.5) * 6, vy: -4 - Math.random() * 5, r: 0.14 + Math.random() * 0.1, t: 0, dur: 1, rot: Math.random() * 6 }); }
   splash(x, y) {
@@ -1206,7 +1221,7 @@ export class Renderer {
     for (let j = -2; j <= 2; j++) { const yy = j * rh * 0.36; c.beginPath(); c.moveTo(-rw, yy); c.quadraticCurveTo(0, yy + rh * 0.16, rw, yy); c.stroke(); }
     for (const f of [-0.5, 0.5]) { c.beginPath(); c.ellipse(0, 0, rw * Math.abs(f), rh, 0, f < 0 ? Math.PI / 2 : -Math.PI / 2, f < 0 ? Math.PI * 1.5 : Math.PI / 2); c.stroke(); }
     c.restore();
-    if (mark) { c.fillStyle = warm ? 'rgba(120,30,20,.75)' : 'rgba(58,42,30,.35)'; c.font = `bold ${rh * 0.8}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(mark, 0, rh * 0.04); }
+    if (mark) { c.fillStyle = warm ? 'rgba(120,30,20,.75)' : 'rgba(58,42,30,.35)'; c.font = `900 ${rh * 0.8}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(mark, 0, rh * 0.04); }
     // 亮點
     c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = lw * 0.7; c.beginPath(); c.arc(0, 0, rw * 0.72, Math.PI * 1.08, Math.PI * 1.32); c.stroke();
     // 上下木蓋
@@ -1346,18 +1361,45 @@ export class Renderer {
   // 教學木牌：鍵位圖示直接畫在場景裡
   drawSigns(c) {
     // 小舖關有工作站名牌和箭頭指示，看板就不放了（畫面太擠、字太小）
+    this.signRects.length = 0;
     if (this.sim.shop) return;
-    for (const s of this.level.signs || []) {
-      const [x, y, , , S] = this.rectS(s.x + 0.5, s.y + 1, 0, 0);
-      const lines = SIGN_TEXT[s.text] || [[s.text]];
-      // 看板字放大 1.2 倍（12/7 Gemini 審稿），寬度跟著最長那行
-      c.font = `800 ${S * 0.36}px ${FONT}`;
-      const bw = Math.max(S * 3.9, ...lines.map((ln) => ln.reduce((a, p) => a + c.measureText(p.startsWith('[') ? p.slice(1, -1) + '  ' : p).width + S * 0.1, 0) + S * 0.5)), bh = S * (0.4 + lines.length * 0.6), top = y - S * 1.05 - bh;
+    if (!this.signLay) this.signLay = this.layoutSigns(c);
+    for (const b of this.signLay) {
+      const [x, y, , , S] = this.rectS(b.px, b.py, 0, 0), [bx, top] = this.toScreen(b.x, b.y), bw = b.w * S, bh = b.h * S;
       c.lineWidth = S * 0.07; c.strokeStyle = INK;
       c.fillStyle = WOOD_D; c.beginPath(); c.roundRect(x - S * 0.07, top + bh - 4, S * 0.14, y - top - bh + 4, S * 0.04); c.fill(); c.stroke();
-      c.fillStyle = '#f4d7a8'; c.beginPath(); c.roundRect(x - bw / 2, top, bw, bh, S * 0.16); c.fill(); c.stroke();
-      lines.forEach((ln, j) => this.signLine(c, ln, x, top + S * (0.5 + j * 0.6), S));
+      c.fillStyle = '#f4d7a8'; c.beginPath(); c.roundRect(bx, top, bw, bh, S * 0.16); c.fill(); c.stroke();
+      b.lines.forEach((ln, j) => this.signLine(c, ln, bx + bw / 2, top + S * (0.5 + j * 0.6), S));
+      this.signRects.push([bx, top, bw, bh]);
     }
+  }
+  // 看板排版（單位：格）。換關後算一次，之後照表畫。
+  // 預設板子在柱子正上方；會被地形擋到、蓋到存檔燈籠或門、跟別塊看板疊在一起時，板子左右挪或把柱子加高，挑最不擋的位置
+  layoutSigns(c) {
+    const sim = this.sim, REF = 100, out = [];
+    // 每一格擋住看板的程度：實心格與水（看板畫在地形後面，會整塊被蓋掉）最重，上升氣流（半透明蓋在字上）次之
+    const blockW = (cc, rr) => { const t = sim.tileAt(cc, rr); return t === '#' || t === 'x' || t === 's' || t === 'w' || t === 'i' || t === '~' ? 8 : t === 'u' ? 5 : 0; };
+    const obst = [...sim.flags.map((f) => [f.x + 0.3, f.y - 1.1, 1, 2.1]), ...(sim.door ? [[sim.door.x - 0.3, sim.door.y, 2.6, 3]] : [])];
+    c.save(); c.font = `800 ${REF * 0.36}px ${FONT}`;
+    for (const s of [...(this.level.signs || [])].sort((a, b) => a.x - b.x)) {
+      const lines = SIGN_TEXT[s.text] || [[s.text]];
+      // 看板字放大 1.2 倍（12/7 Gemini 審稿），寬度跟著最長那行
+      const w = Math.max(3.9, ...lines.map((ln) => ln.reduce((a, p) => a + c.measureText(p.startsWith('[') ? p.slice(1, -1) + '  ' : p).width / REF + 0.1, 0) + 0.5)), h = 0.4 + lines.length * 0.6;
+      const px = s.x + 0.5, py = s.y + 1, slide = Math.max(0, w / 2 - 0.45);
+      let best = null;
+      for (let lift = 0; lift <= 2.41; lift += 0.6) for (let dx = 0; dx <= slide + 0.01; dx += 0.25) for (const sg of dx ? [1, -1] : [1]) {
+        const x0 = px + sg * dx - w / 2, y0 = py - 1.05 - lift - h;
+        let cost = dx * 0.6 + lift * 1.2;
+        for (let rr = Math.floor(y0); rr <= Math.floor(y0 + h); rr++) for (let cc = Math.floor(x0); cc <= Math.floor(x0 + w); cc++) { const bk = blockW(cc, rr); if (bk) cost += bk * overlapArea(x0, y0, w, h, cc, rr, 1, 1); }
+        for (const [ox, oy, ow, oh] of obst) cost += 14 * overlapArea(x0, y0, w, h, ox, oy, ow, oh);
+        for (const b of out) cost += 20 * overlapArea(x0 - 0.15, y0 - 0.15, w + 0.3, h + 0.3, b.x, b.y, b.w, b.h);
+        if (y0 < 0.2) cost += (0.2 - y0) * 3;
+        if (!best || cost < best.cost - 1e-6) best = { cost, x: x0, y: y0 };
+      }
+      out.push({ x: best.x, y: best.y, w, h, px, py, lines });
+    }
+    c.restore();
+    return out;
   }
   signLine(c, parts, cx, cy, S) {
     c.font = `800 ${S * 0.36}px ${FONT}`; c.textBaseline = 'middle';
@@ -1519,7 +1561,9 @@ export class Renderer {
   drawPlayer(c, i, dt, ui) {
     const sim = this.sim, p = sim.players[i], f = this.fx[i], id = p.d.id;
     f.sq.step(dt); f.tilt.step(dt); f.tilt.target = 0; f.poseT -= dt; f.bubbleWob.step(dt); f.laughT = Math.max(0, f.laughT - dt);
-    f.flip.target = p.face; f.flip.step(dt);
+    // 轉身：立刻鏡像，寬度從窄一點彈回來。不讓寬度經過 0（連續左右換向時整個人會變成一條線），阻尼夠大也不會寬過頭
+    if (f.face !== p.face) { if (f.face) { f.flip.value = Math.min(f.flip.value, 0.74); f.flip.velocity = 0; } f.face = p.face; }
+    f.flip.target = 1; f.flip.step(dt);
     // 嘎嘎滑翔：身體往前傾，偶爾掉一點白色羽毛
     if (p.glide && !p.grounded && p.state === 'play') { f.tilt.target = 9 * p.face; if (Math.random() < dt * 6) this.parts.push({ k: 'spark', x: p.x - p.face * 0.3, y: p.y - p.h * 0.4, vx: -p.face * 1.5, vy: 0.6, r: 0.07, t: 0, dur: 0.6, col: '#ffffff' }); }
     if (p.state === 'gone') return;
@@ -1541,7 +1585,7 @@ export class Renderer {
     else if (moving) pose = 'run';
     else if (sim.inDoor(p)) pose = 'wait';
     if (pose === 'roll') f.spin += dt * 22 * p.face; else f.spin = 0;
-    const H = this.heights[id] || 1.1, S = this.cam.s.value;
+    const H = this.heights[id] || 1.1, S = this.cam.s.value, rig = this.rigReady(id);
     let [sx, sy] = this.toScreen(p.x, p.y);
     const hpx = H * S;
     const breathe = pose === 'idle' || pose === 'wait' ? Math.sin(this.time * 3 + i) * 0.02 : 0;
@@ -1566,7 +1610,11 @@ export class Renderer {
       c.translate(0, S * 0.45); c.scale(0.7, 0.7); c.rotate(Math.sin(this.time * 2) * 0.2);
     } else {
       c.translate(sx, sy - hop);
-      const sqv = f.sq.value + breathe, sxs = 1 / Math.sqrt(Math.max(0.35, sqv));
+      // 擠壓伸長：彈簧的值先過軟上限，再照體積守恆算寬度（高變 k 倍、寬變 1/√k 倍）。
+      // 背人、被背、頭上站著人或站在別人頭上、衝刺、黏牆時幾乎不變形：兩個人的位置才對得起來，也不會貼著牆被拉歪
+      const tight = p.carrying || p.carried || p.dash > 0 || p.cling !== 0 || (q.grounded && q.groundRef === p.i) || (p.grounded && p.groundRef === q.i);
+      f.lim.target = tight ? SQ_TIGHT : rig ? SQ_RIG : SQ_WHOLE; f.lim.step(dt);
+      const sqv = softSquash(f.sq.value, Math.max(0.03, f.lim.value)) + breathe, sxs = 1 / Math.sqrt(sqv);
       let rot = f.tilt.value * Math.PI / 180 + (moving ? Math.sin(f.walk) * 0.05 : 0);
       if (pose === 'roll') { c.translate(0, -hpx * 0.4); c.rotate(f.spin); c.translate(0, hpx * 0.4); }
       // 曬曬黏在牆上：立繪本來就是站著的，只要以身體中心往牆那邊靠 12 度、貼住牆；往上爬時身體左右扭
@@ -1577,9 +1625,10 @@ export class Renderer {
       }
       c.rotate(rot);
       c.scale(sxs, sqv);
+      f.shown = [sxs * Math.min(1.03, Math.max(0.7, f.flip.value)), sqv];   // 這一幀身體實際的寬、高倍率（tools/coop/render_check.mjs 會檢查）
     }
-    c.scale(f.flip.value, 1);
-    const rig = this.rigReady(id), spr = !rig && this.art[id + '_stand'];
+    c.scale(p.face * Math.min(1.03, Math.max(0.7, f.flip.value)), 1);
+    const spr = !rig && this.art[id + '_stand'];
     if (rig) this.drawRig(c, rig, f, pose, moving, hpx, dt, i);
     else if (spr) {
       // 沒有紙偶零件的朋友（呱滴）：直接用官方立繪整張畫，靠彈簧壓扁伸長做動作（不分件、不變形臉）
@@ -1588,14 +1637,22 @@ export class Renderer {
       c.drawImage(img, -w / 2, -hpx, w, hpx);
     } else { c.fillStyle = i ? '#3b3533' : '#cfd2d9'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.roundRect(-p.w * S / 2, -p.h * S, p.w * S, p.h * S, S * 0.3); c.fill(); c.stroke(); }
     c.restore();
-    // 1P／2P 名牌：開場時、兩人疊在一起或抱著時出現，雙人同一台螢幕一眼認得自己
+    // 1P／2P 名牌：開場時、兩人剛疊在一起或抱起來的那兩秒出現，雙人同一台螢幕一眼認得自己（一直掛著會擋畫面）
     const near = Math.abs(p.x - q.x) < 1.2 && Math.abs(p.y - q.y) < 2.2;
-    const tagOn = !ui.solo && p.state === 'play' && (this.hud.banner < 3.5 || near);
+    f.nearT = near ? f.nearT + dt : 0;
+    let tagOn = !ui.solo && p.state === 'play' && (this.hud.banner < 3.5 || (near && f.nearT < 2.2));
+    // 兩人疊在一起時名牌左右分開（1P 左、2P 右），放在兩人最高的頭頂上方，才不會蓋到彼此
+    const Hq = this.heights[q.d.id] || 1.1, top = near ? Math.min(p.y - H, q.y - Hq) : p.y - H;
+    const [tx, ty0] = this.toScreen(p.x + (near ? (i ? 0.75 : -0.75) : 0), top - 0.3);
+    // 名牌會蓋到看板的字：整個抬到看板上緣之上（彈簧移過去）；抬上去會撞到畫面頂的資訊列就乾脆收起來
+    let lift = 0;
+    for (const [bx, by, bw, bh] of this.signRects) if (tx + 28 > bx && tx - 28 < bx + bw && ty0 + 10 > by && ty0 - 36 < by + bh) lift = Math.max(lift, ty0 + 10 - (by - 6));
+    if (lift > 0 && ty0 - lift - 34 < 96) tagOn = false;
+    f.tagLift.target = lift; f.tagLift.step(dt);
+    const ty = ty0 - f.tagLift.value;
     f.tag.target = tagOn ? 1 : 0; f.tag.step(dt);
+    f.tagBox = f.tag.value > 0.5 ? [tx - 24, ty - 32, 48, 30] : null;   // 名牌的框（畫面座標；自動檢查用）
     if (f.tag.value > 0.02) {
-      // 兩人疊在一起時名牌左右分開（1P 左、2P 右），放在兩人最高的頭頂上方，才不會蓋到彼此
-      const Hq = this.heights[q.d.id] || 1.1, top = near ? Math.min(p.y - H, q.y - Hq) : p.y - H;
-      const [tx, ty] = this.toScreen(p.x + (near ? (i ? 0.75 : -0.75) : 0), top - 0.3);
       const k = Math.max(0, f.tag.value);
       c.save(); c.translate(tx, ty - 16); c.scale(k, k);
       pill(c, -24, -16, 48, 30, i ? MINT : YELLOW);
@@ -1681,7 +1738,7 @@ export class Renderer {
       if (p.k === 'spark') { p.vx *= Math.pow(0.05, dt); p.vy = p.vy * Math.pow(0.05, dt) + 2 * dt; }
       if (p.k === 'rock') { p.vy += 30 * dt; p.rot += dt * 8; }
       const [x, y] = this.toScreen(p.x, p.y);
-      if (p.k === 'dust') { c.fillStyle = `rgba(243,220,174,${0.9 * (1 - k)})`; c.beginPath(); c.arc(x, y, p.r * S * (0.6 + Ease.outCubic(k) * 0.8), 0, 7); c.fill(); }
+      if (p.k === 'dust') { c.fillStyle = `rgba(${p.col || DUST[this.theme] || DUST.town},${0.9 * (1 - k)})`; c.beginPath(); c.arc(x, y, p.r * S * (0.6 + Ease.outCubic(k) * 0.8), 0, 7); c.fill(); }
       else if (p.k === 'spark') { this.drawStar(c, x, y, p.r * S * (1 - Ease.inCubic(k)), p.col); }
       else if (p.k === 'rock') { c.save(); c.translate(x, y); c.rotate(p.rot); c.fillStyle = '#e8c48a'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(-p.r * S, -p.r * S, p.r * S * 2, p.r * S * 2, 4); c.fill(); c.stroke(); c.restore(); }
     }
@@ -1774,7 +1831,8 @@ export class Renderer {
   }
 }
 
-const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
+// 全站統一粉圓體（Huninn）；還沒載到或離線時退回系統字
+const FONT = '"Huninn", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif';
 const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   move: [['沙沙', '[A]', '[D]', '走', '[W]', '跳'], ['呼嚕', '[←]', '[→]', '走', '[↑]', '跳']],
   together: [['一起進門'], ['才算過關喔']],

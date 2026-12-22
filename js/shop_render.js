@@ -409,7 +409,8 @@ export class ShopView {
 }
 
 export const VW = 1280, VH = 720;
-export const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
+// 全站統一粉圓體（Huninn）；還沒載到或離線時退回系統字
+export const FONT = '"Huninn", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif';
 export function pill(c, x, y, w, h, fill = PAPER) {
   c.fillStyle = fill; c.strokeStyle = INK; c.lineWidth = 5;
   c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill(); c.stroke();

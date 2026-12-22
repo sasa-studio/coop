@@ -2,7 +2,7 @@
 :root {
   --line: #3a2a1e; --cream: #fff6e4; --paper: #fffaf0; --wood: #d9a066; --wood-dark: #b97a3e;
   --pink: #f7a8b8; --mint: #9ad8b4; --blue: #8ec5e8; --yellow: #ffd66b; --text: #4a3426;
-  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font: "Huninn", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; font-family: var(--font); color: var(--text); user-select: none; -webkit-user-select: none; }
