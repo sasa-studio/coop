@@ -9,6 +9,7 @@ const KEYS = {
 export class Input {
   constructor(touchRoot) {
     this.down = new Set(); this.touch = emptyInput(); this.joy = null;
+    this.release = {};   // 觸控鈕放開了、但遊戲還沒讀到這一下：等讀過一次才真的放開（很快的輕點不會漏掉）
     addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); this.down.add(e.code); });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => this.down.clear());
@@ -19,7 +20,10 @@ export class Input {
     const i = emptyInput();
     i.mx = (this.key('right') ? 1 : 0) - (this.key('left') ? 1 : 0);
     i.my = (this.key('down') ? 1 : 0) - (this.key('up') ? 1 : 0);
-    for (const b of ['attack', 'skill1', 'skill2', 'ult', 'jump']) i[b] = this.key(b) || this.touch[b];
+    for (const b of ['attack', 'skill1', 'skill2', 'ult', 'jump']) {
+      i[b] = this.key(b) || this.touch[b];
+      if (this.release[b]) { this.touch[b] = false; this.release[b] = false; }   // 這一下已經讀到了，下一格就算放開
+    }
     if (this.joy) { i.mx = this.joy.x; i.my = this.joy.y; }
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null;
     if (gp) {
@@ -44,8 +48,8 @@ export class Input {
     pad.addEventListener('pointermove', move); pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
     for (const btn of root.querySelectorAll('[data-b]')) {
       const b = btn.dataset.b;
-      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touch[b] = true; btn.classList.add('on'); });
-      const up = () => { this.touch[b] = false; btn.classList.remove('on'); };
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touch[b] = true; this.release[b] = false; btn.classList.add('on'); });
+      const up = () => { if (this.touch[b]) this.release[b] = true; btn.classList.remove('on'); };
       btn.addEventListener('pointerup', up); btn.addEventListener('pointerleave', up); btn.addEventListener('pointercancel', up);
     }
   }
