@@ -67,6 +67,13 @@ console.log('防偷拆');
   ok(a > 0 && Math.abs(a / b - T.towers.noCreepMul) < 0.01, '旁邊沒有自己小兵時，英雄打塔傷害打折', a + ' / ' + b);
 }
 
+console.log('難度');
+{
+  const G = createGame(T, { slots: defaultSlots(T, 'sasa', 5), seed: 3, diff: 'easy' }); aiInit(G);
+  ok(G.heroes.filter((h) => h.team === 0 && h.ctrl === 'bot').every((h) => h.ai.diff === 'normal'), '選輕鬆時，自己隊上的電腦隊友維持普通');
+  ok(G.heroes.filter((h) => h.team === 1).every((h) => h.ai.diff === 'easy'), '對手電腦是輕鬆');
+}
+
 console.log('英雄成長');
 {
   const G = game(); const h = G.me;
