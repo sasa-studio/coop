@@ -93,6 +93,7 @@ const LINES = {
   drop: ['呼…落地', '嚇我一跳', '這裡也不錯'],
   focus: ['我在，繼續加油', '專心專心', '你做得很好'],
   back: ['嗨，你回來了', '我在這裡', '需要我陪你嗎'],
+  here: ['我在這裡喔', '找我嗎，我在這', '嗨，我一直都在'],
   chat: ['今天也慢慢來就好', '喝口水了嗎', '我在這裡陪你', '等一下想去沙浴', '肩膀放鬆一點', '一次做一件事就好'],
   night: ['夜深了，我精神正好', '晚上最安靜，最好做事', '夜貓子不怕晚'],
   wake: ['嗯？我醒了我醒了', '剛剛只是閉目養神'],
@@ -948,10 +949,17 @@ function init() {
 }
 
 // 桌面版專用：透明的地方讓滑鼠穿過去、右鍵選單、拖動小窗
-let winDrag = null;
+let winDrag = null, summons = 0;
 function bindApp() {
   document.body.classList.add('app'); $('#btn-pip').classList.add('hidden');
   if (APP.onWeather) APP.onWeather(() => { applyAppWeather(); S.weatherChanged = true; save(); checkAchieve(); });
+  // 沙沙已經開著時又點了一次程式（或按系統匣小圖示把她叫出來）：揮揮手說她在這裡，使用者才知道「已經開著了」
+  if (APP.onSummon) APP.onSummon(() => {
+    summons++; lastInteract = performance.now();
+    if (held) return;
+    if (napping) { if (!acting) wakeUp(false); return; }
+    if (!acting) { skit.greet(); say(pick(LINES.here)); }
+  });
   // 只有沙沙、朋友、計時器擋得到滑鼠，其他透明的地方點下去會穿到後面的視窗
   if (APP.setHit) {
     let hit = null;
@@ -988,7 +996,7 @@ init();
 // 給自動測試用的小入口（不影響一般使用）
 window.__desk = {
   T, S, sasa, finish, FRIENDS, startPause, setMode, friendLine, friends: friendEls, tap, say,
-  get acting() { return acting; }, get napping() { return napping; }, get held() { return !!held; },
+  get acting() { return acting; }, get napping() { return napping; }, get held() { return !!held; }, get summons() { return summons; },
   nap() { lastInteract = -1e9; noNapUntil = 0; },
   still(v) { noFidget = !!v; },            // 測試用：先不要自己做小動作
   fidget(k) { return act(BITS[k]); }, skit,
