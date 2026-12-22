@@ -1,9 +1,10 @@
 // 瀏覽器試玩：先在 coop 根目錄開 python3 -m http.server 8765，再跑 node rts/tests/playtest.cjs [截圖資料夾]
+// 換埠：PORT=8772 node rts/tests/playtest.cjs（或 URL0=http://… 指定整個網址）
 // 走過：標題 → 對戰電腦設定 → 開打 → 滑鼠框選、右鍵採集、點資源看卡片、英雄技能 → 圖鑑 → 劇情第 1 章 → 兩個分頁連線對戰 → 手機直向
 const { chromium, devices } = require('playwright');
 const out = process.argv[2] || '/tmp/rts-shots';
 require('fs').mkdirSync(out, { recursive: true });
-const URL0 = 'http://localhost:8765/rts/';
+const URL0 = process.env.URL0 || `http://localhost:${process.env.PORT || 8765}/rts/`;
 let fails = 0;
 const ok = (c, n, x = '') => { console.log((c ? '  ✓ ' : '  ✗ ') + n + (c ? '' : ' ' + x)); if (!c) fails++; };
 const watch = (p, errs, tag = '') => { p.on('pageerror', (e) => errs.push(tag + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(tag + m.text()); }); };
