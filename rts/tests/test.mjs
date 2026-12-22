@@ -176,6 +176,27 @@ console.log('電腦對手');
   const [A, B] = G.players;
   ok(A.pop > 12 && of(G, 0, 'barracks').length >= 1 && of(G, 0, 'house').length >= 2, '電腦 6 分鐘內有經濟、營房、小窩', `pop ${A.pop} b${of(G, 0, 'barracks').length} h${of(G, 0, 'house').length}`);
   ok(A.pop >= B.pop, '普通比輕鬆發展快', A.pop + ' vs ' + B.pop);
+
+  // 電腦存錢升紀元不會卡住。以前營房蓋得早的開局會「存錢擋住練工人、工人不夠又不能升級」，
+  // 果子還只留 85%，永遠存不到 400：黑熊、風之山谷在左上角那一邊 12 分鐘都升不了琉璃紀
+  const ageUp = (f, diff, slot, seed, limit) => {
+    const ps = [{ faction: 'sand', ctrl: 'idle' }, { faction: 'sand', ctrl: 'idle' }];
+    ps[slot] = { faction: f, ctrl: 'ai', diff };
+    const K = createGame(tuning, { layout: 'twin', mode: 'skirmish', seed, players: ps });
+    let first = 0;
+    while (!K.over && K.t < limit * 60 && (K.players[slot].age < 2 || !first)) { step(K, 1 / 30); for (const ev of K.events) if (ev.type === 'aiAttack' && !first) first = K.t; K.events.length = 0; if (K.players[slot].age >= 2 && !K.age2T) K.age2T = K.t; }
+    return { age2: K.age2T ? K.age2T / 60 : 0, first: first / 60 };
+  };
+  const late = [];
+  for (const [f, diff, slot, seed] of [['forest', 'normal', 0, 7], ['wind', 'normal', 0, 17], ['wind', 'easy', 0, 29], ['forest', 'easy', 1, 17], ['sand', 'normal', 1, 7], ['pond', 'hard', 1, 7]]) {
+    const r = ageUp(f, diff, slot, seed, 9);
+    if (!r.age2 || r.age2 > 8.5) late.push(`${f} ${diff} 第${slot + 1}方：${r.age2 ? r.age2.toFixed(1) + ' 分' : '9 分鐘還沒升'}`);
+  }
+  ok(!late.length, '電腦 8.5 分鐘內都升得到琉璃紀（兩邊位置、三種難度）', late.join('；'));
+  // 第一波：輕鬆最晚、困難最早（以前輕鬆 9.4 分就來 10 個兵，比普通的 11 分還早）
+  const waves = ['easy', 'normal', 'hard'].map((d) => ageUp('pond', d, 1, 7, 16).first);
+  ok(waves[0] > waves[1] && waves[1] > waves[2] && waves[2] > 0, '第一波進攻：輕鬆最晚、普通居中、困難最早', waves.map((w) => w.toFixed(1)).join(' / '));
+  ok(tuning.ai.player.easy.barracks === 2 && !tuning.ai.player.normal.barracks, '輕鬆的電腦最多蓋兩間營房');
 }
 
 console.log('同步（連線用）');

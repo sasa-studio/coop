@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#2b2230">
-<link rel="stylesheet" href="style.css?v=20261222a">
+<link rel="stylesheet" href="style.css?v=20261222b">
 </head>
 <body>
 <div id="game">
@@ -25,7 +25,7 @@
       <div class="chip" id="c-wood" title="木頭：蓋房子、訓練遠程小兵"><i class="ic" data-ic="wood"></i><b>0</b></div>
       <div class="chip" id="c-sand" title="金沙：升紀元、重裝、快攻、防禦塔"><i class="ic" data-ic="sand"></i><b>0</b></div>
       <div class="chip" id="c-pop" title="人口：蓋小窩可以加上限"><i class="ic" data-ic="pop"></i><b>0/0</b></div>
-      <button class="chip idle" id="c-idle" type="button" title="閒置的工人（按 . 鍵）" hidden><span>閒置</span><b>0</b></button>
+      <button class="chip idle" id="c-idle" type="button" title="閒著的工人（按 . 鍵）" hidden><span>閒著</span><b>0</b></button>
     </div>
     <div class="mid">
       <div class="age" id="age">細沙紀</div>
@@ -91,7 +91,7 @@
       <ul>
         <li><b>左鍵</b>點選，拖曳可以框選一群。<b>右鍵</b>下指令：點資源就去採，點地上就走過去，點敵人就打。滑鼠停在任何東西上會顯示它是什麼。</li>
         <li>選工人後，用下面的按鈕（或 Q W E R）蓋房子。小窩加人口，營房練兵。點任何東西，下面的卡片會寫它的血量、攻擊、能做什麼。</li>
-        <li><b>A</b> 攻擊移動、<b>S</b> 停止、<b>H</b> 找英雄、<b>.</b> 找閒置工人、<b>Ctrl＋數字</b> 編隊、方向鍵或滑鼠移到邊緣捲動、滾輪縮放。</li>
+        <li><b>A</b> 攻擊移動、<b>S</b> 停止、<b>H</b> 找英雄、<b>.</b> 找閒著的工人、<b>Ctrl＋數字</b> 編隊、方向鍵或滑鼠移到邊緣捲動、滾輪縮放。</li>
         <li>小兵互相剋：近戰剋快攻、遠程剋近戰、快攻剋遠程；重裝專拆房子。英雄選起來按技能鍵放大招。</li>
         <li>手機：點選角色後點地面就下指令，一指拖曳移動畫面，兩指縮放，「框選」按鈕可以圈一群。</li>
       </ul>
@@ -180,6 +180,16 @@
   </div>
 </section>
 
+<!-- 重新開始、回標題之前先問一次（玩到一半才問）。連點兩下不會誤按：剛跳出來先不收點擊，「確定」那顆等 0.6 秒亮了才能按 -->
+<section class="screen dim" id="ask" hidden>
+  <div class="card slim ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-sub">
+    <h2 id="ask-title">要從頭開始嗎？</h2>
+    <p id="ask-sub">這一局的進度會清掉。</p>
+    <button type="button" class="btn primary" id="ask-no">繼續這局</button>
+    <button type="button" class="btn ghost" id="ask-yes">確定重開</button>
+  </div>
+</section>
+
 <section class="screen dim" id="end" hidden>
   <div class="card">
     <img id="end-img" src="art/sasa_great.webp" alt="" class="end-art">
@@ -194,7 +204,7 @@
   </div>
 </section>
 
-<script type="module" src="js/main.js?v=20261222a"></script>
+<script type="module" src="js/main.js?v=20261222b"></script>
 <script src="../js/line_promo.js?v=20261218" data-into="#promo" data-compact></script>
 </body>
 </html>

@@ -66,7 +66,7 @@ export function verdict({ score, dare, rec, unit, again }) {
 
 // ───────── 玩完之後的整套畫面 ─────────
 // 頁面要有這些 id：scr-title（裡面有 .lead）、btn-start、scr-result、res-img、rally。
-// 其他新區塊（dare、best、res-line、share、next）找不到就自己建：主機快取讓回訪的人在上線後一小時內拿到舊版 HTML。
+// 其他新區塊（dare、best、res-line、share、next）找不到就自己建：主機快取讓回訪的人在上線後幾分鐘內拿到舊版 HTML。
 // o：{
 //   quiz：作品設定（grades.js 的 QUIZ：id、title、url、site、label、unit、cta、short、again、hi、days、saveName、tails、next）
 //   grades：等第表（高到低）
@@ -134,7 +134,19 @@ export function setupQuiz(o) {
     const p = ensure('best', 'p', 'fine best', (el) => $('btn-start').after(el));
     p.hidden = !best;
     if (best) { const g = gradeOf(best.s); p.textContent = `你的最高紀錄：${g.g}「${g.name}」${best.s}%`; }
+    fitMascot();
   }
+  // 站在開場面板上緣打招呼的沙沙（頁面有放 .mascot 才有）：面板太高、上面站不下（頭會超出畫面）就收起來，面板也改回可以捲。
+  // 用 offsetTop 量：面板彈出來的動畫是 transform，不影響這個數字。
+  function fitMascot() {
+    const panel = $('scr-title'), m = panel && panel.querySelector('.mascot');
+    if (!m) return;
+    m.hidden = false; panel.classList.add('with-mascot');
+    if (panel.hidden || getComputedStyle(m).display === 'none') return; // 面板沒顯示量不到；矮螢幕樣式本來就不放
+    if (panel.offsetTop + panel.clientTop + m.offsetTop < 6) { m.hidden = true; panel.classList.remove('with-mascot'); }
+  }
+  addEventListener('resize', fitMascot);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMascot, () => { }); // 字型載好後面板高度會變一點
 
   function shareText() {
     const { score, grade } = o.summary();
@@ -147,7 +159,9 @@ export function setupQuiz(o) {
     for (const [href, k, t] of quiz.next) {
       const a = document.createElement('a'); a.href = href;
       const i = document.createElement('i'); i.textContent = k;
-      const b = document.createElement('b'); b.textContent = t;
+      // 標題裡的 \u200b 是「這裡可以換行」：切成一段一段不會從中間斷開的小塊，窄手機上才不會只剩一個字掉到下一行
+      const b = document.createElement('b');
+      for (const seg of t.split('\u200b')) { const sp = document.createElement('span'); sp.textContent = seg; b.appendChild(sp); }
       a.append(i, b); box.appendChild(a);
     }
   }

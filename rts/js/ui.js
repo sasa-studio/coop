@@ -9,6 +9,18 @@ const STATUS = { move: '移動中', amove: '攻擊前進', attack: '戰鬥中', 
 const RES_NAME = { food: '果子', wood: '木頭', sand: '金沙' };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 把圖四周透明的邊裁掉再轉成網址：建築的圖上面留了一大塊空白（給旗子、沙漏用），直接放進頭像框會只看到屋頂一角
+function trimURL(c) {
+  try {
+    const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return c.toDataURL();
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+    o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+    return o.toDataURL();
+  } catch (e) { return c.toDataURL(); }
+}
 export function svgIcon(body) { return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${body}</svg>`); }
 
 export function createUI(app) {
@@ -51,9 +63,9 @@ export function createUI(app) {
     for (const t in tuning.units) {
       const d = tuning.units[t];
       if (d.role === 'hero') pic[t] = `art/${d.art}.webp`;
-      else { const s = R.getSpr(t, d.faction === 'mold' ? -1 : G.me); if (s) pic[t] = s.c.toDataURL(); }
+      else { const s = R.getSpr(t, d.faction === 'mold' ? -1 : G.me); if (s) pic[t] = trimURL(s.c); }
     }
-    for (const k in R.sp.B) pic['b_' + k] = R.sp.B[k].c.toDataURL();
+    for (const k in R.sp.B) pic['b_' + k] = trimURL(R.sp.B[k].c);
     for (const k of ['palm', 'cactus', 'dune']) pic['r_' + k] = (k === 'palm' ? R.sp.R.palm[2] : k === 'cactus' ? R.sp.R.cactus[6] : R.sp.R.dune[4]).c.toDataURL();
     const P = player(G);
     $('#c-hero') && ($('#c-hero').textContent = P.heroId ? tuning.units[unitId(P.faction, 'hero')].name : '英雄');
@@ -62,7 +74,7 @@ export function createUI(app) {
   }
 
   const info = $('#info'), cmds = $('#cmds'), tip = $('#tip');
-  let infoSig = '', cmdSig = '', slots = [];
+  let infoSig = '', slots = [];
   const chipEls = { food: $('#c-food b'), wood: $('#c-wood b'), sand: $('#c-sand b'), pop: $('#c-pop b') };
   const lastRes = { food: -1, wood: -1, sand: -1 };
 
@@ -130,14 +142,10 @@ export function createUI(app) {
   function updateInfo(sel) {
     const ents = [...sel].map((id) => get(G, id)).filter(Boolean);
     const one = ents.length === 1 ? ents[0] : null;
+    if (!ents.length) { infoSig = ''; overview(); return; }
     const sig = ents.map((e) => e.id).join(',') + '|' + (one ? infoDyn(one) : ents.map((e) => Math.ceil(e.hp / e.maxHp * 8)).join(''));
     if (sig === infoSig) { if (one) liveBars(one); return; }
-    infoSig = sig;
-    if (!ents.length) {
-      info.className = 'empty';
-      info.innerHTML = app.isTouch ? '點一下任何東西：看它是什麼、能做什麼' : '左鍵點任何東西：看它是什麼、能做什麼<br>拖曳框選；右鍵下指令';
-      return;
-    }
+    infoSig = sig; ov = null;
     info.className = '';
     if (!one) {
       const grid = ents.slice(0, 30).map((e) => {
@@ -209,12 +217,72 @@ export function createUI(app) {
     if (e.kind === 'building' && e.queue && e.queue[0]) { const b = info.querySelector('[data-qbar]'); if (b) b.style.width = (e.queue[0].t / e.queue[0].total * 100) + '%'; }
   }
 
-  info.addEventListener('click', (ev) => {
+  // 資訊卡裡可以點的東西（多選的頭像、排隊中的項目、總覽的快捷鈕）。這一塊會跟著血量、排程重畫，
+  // 所以滑鼠「按下」就算數；等「放開」才算的話，中間剛好重畫那一下會漏掉。手指點一下很快，照一般點擊處理
+  function infoAct(ev) {
     const gi = ev.target.closest('.gi');
-    if (gi) { app.selectOnly(+gi.dataset.id, ev.shiftKey); return; }
+    if (gi) { app.selectOnly(+gi.dataset.id, ev.shiftKey); return true; }
     const qi = ev.target.closest('.qi');
-    if (qi) app.cancelQueue(+qi.dataset.q);
-  });
+    if (qi) { app.cancelQueue(+qi.dataset.q); return true; }
+    const qk = ev.target.closest('[data-quick]');
+    if (qk) { app.quick(qk.dataset.quick); return true; }
+    return false;
+  }
+  let downAt = -1e9;
+  info.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse' && ev.button === 0 && infoAct(ev)) downAt = performance.now(); });
+  info.addEventListener('click', (ev) => { if (performance.now() - downAt < 600) return; infoAct(ev); });
+
+  // ---------- 沒選東西時：基地總覽 ----------
+  // 以前這裡只有兩行說明字，下面一大塊是空的。改成「現在家裡什麼狀況」加上快捷鈕，新手不用自己滿地圖找工人
+  let ov = null;
+  const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  function jobOf(u) {
+    const o = u.order;
+    if (!o) return 'idle';
+    if (o.type === 'build') return 'build';
+    if (o.type === 'gather') { const t = get(G, o.id); return (t && (t.res || (t.kind === 'building' ? 'food' : ''))) || o.res || 'other'; }
+    if (o.type === 'return') return o.res || (u.carry && u.carry.n > 0 && u.carry.res) || 'other';
+    return 'other';
+  }
+  function overview() {
+    const P = player(G), F = tuning.factions[P.faction];
+    if (!F || P.faction === 'mold') { info.className = 'empty'; setT(info, app.isTouch ? '點一下任何東西：看它是什麼、能做什麼' : '左鍵點任何東西：看它是什麼、能做什麼'); ov = null; return; }
+    if (!ov || ov.G !== G || !info.contains(ov.root)) {
+      const wk = unitId(P.faction, 'worker'), sol = unitId(P.faction, 'melee'), hero = unitId(P.faction, 'hero');
+      info.className = 'ov';
+      info.innerHTML = `<div class="ov-root"><div class="ov-head"><h3></h3><span class="ov-tip">${app.isTouch ? '點一下任何東西看說明' : '左鍵點任何東西看說明・拖曳框選・右鍵下指令'}</span></div><div class="ov-row">`
+        + `<button type="button" class="qk" data-quick="tower"><img src="${pic['b_tower_' + P.faction] || pic.b_tower || ''}" alt=""><span><b>${esc(bname(tuning, P.faction, 'tower'))}</b><small data-k="tower"></small></span></button>`
+        + `<button type="button" class="qk" data-quick="workers"><img src="${pic[wk] || ''}" alt=""><span><b data-k="wn"></b><small data-k="jobs"></small></span></button>`
+        + `<button type="button" class="qk warn" data-quick="idle" hidden><img src="${pic[wk] || ''}" alt=""><span><b data-k="idle"></b><small>點我一個一個找</small></span></button>`
+        + `<button type="button" class="qk" data-quick="army"><img src="${pic[sol] || ''}" alt=""><span><b data-k="an"></b><small data-k="army"></small></span></button>`
+        + `<button type="button" class="qk" data-quick="hero"><img src="${pic[hero] || ''}" alt=""><span><b>${esc(tuning.units[hero] ? tuning.units[hero].name : '英雄')}</b><small data-k="hero"></small></span></button>`
+        + `</div></div>`;
+      ov = { G, root: info.firstElementChild, h: info.querySelector('h3'), idleBtn: info.querySelector('[data-quick="idle"]'), heroBtn: info.querySelector('[data-quick="hero"]'), armyBtn: info.querySelector('[data-quick="army"]') };
+      for (const el of info.querySelectorAll('[data-k]')) ov[el.dataset.k] = el;
+    }
+    const mine = G.list.filter((e) => !e.dead && e.team === G.me);
+    const units = mine.filter((e) => e.kind === 'unit');
+    const workers = units.filter((u) => tuning.units[u.type].role === 'worker');
+    const army = units.filter((u) => tuning.units[u.type].role !== 'worker' && tuning.units[u.type].role !== 'hero');
+    const jobs = { food: 0, wood: 0, sand: 0, build: 0, idle: 0, other: 0 };
+    for (const w of workers) jobs[jobOf(w)]++;
+    setT(ov.h, `${F.name}・${tuning.ages[P.age - 1].name}`);
+    const tw = mine.find((e) => e.kind === 'building' && e.type === 'tower');
+    const q = tw && tw.queue && tw.queue[0];
+    setT(ov.tower, !tw ? '沒有主堡了' : q ? (q.kind === 'unit' ? '訓練中：' + tuning.units[q.id].name : '研究中：' + tuning.research[q.id].name) : '閒著，可以練工人');
+    setT(ov.wn, `工人 ${workers.length}`);
+    setT(ov.jobs, workers.length ? ['food', 'wood', 'sand'].map((k) => `${RES_NAME[k]} ${jobs[k]}`).join('・') + (jobs.build ? `・蓋房子 ${jobs.build}` : '') : '一個都沒有，快到主堡練');
+    ov.idleBtn.hidden = jobs.idle === 0;
+    setT(ov.idle, `閒著 ${jobs.idle}`);
+    setT(ov.an, `隊伍 ${army.length}`);
+    setT(ov.army, army.length ? (army.some((u) => u.order && (u.order.type === 'attack' || u.order.type === 'amove')) ? '出動中' : '待命') : '還沒有小兵，蓋營房來練');
+    const h = get(G, P.heroId);
+    const cd = h ? skillCd(G, G.me) : 0;
+    setT(ov.hero, h ? (h.hp < h.maxHp * 0.4 ? '血很少，快回家' : cd > 0 ? '技能冷卻中' : '技能可以用') : '休息中，等一下回來');
+    ov.heroBtn.classList.toggle('warn', !!h && h.hp < h.maxHp * 0.4);
+    ov.heroBtn.classList.toggle('off', !h);
+    ov.armyBtn.classList.toggle('off', !army.length);
+  }
 
   // ---------- 指令按鈕 ----------
   function slotsFor(sel) {
@@ -269,22 +337,47 @@ export function createUI(app) {
     return out;
   }
 
+  // 12 顆按鈕只做一次，之後原地改內容。以前每次資源或冷卻變了就整排重畫（中盤大約每 1.5 秒一次），
+  // 滑鼠「按下」到「放開」之間按鈕要是被換成新的一顆，瀏覽器不會送出點擊，玩家會覺得「有時候點了沒反應」
+  const cbs = [];
+  cmds.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'cb empty'; el.dataset.i = i; el.tabIndex = -1;
+    cmds.appendChild(el); cbs.push({ el, sig: '-', cd: null });
+  }
   function updateCmds(sel, mode) {
     const s = slotsFor(sel);
-    const P = player(G);
-    const sig = s.map((x) => x ? x.kind + x.id + (x.why ? 'n' : '') + (x.lock ? 'l' : '') + (x.cd ? Math.ceil(x.cd * 20) : '') + (mode && mode.slot === x ? 'on' : '') : '-').join('|') + (mode ? mode.type + mode.b : '') + Object.values(P.res).map((v) => Math.floor(v / 25)).join('.');
     slots = s;
-    if (sig === cmdSig) return;
-    cmdSig = sig;
-    cmds.innerHTML = s.map((x, i) => {
-      if (!x) return `<div class="cb empty"></div>`;
-      const on = mode && ((mode.type === 'build' && mode.b === x.id) || (mode.type === x.kind));
-      return `<button type="button" class="cb ${x.why ? 'no' : ''} ${x.lock ? 'lock' : ''} ${on ? 'on' : ''}" data-i="${i}" aria-label="${esc(x.name)}"><span class="k">${KEYS[i]}</span><img src="${x.img}" alt="">${x.cost ? `<span class="cost">${costHTML(x.cost, null, true)}</span>` : ''}${x.cd ? `<span class="cd" style="transform:scaleY(${x.cd})"></span>` : ''}</button>`;
-    }).join('');
+    s.forEach((x, i) => {
+      const c = cbs[i];
+      const on = !!x && !!mode && ((mode.type === 'build' && mode.b === x.id) || mode.type === x.kind);
+      const sig = x ? [x.kind, x.id, x.img, x.why ? 'n' : '', x.lock ? 'l' : '', on ? 'on' : '', x.cost ? JSON.stringify(x.cost) : ''].join('|') : '-';
+      if (sig !== c.sig) {
+        c.sig = sig; c.cdK = -1;
+        const press = c.el.classList.contains('press');
+        if (!x) { c.el.className = 'cb empty'; c.el.innerHTML = ''; c.el.removeAttribute('aria-label'); c.cd = null; }
+        else {
+          c.el.className = `cb${x.why ? ' no' : ''}${x.lock ? ' lock' : ''}${on ? ' on' : ''}${press ? ' press' : ''}`;
+          c.el.setAttribute('aria-label', x.name);
+          c.el.innerHTML = `<span class="k">${KEYS[i]}</span><img src="${x.img}" alt="">${x.cost ? `<span class="cost">${costHTML(x.cost, null, true)}</span>` : ''}<span class="cd" hidden></span>`;
+          c.cd = c.el.querySelector('.cd');
+        }
+      }
+      // 冷卻遮罩：原地改高度
+      if (x && c.cd) { const k = x.cd > 0 ? Math.ceil(x.cd * 40) / 40 : 0; if (k !== c.cdK) { c.cdK = k; c.cd.hidden = !k; if (k) c.cd.style.transform = `scaleY(${k})`; } }
+    });
+    // 一格都沒有（沒選東西、選到資源或對手）就整塊收起來，不留一個空盒子
+    const none = s.every((x) => !x);
+    cmds.classList.toggle('none', none); cmds.parentElement.classList.toggle('nocmd', none);
+    // 滑鼠停著的那一格內容換了，說明也跟著換
+    if (tipEl && !tip.hidden) { const x = slots[+tipEl.dataset.i]; const k = x ? x.kind + x.id + (x.why || '') : ''; if (k !== tipKey) showTip(x, tipEl); }
   }
 
+  let tipEl = null, tipKey = '';
   function showTip(x, el) {
-    if (!x) { tip.hidden = true; return; }
+    if (!x) { tip.hidden = true; tipEl = null; return; }
+    tipEl = el; tipKey = x.kind + x.id + (x.why || '');
     const P = player(G);
     tip.innerHTML = `<b>${esc(x.name)}</b>${x.cost ? `<div class="c">${costHTML(x.cost, P)}${x.time ? `<span>⏱ ${x.time} 秒</span>` : ''}</div>` : ''}${x.why ? `<div class="why">${esc(x.why)}</div>` : ''}<p>${esc(x.desc || '')}</p>`;
     tip.hidden = false;
@@ -294,8 +387,8 @@ export function createUI(app) {
     tip.style.top = Math.max(8, r.top - th - 10) + 'px';
   }
   cmds.addEventListener('pointerover', (ev) => { const b = ev.target.closest('.cb'); if (b && ev.pointerType === 'mouse') showTip(slots[+b.dataset.i], b); });
-  cmds.addEventListener('pointerout', (ev) => { if (!ev.relatedTarget || !cmds.contains(ev.relatedTarget)) tip.hidden = true; });
-  cmds.addEventListener('click', (ev) => { const b = ev.target.closest('.cb'); if (b) app.runSlot(slots[+b.dataset.i]); });
+  cmds.addEventListener('pointerout', (ev) => { if (!ev.relatedTarget || !cmds.contains(ev.relatedTarget)) { tip.hidden = true; tipEl = null; } });
+  cmds.addEventListener('click', (ev) => { const b = ev.target.closest('.cb'); if (b && slots[+b.dataset.i]) app.runSlot(slots[+b.dataset.i]); });
 
   function pressKey(k) {
     const i = KEYS.indexOf(k.toUpperCase());
@@ -339,7 +432,7 @@ export function createUI(app) {
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 360); }, kind === 'warn' ? 3800 : 3000);
   }
 
-  function reset() { infoSig = ''; cmdSig = ''; lastRes.food = lastRes.wood = lastRes.sand = -1; toasts.innerHTML = ''; lastToast = {}; tip.hidden = true; hoverTag.hidden = true; }
+  function reset() { infoSig = ''; ov = null; lastRes.food = lastRes.wood = lastRes.sand = -1; toasts.innerHTML = ''; lastToast = {}; tip.hidden = true; hoverTag.hidden = true; }
 
   return {
     bind,

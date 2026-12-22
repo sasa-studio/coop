@@ -14,6 +14,15 @@ html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);
 .panel[hidden]{display:none}
 .panel.slim{padding:22px 20px 18px}
 @keyframes pop{from{transform:scale(.86) translateY(16px);opacity:0}to{transform:none;opacity:1}}
+/* 開場面板會把遊戲畫面裡的沙沙整個蓋住，所以讓沙沙站在面板上緣打招呼（第一眼就看得到角色）。
+   面板要改成不裁切才露得出來；矮螢幕面板可能要捲，就不放。 */
+.panel.with-mascot{overflow:visible;margin-top:40px}
+.mascot{position:absolute;left:50%;top:-86px;width:104px;height:104px;margin-left:-52px;pointer-events:none;transform-origin:50% 96%;
+  animation:mascot-in .6s cubic-bezier(.34,1.56,.64,1) .32s both,mascot-idle 2.6s ease-in-out 1.1s infinite}
+@keyframes mascot-in{from{transform:translateY(46px) scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes mascot-idle{0%,100%{transform:scale(1,1)}50%{transform:scale(1.035,.965)}}
+@media (max-height:600px){.panel.with-mascot{overflow:auto;margin-top:0}.mascot{display:none}}
+@media (prefers-reduced-motion:reduce){.mascot{animation:none}}
 .kicker{margin:0 0 6px;font-size:13px;letter-spacing:.08em;color:var(--accent);font-weight:700}
 h1{margin:0 0 10px;font-size:32px;line-height:1.18;font-family:"Noto Serif TC","Songti TC",serif;font-weight:900}
 h2{margin:0 0 8px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;font-weight:900}
@@ -49,6 +58,8 @@ h2{margin:0 0 8px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;f
 .next a:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 .next i{display:block;font-style:normal;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--accent)}
 .next b{display:block;margin-top:2px;font-size:14px;line-height:1.4}
+.next b span{display:inline-block;max-width:100%}
+@media (max-width:340px){.next{flex-direction:column}} /* 很窄的手機兩塊排不下，改成上下疊 */
 
 /* 縣市大賽 */
 .rally{margin:14px 0 4px;padding:14px;border:3px solid var(--ink);border-radius:16px;background:#fff;text-align:left}

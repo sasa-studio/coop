@@ -54,14 +54,19 @@ for (const [a, b] of quick ? pairs.slice(0, 2) : pairs) {
 console.log('  勝場：' + PLAY_FACTIONS.map((f) => `${tuning.factions[f].name} ${wins[f]}`).join('、'));
 if (!quick && Math.max(...Object.values(wins)) >= 6) { fail++; console.log('  ✗ 有一族全勝，平衡要調'); }
 
-console.log('電腦難度（普通玩家代打 vs 三難度）');
+console.log('電腦難度（普通的電腦代打，各打 3 場）');
+// 單看一場會被運氣騙（128 場裡普通輸給輕鬆大約 2 場），所以三場裡要贏兩場才算數
 for (const d of ['easy', 'hard']) {
-  const G = createGame(tuning, { layout: 'twin', mode: 'skirmish', seed: 23, players: [{ faction: 'sand', ctrl: 'ai', diff: 'normal' }, { faction: 'forest', ctrl: 'ai', diff: d }] });
-  const o = play(G, 45 * 60);
-  const exp = d === 'easy' ? 0 : 1;
-  const good = o && o.winAlly === exp;
-  if (!good) console.log(`  （提醒）普通 vs ${d}：${o ? '第 ' + o.winAlly + ' 方贏' : '沒打完'}`);
-  else console.log(`  ✓ 普通 vs ${tuning.ai.player[d].name}：${d === 'easy' ? '普通贏' : '困難贏'} ${mm(o.t)}`);
+  let good = 0; const log = [];
+  for (const seed of [23, 57, 91]) {
+    const G = createGame(tuning, { layout: 'twin', mode: 'skirmish', seed, players: [{ faction: 'sand', ctrl: 'ai', diff: 'normal' }, { faction: 'forest', ctrl: 'ai', diff: d }] });
+    const o = play(G, 45 * 60);
+    const exp = d === 'easy' ? 0 : 1;
+    if (o && o.winAlly === exp) good++;
+    log.push(o ? (o.winAlly === 0 ? '普通' : tuning.ai.player[d].name) + '贏 ' + mm(o.t) : '沒打完');
+  }
+  const name = `普通 vs ${tuning.ai.player[d].name}：${d === 'easy' ? '普通' : '困難'} 3 場贏 ${good} 場（${log.join('、')}）`;
+  if (good >= 2) console.log('  ✓ ' + name); else { fail++; console.log('  ✗ ' + name); }
 }
 
 if (fail) { console.log(`\n${fail} 項沒過`); process.exit(1); }

@@ -238,15 +238,19 @@ async function runQuizSuite(cfg) {
       // 最擠的情況：有戰帖、有最高紀錄
       const o = await open({ url: `${PAGE}?from=b&s=${SC.b}`, vp: { width: w, height: h } });
       await result(o.p, cfg.sets.a); await o.p.waitForTimeout(250);
-      await o.p.evaluate(() => { document.getElementById('scr-result').hidden = true; document.getElementById('scr-title').hidden = false; });
-      await o.p.waitForTimeout(600); // 等卡片彈出來的動畫跑完再量
+      // 開場面板是測試自己硬切回來的，補一個 resize 讓頁面重新判斷「面板上緣站不站得下沙沙」
+      await o.p.evaluate(() => { document.getElementById('scr-result').hidden = true; document.getElementById('scr-title').hidden = false; dispatchEvent(new Event('resize')); });
+      await o.p.waitForTimeout(1100); // 等卡片彈出來、沙沙跳上來的動畫跑完再量
       const t = await o.p.evaluate(() => {
         const b = document.getElementById('btn-start').getBoundingClientRect();
-        return { fits: b.top >= 0 && b.bottom <= innerHeight, sx: document.documentElement.scrollWidth > innerWidth + 1 };
+        const m = document.querySelector('#scr-title .mascot');
+        const mr = m && getComputedStyle(m).display !== 'none' ? m.getBoundingClientRect() : null;
+        return { fits: b.top >= 0 && b.bottom <= innerHeight, sx: document.documentElement.scrollWidth > innerWidth + 1, mascot: mr ? Math.round(mr.top) : null };
       });
       await o.p.screenshot({ path: `${out}/size_${w}x${h}_title.png` });
       ok(t.fits, `${w}x${h} 開場不用捲就按得到開始鍵`);
       ok(!t.sx, `${w}x${h} 開場沒有橫向捲動`);
+      ok(t.mascot === null || t.mascot >= 0, `${w}x${h} 開場面板上的沙沙沒有超出畫面上緣（${t.mascot}）`);
       await result(o.p, cfg.sets.a); await o.p.waitForTimeout(700);
       await o.p.screenshot({ path: `${out}/size_${w}x${h}_result.png` });
       const r = await o.p.evaluate(() => {
