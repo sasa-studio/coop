@@ -134,6 +134,7 @@ function startSession(sess, opts = {}) {
     buildPanel();
     app.sfx.start(); app.sfx.play('horn');
     const old = document.getElementById('guide'); if (old) old.remove();
+    $('#hud').classList.remove('guiding');
     app.guide = sess.kind === 'local' && !opts.nocd ? createGuide(app, IS_TOUCH) : null;
     if (!app.guide) setTimeout(() => { if (app.sess === sess && !app.ended) toast(IS_TOUCH ? '先買裝備：點右上角「商店」或泉水旁的雜貨店' : '先買裝備：點右上角「商店」、泉水旁的雜貨店，或按 B', 'good', 4); }, 900);
     if (!app.guide && !localStorage.getItem('moba-helped')) { localStorage.setItem('moba-helped', '1'); $('#help').hidden = false; }
@@ -241,6 +242,17 @@ function banner(text, cls = '', hero = null) {
   b.className = cls; b.innerHTML = (hero ? `<img src="art/${hero}_face.webp" alt="">` : '') + `<span></span>`; b.querySelector('span').textContent = text; b.hidden = false;
   clearTimeout(bannerT); bannerT = setTimeout(() => { b.classList.add('out'); setTimeout(() => { b.hidden = true; b.classList.remove('out'); }, 350); }, 2200);
 }
+// 被敵方沙堡盯上時提醒一下（新手最常這樣倒下）
+function towerWarn(V, me) {
+  const w = app.sess.warn ||= { n: 0, next: 0 };
+  if (w.n >= 4 || V.t < w.next || me.respawnT > 0) return;
+  const tw = V.ents.find((e) => !e.dead && e.kind === 'tower' && e.team !== me.team && e.target === me.id);
+  if (!tw) return;
+  const tanks = V.ents.filter((e) => !e.dead && e.kind === 'creep' && e.team === me.team && (e.x - tw.x) ** 2 + (e.y - tw.y) ** 2 < tw.range * tw.range).length;
+  w.n++; w.next = V.t + 12;
+  toast(tanks ? '沙堡盯上你了！先退到紅圈外' : '沙堡在打你！退到紅圈外，等自己的小兵先進去', 'warn', 2.6);
+  app.sfx.play('error');
+}
 let toastEl = null, toastT = 0;
 function toast(text, cls = '', sec = 2) {
   // 小提示用 tip 區塊顯示在畫面中下
@@ -326,6 +338,7 @@ function hud(V, me) {
   void nw;
   $('#gold').textContent = Math.floor(me.gold);
   if (app.guide) app.guide.update(V, me);
+  towerWarn(V, me);
   $('#me-lv').textContent = me.level;
   const tab = T.hero.xpTable, lo = tab[me.level - 1] || 0, hi = tab[me.level];
   $('#me-xp').style.strokeDashoffset = hi ? 182 * (1 - (me.xp - lo) / (hi - lo)) : 0;

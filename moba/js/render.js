@@ -145,6 +145,15 @@ export function createRenderer(cv, T, map, heroArt) {
   const ctx = cv.getContext('2d');
   const A = buildArt(T);
   const ground = paintGround(T, map);
+  // 地圖外面種一圈樹（只是裝飾、不擋路）：家在地圖角落，鏡頭會拍到邊界外一點點，那裡要是樹林不是一塊平平的綠色。
+  // 樹冠是從樹根往上長的，所以上面那排種在邊界上、下面那排種遠一點，樹冠才不會蓋住地圖裡站人的地方
+  const outer = [];
+  {
+    const S = T.world.size, Ro = rng(91);
+    const row = (at, step) => { for (let i = -220; i < S + 220; i += step) { const [x, y] = at(i); outer.push({ x: x + (Ro() - 0.5) * 30, y: y + (Ro() - 0.5) * 24, r: 60 + Ro() * 16, kind: 'tree', v: Ro(), edge: true }); } };
+    row((i) => [i, -8], 96); row((i) => [-64, i], 96); row((i) => [S + 64, i], 96);
+    row((i) => [i, S + 168], 92); row((i) => [i + 46, S + 270], 100);
+  }
   const white = new Map(); // 受傷變白
   const whiteFor = (key, src) => { let w = white.get(key); if (!w && src) { w = whiteOf(src); white.set(key, w); } return w; };
   // 英雄身體縮圖（畫比較快）
@@ -217,7 +226,7 @@ export function createRenderer(cv, T, map, heroArt) {
     const sx = shk ? (Math.random() - 0.5) * shk : 0, sy = shk ? (Math.random() - 0.5) * shk : 0;
     const cx = R.cam.x + sx / z, cy = R.cam.y + sy / z;
     // 地面
-    ctx.fillStyle = '#5f8f5a'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#4b7f52'; ctx.fillRect(0, 0, W, H);
     const vx0 = cx - W / 2 / z, vy0 = cy - H / 2 / z, vw = W / z, vh = H / z;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     {
@@ -261,6 +270,7 @@ export function createRenderer(cv, T, map, heroArt) {
     // 要畫的東西，照 y 排
     const list = [];
     for (const o of map.obs) if (inView(o.x, o.y, 160)) list.push({ y: o.y, o });
+    for (const o of outer) if (inView(o.x, o.y, 160)) list.push({ y: o.y, o });
     T.teams.forEach((tm, team) => { const [sx, sy] = R.stallAt(team); if (inView(sx, sy, 200)) list.push({ y: sy, stall: team, x: sx, yy: sy }); });
     for (const e of V.ents) {
       if (e.dead || e.kind === 'zone') continue;
