@@ -41,6 +41,9 @@ h1 { font-family: var(--serif); font-weight: 900; font-size: clamp(30px, 4.4vw, 
 .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 800; font-size: 16px; padding: 14px 26px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--bg); transition: transform .4s var(--spring); }
 .btn:hover { transform: translateY(-3px) scale(1.02); }
 .btn.ghost { background: transparent; color: var(--ink); }
+.buy-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.buy-row + .small { margin: 14px 0 0; }
+.small a { color: inherit; font-weight: 700; }
 .small { font-size: 13px; color: var(--soft); margin-top: 10px; }
 .tabs { display: flex; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; }
 .tabs button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font: 700 14px var(--sans); color: var(--ink); cursor: pointer; transition: transform .35s var(--spring), background .2s; }
@@ -86,8 +89,12 @@ footer { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; font-size: 
     <h1>沙沙去洗沙了！<br>馬上回來</h1>
     <p>暫離、開台、下播三款動畫，8 秒無縫循環。每款都有全螢幕版、無字版，和可以直接疊在遊戲畫面上的透明背景版。</p>
     <div class="price"><b>NT$150</b><span>三款一起，買一次永久使用</span></div>
-    <a class="btn" id="buy" href="https://sasastudio.gumroad.com/l/sasa-stream" target="_blank" rel="noopener">用信用卡購買</a>
-    <p class="small">付款由國際收款平台處理，付款頁是英文：填信用卡就好，台灣發的卡都能刷。付完頁面和信箱都會給你下載連結。</p>
+    <div class="buy-row">
+      <a class="btn" id="buy" href="https://sasastudio.gumroad.com/l/sasa-stream?wanted=true" target="_blank" rel="noopener">用信用卡購買</a>
+      <a class="btn ghost" id="buy-all" href="https://sasastudio.gumroad.com/l/sasa-stream-all?wanted=true" target="_blank" rel="noopener">兩輯六款一起 NT$250</a>
+    </div>
+    <p class="small"><a href="#vol2">第 2 輯</a>是呼嚕、棉棉和呱滴，兩輯一起買省 NT$50。</p>
+    <p class="small">付款由國際收款平台處理，付款頁是英文，金額會換成美元顯示（NT$150 大約 4.5 美元）。填信用卡就好，台灣發的卡都能刷。付完頁面和信箱都會給你下載連結。</p>
   </div>
 </div>
 
@@ -131,8 +138,8 @@ footer { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; font-size: 
   </div>
   <p class="small">內容和第 1 輯一樣：每款有字版、無字版、透明背景角落版、靜態圖，附中文使用說明。</p>
   <div class="buy2">
-    <div><div class="price"><b>NT$150</b><span>第 2 輯三款</span></div><a class="btn" href="https://sasastudio.gumroad.com/l/sasa-stream2" target="_blank" rel="noopener">購買第 2 輯</a></div>
-    <div class="deal"><div class="price"><b>NT$250</b><span>第 1＋2 輯六款一起（省 NT$50）</span></div><a class="btn" href="https://sasastudio.gumroad.com/l/sasa-stream-all" target="_blank" rel="noopener">兩輯一起買</a></div>
+    <div><div class="price"><b>NT$150</b><span>第 2 輯三款</span></div><a class="btn" href="https://sasastudio.gumroad.com/l/sasa-stream2?wanted=true" target="_blank" rel="noopener">購買第 2 輯</a></div>
+    <div class="deal"><div class="price"><b>NT$250</b><span>第 1＋2 輯六款一起（省 NT$50）</span></div><a class="btn" href="https://sasastudio.gumroad.com/l/sasa-stream-all?wanted=true" target="_blank" rel="noopener">兩輯一起買</a></div>
   </div>
 </section>
 
@@ -142,6 +149,8 @@ footer { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; font-size: 
     <dt>有營利的頻道可以用嗎？</dt><dd>可以。直播、重播、精華、短影音都能用，也可以自己剪接加字。</dd>
     <dt>不能做什麼？</dt><dd>不能轉賣或把素材檔分享、重新上傳給別人，也不能拿去做數位收藏品、商標或人工智慧訓練資料。</dd>
     <dt>付款後多久拿到？</dt><dd>付款完成馬上給下載連結，收據信也會寄到你的信箱。</dd>
+    <dt>付款頁怎麼是英文、金額是美元？</dt><dd>我們用國際收款平台收信用卡，付款頁只有英文，金額會從新台幣換成美元顯示，實際扣款以付款頁上的數字為準。填信箱和信用卡資料、按付款就完成了。因為是海外刷卡，發卡銀行可能會另外收大約 1.5% 的手續費（NT$150 大約 2 元）。</dd>
+    <dt>可以退費嗎？</dt><dd>素材檔是數位內容，付款後馬上就能下載，所以不適用七天鑑賞期。下載不了或檔案打不開，寫信給我們，我們會幫你處理到好。</dd>
     <dt>沒有信用卡？</dt><dd>寫信到 <a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>，我們回你轉帳方式。</dd>
     <dt>想要自己的角色或頻道名字？</dt><dd>可以訂做，到<a href="../studio/">接案頁</a>寫給我們。</dd>
   </dl>
@@ -162,7 +171,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause(); }), { threshold: .4 });
 document.querySelectorAll('video[data-hover]').forEach((v) => io.observe(v));
 </script>
-<script src="en.js?v=20261222a"></script>
+<script src="en.js?v=20261223a"></script>
 <script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
 </body>
 </html>

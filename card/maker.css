@@ -25,6 +25,7 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .perks li { background: #fffaf2; border: 1.5px solid #ead9c6; border-radius: 999px; padding: 5px 14px; font-size: 14px; color: #6b4e3d; }
 .perks li::before { content: "✓ "; color: #c8553d; font-weight: 700; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; }
+.price-note { margin: 14px 0 0; font-size: 14px; color: #6b4e3d; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; font-weight: 800; font-size: 16px; line-height: 1;
   background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; padding: 12px 20px; cursor: pointer; box-shadow: 0 3px 0 var(--ink);
   transition: transform .3s var(--spring), box-shadow .2s; }

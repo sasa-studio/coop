@@ -32,8 +32,14 @@ SasaI18n.add({
   '試看只到第 2 幕。買一份 NT$99 會收到一組通行碼，貼上就能產生完整連結。同一組碼可以改 3 次（打錯字不用重買）。':
     'The preview stops after scene 2. Buy one copy for NT$99 (about US$3) to get a pass code, then paste it to create the full link. Each code works 3 times, so a typo doesn’t mean buying again.',
   '用信用卡購買 NT$99': 'Buy with card · NT$99',
-  '付款由國際收款平台處理，付款頁是英文：按購買鈕、填信用卡就好，台灣發的卡都能刷。付款後通行碼會顯示在頁面上，也會寄到你的信箱。':
-    'Payment is handled by Gumroad. After paying, your pass code appears on the receipt page and in your email.',
+  '付款頁怎麼是英文、金額是美元？': 'Why is the price shown in US dollars at checkout?',
+  '我們用國際收款平台收信用卡，付款頁只有英文，金額會從新台幣換成美元顯示，實際扣款以付款頁上的數字為準。填信箱和信用卡資料、按付款就完成了。因為是海外刷卡，發卡銀行可能會另外收大約 1.5% 的手續費（NT$99 大約 1 到 2 元）。':
+    'Cards are processed by Gumroad, which converts our NT$ price to US dollars at checkout. The amount on the checkout page is what you pay. Your card issuer may add its own foreign transaction fee.',
+  '可以退費嗎？': 'Can I get a refund?',
+  '通行碼是數位內容，付款後馬上就會拿到，所以不適用七天鑑賞期。通行碼用不了、或做好的連結打不開，寫信給我們，我們會幫你處理到好。':
+    'The pass code is a digital good delivered right after payment, so it is not returnable. If your code doesn’t work or a finished link won’t open, email us and we’ll sort it out.',
+  '付款由國際收款平台處理，付款頁是英文，金額會換成美元顯示（NT$99 大約 3 美元）。填信用卡就好，台灣發的卡都能刷。付款後通行碼會顯示在頁面上，也會寄到你的信箱。':
+    'Payment is handled by Gumroad and shown in US dollars (NT$99 is about US$3). After paying, your pass code appears on the receipt page and in your email.',
   '通行碼': 'Pass code',
   '試看前兩幕': 'Preview 2 scenes',
   '產生氣象站連結': 'Create station link',
