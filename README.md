@@ -33,6 +33,12 @@
 - 測試：`node rts/tests/test.mjs`（規則 32 項）；`node rts/tests/bot.mjs normal 30`（機器人照一般開局玩，看難度曲線）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node rts/tests/playtest.cjs`（瀏覽器實際操作＋截圖）。
 - 網址參數：`?play` 跳過標題直接開始、`?reveal` 全圖亮（測試用）。
 
+## 沙沙推塔隊（moba/，原創三路推塔）
+網址 https://sasa-studio.github.io/coop/moba/ 。晴天隊對月夜隊，5 對 5 或 3 對 3，可以對電腦，也可以開房連線。借用 `rts/js/` 的 util、sprites、minions、audio、path（改那幾個檔要連這裡的測試一起跑）。
+- 數值：`moba/data/tuning.json`（改了要同時改 `index.html` 與 `js/main.js` 的版本號；改超過 2 倍要在 PR 列出）。
+- 測試：`node moba/tests/test.mjs`（規則＋電腦互打）；`node moba/tests/ai_metrics.mjs 8 normal`（電腦互打統計：衝塔送死、發呆、掉頭次數，調電腦或數值後拿來前後對照）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node moba/tests/playtest.cjs`（瀏覽器用真人手速點商店與背包、手機橫拿）。
+- 網址參數：`?play&hero=mimi&diff=easy&size=3` 直接開打、`?nocd` 練習、`?touch` 手機介面、`?local` 同台兩分頁測連線、`#room=房號` 邀請連結。
+
 ## 共用設定（所有遊戲同一套，不用登入）
 - `js/net_config.js`：TURN 中繼（Metered 免費方案）。
 - `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。

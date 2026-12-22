@@ -300,8 +300,13 @@ input { font-family: inherit; font-size: 17px; font-weight: 800; border: 2.5px s
 .shopbtn .coin { margin-left: 4px; }
 .touch .shopbtn { font-size: 13px; }
 /* 新手教學卡 */
-#guide { position: absolute; left: max(8px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 216px); width: 270px; display: flex; gap: 10px; align-items: flex-start; background: var(--cream); border: 3px solid var(--ink); border-radius: 16px; padding: 10px 12px 10px 8px; box-shadow: 0 4px 0 rgba(43,34,48,0.45); z-index: 12; }
+#guide { position: absolute; left: calc(max(8px, env(safe-area-inset-left)) + 214px); top: max(8px, env(safe-area-inset-top)); width: 300px; display: flex; gap: 10px; align-items: flex-start; background: var(--cream); border: 3px solid var(--ink); border-radius: 16px; padding: 10px 12px 10px 8px; box-shadow: 0 4px 0 rgba(43,34,48,0.45); z-index: 12; }
 #guide.pop { animation: gpop .45s var(--pop) both; }
+/* 視窗窄到會碰到中間的比分時，改放右上角按鈕下面，戰報往下讓 */
+@media (max-width: 1240px) {
+  body:not(.touch) #guide { left: auto; right: max(8px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + 52px); width: 270px; }
+  body:not(.touch) #hud.guiding #feed { top: calc(max(8px, env(safe-area-inset-top)) + 232px); }
+}
 @keyframes gpop { from { opacity: 0; transform: scale(.7) translateX(-20px); } }
 #guide img { width: 58px; height: 58px; object-fit: contain; flex: none; }
 #guide small { display: block; font-size: 11px; color: #8a6f5c; font-weight: 800; }

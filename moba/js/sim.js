@@ -895,6 +895,7 @@ function autoTarget(G, u, R) {
   return best;
 }
 
+const LEASH0 = { notice: 420, chase: 520, lane: 420 };
 function stepCreep(G, c, dt) {
   c.atkT -= dt;
   if (c.stunT > 0) { c.stunT -= dt; c.wind = 0; return; }
@@ -902,8 +903,12 @@ function stepCreep(G, c, dt) {
   c.thinkT -= dt;
   let t = get(G, c.target);
   if (t && (!targetable(G, c, t) || d2(c.x, c.y, t.x, t.y) > 900 * 900)) { t = null; c.target = 0; }
+  const LE = G.T.creeps.leash || LEASH0; // 瀏覽器還留著舊的數值檔時用這組，不要整場壞掉
   if (c.thinkT <= 0) {
     c.thinkT = 0.25;
+    // 追英雄只追一小段：人跑遠了、或自己離開路太遠，就放手回路上（不然會一路追進人家的沙浴池）
+    c.stray = distToPoly(G.T.lanes[c.lane].pts, c.x, c.y) > LE.lane;
+    if (t && t.kind === 'hero' && (c.stray || d2(c.x, c.y, t.x, t.y) > LE.chase * LE.chase)) { t = null; c.target = 0; }
     // 有英雄在附近打我方英雄 → 改打他
     let best = null, bs = Infinity;
     for (const e of G.ents) {
@@ -912,7 +917,12 @@ function stepCreep(G, c, dt) {
       const dd = Math.sqrt(d2(c.x, c.y, e.x, e.y));
       if (dd > 560) continue;
       let s = dd;
-      if (e.kind === 'hero') s += (e.hotT && G.t - e.hotT < 2 && dd < 600) ? -200 : 260;
+      if (e.kind === 'hero') {
+        const bully = e.hotT && G.t - e.hotT < 2;
+        // 離開路太遠時不找英雄；平常要夠近才盯上（比放手的距離短，才不會放了又追）
+        if (c.stray || (!bully && dd > LE.notice)) continue;
+        s += bully ? -200 : 260;
+      }
       if (e.kind === 'tower' || e.kind === 'core') s += 120;
       if (s < bs) { bs = s; best = e; }
     }
