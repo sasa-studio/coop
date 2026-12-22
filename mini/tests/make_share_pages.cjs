@@ -14,6 +14,23 @@ const BASE = 'http://localhost:8765';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const dataUri = (buf, type) => `data:${type};base64,${buf.toString('base64')}`;
 
+// 把穿雨衣擺到某一晚的某個狀態拍一張（make_og.cjs 拍作品首頁的預覽圖也用這個）。
+// set 直接蓋到遊戲狀態上（欄位見 raincoat.js 的 G）；坐墊是彈簧，要等它停，停了再蓋一次把時間和濕度擺回指定的值。
+async function stageRaincoat(page, round, set) {
+  await page.goto(`${BASE}/mini/raincoat/`);
+  await page.waitForFunction(() => window.__raincoat && window.__raincoat.showResult);
+  await page.click('#btn-start');
+  await page.waitForSelector('#scr-round:not([hidden])');
+  await page.evaluate((r) => { window.__raincoat.round = r; }, round);
+  await page.click('#btn-go');
+  await page.waitForTimeout(1100); // 等雨下滿畫面
+  await page.evaluate((st) => Object.assign(window.__raincoat, st), set);
+  await page.waitForTimeout(700);
+  await page.evaluate((st) => Object.assign(window.__raincoat, st), set);
+  await page.waitForTimeout(60);
+  return page.screenshot({ type: 'png' });
+}
+
 // 各作品怎麼拍左邊那張遊戲畫面：回傳 { good, bad } 兩張 PNG（前兩個等第用 good、其他用 bad），
 // 另外可以給 top（畫面往上切掉多少，預設 76，剛好切掉收衣服上面那排數字）和 bg（圖還沒蓋到的底色）。
 const SHOOT = {
@@ -44,24 +61,12 @@ const SHOOT = {
   },
   // 穿雨衣：直接把遊戲擺到想拍的那一刻（第幾晚、做到第幾步、淋多濕、紅燈剩幾秒）
   async raincoat(page) {
-    const snap = async (round, set) => {
-      await page.goto(`${BASE}/mini/raincoat/`);
-      await page.waitForFunction(() => window.__raincoat && window.__raincoat.showResult);
-      await page.click('#btn-start');
-      await page.waitForSelector('#scr-round:not([hidden])');
-      await page.evaluate((r) => { window.__raincoat.round = r; }, round);
-      await page.click('#btn-go');
-      await page.waitForTimeout(1100); // 等雨下滿畫面
-      await page.evaluate((st) => Object.assign(window.__raincoat, st), set);
-      await page.waitForTimeout(120);
-      return page.screenshot({ type: 'png' });
-    };
     return {
       // 第一晚：黃雨衣已經套好，只差蓋坐墊，紅燈還有四十幾秒
-      good: await snap(0, { step: 4, prog: 0, parts: { top: true }, t: 5, wet: 0.05, say: '' }),
-      // 第三晚：西北雨，安全帽脫了、雨衣還沒穿，紅燈剩 4 秒
-      bad: await snap(2, { step: 3, prog: 1, parts: { pants: true, noHelmet: true }, t: 12, wet: 0.78, say: '' }),
-      top: 40, bg: '#3a3f52',
+      good: await stageRaincoat(page, 0, { step: 4, prog: 0, parts: { top: true }, t: 5, wet: 0.05, say: '' }),
+      // 第三晚：西北雨，安全帽脫了、雨衣還沒穿，正在套鞋套，紅燈剩 4 秒
+      bad: await stageRaincoat(page, 2, { step: 3, prog: 1, parts: { pants: true, noHelmet: true }, t: 12, wet: 0.78, say: '' }),
+      top: 40, bg: '#343949',
     };
   },
 };
@@ -150,7 +155,10 @@ a{display:block;margin-top:18px;padding:13px 16px;border:3px solid #3b2a20;borde
 `;
 }
 
-(async () => {
+module.exports = { stageRaincoat };
+
+// 直接執行才產生分享頁（被 make_og.cjs 拿去用的時候不跑）
+if (require.main === module) (async () => {
   const want = process.argv.slice(2);
   const quizzes = want.length ? want : Object.keys(SHOOT);
   const browser = await chromium.launch();
