@@ -1,5 +1,6 @@
 // 桌寵動作連續截圖：用假時鐘一格一格推進，排成一張總表（看動作連不連、有沒有穿幫）
-// 用法：node film.cjs <情境> [app]
+// 用法：先在 coop 根目錄開 python3 -m http.server 8765，再 node desk/tests/film.cjs <情境> [app|phone]
+// 總表存到系統暫存資料夾的 desk_film_<情境>.jpg
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -43,7 +44,7 @@ async function tapAt(p, fy) { const r = await rect(p); await p.mouse.click(r.x +
   if (sc.do) await sc.do(p);
   if (sc.mid) await p.clock.runFor(sc.mid);
   if (sc.do2) await sc.do2(p);
-  const dir = `/tmp/desk/film_${name}${app ? '_app' : phone ? '_phone' : ''}`; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
+  const dir = `${require('os').tmpdir()}/desk_film_${name}${app ? '_app' : phone ? '_phone' : ''}`; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
   const clip = app ? undefined : phone ? { x: 0, y: 60, width: 390, height: 330 } : { x: 20, y: 60, width: 560, height: 350 };
   for (let i = 0; i < sc.shots; i++) {
     if (sc.step) await sc.step(p, i);

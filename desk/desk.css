@@ -43,7 +43,8 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .cloud::before { content: ""; position: absolute; width: 30px; height: 30px; background: #fff; border: 4px solid var(--line); border-bottom: none; border-radius: 50% 50% 0 0; left: 12px; top: -18px; }
 .cloud.c1 { width: 80px; left: 18px; top: 40px; animation: drift 9s ease-in-out infinite alternate; }
 .cloud.c2 { width: 64px; left: 110px; top: 86px; animation: drift 11s ease-in-out infinite alternate-reverse; }
-.rain { position: absolute; inset: -20px 0 0; display: none; background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(255,255,255,.85) 14px 16px, transparent 16px 30px); background-size: 30px 40px; animation: rain .5s linear infinite; }
+/* 注意：雨絲這一層不能叫 .rain。場景本身下雨時會加上 rain 這個狀態字，撞名會讓整個場景被 display:none 藏起來 */
+.rainfall { position: absolute; inset: -20px 0 0; display: none; background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(255,255,255,.85) 14px 16px, transparent 16px 30px); background-size: 30px 40px; animation: rain .5s linear infinite; }
 
 .scene.night .sky { background: linear-gradient(#2d3a6a, #4d5c96); }
 .scene.night .sun { display: none; }
@@ -52,7 +53,7 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .scene.cloudy .sky { background: linear-gradient(#a9c3d6, #dbe7ef); }
 .scene.rain .sky { background: linear-gradient(#7d93a6, #b6c4cf); }
 .scene.rain .sun, .scene.cloudy .sun { display: none; }
-.scene.rain .rain { display: block; }
+.scene.rain .rainfall { display: block; }
 .scene.night.rain .sky, .scene.night.cloudy .sky { background: linear-gradient(#26304f, #3b4670); }
 .scene.hot .sky { background: linear-gradient(#ffb86b, #ffe3a6); }
 
@@ -72,7 +73,7 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .sasa.held .actor-body img { cursor: grabbing; }
 .sasa:focus-visible .actor-shadow { box-shadow: 0 0 0 4px var(--blue); }
 /* 泡泡：位置由程式設定（講話的人頭頂上），從尖角那一點彈出來 */
-.bubble { position: absolute; left: 50%; bottom: 0; z-index: 4; max-width: min(88%, 19em); background: #fff; border: 4px solid var(--line); border-radius: 20px; padding: 7px 14px; font-weight: 800; font-size: 16px; line-height: 1.35; text-align: center; text-wrap: balance; transform-origin: calc(50% + var(--tail, 0px)) calc(100% + 12px); pointer-events: none; will-change: transform; }
+.bubble { position: absolute; left: 50%; bottom: 0; z-index: 4; width: max-content; max-width: min(88%, 19em); background: #fff; border: 4px solid var(--line); border-radius: 20px; padding: 7px 14px; font-weight: 800; font-size: 16px; line-height: 1.35; text-align: center; text-wrap: balance; transform-origin: calc(50% + var(--tail, 0px)) calc(100% + 12px); pointer-events: none; will-change: transform; }
 .bubble.gone { visibility: hidden; }
 .bubble::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -11px; width: 14px; height: 14px; background: #fff; border-right: 4px solid var(--line); border-bottom: 4px solid var(--line); transform: translateX(-50%) rotate(45deg); }
 
@@ -132,16 +133,34 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 @keyframes drift { to { transform: translateX(24px); } }
 @keyframes rain { to { background-position: -10px 40px; } }
 
+/* 手機、或視窗不高的筆電：計時圈和開始鈕並排，開始鈕不用往下捲就按得到 */
+@media (max-width: 420px), (max-height: 820px) {
+  .timer-card { grid-template-columns: auto 1fr; grid-template-areas: "modes modes" "ring ctrl" "len len"; align-items: center; column-gap: 16px; }
+  .modes { grid-area: modes; justify-self: center; }
+  .ring-wrap { grid-area: ring; width: 136px; height: 136px; justify-self: end; }
+  .time { font-size: 36px; }
+  .len-row { grid-area: len; justify-self: center; }
+  .ctrl { grid-area: ctrl; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 230px; }
+  .ctrl .btn.big { order: -1; flex: 1 0 100%; min-width: 0; padding: 15px 10px; }
+}
 @media (max-width: 420px) {
+  #app { gap: 14px; }
+  .top { flex-wrap: nowrap; gap: 6px; }
+  .logo { gap: 6px; }
+  .logo small { font-size: 15px; padding: 3px 9px; letter-spacing: 1px; white-space: nowrap; }
+  .top-right { gap: 6px; }
+  .chip, .city-pick select { font-size: 14px; padding: 6px 10px; }
+  .city-pick select { padding-right: 24px; }
+  .chip .lbl { display: none; }
   .scene { height: 300px; --sasa-h: 170px; --friend-h: 56px; }
   .bubble { font-size: 15px; }
   .window { width: 190px; height: 128px; }
-  .logo span { font-size: 34px; }
+  .logo span { font-size: 30px; letter-spacing: 1px; }
   .friend { width: 58px; height: 58px; }
   .friend.back { width: 49px; height: 49px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sun, .stars, .cloud, .rain { animation: none; }
+  .sun, .stars, .cloud, .rainfall { animation: none; }
 }
 
 /* ---------- 桌面版（body.app）：透明常駐小窗，只留沙沙、朋友和精簡計時器 ---------- */

@@ -3,6 +3,11 @@
 // 角色動畫引擎在 actor.js（多格立繪＋彈簧＋跳躍＋眨眼＋嘴型），這裡負責「什麼時候做什麼動作」。
 'use strict';
 
+// 舊版頁面（瀏覽器快取）配到新版程式時，圖檔清單和動畫引擎不會被載入：重新整理一次拿新頁面
+if (!window.SASA_SPRITES || !window.SasaActor) {
+  if (!sessionStorage.getItem('sasa-desk-reload')) { sessionStorage.setItem('sasa-desk-reload', '1'); location.reload(); }
+  throw new Error('桌寵的圖檔清單沒有載到');
+}
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const SP = window.SASA_SPRITES;
@@ -234,7 +239,7 @@ function wakeUp(self) {
 }
 
 // 演一段：演完自動回到該有的姿勢。新的演出開始，舊的會自己停。
-let acting = false, actId = 0, nextFidget = 5, chatAt = 40, typeNext = 0, typeLeft = 0, zNext = 0, fidgetN = 0, lastBit = '';
+let acting = false, actId = 0, noFidget = false, nextFidget = 5, chatAt = 40, typeNext = 0, typeLeft = 0, zNext = 0, fidgetN = 0, lastBit = '';
 function act(script) {
   const id = ++actId; acting = true;
   return sasa.run(async (a, g) => {
@@ -486,7 +491,7 @@ function weatherRemark() {
   const first = !weatherKey; weatherKey = key;
   const tryIt = (n) => {
     if (sayQueue.length || bubbleSp.t === 1) { if (n > 0) setTimeout(() => tryIt(n - 1), 2500); return; }   // 等沙沙把話講完
-    if (!acting && !held && !T.running && !napping && sasa.base === 'idle') act(BITS.weather);
+    if (!acting && !held && !T.running && !napping && !noFidget && sasa.base === 'idle') act(BITS.weather);
   };
   setTimeout(() => tryIt(6), first ? 6500 : 400);
 }
@@ -734,8 +739,10 @@ async function openPip() {
   mini.time.textContent = timeEl.textContent; updateGoLabel();
   mini.go.addEventListener('click', startPause);
   spot.addEventListener('pointerdown', () => { sasa.squash(5); sfx.pop(); lastInteract = performance.now(); if (napping) wakeUp(false); });
-  win.addEventListener('pagehide', () => { mini = null; $('#btn-pip').textContent = '小窗'; });
+  // 小窗關掉時，排在小窗上的那一格畫面更新不會再來，要改回主頁自己排，不然主頁的沙沙會整個停住
+  win.addEventListener('pagehide', () => { mini = null; $('#btn-pip').textContent = '小窗'; reschedule(); });
   $('#btn-pip').textContent = '收回';
+  reschedule();
   say('我在小窗裡陪你，切去工作吧');
 }
 
@@ -836,7 +843,7 @@ function loop() {
   if (!acting && !held) {
     const want = baseFrame();
     if (sasa.base !== want) act();
-    else if (sasa.t >= nextFidget) fidget();
+    else if (sasa.t >= nextFidget && !noFidget) fidget();
     else if (want === 'work') typing();
     else if (want === 'sleep' && sasa.t >= zNext) { zzz(); zNext = sasa.t + 1.6; }
     if (want === 'idle' && sasa.base === 'idle' && !acting) sasa.rot.t = lookAt * 4.5;
@@ -983,6 +990,8 @@ window.__desk = {
   T, S, sasa, finish, FRIENDS, startPause, setMode, friendLine, friends: friendEls, tap, say,
   get acting() { return acting; }, get napping() { return napping; }, get held() { return !!held; },
   nap() { lastInteract = -1e9; noNapUntil = 0; },
+  still(v) { noFidget = !!v; },            // 測試用：先不要自己做小動作
   fidget(k) { return act(BITS[k]); }, skit,
-  bubble: () => ({ text: bubble.textContent, shown: bubbleSp.t === 1 }),
+  bubble: () => ({ text: bubble.textContent, shown: bubbleSp.t === 1, queue: sayQueue.length }),
+  fx: () => parts.map((p) => p.kind), view: sasaView,
 };
