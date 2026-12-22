@@ -29,6 +29,16 @@ const sfx = new Sfx();
 addEventListener('resize', () => renderer.resize());
 
 let G = null, ais = [null, null], auto = false;
+const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+// 存在瀏覽器裡的小紀錄（讀不到、存不了都無妨）
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 無妨 */ } },
+};
+const DIFFS = ['easy', 'normal', 'hard'], DIFF_NAME = { easy: '簡單', normal: '普通', hard: '困難' };
+const medals = store.get('sasa-fight-medals', {});   // 用哪個角色打贏過哪些難度：{ sasa: { easy: true }, ... }
+let played = store.get('sasa-fight-played', 0);      // 真人打完幾場（新手提示只在前 3 場出現）
+let lossStreak = 0;                                  // 連輸幾場（連輸兩場會建議換簡單一級）
 // 預設難度「簡單」（稽查 P1-06：新手亂按對普通 1 分鐘內就輸）；記住玩家上次選的
 let savedDiff = null; try { savedDiff = localStorage.getItem('sasa-fight-diff'); } catch (e) { /* 無妨 */ }
 let pick = qs.get('p') || 'sasa', diff = qs.get('diff') || (['easy', 'normal', 'hard'].includes(savedDiff) ? savedDiff : 'easy');
@@ -38,17 +48,71 @@ function buildSelect() {
   const box = $('#cards'); box.innerHTML = '';
   for (const [id, f] of Object.entries(data.fighters)) {
     const b = document.createElement('button'); b.className = 'card' + (id === pick ? ' on' : ''); b.dataset.id = id;
-    b.innerHTML = `<img src="art/${f.art.idle}.webp" alt=""><b>${f.name}</b><small>${f.species}・${f.role}</small><span class="moves">${['attack', 'skill1', 'skill2', 'ult'].map((k) => f.moves[k].name).join('　')}</span>`;
+    const md = medals[id] || {};
+    b.innerHTML = `<img src="art/${f.art.idle}.webp" alt=""><b>${f.name}</b><small>${f.species}・${f.role}</small>`
+      + `<span class="moves">${['attack', 'skill1', 'skill2', 'ult'].map((k) => `<i>${f.moves[k].name}</i>`).join('')}</span>`
+      + `<span class="medals">${DIFFS.map((d) => `<i class="${md[d] ? 'got' : ''}">${md[d] ? '★' : '☆'} ${DIFF_NAME[d]}</i>`).join('')}</span>`;
     b.onclick = () => { pick = id; sfx.unlock(); sfx.play({ type: 'jump' }); buildSelect(); };
     box.appendChild(b); pressBounce(b);
   }
   for (const d of document.querySelectorAll('[data-diff]')) { d.classList.toggle('on', d.dataset.diff === diff); d.onclick = () => { diff = d.dataset.diff; try { localStorage.setItem('sasa-fight-diff', diff); } catch (e) { /* 無妨 */ } buildSelect(); }; }
 }
 for (const el of document.querySelectorAll('.btn')) pressBounce(el);
-$('#go').onclick = () => start(false);
+// 第一次按「開打」先看一次怎麼玩（之後可以從「怎麼玩」再看）
+let howtoThenStart = false;
+function openHowto(thenStart) {
+  howtoThenStart = thenStart; sfx.unlock();
+  $('#howto-go').textContent = thenStart ? '知道了，開打' : '知道了';
+  $('#howto').classList.remove('hidden');
+}
+$('#howto-go').onclick = () => { store.set('sasa-fight-howto', true); $('#howto').classList.add('hidden'); if (howtoThenStart) start(false); };
+$('#how').onclick = () => openHowto(false);
+$('#go').onclick = () => { if (store.get('sasa-fight-howto', false)) start(false); else openHowto(true); };
 $('#watch').onclick = () => start(true);
 $('#again').onclick = () => { if (NET) { if (NET.side === 0) netStart(); return; } start(auto); };
-$('#back').onclick = () => { leaveNet(); $('#end').classList.add('hidden'); $('#select').classList.remove('hidden'); G = null; document.body.classList.remove('playing'); };
+$('#next').onclick = () => { diff = $('#next').dataset.diff; try { localStorage.setItem('sasa-fight-diff', diff); } catch (e) { /* 無妨 */ } start(false); };
+$('#back').onclick = () => { leaveNet(); $('#end').classList.add('hidden'); $('#select').classList.remove('hidden'); G = null; document.body.classList.remove('playing', 'ended'); buildSelect(); };
+
+// ---------- 觸控按鈕：寫上這個角色的招式名字，冷卻中轉一圈暗的、好了彈一下 ----------
+const padEls = {}; for (const el of document.querySelectorAll('#touch [data-b]')) padEls[el.dataset.b] = el;
+const padSeen = {};
+function setPads(def) { for (const k of ['attack', 'skill1', 'skill2', 'ult']) padEls[k].querySelector('b').textContent = def.moves[k].name; }
+function updatePads() {
+  for (const k of ['skill1', 'skill2', 'ult']) {
+    const v = Math.max(0, Math.min(1, renderer.cdShow[k].value)), ready = renderer.cdReady[k], pop = renderer.cdPop[k].value, el = padEls[k];
+    const key = (ready ? 'r' : 'w') + v.toFixed(2) + pop.toFixed(2); if (padSeen[k] === key) continue; padSeen[k] = key;
+    el.style.setProperty('--cd', ready ? '0' : v.toFixed(3)); el.style.setProperty('--pop', pop.toFixed(3)); el.classList.toggle('wait', !ready);
+  }
+}
+
+// ---------- 新手提示（真人的前 3 場）：規則、失衡破百、掉下去可以跳回來；每場每種最多一次 ----------
+let tipSt = { on: false };
+function tipEvents(e) {
+  if (!tipSt.on) return;
+  if (e.type === 'fight' && G.round === 1 && !tipSt.rule) { tipSt.rule = true; renderer.tip('把對手打出左右邊緣，就贏一回合', 4.2); }
+  else if (e.type === 'falling' && e.side === renderer.me && !tipSt.fall) { tipSt.fall = true; renderer.tip(coarse ? '掉下去時按「跳」，可以飛回來' : '掉下去時按空白鍵，可以飛回來'); }
+  else if (e.type === 'hit' && e.side !== renderer.me && e.imb >= 100 && !tipSt.hundred) { tipSt.hundred = true; renderer.tip('對手失衡破百了，再打就飛出去'); }
+}
+
+// 結算面板出現時收起觸控按鈕（不然會蓋住「再打一場」）；等的這 1.2 秒裡如果已經重開或離開就不顯示
+function showEnd() { if (!G || G.state !== 'matchEnd') return; $('#end').classList.remove('hidden'); document.body.classList.add('ended'); }
+// ---------- 打完：寫一句結果、記下打贏的難度、建議下一步 ----------
+function onMatchEnd() {
+  const msg = $('#end-msg'), next = $('#next'), again = $('#again');
+  next.classList.add('hidden'); next.classList.add('primary'); again.classList.add('primary'); msg.textContent = '';
+  if (NET) { msg.textContent = G.matchWinner === NET.side ? '你贏了' : '對手贏了'; return; }
+  if (auto) return;
+  played++; store.set('sasa-fight-played', played);
+  const i = DIFFS.indexOf(diff), won = G.matchWinner === 0;
+  if (won) {
+    lossStreak = 0; (medals[pick] = medals[pick] || {})[diff] = true; store.set('sasa-fight-medals', medals);
+    msg.textContent = `你用${data.fighters[pick].name}打贏了${DIFF_NAME[diff]}電腦` + (i === 2 ? '，三種難度都難不倒你' : '');
+    if (i < 2) { next.textContent = `挑戰${DIFF_NAME[DIFFS[i + 1]]}`; next.dataset.diff = DIFFS[i + 1]; next.classList.remove('hidden'); again.classList.remove('primary'); }
+  } else {
+    lossStreak++; msg.textContent = '差一點，再來一場';
+    if (lossStreak >= 2 && i > 0) { next.textContent = `換${DIFF_NAME[DIFFS[i - 1]]}試試`; next.dataset.diff = DIFFS[i - 1]; next.classList.remove('hidden'); next.classList.remove('primary'); }
+  }
+}
 
 // ---------- 線上對戰（4 碼房號，不用登入） ----------
 let NET = null; // { wire, side, ls, code, picks, oppPick }
@@ -63,7 +127,7 @@ function leaveNet(silent) {
 }
 function netLost(why) {
   if (!NET) return; NET = null; $('#net-badge').classList.add('hidden');
-  G = null; document.body.classList.remove('playing'); $('#end').classList.add('hidden');
+  G = null; document.body.classList.remove('playing', 'ended'); $('#end').classList.add('hidden');
   showOnline(true); $('#net-room').classList.add('hidden'); $('#net-join').classList.remove('hidden');
   netMsg(why === 'peer-unavailable' ? '找不到這個房間，請確認房號。' : '跟對手的連線斷了，可以重新開房間。');
 }
@@ -110,7 +174,8 @@ function beginNet(picks, seed, gid, delay) {
   NET.ls.reset(gid, delay); NET.picks = picks;
   G = createMatch(data, picks, seed); ais = [null, null]; auto = false; acc = 0;
   renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
-  showOnline(false); $('#select').classList.add('hidden'); $('#end').classList.add('hidden');
+  renderer.me = NET.side; renderer.moveBar = !coarse; renderer.tips = []; tipSt = { on: false }; setPads(data.fighters[picks[NET.side]]);
+  showOnline(false); $('#select').classList.add('hidden'); $('#end').classList.add('hidden'); document.body.classList.remove('ended');
   $('#again').textContent = NET.side === 0 ? '再打一場' : '等房主開下一場';
   $('#net-badge').textContent = '線上對戰・你是' + (NET.side === 0 ? '左邊' : '右邊') + '的' + data.fighters[picks[NET.side]].name;
   $('#net-badge').classList.remove('hidden');
@@ -132,8 +197,10 @@ function start(watch) {
   G = createMatch(data, [pick, cpu], (Date.now() & 0xffff) || 1);
   ais = [auto ? makeAi(diff) : null, makeAi(diff)];
   netSt = { on: !auto && diff === 'easy' };   // 簡單難度：玩家每回合有一次沙雲安全網
+  renderer.me = auto ? -1 : 0; renderer.moveBar = !auto && !coarse; renderer.tips = [];
+  tipSt = { on: !auto && played < 3 }; setPads(data.fighters[pick]);
   renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
-  $('#select').classList.add('hidden'); $('#end').classList.add('hidden');
+  $('#select').classList.add('hidden'); $('#end').classList.add('hidden'); document.body.classList.remove('ended');
   document.body.classList.toggle('playing', true);
 }
 
@@ -151,11 +218,11 @@ function frame() {
       G.fighters[1].input = aiInput(G, G.fighters[1], ais[1], STEP);
       step(G); acc -= STEP;
       if (netSt.on) safetyNet(G, 0, netSt);
-      for (const e of G.events) { renderer.onEvent(G, e); sfx.play(e); }
+      for (const e of G.events) { renderer.onEvent(G, e); sfx.play(e); tipEvents(e); }
       G.events.length = 0;
     }
-    renderer.draw(G, dt);
-    if (G.state === 'matchEnd' && !endShown) { endShown = true; setTimeout(() => $('#end').classList.remove('hidden'), 1200); }
+    renderer.draw(G, dt); if (coarse && renderer.me >= 0) updatePads();
+    if (G.state === 'matchEnd' && !endShown) { endShown = true; onMatchEnd(); setTimeout(showEnd, 1200); }
     if (G.state !== 'matchEnd') endShown = false;
   } else drawIdle(dt);
   requestAnimationFrame(frame);
@@ -180,8 +247,8 @@ function netFrame(dt) {
   $('#net-badge').classList.toggle('warn', waiting > 1500 || ls.desync);
   if (ls.desync && !NET.warned) { NET.warned = true; console.warn('連線對戰：兩邊狀態不一致'); }
   if (waiting > 15000) { netLost('close'); return; }
-  renderer.draw(G, dt);
-  if (G.state === 'matchEnd' && !endShown) { endShown = true; setTimeout(() => $('#end').classList.remove('hidden'), 1200); }
+  renderer.draw(G, dt); if (coarse) updatePads();
+  if (G.state === 'matchEnd' && !endShown) { endShown = true; onMatchEnd(); setTimeout(showEnd, 1200); }
   if (G.state !== 'matchEnd') endShown = false;
 }
 // 背景分頁：畫面更新停了也要繼續交換按鍵、往下跑，對手才不會卡住
@@ -191,6 +258,7 @@ if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G 
 // 選角時背景放一場電腦對打
 let demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), 3), demoAi = [makeAi('hard'), makeAi('hard')];
 function drawIdle(dt) {
+  renderer.me = -1;
   acc += dt;
   while (acc >= STEP) { for (const f of demo.fighters) f.input = aiInput(demo, f, demoAi[f.side], STEP); step(demo); acc -= STEP; for (const e of demo.events) renderer.onEvent(demo, e); demo.events.length = 0; }
   if (demo.state === 'matchEnd') { demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), (Math.random() * 1e6) | 0); renderer.fx.clear(); renderer.banners = []; }
@@ -200,4 +268,4 @@ function drawIdle(dt) {
 buildSelect();
 if (qs.has('auto')) start(true); else if (qs.has('play')) start(false);
 requestAnimationFrame(frame);
-window.__sasaFight = { get G() { return G; }, start, get net() { return NET; } };
+window.__sasaFight = { get G() { return G; }, start, get net() { return NET; }, get view() { return renderer; } };

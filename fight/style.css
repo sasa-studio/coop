@@ -1,4 +1,4 @@
-:root { --ink: #3b2a22; --cream: #fff8ea; --sand: #f3dcae; --accent: #ff7a59; --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+:root { --ink: #3b2a22; --cream: #fff8ea; --sand: #f3dcae; --accent: #ff7a59; --font: "Huninn", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #f7c99a; overflow: hidden; font-family: var(--font); color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; }
 #cv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; }
@@ -13,7 +13,12 @@ h1 span:first-child { color: var(--accent); margin-right: 8px; }
 .card { width: 260px; padding: 12px; border: 5px solid var(--ink); border-radius: 22px; background: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; font-family: var(--font); color: var(--ink); }
 .card img { height: 150px; }
 .card b { font-size: 26px; }
-.card .moves { font-size: 13px; opacity: .8; }
+.card small { font-size: 14px; opacity: .8; }
+.card .moves { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-top: 2px; }
+.card .moves i { font-style: normal; font-size: 13px; padding: 1px 8px; border-radius: 999px; background: rgba(59, 42, 34, .08); white-space: nowrap; }
+.card .medals { display: flex; gap: 8px; margin-top: 4px; font-size: 12px; }
+.card .medals i { font-style: normal; opacity: .4; white-space: nowrap; }
+.card .medals i.got { opacity: 1; color: #c9820a; font-weight: 900; }
 .card.on { background: #ffe7a8; box-shadow: 0 6px 0 var(--ink); }
 .row { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 14px; }
 .lbl { font-weight: 700; }
@@ -22,16 +27,23 @@ h1 span:first-child { color: var(--accent); margin-right: 8px; }
 .btn.primary { background: var(--accent); color: #fff; }
 .chip { font-size: 16px; padding: 4px 16px; }
 .chip.on { background: #ffd34d; }
-.keys { font-size: 13px; line-height: 1.7; margin: 14px 0 0; opacity: .8; }
+.keys { font-size: 14px; line-height: 2; margin: 14px 0 0; }
+kbd { display: inline-block; min-width: 24px; padding: 0 6px; margin: 0 2px; font: 900 13px/20px var(--font); text-align: center; background: #fff; border: 2.5px solid var(--ink); border-radius: 7px; box-shadow: 0 2px 0 var(--ink); }
 #touch { display: none; }
 @media (pointer: coarse) {
   body.playing #touch { display: block; position: fixed; inset: 0; pointer-events: none; }
   .joy { pointer-events: auto; position: absolute; left: 4vw; bottom: 6vh; width: 150px; height: 150px; border-radius: 50%; background: rgba(255, 248, 234, .55); border: 4px solid var(--ink); }
   .knob { position: absolute; left: 45px; top: 45px; width: 60px; height: 60px; border-radius: 50%; background: var(--cream); border: 4px solid var(--ink); }
   .pads { position: absolute; right: 3vw; bottom: 5vh; display: grid; grid-template-columns: repeat(3, 76px); gap: 10px; pointer-events: auto; }
-  .pad { width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--ink); background: rgba(255, 255, 255, .85); font-family: var(--font); font-weight: 900; font-size: 18px; color: var(--ink); }
-  .pad.big { background: #ffd34d; }
+  .pad { position: relative; overflow: hidden; width: 76px; height: 76px; padding: 0; border-radius: 50%; border: 4px solid var(--ink); background: rgba(255, 255, 255, .85); font-family: var(--font); font-weight: 900; color: var(--ink); transform: scale(var(--pop, 1)); }
+  .pad b { display: block; width: 3.2em; margin: 0 auto; font-size: 15px; line-height: 1.15; word-break: break-all; }
+  .pad.big b, .pad.jump b { font-size: 19px; }
+  .pad.big { background: #ffd34d; grid-column: 3; }   /* 最常按的攻擊放右下角（拇指原本就在那），跳在它左邊，技能在上面一排 */
+  .pad.jump { grid-column: 2; }
   .pad.ult { background: #ffb3c1; }
+  /* 冷卻中：一圈暗的照剩下的比例蓋著（--cd 由程式用彈簧算），字也淡一點 */
+  .pad::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(rgba(59, 42, 34, .5) calc(var(--cd, 0) * 360deg), transparent 0); }
+  .pad.wait b { opacity: .6; }
   .pad.on { transform: scale(.9); }
   .keys { display: none; }
 }
@@ -72,4 +84,86 @@ h1 span:first-child { color: var(--accent); margin-right: 8px; }
   .row .lbl { width: 100%; }
   .btn { font-size: 18px; padding: 8px 18px; }
   #go { width: 100%; font-size: 22px; }
+}
+
+/* 2026-12-22 整修：怎麼玩圖解、結算訊息、黑邊改成模糊的場景 */
+body::before { content: ''; position: fixed; inset: -30px; background: #b98464 url(art/bg_sandbath.webp) center / cover; filter: blur(16px) brightness(.72) saturate(.9); }
+.howto { max-width: 820px; }
+.howto h2 { margin: 0 0 10px; font-size: 34px; font-weight: 900; }
+.steps { list-style: none; counter-reset: step; display: flex; gap: 14px; margin: 0; padding: 0; }
+.steps li { counter-increment: step; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px 12px; background: #fff; border: 4px solid var(--ink); border-radius: 20px; }
+.steps li b { font-size: 20px; }
+.steps li b::before { content: counter(step); display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 6px; font-size: 16px; color: #fff; background: var(--accent); border-radius: 50%; }
+.steps li span { font-size: 14px; opacity: .85; }
+.pic { position: relative; width: 100%; height: 120px; margin-bottom: 4px; border-radius: 14px; overflow: hidden; background: linear-gradient(#ffe2bd 0 62%, #f0d9a8 62% 100%); }
+.pic img { position: absolute; bottom: 10px; height: 82px; }
+.pic .a { left: 12%; }
+.pic .b { right: 12%; height: 96px; }
+.pic .b.hit { transform: rotate(8deg); }
+.pic .b.fly { right: 2%; bottom: 34px; height: 80px; transform: rotate(28deg); }
+.pic .num { position: absolute; left: 50%; top: 8px; transform: translateX(-50%) rotate(-4deg); font-style: normal; font-weight: 900; font-size: 24px; color: #8fdc7c; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.pic .num.hot { color: #ff9a4d; }
+.pic.edge { background: linear-gradient(90deg, #f0d9a8 0 58%, transparent 58%) bottom / 100% 38% no-repeat, #ffe2bd; }
+.pic.edge::after { content: ''; position: absolute; left: 58%; bottom: 0; height: 38%; border-left: 4px dashed #ff5f6d; }
+.pic.edge .a { left: 14%; }
+.pic .b.fall { right: 6%; bottom: -26px; height: 78px; transform: rotate(-150deg); opacity: .85; }
+.how-keys { font-size: 15px; line-height: 2; margin: 12px 0 0; }
+.how-keys.tc { display: none; }
+.end-msg { margin: 0 0 2px; font-size: 20px; font-weight: 900; }
+.end-msg:empty { display: none; }
+#end .row { margin-top: 10px; }
+@media (pointer: coarse) { .how-keys.kb { display: none; } .how-keys.tc { display: block; } }
+.how-keys span { display: inline-block; }   /* 一句話不要從中間斷行 */
+body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕，不然會蓋住結算的按鈕 */
+/* 手機直拿：搖桿和按鈕各縮一點，才不會疊在一起 */
+@media (pointer: coarse) and (max-width: 480px) {
+  .joy { width: 128px; height: 128px; left: 3vw; }
+  .knob { left: 34px; top: 34px; }
+  .pads { grid-template-columns: repeat(3, 66px); gap: 8px; }
+  .pad { width: 66px; height: 66px; }
+  .pad b { font-size: 13px; }
+  .pad.big b, .pad.jump b { font-size: 17px; }
+}
+@media (max-height: 520px) {
+  .card small { font-size: 12px; }
+  .card .moves i { font-size: 11px; padding: 0 6px; }
+  .card .medals { font-size: 11px; margin-top: 2px; }
+  .howto h2 { font-size: 24px; margin-bottom: 6px; }
+  .steps { gap: 10px; }
+  .steps li { padding: 6px 6px 8px; border-radius: 16px; }
+  .steps li b { font-size: 16px; }
+  .steps li span { font-size: 12px; }
+  .pic { height: 84px; }
+  .pic img { height: 58px; bottom: 6px; }
+  .pic .b { height: 68px; }
+  .pic .b.fly { height: 56px; bottom: 24px; }
+  .pic .b.fall { height: 54px; bottom: -18px; }
+  .pic .num { font-size: 18px; }
+  .how-keys { font-size: 13px; line-height: 1.6; margin-top: 6px; }
+  .end-msg { font-size: 17px; }
+}
+/* 很矮的手機（橫拿高度不到 340）：圖再小一點、操作說明收掉，「知道了」才不用捲 */
+@media (max-height: 340px) {
+  .howto h2 { font-size: 20px; margin-bottom: 4px; }
+  .pic { height: 66px; }
+  .pic img { height: 48px; }
+  .pic .b { height: 56px; }
+  .pic .b.fly { height: 46px; bottom: 18px; }
+  .pic .b.fall { height: 44px; bottom: -14px; }
+  .how-keys { display: none !important; }
+  .howto .row { margin-top: 6px; }
+}
+@media (max-width: 560px) {
+  .steps { flex-direction: column; gap: 8px; }
+  .steps li { display: grid; grid-template-columns: 42% 1fr; column-gap: 12px; align-items: center; text-align: left; padding: 8px 10px; }
+  .steps li .pic { grid-row: 1 / 3; height: 78px; margin: 0; }
+  .steps li b { align-self: end; font-size: 16px; white-space: nowrap; }
+  .steps li b::before { width: 22px; height: 22px; font-size: 14px; margin-right: 4px; }
+  .steps li span { align-self: start; }
+  .pic img { height: 54px; bottom: 6px; }
+  .pic .b { height: 62px; }
+  .pic .b.fly { height: 52px; bottom: 22px; }
+  .pic .b.fall { height: 50px; bottom: -16px; }
+  .pic .num { font-size: 16px; }
+  .card .medals { gap: 4px; font-size: 11px; }
 }

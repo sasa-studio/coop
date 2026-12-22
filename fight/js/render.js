@@ -5,6 +5,9 @@ import { W, D } from './engine.js';
 export const VW = 1280, VH = 720;
 const INK = '#3b2a22', SAND = '#f3dcae', SAND_D = '#e2c48c', CREAM = '#fff8ea';
 const FLOOR_Y = 340, DEPTH = 0.78, BASE_H = 150;   // 角色身高 150px × 體型
+const FONT = '"Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif';   // 粉圓體，跟其他沙沙遊戲同一套
+// 招式列的按鍵標示（鍵盤）；順序＝畫面上由左到右
+const MOVE_KEYS = [['attack', 'J'], ['skill1', 'K'], ['skill2', 'L'], ['ult', 'U'], ['jump', '空白']];
 
 export class Renderer {
   constructor(canvas, art, visuals = {}) {
@@ -16,6 +19,12 @@ export class Renderer {
     this.imbShow = [new Spring(0, 30, 11), new Spring(0, 30, 11)];   // 失衡條的白色殘影：慢一點的彈簧跟上
     this.imbPop = [new Spring(1, 520, 14), new Spring(1, 520, 14)];  // 失衡數字被打時彈一下
     this.hitSide = -1;   // 頓幀中抖動的是誰
+    this.me = -1;        // 真人玩的是哪一邊（-1＝沒有，例如看電腦對打）；main.js 設定
+    this.moveBar = false;   // 要不要在畫面下方畫招式列（鍵盤玩家才畫，觸控有自己的按鈕）
+    this.cdShow = { skill1: new Spring(0, 60, 15), skill2: new Spring(0, 60, 15), ult: new Spring(0, 60, 15) };   // 冷卻／能量顯示：彈簧跟著真實數值走
+    this.cdPop = { skill1: new Spring(1, 520, 14), skill2: new Spring(1, 520, 14), ult: new Spring(1, 520, 14) };   // 好了的那一下彈一下
+    this.cdReady = { skill1: true, skill2: true, ult: false };
+    this.tips = [];      // 新手提示（畫面下方的小字條）
     this.resize();
   }
   resize() {
@@ -72,6 +81,8 @@ export class Renderer {
   puff(x, y, z, r, dur) { this.parts.push({ k: 'dust', x, y, z, vx: (Math.random() - 0.5) * 60, vy: 0, vz: 20, r, t: 0, dur }); }
   floatText(f, txt) { this.parts.push({ k: 'text', x: f.x, y: f.y, z: f.z + BASE_H * f.def.scale + 20, vx: 0, vy: 0, vz: 60, txt, t: 0, dur: 0.9 }); }
   banner(txt, color, dur, kind = 'big') { this.banners.push({ txt, color, t: 0, dur, kind }); }
+  // 新手提示：畫面下方一張小字條，彈出來、停一下、縮回去；同時只留最新的一張
+  tip(txt, dur = 3.2) { this.tips = [{ txt, t: 0, dur }]; }
 
   draw(G, dt) {
     this.time += dt;
@@ -95,7 +106,8 @@ export class Renderer {
     items.sort((p, q) => p.y - q.y).forEach((i) => i.draw());
     this.drawParts(c, dt); this.drawSparks(c, dt);
     c.restore();
-    this.drawHud(c, G, dt); this.drawBanners(c, dt);
+    this.stepCooldowns(G, dt);
+    this.drawHud(c, G, dt); this.drawMoveBar(c, G); this.drawBanners(c, dt); this.drawTips(c, dt);
   }
 
   drawStage(c) {
@@ -322,7 +334,7 @@ export class Renderer {
     this.parts = this.parts.filter((q) => q.t < q.dur);
   }
   label(c, txt, x, y, size, fill, stroke, align = 'center') {
-    c.font = `900 ${size}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`; c.textAlign = align; c.textBaseline = 'middle';
+    c.font = `900 ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle';
     c.lineJoin = 'round'; c.lineWidth = size * 0.28; c.strokeStyle = stroke; c.strokeText(txt, x, y); c.fillStyle = fill; c.fillText(txt, x, y);
   }
 
@@ -344,6 +356,8 @@ export class Renderer {
       c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.roundRect(bx, by, bw, 30, 15); c.fill(); c.stroke();
       const fillW = (w, colr) => { if (w <= 0) return; c.fillStyle = colr; c.beginPath(); if (left) c.roundRect(bx + 4, by + 4, Math.max(22, (bw - 8) * w), 22, 11); else c.roundRect(bx + 4 + (bw - 8) * (1 - w), by + 4, Math.max(22, (bw - 8) * w), 22, 11); c.fill(); };
       fillW(ratio, '#fff3c4'); fillW(Math.min(ratio, ghost.value), col);
+      c.font = `900 15px ${FONT}`; c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(59,42,34,.5)';
+      c.fillText('失衡', left ? bx + bw - 14 : bx + 14, by + 16);
       // 大數字：被打會彈一下；150% 以上會微微晃，提醒快飛出去了
       const wob = imb >= 150 ? Math.sin(this.time * 18) * 0.06 : 0;
       c.save(); c.translate(px, py + 62); c.rotate(wob); c.scale(pop.value, pop.value);
@@ -362,6 +376,57 @@ export class Renderer {
     c.fillStyle = CREAM; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.roundRect(VW / 2 - 46, 22, 92, 66, 20); c.fill(); c.stroke();
     this.label(c, String(Math.ceil(G.roundT)), VW / 2, 56, 38, G.roundT < 10 ? '#ff5f6d' : '#fff', INK);
     if (G.state === 'intro') this.label(c, `第 ${G.round} 回合`, VW / 2, 250, 64 * Ease.outBack(Math.min(1, (1.2 - G.stateT) * 3)), '#fff', INK);
+  }
+  // 真人那一邊的冷卻與大絕能量：left＝還沒好的比例（0＝可以用）。顯示值用彈簧跟、好了的那一下彈一下
+  // 鍵盤的招式列（下面）和觸控按鈕（main.js）都讀這裡的 cdShow／cdPop
+  stepCooldowns(G, dt) {
+    const f = this.me >= 0 ? G.fighters[this.me] : null; if (!f) return;
+    const m = f.def.moves;
+    const left = { skill1: f.cd.skill1 / m.skill1.cooldown, skill2: f.cd.skill2 / m.skill2.cooldown, ult: 1 - f.energy / 100 };
+    for (const k of Object.keys(left)) {
+      const v = Math.max(0, Math.min(1, left[k])), sp = this.cdShow[k], pp = this.cdPop[k];
+      sp.target = v; if (v > sp.value + 0.5) { sp.value = v; sp.velocity = 0; }   // 剛放招：馬上變暗，不要慢慢暗
+      sp.step(dt);
+      const ready = v <= 0; if (ready && !this.cdReady[k]) { pp.value = 1.22; pp.kick(3); } this.cdReady[k] = ready;
+      pp.target = 1; pp.step(dt);
+    }
+  }
+  // 招式列（鍵盤玩家）：每一招的按鍵、名字、冷卻。冷卻中變暗、從左邊亮回來
+  drawMoveBar(c, G) {
+    const f = this.me >= 0 ? G.fighters[this.me] : null;
+    if (!f || !this.moveBar || G.state === 'matchEnd') return;
+    const m = f.def.moves, H = 40, PAD = 10, KEY = 30, GAP = 10;
+    c.save(); c.font = `900 17px ${FONT}`;
+    const chips = MOVE_KEYS.map(([k, key]) => { const name = k === 'jump' ? '跳' : m[k].name, kw = Math.max(KEY, c.measureText(key).width + 14); return { k, key, name, kw, w: PAD + kw + 8 + c.measureText(name).width + PAD }; });
+    let x = VW / 2 - (chips.reduce((a, ch) => a + ch.w, 0) + GAP * (chips.length - 1)) / 2; const y = VH - 14 - H;
+    for (const ch of chips) {
+      const has = !!this.cdShow[ch.k], ready = has ? this.cdReady[ch.k] : true, show = has ? Math.max(0, Math.min(1, this.cdShow[ch.k].value)) : 0, pop = has ? this.cdPop[ch.k].value : 1, ult = ch.k === 'ult';
+      c.save(); c.translate(x + ch.w / 2, y + H / 2); c.scale(pop, pop); c.translate(-ch.w / 2, -H / 2);
+      c.beginPath(); c.roundRect(0, 0, ch.w, H, 14);
+      c.fillStyle = ready ? (ult ? `hsl(${(this.time * 240) % 360},90%,78%)` : CREAM) : '#d9cdbd'; c.fill();
+      if (!ready) { c.save(); c.clip(); c.fillStyle = ult ? '#bfe3ff' : CREAM; c.fillRect(0, 0, ch.w * (1 - show), H); c.restore(); }
+      c.lineWidth = 4; c.strokeStyle = INK; c.beginPath(); c.roundRect(0, 0, ch.w, H, 14); c.stroke();
+      // 按鍵帽
+      c.beginPath(); c.roundRect(PAD, (H - 26) / 2, ch.kw, 26, 8); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2.5; c.stroke();
+      c.font = `900 ${ch.key.length > 1 ? 14 : 17}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(ch.key, PAD + ch.kw / 2, H / 2 + 1);
+      c.font = `900 17px ${FONT}`; c.textAlign = 'left'; c.globalAlpha = ready ? 1 : 0.55; c.fillText(ch.name, PAD + ch.kw + 8, H / 2 + 1);
+      c.restore();
+      x += ch.w + GAP;
+    }
+    c.restore();
+  }
+  drawTips(c, dt) {
+    for (const t of this.tips) {
+      t.t += dt; const kin = Math.min(1, t.t / 0.3), out = Math.max(0, (t.t - t.dur + 0.22) / 0.22);
+      const sc = Ease.outBack(kin) * (1 - Ease.inCubic(Math.min(1, out)));
+      if (sc <= 0.01) continue;
+      c.save(); c.font = `900 24px ${FONT}`; const w = c.measureText(t.txt).width + 44;
+      c.translate(VW / 2, this.moveBar ? VH - 96 : VH - 150); c.scale(sc, sc);
+      c.beginPath(); c.roundRect(-w / 2, -24, w, 48, 24); c.fillStyle = '#fff3c4'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(t.txt, 0, 2);
+      c.restore();
+    }
+    this.tips = this.tips.filter((t) => t.t < t.dur);
   }
   drawBanners(c, dt) {
     for (const b of this.banners) {

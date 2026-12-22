@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>沙沙好朋友格鬥（灰盒試玩）</title>
+<title>沙沙好朋友格鬥</title>
 <meta name="description" content="免費網頁格鬥小遊戲：沙沙和台灣動物朋友們的可愛對打，可以打電腦或用房號線上 1 對 1。">
 <link rel="canonical" href="https://sasa-games.web.app/fight/">
 <meta property="og:type" content="website">
@@ -15,7 +15,9 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="style.css?v=20261222">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -33,10 +35,34 @@
     </div>
     <div class="row">
       <button id="go" class="btn primary">開打</button>
+      <button id="how" class="btn">怎麼玩</button>
       <button id="watch" class="btn">看電腦對打</button>
       <button id="online-btn" class="btn">線上對戰</button>
     </div>
-    <p class="keys">移動 WASD／方向鍵　攻擊 J　技能 K、L　跳 空白鍵（空中可再跳一次）　大絕 U（能量滿）<br>手把：左搖桿移動、A 跳、X 攻擊、Y／B 技能、RB 大絕。挨打會累積失衡值（越高飛越遠），把對手打出左右邊緣就贏一回合，先贏兩回合；時間到比失衡值，低的贏。</p>
+    <p class="keys"><b>把對手打出左右邊緣就贏一回合，先贏兩回合獲勝。</b>挨打會累積失衡％，越高飛得越遠。<br>移動 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　攻擊 <kbd>J</kbd>　技能 <kbd>K</kbd><kbd>L</kbd>　跳 <kbd>空白鍵</kbd>　大絕 <kbd>U</kbd>　也可以接手把</p>
+  </div>
+</section>
+
+<section id="howto" class="overlay hidden">
+  <div class="panel howto">
+    <h2>怎麼玩</h2>
+    <ol class="steps">
+      <li>
+        <div class="pic"><img class="a" src="art/sasa_attack.webp" alt=""><img class="b hit" src="art/hulu_hurt.webp" alt=""><i class="num">+8%</i></div>
+        <b>打中對手</b><span>對手的失衡％會變高</span>
+      </li>
+      <li>
+        <div class="pic"><img class="a" src="art/sasa_attack.webp" alt=""><img class="b fly" src="art/hulu_hurt.webp" alt=""><i class="num hot">120%</i></div>
+        <b>失衡越高，飛越遠</b><span>破百之後很容易被打飛</span>
+      </li>
+      <li>
+        <div class="pic edge"><img class="a" src="art/sasa_win.webp" alt=""><img class="b fall" src="art/hulu_hurt.webp" alt=""></div>
+        <b>打出場外就贏</b><span>左右兩邊沒有欄杆，先贏兩回合</span>
+      </li>
+    </ol>
+    <p class="how-keys kb">移動 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　攻擊 <kbd>J</kbd>　技能 <kbd>K</kbd><kbd>L</kbd>　跳 <kbd>空白鍵</kbd>　大絕 <kbd>U</kbd><br><span>被打出去時按跳，還有機會飛回來。</span><span>大絕要等能量集滿。</span></p>
+    <p class="how-keys tc"><span>左手搖桿移動，右手按鈕出招。</span><br><span>被打出去時按「跳」，還有機會飛回來。</span><span>大絕要等能量集滿。</span></p>
+    <div class="row"><button id="howto-go" class="btn primary">知道了，開打</button></div>
   </div>
 </section>
 
@@ -60,18 +86,19 @@
 
 <section id="end" class="overlay hidden">
   <div class="panel small">
-    <div class="row"><button id="again" class="btn primary">再打一場</button><button id="back" class="btn">換角色</button></div>
+    <p id="end-msg" class="end-msg"></p>
+    <div class="row"><button id="next" class="btn primary hidden"></button><button id="again" class="btn primary">再打一場</button><button id="back" class="btn">換角色</button></div>
   </div>
 </section>
 
 <div id="touch">
   <div class="joy"><div class="knob"></div></div>
   <div class="pads">
-    <button data-b="ult" class="pad ult">大絕</button>
-    <button data-b="skill2" class="pad">技2</button>
-    <button data-b="skill1" class="pad">技1</button>
-    <button data-b="jump" class="pad">跳</button>
-    <button data-b="attack" class="pad big">攻擊</button>
+    <button data-b="ult" class="pad ult"><b>大絕</b></button>
+    <button data-b="skill2" class="pad"><b>技能</b></button>
+    <button data-b="skill1" class="pad"><b>技能</b></button>
+    <button data-b="jump" class="pad jump"><b>跳</b></button>
+    <button data-b="attack" class="pad big"><b>攻擊</b></button>
   </div>
 </div>
 <script type="module" src="js/main.js"></script>
