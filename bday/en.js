@@ -51,8 +51,9 @@ SasaI18n.add({
   '沒有信用卡？': 'No credit card?',
   '寫信到': 'Email ',
   '，我們回你轉帳方式，收款後寄通行碼。': ' and we’ll reply with bank transfer details, then send the pass code once paid.',
-  '搞笑篇、敬長輩篇呢？': 'What about the Silly and For-elders scripts?',
-  '製作中。想先要的話寫信告訴我們，人多就先做。': 'Coming soon. Email us if you want one. The most-requested goes first.',
+  '三種劇本有什麼不同？': 'How are the three scripts different?',
+  '溫馨篇在零點播報，適合情人、好朋友；搞笑篇是零點插播「降蛋糕」特報，適合愛鬧的朋友；敬長輩篇改在早上七點播報、用「您」、字比較大，適合爸媽和長輩。價格都一樣。':
+    'Heartfelt airs at midnight, for partners and close friends. Silly cuts in at midnight with a “cake shower” alert, for friends who love a joke. For elders airs at 7 a.m. with polite wording and larger text, for parents and grandparents. Same price for all three.',
   '生日氣象台範例': 'Birthday Weather Station sample',
   '例如：小葵': 'e.g. Sunny',
   '生日快樂！謝謝你今年一直都在。': 'Happy birthday! Thanks for being there all year.',

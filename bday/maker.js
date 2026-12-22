@@ -1,5 +1,5 @@
 // 生日氣象台製作頁：填資料 → 試看前兩幕 → 貼 Gumroad 通行碼 → 產生完整連結。
-import { COUNTIES, SCRIPTS, encode, clean, isGumroadKey, GUMROAD, t, isEN } from './lib.js?v=20261222a';
+import { COUNTIES, SCRIPTS, encode, clean, isGumroadKey, GUMROAD, t, isEN } from './lib.js?v=20261222b';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
@@ -9,7 +9,7 @@ $('#scripts').innerHTML = SCRIPTS.map((s, i) => `<label class="${s.open ? '' : '
 const KEY = 'sasa-bday-draft-v1';
 function data() { const f = new FormData(form); return clean(Object.fromEntries(f.entries())); }
 // 草稿存在本機（重新整理不會不見）
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) for (const [k, v] of Object.entries(d)) if (form.elements[k] && k !== 's') form.elements[k].value = v; } catch {}
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) for (const [k, v] of Object.entries(d)) if (form.elements[k]) form.elements[k].value = v; } catch {}
 form.addEventListener('input', () => { try { const d = Object.fromEntries(new FormData(form).entries()); localStorage.setItem(KEY, JSON.stringify(d)); } catch {} keyOk = ''; });
 
 // 英文版做的連結帶 ?lang=en（收禮的人自己切過語言就照他的）
