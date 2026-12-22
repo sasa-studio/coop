@@ -8,9 +8,25 @@
 <meta property="og:title" content="紅燈 60 秒穿雨衣檢定｜沙沙小檢定">
 <meta property="og:description" content="騎到一半下雨了，前面剛好紅燈。綠燈亮之前，你穿得好雨衣嗎？">
 <meta property="og:image" content="https://sasa-games.web.app/mini/raincoat/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://sasa-games.web.app/mini/raincoat/">
+<meta property="og:site_name" content="沙沙小檢定">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://sasa-games.web.app/mini/raincoat/">
 <meta name="theme-color" content="#2d3140">
-<link rel="stylesheet" href="raincoat.css?v=20261222a">
+<link rel="stylesheet" href="../quiz.css?v=20261222b">
+<style>html,body{background:#2d3140} /* 夜裡的路口；面板一樣用米白卡片 */</style>
+<link rel="modulepreload" href="grades.js">
+<link rel="modulepreload" href="../quiz.js?v=20261222b">
+<link rel="modulepreload" href="../card.js">
+<link rel="modulepreload" href="../share.js">
+<link rel="modulepreload" href="../rally.js">
+<link rel="modulepreload" href="../compat.js">
+<link rel="modulepreload" href="../../js/feel.js">
+<link rel="modulepreload" href="../../js/cloud_config.js">
 </head>
 <body>
 <div id="stage">
@@ -19,6 +35,7 @@
   <section class="panel" id="scr-title">
     <p class="kicker">沙沙小檢定・天氣系列 02</p>
     <h1>紅燈 60 秒<br>穿雨衣檢定</h1>
+    <p class="dare" id="dare" hidden></p>
     <p class="lead">騎到一半下雨了，前面剛好紅燈。三個晚上，綠燈亮之前把雨衣穿好。</p>
     <ol class="how">
       <li>照下面的指示點、連點、左右交替或按住</li>
@@ -26,6 +43,7 @@
       <li>越晚穿好，淋得越濕</li>
     </ol>
     <button class="btn primary" id="btn-start" type="button">開始檢定（三個晚上）</button>
+    <p class="fine best" id="best" hidden></p>
     <p class="fine"><a href="../">更多沙沙小檢定</a></p>
   </section>
 
@@ -38,17 +56,18 @@
 
   <section class="panel result" id="scr-result" hidden>
     <img id="res-img" alt="檢定結果卡">
+    <p class="res-line" id="res-line"></p>
+    <div id="share"></div>
     <div class="btns">
-      <button class="btn primary" id="btn-share" type="button">分享結果卡</button>
-      <button class="btn" id="btn-save" type="button">存成圖片</button>
-      <button class="btn ghost" id="btn-again" type="button">再穿一次</button>
+      <button class="btn" id="btn-again" type="button">再穿一次</button>
     </div>
+    <div class="next" id="next"></div>
     <div id="rally" class="rally"></div>
     <div id="promo"></div>
     <p class="fine"><a href="../">更多沙沙小檢定</a></p>
   </section>
 </div>
-<script type="module" src="raincoat.js?v=20261222a"></script>
+<script type="module" src="raincoat.js?v=20261222b"></script>
 <script src="../../js/line_promo.js?v=20261218" data-into="#promo"></script>
 </body>
 </html>

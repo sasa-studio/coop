@@ -58,16 +58,23 @@
 ## 沙沙小檢定（mini/）
 學台灣詞洞的做法：一分鐘玩完、玩完拿一張可分享的成績單，題材是台灣日常＋天氣。目錄 https://sasa-games.web.app/mini/ 。正本就放這裡。
 - `mini/laundry/`：午後雷陣雨收衣服檢定（三個下午，數值在 `laundry.js` 最上面的 `ROUNDS`、`KIND`）。
-- 角色圖 `mini/art/` 由 sasa-studio 的 `assets/characters/sasa/expressions/` 縮成 256px。
-- 試玩測試：在 coop 根目錄開 `python3 -m http.server 8765`，再跑 `node mini/tests/laundry_playtest.cjs 快手|慢手|亂點`。
+- `mini/raincoat/`：紅燈 60 秒穿雨衣檢定（三個晚上，數值在 `raincoat.js` 最上面的 `STEP`、`ROUNDS`）。
+- 角色圖 `mini/art/` 由 sasa-studio 的 `assets/characters/sasa/expressions/` 縮成 256px（遊戲裡用）。結果卡和分享預覽圖要大圖，用 `sasa_<表情>_512.webp`，要用 `python3 mini/tests/import_face.py <來源> <目的>` 搬進來，不要直接複製：原圖去背後在手臂和身體之間留了透明小洞和洋紅細線，放大就看得到，這支會補掉。挑表情前先放大看尾巴：congrats2、ok2、bye2 的尾巴在原圖就被切平了，不要用在結果卡上。
+- 做新的小檢定，只要寫「怎麼玩」，玩完之後的整套都是共用的：
+  - `mini/<作品>/grades.js`：作品設定 `QUIZ`（標題、網址、單位、分享用的句子、玩完推薦去哪）和等第表 `GRADES`（id 固定 s／a／b／c／d）。
+  - 遊戲的 JS 呼叫一次 `setupQuiz`（`mini/quiz.js`）：結果卡、LINE／Threads 分享、朋友戰帖、個人最佳紀錄、輸贏那一行、別件作品入口、縣市大賽加分，全部接好。穿雨衣是範例；收衣服還是自己那一份舊寫法，之後會搬過來。
+  - 頁面連 `mini/quiz.css`（開場卡、回合卡、結果頁的共用樣式）；結果卡的版型在 `mini/card.js`（1080×1350，各作品只給文字和數字）。
+  - 分享出去的網址是 `/mini/<作品>/r/<等第 id>/?s=<分數>`：那是每個等第一頁的靜態頁，預覽圖和標題寫的是「我拿到某某稱號，換你」，人點進來會被帶回作品首頁並看到朋友的成績。改了稱號或講評、或遊戲畫面改了，要重跑 `node mini/tests/make_share_pages.cjs [作品]`（要先裝 Noto Serif TC、Noto Sans TC，檔頭有說明；新作品要在裡面的 `SHOOT` 補上怎麼拍遊戲畫面），不然試玩測試第 4 段會擋。
+- 試玩測試：在 coop 根目錄開 `python3 -m http.server 8765`，再跑 `node mini/tests/laundry_playtest.cjs 快手|慢手|亂點`、`node mini/tests/raincoat_playtest.cjs 快手|新手|亂點`。分七段（真的玩完、五個等第的結果頁、朋友戰帖、分享頁、舊版頁面相容、各種手機尺寸、雲端連不上），只跑幾段用 `ONLY=2,3`。雲端用 `mini/tests/fake_cloud.cjs` 的假伺服器，不碰真資料。七段的檢查寫在共用的 `mini/tests/quiz_suite.cjs`，新作品的測試檔只要交代怎麼把三回合玩完、給五組假成績（照 `raincoat_playtest.cjs` 寫）。
+- 計數（`mini/plays/<代號>/<日>`，主控台「資料」看）：`<作品>` 開始一局、`<作品>g<等第>` 玩完拿到哪個等第（加起來就是完成局數）、`<作品>again` 再玩一次、`<作品>in` 從朋友的分享連結進來、`<作品>share` 按了分享。代號只能小寫英數、最多 16 個字，所以作品代號最多 11 個字。
 - 縣市大賽：`mini/rally.js`（mini/rally/<週>/<縣市> 每週積分、mini/plays/<作品>/<日> 遊玩次數，規則在 firebase/database.rules.json 的 mini 區塊）。
 - `mini/tug/`：沙沙世紀大拔河（每週題目在 `topics.json`，規則與計分 `tug_core.js`，測試 `node mini/tests/tug_core_test.mjs`、`node mini/tests/tug_playtest.cjs`；網址加 `?mock` 用假資料）。玩法是「嘿咻節奏」：跟著節拍按才有力、狂點會「太急了」，每人每回合 120 點力氣。防作弊靠資料庫規則：每人 1.8 秒最多寫一次、每回合最多 900、只能寫伺服器時間算出的這一回合、選邊鎖定；資料週路徑是 `w2972` 這種（1970 年起第幾個台北週）。付費支持「沙沙加油團」設定在 `mini/support.js`（Gumroad 商品上架後把 LIVE 改 true），謝禮桌布在 `mini/gift/`。
 - 拔河的自動試玩分四段（主流程、六種螢幕版面、換回合、只有一個人），只跑其中幾段用 `ONLY=2,3 node mini/tests/tug_playtest.cjs`；`?mock=solo` 是「全台只有我一個人在拉」的樣子。
 - `node mini/tests/tug_live_test.cjs`：拔河的「真實連線路徑」測試（不用 `?mock`）。測試裡有一個照資料庫規則擋寫入的假 Firebase，再把頁面時鐘撥快、撥慢、撥到下一週，確認都對得好時、寫進伺服器認定的回合、不會一直重新整理。改到對時、送出、規則相關的程式都要跑。
 - `mini/share.js`：分享按鈕組（傳到 LINE、發到 Threads、存圖或分享圖片、複製連結），小檢定與拔河共用。圖檔和連結分開分享，是因為把圖丟給 LINE 時文字和網址常被丟掉。分享次數記在 `mini/plays/<作品>share/<日>`。
 - `mini/compat.js`：舊手機相容（iOS 15 以下的畫布沒有 `roundRect`，沒補整個畫面會停住），用到畫布圓角的頁面都要 import。
-- 上線注意：主機上目錄網址（`/mini/tug/` 這種）的 HTML 會被瀏覽器快取一小時，JS／CSS 五分鐘。剛上線那一小時回訪的人是「舊 HTML 配新 JS／CSS」，所以新程式要能配上一版的 HTML（新加的元素先檢查在不在），改 JS／CSS 要一起改 `?v=` 版本號，並避開宣傳貼文的時段上線。
-- 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）。
+- 上線注意：主機上目錄網址（`/mini/tug/` 這種）的 HTML 會被瀏覽器快取一小時，JS／CSS 五分鐘。剛上線那一小時回訪的人是「舊 HTML 配新 JS／CSS」，所以新程式要能配上一版的 HTML（新加的元素先檢查在不在），改 JS／CSS 要一起改 `?v=` 版本號，並避開宣傳貼文的時段上線。共用模組（`mini/quiz.js` 這種）多了新的 export、而某一頁的新程式要用到時，那一頁 import 它的地方也要帶 `?v=`（HTML 裡的 modulepreload 要寫一樣的網址）：剛逛過別頁的人瀏覽器裡還留著舊模組五分鐘，沒帶版本號會整頁載入失敗。
+- 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）、`sitemap.xml`，卡片加 `<span class="rec" data-rec="<作品>">` 就會顯示玩家自己的最高紀錄。首頁的拔河卡片會自己讀 `tug/topics.json` 顯示本週題目。檢查用 `node mini/tests/index_test.cjs`（會順便確認每件上線的作品都在首頁和 sitemap 裡、都有 canonical，並印出拔河題目還排了幾週）。首頁的分享預覽圖 `mini/og.png` 用 `node mini/tests/make_og.cjs` 產。
 
 ## 電子賀卡（card/）與產品總站（store/）
 - 產品總站：https://sasa-games.web.app/store/ （所有作品一頁看完，分類篩選；新產品上線記得加一格，圖放 `store/art/`）。
