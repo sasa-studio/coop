@@ -37,7 +37,7 @@ function start(d) {
   if (!demo && !packed && isGumroadKey(d.k) && GUMROAD.product_id) verifyGumroad(d.k);
   if (packed) { $('#make').href = 'https://sasa-games.web.app/card/'; $('.brand').textContent = '沙漏工作室・電子賀卡　·　這張卡片整個存在這個檔案裡'; if (packed.photos && packed.photos.length) album(packed.photos); }
   if (preview) addEventListener('message', (e) => { if (e.origin === location.origin && e.data && Array.isArray(e.data.sasaPhotos)) album(e.data.sasaPhotos); });
-  ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery })[tpl(d.t).id](d, o);
+  ({ letter, fold, candle, scratch, stars, capsule, story, ticket, delivery, bouquet })[tpl(d.t).id](d, o);
 }
 
 // ---- 信紙 ----
@@ -572,6 +572,51 @@ function ticket(d, o) {
       else if (!deck.classList.contains('end')) { deck.classList.add('end'); deck.textContent = ''; confetti([c.accent, c.accent2, '#fff']); endPage(d, o, stage); }
     });
     show();
+  }
+}
+
+// ================= 一束花（付費）：點花苞開花，每朵一句話，開滿綁緞帶 =================
+function bouquet(d, o) {
+  const c = o.c;
+  let lines = pages(d.m);
+  if (lines.length < 3) lines = String(d.m || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 9);
+  if (!lines.length) lines = ['（寄件人沒有寫字，但他想到你了）'];
+  const n = Math.max(3, Math.min(9, lines.length));
+  const cols = [c.accent, c.accent2, `color-mix(in srgb, ${c.accent} 60%, #fff)`];
+  document.body.classList.add('bqmode');
+  stage.textContent = '';
+  const wrap = el('div', 'bq-wrap'); const box = el('div', 'bq'); const note = el('div', 'bq-note'); const hint = el('p', 'hint', '點花苞，一朵一朵打開');
+  // 花的位置：從花束口往上排成扇形（前後兩排）
+  const pos = Array.from({ length: n }, (_, i) => {
+    const t = n === 1 ? 0.5 : i / (n - 1), a = (-58 + t * 116) * Math.PI / 180, r = i % 2 ? 0.5 : 0.62;
+    return [50 + Math.sin(a) * r * 62, 68 - Math.cos(a) * r * 74];
+  });
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const stems = document.createElementNS(svgNS, 'svg'); stems.setAttribute('viewBox', '0 0 100 100'); stems.setAttribute('preserveAspectRatio', 'none'); stems.setAttribute('class', 'bq-stems'); stems.setAttribute('aria-hidden', 'true');
+  stems.innerHTML = pos.map(([x, y]) => `<path d="M50 74 Q${(x + 50) / 2 + (x < 50 ? 4 : -4)} ${(y + 74) / 2} ${x} ${y}" />`).join('');
+  box.appendChild(stems);
+  const petals = (col) => `<svg viewBox="-30 -30 60 60" aria-hidden="true">${[0, 60, 120, 180, 240, 300].map((r) => `<g class="pt" style="--r:${r}deg"><ellipse cx="0" cy="-13" rx="9.5" ry="14" fill="${col}"/></g>`).join('')}<circle class="core" r="7" fill="#ffd36a"/><circle class="core" r="3" cx="-2" cy="-2" fill="#fff3c4"/></svg>`;
+  let opened = 0;
+  pos.forEach(([x, y], i) => {
+    const f = el('button', 'flower'); f.type = 'button'; f.style.left = x + '%'; f.style.top = y + '%'; f.style.setProperty('--d', `${i * 70}ms`);
+    f.setAttribute('aria-label', `第 ${i + 1} 朵花苞`); f.innerHTML = petals(cols[i % cols.length]);
+    f.addEventListener('click', () => {
+      if (f.classList.contains('open')) { if (lines[i]) say(lines[i]); return; }
+      f.classList.add('open'); opened++; if (navigator.vibrate) navigator.vibrate(10);
+      if (lines[i]) say(lines[i]);
+      if (opened === n) setTimeout(done, reduce ? 0 : 1400);
+    });
+    box.appendChild(f);
+  });
+  const wrapper = el('div', 'bq-paper'); wrapper.innerHTML = '<svg viewBox="0 0 100 70" aria-hidden="true"><path d="M8 0 L92 0 L62 70 L38 70Z" fill="#dcb68c"/><path d="M8 0 L50 26 L92 0" fill="#e9caa4"/><path d="M8 0 L50 26 L92 0" fill="none" stroke="#b98d62" stroke-width="1.2"/></svg>';
+  const ribbon = el('div', 'bq-ribbon'); ribbon.innerHTML = `<svg viewBox="0 0 60 40" aria-hidden="true"><path d="M30 20 C18 4 4 6 8 18 C10 26 22 24 30 20Z M30 20 C42 4 56 6 52 18 C50 26 38 24 30 20Z" fill="${c.accent}"/><path d="M28 22 L18 40 M32 22 L42 40" stroke="${c.accent}" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="20" r="5" fill="${c.accent2}"/></svg>`;
+  box.append(wrapper, ribbon);
+  wrap.append(el('p', 'bq-to', d.to ? `給 ${d.to}` : '給你'), box, note, hint); stage.appendChild(wrap);
+  function say(t) { note.classList.remove('on'); void note.offsetWidth; note.textContent = t; note.classList.add('on'); }
+  function done() {
+    hint.style.visibility = 'hidden'; box.classList.add('tied');
+    confetti([c.accent, c.accent2, '#fff'], { y: 0.45, n: 90 });
+    setTimeout(() => { note.classList.remove('on'); endPage(d, o, stage); }, reduce ? 0 : 1100);
   }
 }
 

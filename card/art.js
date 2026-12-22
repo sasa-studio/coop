@@ -17,6 +17,9 @@ export function motif(id, c) {
     case 'thanks': // 一朵花
       return `<svg viewBox="0 0 100 110" aria-hidden="true"><path d="M50 60 Q48 86 52 104" stroke="${p}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M51 86 q14-12 24-6 q-12 12-24 6z" fill="${p}"/>
         <g fill="${p}">${[0, 72, 144, 216, 288].map((r) => `<ellipse cx="50" cy="26" rx="11" ry="16" transform="rotate(${r} 50 44)"/>`).join('')}</g><circle cx="50" cy="44" r="9" fill="${b}"/></svg>`;
+    case 'valentine': // 兩顆心＋一支箭
+      return `<svg viewBox="0 0 100 110" aria-hidden="true"><path d="M40 84 C14 66 8 50 13 38 C18 25 35 24 40 37 C45 24 62 25 67 38 C72 50 66 66 40 84Z" fill="${p}"/><path d="M64 74 C46 62 42 51 45 43 C49 34 60 33 64 42 C68 33 79 34 83 43 C86 51 82 62 64 74Z" fill="${b}"/>
+        <path d="M10 70 L88 30" stroke="${p}" stroke-width="3" stroke-linecap="round"/><path d="M88 30 l-9 0 4 7z" fill="${p}"/><path d="M10 70 l-2-8 M10 70 l-8-1" stroke="${p}" stroke-width="3" stroke-linecap="round"/></svg>`;
     case 'love': // 愛心
       return `<svg viewBox="0 0 100 110" aria-hidden="true"><path d="M50 92 C18 70 10 52 16 38 C22 22 42 20 50 36 C58 20 78 22 84 38 C90 52 82 70 50 92Z" fill="${p}"/><path d="M28 38 q4-9 13-9" stroke="${b}" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
     case 'sorry': // 雲後面探出一點太陽
@@ -69,6 +72,10 @@ export function thumb(tid, c) {
       return frame(`<rect x="48" y="24" width="66" height="84" rx="8" fill="${p}" stroke="${k}" stroke-width="2" transform="rotate(8 80 66)"/><rect x="44" y="18" width="70" height="88" rx="8" fill="#fffdf8" stroke="${k}" stroke-width="2.4" transform="rotate(-3 80 60)"/>
         <rect x="64" y="12" width="30" height="10" fill="${b}" opacity=".9" transform="rotate(-4 79 17)"/><text x="80" y="38" text-anchor="middle" font-size="5.4" font-weight="900" fill="${k}" font-family="system-ui" letter-spacing="1">限時專送</text>
         <rect x="74" y="60" width="9" height="28" rx="2" fill="${b}"/><path d="M78.5 46 q5 7 0 12 q-5-5 0-12z" fill="#ffb53a"/><rect x="58" y="94" width="42" height="4" rx="2" fill="${a}" opacity=".5"/>`);
+    case 'bouquet':
+      return frame(`${[[56, 40, 0], [80, 30, 1], [104, 40, 0], [68, 54, 1], [92, 54, 0]].map(([x, y, j]) => `<path d="M80 96 Q${(x + 80) / 2} ${(y + 96) / 2 + 6} ${x} ${y}" stroke="#6f9a5a" stroke-width="2.4" fill="none"/>`).join('')}
+        ${[[56, 40, 0], [80, 30, 1], [104, 40, 0], [68, 54, 1], [92, 54, 0]].map(([x, y, j]) => `<g transform="translate(${x} ${y})">${[0, 60, 120, 180, 240, 300].map((r) => `<ellipse cx="0" cy="-6" rx="4.6" ry="7" transform="rotate(${r})" fill="${j ? b : a}"/>`).join('')}<circle r="3.2" fill="#ffd36a"/></g>`).join('')}
+        <path d="M60 78 L100 78 L86 112 L74 112Z" fill="#d9b48a"/><path d="M60 78 L80 92 L100 78" fill="none" stroke="#b98d62" stroke-width="1.6"/><path d="M72 96 q8 -6 16 0 q-8 6 -16 0z" fill="${a}"/>`);
     default: return frame('');
   }
 }

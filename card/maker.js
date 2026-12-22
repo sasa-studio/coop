@@ -25,6 +25,7 @@ const SAMPLES = [
   { t: 'letter', o: 'bday', to: '小安', m: '二十五歲生日快樂！\n今年換你許三個願望，我負責幫你吹蠟燭。\n晚上七點，老地方見。', f: '阿哲' },
   { t: 'fold', o: 'thanks', to: '王老師', ti: '謝謝老師', m: '高三那年您說「慢慢來比較快」，\n我後來才懂。\n考上了，第一個想告訴您。', f: '307 的小瑜' },
   { t: 'candle', o: 'bday', n: 5, to: '阿嬤', ti: '阿嬤生日快樂', m: '阿嬤，今年過年我會早點回去。\n幫我留一碗妳煮的麻油雞。\n要健健康康的喔！', f: '乖孫 小宇' },
+  { t: 'bouquet', o: 'valentine', to: '小安', fx: 'petal', m: '第一次見面，你遲到了十分鐘\n\n但我一點都不在意\n\n因為你笑起來很好看\n\n往後的每個情人節\n\n都想跟你一起過', f: '阿哲' },
   { t: 'scratch', o: 'love', to: '你', ti: '其實……', m: '其實從去年冬天，\n你借我那把傘開始，\n我就一直想跟你說：\n我喜歡你。', f: '' },
   { t: 'stars', o: 'xmas', to: '芊芊', m: '今年辛苦了。\n你說想看雪，\n明年我們存錢去北海道吧。\n聖誕快樂。', f: '大熊' },
   { t: 'capsule', o: 'newyear', to: '十年後的我們', ti: '新年快樂', at: '2027-01-01T00:00', m: '如果你在 2027 年第一天打開這顆膠囊：\n我們今年說好的事，做到幾件了？', f: '2026 年的我們' },
@@ -107,7 +108,7 @@ function changed() {
   $('#x-candle').hidden = t.id !== 'candle';
   $('#x-capsule').hidden = t.id !== 'capsule';
   $('#x-delivery').hidden = t.id !== 'delivery';
-  $('#page-tip').hidden = !['story', 'ticket'].includes(t.id);
+  $('#page-tip').hidden = !['story', 'ticket', 'bouquet'].includes(t.id);
   const ok = (t.free && !hasSecret() && !photos.length) || validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
   $('#send-free').hidden = !ok; $('#send-paid').hidden = ok;
   $('#paid-name').textContent = t.free ? (hasSecret() ? '「祕密內容」' : '「照片相簿」') : `「${t.name}」`;
