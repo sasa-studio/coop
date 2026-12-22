@@ -1,15 +1,16 @@
 // 下載版網頁檔：把看卡頁（HTML＋CSS＋JS＋貼紙圖）和卡片內容、照片包成「一個」HTML 檔。
 // 全部在瀏覽器裡組，照片和內容都不會上傳。打開檔案不需要我們的網站（字型連得到網路時會更好看）。
-import { STICKERS } from './lib.js';
+import { STICKERS } from './lib.js?v=20261222c';
 
-const V = '20261222b';
+const V = '20261222c';   // 跟 view.js、maker.js 裡 import 的 ?v= 一起改
 const MODS = ['lib', 'art', 'secret', 'view']; // 依相依順序
 
 // 把一個 ES module 包成 IIFE：import 換成從前面模組取值，export 收成回傳物件
 export function wrapModule(name, code) {
   const imports = [];
-  code = code.replace(/^import\s*\{([^}]*)\}\s*from\s*'\.\/(\w+)\.js';\s*$/gm, (_, names, from) => { imports.push(`const {${names}} = __${from};`); return ''; });
-  code = code.replace(/await import\('\.\/(\w+)\.js'\)/g, (_, from) => `__${from}`);
+  // import 的檔名後面可以帶 ?v=版本號（瀏覽器快取用），打包時一律忽略
+  code = code.replace(/^import\s*\{([^}]*)\}\s*from\s*'\.\/(\w+)\.js(?:\?[^']*)?';\s*$/gm, (_, names, from) => { imports.push(`const {${names}} = __${from};`); return ''; });
+  code = code.replace(/await import\('\.\/(\w+)\.js(?:\?[^']*)?'\)/g, (_, from) => `__${from}`);
   const names = [...code.matchAll(/^export\s+(?:async\s+)?(?:const|let|function\*?|class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
   code = code.replace(/^export\s+/gm, '');
   if (/^\s*(import|export)\b/m.test(code)) throw new Error(`${name}.js 有打包不支援的 import/export 寫法`);
