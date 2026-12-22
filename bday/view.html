@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-i18n-compact>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,12 +13,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap">
-<link rel="stylesheet" href="view.css?v=20261221a">
+<link rel="stylesheet" href="view.css?v=20261222a">
+<script src="../js/i18n.js?v=20261222a"></script>
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <main id="stage">
-  <header class="sign" id="sign"><small>生日氣象台・LIVE</small><b id="stationName">生日氣象站</b></header>
+  <header class="sign" id="sign"><small>生日氣象台・現場播報</small><b id="stationName">生日氣象站</b></header>
   <section id="scene" aria-live="polite"></section>
   <div class="cast" id="cast">
     <img class="who" id="who" alt="" src="art/sasa_hi2.webp">
@@ -31,6 +32,7 @@
 </main>
 <button type="button" class="music" id="music" aria-label="音樂" aria-pressed="false">♪</button>
 <div class="mark" id="mark" hidden>試看版</div>
-<script type="module" src="view.js?v=20261221a"></script>
+<script src="en.js?v=20261222a"></script>
+<script type="module" src="view.js?v=20261222a"></script>
 </body>
 </html>

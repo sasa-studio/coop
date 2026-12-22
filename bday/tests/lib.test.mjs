@@ -14,3 +14,9 @@ assert.deepEqual(forecast(c), forecast(clean(d)));
 assert.equal(dateText(c), '12 月 24 日');
 assert.equal(new Set(COUNTIES.map((x) => x[0])).size, COUNTIES.length);
 console.log('lib ok');
+
+// 2026-12-22：hash 大於 2^31 時 >> 變負數，體感溫度和風會變 undefined（改用 >>>）
+for (const n of ['小葵', 'Amy', '阿哲', '壽星', 'x', '生日快樂', 'ABCDEFGH', '測試一下下']) for (const [c] of COUNTIES) {
+  const f = forecast({ n, c }); assert.ok(f.sky && f.feel && f.wind, `${n}/${c} 預報欄位齊全`);
+}
+console.log('forecast 欄位齊全 ok');
