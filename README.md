@@ -34,7 +34,7 @@
 - 介面的按鈕一律用「按住 0.1 秒再放開」測（`playtest.cjs` 的 `humanClick`）：整排重畫的介面，真人按下到放開之間按鈕被換掉就點不到，瞬間按放的 `click()` 測不出來。
 - 點選判定只有一支 `pickAt`（`rts/js/main.js`）：角色優先，建築看畫出來的樣子（`render.js` 的 `hitBuilding`，透明的地方不算）。另外畫上去的會動零件（塔頂沙漏、風車扇葉）要在 `hitBuilding` 補範圍。
 - 跟每格時間有關的動畫（鏡頭縮放的彈簧）要在很慢的電腦上也穩：`playtest.cjs` 會把畫面壓到每秒 8 格再按「+」。連線對戰開房時會比對版本（`main.js` 的 `VER`），改數值或規則記得換版本號。
-- 電腦對手 `rts/js/ai_player.js`，三種難度的差別都在 `tuning.json` 的 `ai.player`（採集倍率、工人數、第一波時間、`trainEvery` 幾秒下一張練兵單、輕鬆最多 `barracks` 間營房）。調電腦或四族數值後，用四族互打至少 144 場看勝率（單一輪 12 場的雜訊很大）。
+- 電腦對手 `rts/js/ai_player.js`，三種難度的差別都在 `tuning.json` 的 `ai.player`（採集倍率、工人數、第一波時間、`trainEvery` 幾秒下一張練兵單、輕鬆最多 `barracks` 間營房）。調電腦或四族數值的前後，用 `node rts/tests/ai_metrics.mjs balance 12`（四族互打 144 場，約 4 分鐘；單一輪 12 場的雜訊很大）、`difficulty`（同族互打看三種難度）、`pressure`（對不動的玩家：幾分升紀元、第一波、累計練兵）對照；`ROOT=舊版資料夾` 可以量舊程式。
 - 網址參數：`?play` 跳過標題直接開始、`?reveal` 全圖亮（測試用）。
 
 ## 沙沙推塔隊（moba/，原創三路推塔）
