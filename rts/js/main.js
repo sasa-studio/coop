@@ -17,7 +17,10 @@ const sfx = new Sfx();
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const tapWord = (t) => (isTouch ? t.replace(/右鍵點/g, '再點').replace(/按 ([QW])/g, '點「$1」按鈕') : t);
 
-const tuning = expandTuning(await fetch('data/tuning.json?v=20261222b').then((r) => r.json()));
+// 數值與規則的版本：改了 tuning 或規則就要換（index.html 的兩個 ?v= 也要一起換）。
+// 連線對戰兩邊要一樣，不然兩台算出來的戰場會不同
+const VER = '20261222b';
+const tuning = expandTuning(await fetch('data/tuning.json?v=' + VER).then((r) => r.json()));
 const art = await loadArt();
 const T = tuning.map.tile;
 const W = () => (G ? G.N * T : 72 * T);
@@ -48,6 +51,15 @@ function clampCam() {
   V.y = clamp(V.y, -pad - 50 / V.zoom, W() - vh + pad + hudH() / V.zoom);
 }
 function centerOn(x, y) { V.x = x - V.w / V.zoom / 2; V.y = y - (V.h - hudH() * 0.6) / V.zoom / 2; clampCam(); }
+// 保險：鏡頭的比例與位置一定要是正常的數字。萬一算壞了，回到目標比例、看回自己的主堡，不讓戰場整個不見
+function camSane() {
+  if (!(V.zoom > 0.3 && V.zoom < 2.5)) { V.tz = clamp(V.tz > 0 ? V.tz : 1, 0.55, 1.5); V.zoom = V.tz; V.zv = 0; V.zoomAnchor = null; }
+  if (!Number.isFinite(V.x) || !Number.isFinite(V.y)) {
+    V.x = 0; V.y = 0;
+    const tw = G && G.list.find((e) => e.type === 'tower' && e.team === G.me && !e.dead);
+    if (tw) centerOn(tw.x, tw.y);
+  }
+}
 function toWorld(sx, sy) { return [V.x + sx / V.zoom, V.y + sy / V.zoom]; }
 
 // ---------- 開新局 ----------
@@ -73,7 +85,7 @@ function newGame(c) {
   app.G = G; app.R = R;
   if (!ui) ui = createUI(app);
   ui.bind(G, R);
-  V.sel.clear(); V.selAt.clear(); V.pings = []; mode = null; groups = {}; goalIdx = 0; endShown = false; lastAlert = null; acc = 0;
+  V.sel.clear(); V.selAt.clear(); V.pings = []; mode = null; groups = {}; goalIdx = 0; endShown = false; lastAlert = null; acc = 0; acted = false;
   V.zoom = V.tz = Math.min(innerWidth, innerHeight) < 520 ? 0.72 : innerWidth < 1000 ? 0.85 : 1;
   const tw = G.list.find((e) => e.type === 'tower' && e.team === G.me);
   if (tw) centerOn(tw.x + 60 * (tw.x < W() / 2 ? 1 : -1), tw.y - 20);
@@ -85,8 +97,9 @@ function newGame(c) {
 }
 
 // 送出指令：單機直接套用；連線先排隊，等兩邊都到了才一起算
+let acted = false; // 這一局玩家下過指令了嗎（重新開始、回標題前要不要先問）
 function issue(c) {
-  c.p = G.me;
+  c.p = G.me; acted = true;
   if (NET && NET.ls) NET.ls.queue(c);
   else applyCmd(G, c);
 }
@@ -163,36 +176,42 @@ function selSound() {
 }
 const role = (e) => e.kind === 'unit' && tuning.units[e.type].role;
 
-// ---------- 撿選 ----------
+// ---------- 撿選：看到什麼就點到什麼 ----------
+// 1. 角色優先：只要游標在角色身上、而且這一點沒有被「畫在它前面的建築」蓋住，就選角色
+//    （以前建築用一個大方框判定，地圖下半部的建築還會搶在角色前面：工人站在營房旁邊怎麼點都是營房）
+// 2. 建築看的是畫出來的樣子（透明的地方不算）加上它佔的地面，重疊時選畫在最前面的那棟
+// 3. 最後才是資源
+// 游標提示、選取圈、下方資訊卡、手機點選都走這一支，判定才會一致
 function pickAt(wx, wy, ownOnly = false) {
-  let best = null, bd = Infinity;
+  const units = [];
+  let bld = null, bz = -Infinity, cover = -Infinity, res = null, rd = Infinity;
   for (const e of G.list) {
     if (e.dead) continue;
     if (ownOnly && e.team !== G.me) continue;
     if (e.kind === 'unit') {
       if (!visibleToPlayer(G, e)) continue;
       const s = R.getSpr(e.type, e.team); const h = s ? (s.top || s.h) : 30, w = Math.max(26, s ? Math.min(s.w, h * 1.3) : 30);
-      if (wx > e.x - w * 0.5 - 4 && wx < e.x + w * 0.5 + 4 && wy > e.y - h - 2 && wy < e.y + 8) {
-        const d = Math.abs(wx - e.x) + Math.abs(wy - (e.y - h / 2)) * 0.5 - 1000;
-        if (d < bd) { bd = d; best = e; }
-      }
+      if (wx > e.x - w * 0.5 - 4 && wx < e.x + w * 0.5 + 4 && wy > e.y - h - 2 && wy < e.y + 8) units.push([Math.abs(wx - e.x) + Math.abs(wy - (e.y - h / 2)) * 0.5, e]);
     } else if (e.kind === 'building') {
       if (!exploredForPlayer(G, e)) continue;
-      const up = tuning.buildings[e.type].farm ? 0 : e.h * T * 0.9;
-      if (wx > e.tx * T && wx < (e.tx + e.w) * T && wy > e.ty * T - up && wy < (e.ty + e.h) * T) {
-        const d = -(e.ty + e.h) * T;
-        if (d < bd) { bd = d; best = e; }
-      }
+      const hit = R.hitBuilding(e, wx, wy);
+      if (!hit) continue;
+      const z = R.depthOf(e);
+      if (z > bz) { bz = z; bld = e; }
+      if (hit === 2 && z > cover) cover = z; // 這一點被這棟建築的實心部分蓋住
     } else if (e.kind === 'res') {
       if (!exploredForPlayer(G, e)) continue;
       const up = e.type === 'palm' ? 60 : 24;
       if (wx > e.x - 22 && wx < e.x + 22 && wy > e.y - up && wy < e.y + 20) {
-        const d = 500 + Math.hypot(wx - e.x, wy - e.y);
-        if (d < bd) { bd = d; best = e; }
+        const d = Math.hypot(wx - e.x, wy - e.y);
+        if (d < rd) { rd = d; res = e; }
       }
     }
   }
-  return best;
+  // 離游標最近、而且沒被建築蓋住的角色（被蓋住的話 bld 一定有值，會選到那棟建築）
+  let unit = null, ud = Infinity;
+  for (const [d, e] of units) if (!(cover > R.depthOf(e)) && d < ud) { ud = d; unit = e; }
+  return unit || bld || res;
 }
 
 function myUnitsSelected() { return [...V.sel].map((id) => get(G, id)).filter((e) => e && e.team === G.me && e.kind === 'unit'); }
@@ -310,7 +329,9 @@ cv.addEventListener('pointerleave', () => { mouse.in = false; });
 cv.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (state !== 'play') return;
-  zoomAt(e.clientX, e.clientY, clamp(V.tz * Math.pow(0.9985, e.deltaY), 0.55, 1.5));
+  // 觸控板兩指捏合：瀏覽器送來的是「帶 Ctrl 的小滾動量」，放大 5 倍才跟得上手指（一次最多算 150，按著 Ctrl 滾滑鼠才不會暴衝）
+  const dy = e.ctrlKey ? clamp(e.deltaY * 5, -150, 150) : e.deltaY;
+  zoomAt(e.clientX, e.clientY, clamp(V.tz * Math.pow(0.9985, dy), 0.55, 1.5));
 }, { passive: false });
 
 // 手機：點自己人＝選；已選了自己人再點別處＝下指令；沒選自己人時點什麼就看什麼
@@ -329,6 +350,8 @@ function tap(wx, wy) {
 }
 
 function zoomAt(sx, sy, z, instant = false) {
+  if (!(z > 0)) return;
+  camSane();
   const [wx, wy] = toWorld(sx, sy);
   V.tz = z;
   if (instant) { V.zoom = z; V.x = wx - sx / z; V.y = wy - sy / z; clampCam(); }
@@ -380,10 +403,12 @@ mcv.addEventListener('contextmenu', (e) => e.preventDefault());
 // ---------- 鍵盤 ----------
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT')) return;
+  // Esc 一次關最上面那一層：圖鑑 → 暫停選單（或先問一次的卡片）→ 指令模式 → 選取；都沒有才是暫停
+  if (e.key === 'Escape' && !$('#codex').hidden) { $('#codex').hidden = true; return; }
   if (state === 'story' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); storyNext(); return; }
   if (state !== 'play' && state !== 'pause') return;
   const k = e.key;
-  if (k === 'Escape') { if (mode) setMode(null); else if (V.sel.size) V.sel.clear(); else togglePause(); return; }
+  if (k === 'Escape') { if (state === 'pause') togglePause(); else if (mode) setMode(null); else if (V.sel.size) V.sel.clear(); else togglePause(); return; }
   if (k === 'p' || k === 'P') { togglePause(); return; }
   if (state !== 'play') return;
   if (k.startsWith('Arrow')) { keys.add(k); e.preventDefault(); return; }
@@ -401,8 +426,11 @@ addEventListener('keydown', (e) => {
   if (k === 'h' || k === 'H') { selectHero(); return; }
   if (k === '.') { selectIdle(); return; }
   if (k === ' ') { e.preventDefault(); if (lastAlert) centerOn(lastAlert.x, lastAlert.y); return; }
-  if (k === '+' || k === '=') { zoomAt(V.w / 2, V.h / 2, clamp(V.tz * 1.15, 0.55, 1.5)); return; }
-  if (k === '-' || k === '_') { zoomAt(V.w / 2, V.h / 2, clamp(V.tz / 1.15, 0.55, 1.5)); return; }
+  // Ctrl／⌘ 加減是瀏覽器縮放整個網頁，遊戲不跟著動
+  if (k === '+' || k === '=' || k === '-' || k === '_') {
+    if (!e.ctrlKey && !e.metaKey) zoomAt(V.w / 2, V.h / 2, clamp(k === '+' || k === '=' ? V.tz * 1.15 : V.tz / 1.15, 0.55, 1.5));
+    return;
+  }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && ui.pressKey(k)) e.preventDefault();
 });
 addEventListener('keyup', (e) => keys.delete(e.key));
@@ -433,11 +461,33 @@ syncButtons();
 
 function togglePause() {
   if (state === 'play') { state = 'pause'; $('#pause').hidden = false; $('#p-net').hidden = !NET; $('#p-restart').hidden = !!NET; }
-  else if (state === 'pause') { state = 'play'; $('#pause').hidden = true; }
+  else if (state === 'pause') { state = 'play'; $('#pause').hidden = true; $('#ask').hidden = true; askRun = null; }
 }
 $('#p-resume').addEventListener('click', togglePause);
-$('#p-restart').addEventListener('click', () => { $('#pause').hidden = true; startPlay(conf); });
-$('#p-title').addEventListener('click', () => { $('#pause').hidden = true; if (NET) { issue({ c: 'resign' }); leaveNet(); } toTitle(); });
+// 會把這一局清掉的按鈕：玩到一半（下過指令，或開局超過 10 秒）先問一次。
+// 連點兩下不會直接清掉：問的畫面剛跳出來時，「繼續這局」0.35 秒、「確定」0.6 秒內不收點擊（確定那顆先淡著，亮了才能按）
+let askRun = null, askAt = 0, askT = 0;
+function askFirst(title, sub, yes, run) {
+  if (!acted && G.t < 10) { $('#pause').hidden = true; run(); return; }
+  $('#ask-title').textContent = title; $('#ask-sub').textContent = sub; $('#ask-yes').textContent = yes;
+  $('#pause').hidden = true; $('#ask').hidden = false;
+  askRun = run; askAt = performance.now();
+  $('#ask-yes').classList.add('arming');
+  $('#ask-no').focus();
+  clearTimeout(askT);
+  askT = setTimeout(() => { $('#ask-yes').classList.remove('arming'); if (!$('#ask').hidden) $('#ask-no').focus(); }, 600);
+}
+$('#ask-no').addEventListener('click', () => { if (performance.now() - askAt < 350) return; togglePause(); });
+$('#ask-yes').addEventListener('click', () => {
+  if (performance.now() - askAt < 600 || !askRun) return;
+  const run = askRun; askRun = null; $('#ask').hidden = true; run();
+});
+$('#p-restart').addEventListener('click', () => askFirst('要從頭開始嗎？', '這一局的進度會清掉。', '確定重開', () => startPlay(conf)));
+$('#p-title').addEventListener('click', () => {
+  const leave = () => { if (NET) { issue({ c: 'resign' }); leaveNet(); } toTitle(); };
+  if (NET) askFirst('要離開對戰嗎？', '你離開以後，朋友那邊會換電腦接手你的隊伍。', '確定離開', leave);
+  else askFirst('要回標題嗎？', '這一局的進度不會留下來。', '確定離開', leave);
+});
 $('#p-codex').addEventListener('click', () => codex.open(player(G).faction, moldPics()));
 
 $('#rotate-ok').addEventListener('click', () => { rotateOk = true; $('#rotate').hidden = true; });
@@ -537,6 +587,7 @@ function showEnd() {
   endShown = true;
   const o = G.over;
   state = 'end';
+  $('#pause').hidden = true; $('#ask').hidden = true; askRun = null; // 連線對戰暫停選單開著時也可能分出勝負
   $('#end').hidden = false;
   const P = player(G);
   let title, sub, next = null;
@@ -712,8 +763,11 @@ function startPreview() {
 
 // ---------- 連線對戰 ----------
 function netMsg(t) { $('#net-msg').textContent = t; }
+const VER_MSG = '兩邊的遊戲版本不一樣。請你和朋友都重新整理頁面，再開一次房間。';
+// 測試用：?local&ver=舊 可以假裝自己是別的版本
+const netVer = () => (params.has('local') && params.get('ver')) || VER;
 function renderOnline() {
-  factionCards($('#on-me'), myFaction, (f) => { myFaction = f; localStorage.setItem('rts-faction', f); if (NET && NET.side === 1) NET.wire.send({ t: 'hi', f }); });
+  factionCards($('#on-me'), myFaction, (f) => { myFaction = f; localStorage.setItem('rts-faction', f); if (NET && NET.side === 1) NET.wire.send({ t: 'hi', f, v: netVer() }); });
   $('#net-room').hidden = !NET; $('#net-join').hidden = !!NET;
   if (!NET) netMsg('');
 }
@@ -724,10 +778,16 @@ function hookWire(w) {
     if (m.t === 'p') { w.send({ t: 'P' }); return; }
     if (m.t === 'P') { NET.ls.rtt = performance.now() - NET.ls.pingT; return; }
     if (['in', 'h', 'resync', 'snap'].includes(m.t)) { NET.ls.onRemote(m); return; }
+    if (m.t === 'ver') { netMsg(VER_MSG); return; }
     if (m.t === 'hi' && NET.side === 0 && PLAY_FACTIONS.includes(m.f)) {
+      // 兩邊版本不一樣（有一邊還開著更新前的頁面）：不開打，請兩邊重新整理
+      if (m.v !== netVer()) { NET.oppF = null; w.send({ t: 'ver', v: netVer() }); netMsg(VER_MSG); return; }
       const first = !NET.oppF; NET.oppF = m.f;
       if (first) { netMsg('朋友進來了，量一下網路…'); NET.ls.ping(); setTimeout(() => { if (NET && state !== 'play') netStart(); }, 1500); }
-    } else if (m.t === 'start' && NET.side === 1 && Array.isArray(m.f) && m.f.every((f) => PLAY_FACTIONS.includes(f))) beginNet(m.f, m.seed | 0, m.g | 0, m.d | 0);
+    } else if (m.t === 'start' && NET.side === 1 && Array.isArray(m.f) && m.f.every((f) => PLAY_FACTIONS.includes(f))) {
+      if (m.v !== netVer()) { netMsg(VER_MSG); return; } // 房主還是舊版（舊版不會檢查），這邊擋
+      beginNet(m.f, m.seed | 0, m.g | 0, m.d | 0);
+    }
     else if (m.t === 'bye') netLost();
   };
 }
@@ -747,7 +807,7 @@ async function joinRoom() {
   const code = cleanCode($('#net-in').value);
   if (code.length !== 4) { netMsg('房號是 4 個字。'); return; }
   netMsg('連線到房間 ' + code + '…'); $('#net-go').disabled = true;
-  try { const w = await openWire(code, 'guest'); NET = { wire: w, side: 1, ls: new Lockstep(w, 1), code }; hookWire(w); w.send({ t: 'hi', f: myFaction }); }
+  try { const w = await openWire(code, 'guest'); NET = { wire: w, side: 1, ls: new Lockstep(w, 1), code }; hookWire(w); w.send({ t: 'hi', f: myFaction, v: netVer() }); }
   catch { netMsg('連不上，請檢查網路再試一次。'); }
   $('#net-go').disabled = false;
   if (NET) { $('#net-code').textContent = NET.code; $('#net-join').hidden = true; $('#net-room').hidden = false; netMsg('連上了，等房主開始…'); }
@@ -756,7 +816,7 @@ function netStart() {
   if (!NET || NET.side !== 0 || !NET.oppF) return;
   NET.gid = (NET.gid | 0) + 1;
   const f = [myFaction, NET.oppF], seed = ((Math.random() * 0xffffff) | 0) + 1, d = NET.ls.suggestDelay();
-  NET.wire.send({ t: 'start', f, seed, g: NET.gid, d });
+  NET.wire.send({ t: 'start', f, seed, g: NET.gid, d, v: netVer() });
   beginNet(f, seed, NET.gid, d);
 }
 function beginNet(f, seed, gid, d) {
@@ -871,6 +931,7 @@ function frame(now) {
       [V.zoom, V.zv] = spring(V.zoom, V.zv, V.tz, 180, 26, dt);
       V.x = wx - anc.sx / V.zoom; V.y = wy - anc.sy / V.zoom;
     } else V.zoomAnchor = null;
+    camSane();
     clampCam();
     R.draw(ctx, V, dt);
     miniT -= dt;

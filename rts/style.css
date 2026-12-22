@@ -142,6 +142,11 @@ button { font-family: inherit; color: inherit; }
 #title { background: radial-gradient(ellipse at 50% 40%, rgba(43,34,48,0.05), rgba(43,34,48,0.55)); }
 .card { background: var(--cream); border: 3.5px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 rgba(43,34,48,0.55); padding: 22px 26px 18px; width: min(600px, 100%); text-align: center; animation: cin .6s cubic-bezier(.34,1.56,.64,1) both; }
 .card.slim { width: min(320px, 100%); display: grid; gap: 10px; }
+/* 先問一次的卡片（重新開始、回標題）：「確定」那顆剛跳出來是淡的、按不到，0.6 秒後才亮 */
+.card.ask p { margin: 0 0 6px; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.card.ask .btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+#ask-yes { transition: opacity .3s cubic-bezier(.3,.7,.3,1), transform .12s; }
+#ask-yes.arming { opacity: .4; pointer-events: none; }
 @keyframes cin { from { opacity: 0; transform: translateY(24px) scale(.94); } }
 .logo .kicker { margin: 0; font-weight: 800; color: var(--teal); letter-spacing: .1em; font-size: 13px; }
 .logo h1 { margin: 2px 0 0; font-size: clamp(46px, 11vw, 76px); line-height: 1; letter-spacing: .06em; color: #f6c453; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--ink), 0 6px 14px rgba(0,0,0,.25); font-weight: 900; }

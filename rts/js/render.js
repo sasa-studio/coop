@@ -62,6 +62,53 @@ export function createRenderer(G, art) {
   const bWhite = {};
   for (const k in sp.B) bWhite[k] = whiteOf(sp.B[k].c);
   const bKey = (b) => (b.type === 'tower' && G.players[b.team] && G.players[b.team].faction !== 'sand' && sp.B['tower_' + G.players[b.team].faction] ? 'tower_' + G.players[b.team].faction : b.type);
+
+  // ---------- 滑鼠點到建築了嗎：看畫出來的樣子，不是看一個大方框 ----------
+  // 每種建築留一張「哪裡有畫東西」的小圖（1 格 = 畫面上 1 點，第一次用到才做）
+  const bMask = {};
+  function maskOf(bk) {
+    if (bMask[bk] !== undefined) return bMask[bk];
+    let m = null;
+    try {
+      const src = sp.B[bk].c, w = Math.round(src.width / sp.S), h = Math.round(src.height / sp.S);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(src, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 60 ? 1 : 0;
+      m = { w, h, a };
+    } catch { m = null; } // 讀不到像素（很少見）就退回用方框判定
+    return (bMask[bk] = m);
+  }
+  // 回傳 0＝沒點到；1＝點到它佔的地面或圖的邊邊（寬鬆 6 點）；2＝點在畫出來的實心部分上
+  function hitBuilding(b, wx, wy) {
+    const T = G.T, bd = tun.buildings[b.type];
+    const inBase = wx > b.tx * T && wx < (b.tx + b.w) * T && wy > b.ty * T && wy < (b.ty + b.h) * T;
+    if (bd.farm) return inBase ? 1 : 0; // 果園是平的一塊地
+    const bk = bKey(b), s = sp.B[bk], m = maskOf(bk);
+    const w = s.c.width / sp.S, h = s.c.height / sp.S;
+    const x0 = b.x - s.ax, y0 = (b.ty + b.h) * T - s.ay;
+    if (!m) return inBase || (wx > b.tx * T && wx < (b.tx + b.w) * T && wy > b.ty * T - b.h * T * 0.9 && wy < (b.ty + b.h) * T) ? 1 : 0;
+    if (wx < x0 - 60 || wx > x0 + w + 60 || wy < y0 - 130 || wy > y0 + h + 6) return inBase ? 1 : 0;
+    // 還在蓋：只長出下面那一截
+    const grown = b.built < 1 ? h * (1 - (0.15 + 0.85 * b.built)) : 0;
+    const solid = (px, py) => {
+      const lx = Math.floor(px - x0), ly = Math.floor(py - y0);
+      return lx >= 0 && ly >= grown && lx < m.w && ly < m.h && m.a[ly * m.w + lx] === 1;
+    };
+    if (solid(wx, wy)) return 2;
+    if (inBase || solid(wx - 6, wy) || solid(wx + 6, wy) || solid(wx, wy - 6) || solid(wx, wy + 6)) return 1;
+    // 蓋好以後另外畫上去、會動的部分也點得到：塔頂的小沙漏、時之沙漏的大沙漏、風車的扇葉（位置要跟 drawBuilding 一致）
+    if (b.built >= 1) {
+      const glass = (cy, k) => wx > b.x - 16 * k && wx < b.x + 16 * k && wy > cy - 45 * k && wy < cy + 5 * k;
+      if (bk === 'tower' && glass(y0 + s.top - 1, 1.25)) return 1;
+      if (b.type === 'hourglass' && glass(y0 + s.glassAt + 4, 2.6)) return 1;
+      if (bk === 'tower_wind') { const dx = wx - b.x, dy = wy - (y0 + s.hub[1]); if (dx * dx + dy * dy < 56 * 56) return 1; }
+    }
+    return 0;
+  }
+  // 畫的先後（越大越後畫＝越前面），撿選要跟它一致
+  const depthOf = (e) => (e.kind === 'building' ? (e.ty + e.h) * G.T - (tun.buildings[e.type].farm ? 80 : 0) : e.kind === 'res' ? e.y + 10 : e.y);
   const resClusters = clusterRes(G);
 
   const terrain = paintTerrain(G);
@@ -221,9 +268,9 @@ export function createRenderer(G, art) {
     for (const e of G.list) {
       if (e.dead) continue;
       if (!inView(e.x, e.y, e.kind === 'building' ? 260 : 120)) continue;
-      if (e.kind === 'unit') { if (!visibleToPlayer(G, e)) continue; items.push([e.y, e]); }
-      else if (e.kind === 'building') { if (!exploredForPlayer(G, e)) continue; items.push([(e.ty + e.h) * T - (G.tuning.buildings[e.type].farm ? 80 : 0), e]); }
-      else if (e.kind === 'res') { if (!exploredForPlayer(G, e)) continue; items.push([e.y + 10, e]); }
+      if (e.kind === 'unit') { if (!visibleToPlayer(G, e)) continue; items.push([depthOf(e), e]); }
+      else if (e.kind === 'building') { if (!exploredForPlayer(G, e)) continue; items.push([depthOf(e), e]); }
+      else if (e.kind === 'res') { if (!exploredForPlayer(G, e)) continue; items.push([depthOf(e), e]); }
     }
     for (const c of corpses) items.push([c.y, c]);
     items.sort((a, b) => a[0] - b[0]);
@@ -639,7 +686,7 @@ export function createRenderer(G, art) {
     }
   }
 
-  return { draw, onEvent, drawMinimap, unitSpr, getSpr, sp, bKey, terrain, icons: terrain.icons, teamColor: (t) => teamColor(G, t) };
+  return { draw, onEvent, drawMinimap, unitSpr, getSpr, sp, bKey, hitBuilding, depthOf, terrain, icons: terrain.icons, teamColor: (t) => teamColor(G, t) };
 }
 
 // 把相鄰的同種資源分成一群（畫名牌用）
