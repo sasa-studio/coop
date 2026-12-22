@@ -72,6 +72,17 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.waitForFunction(() => __game.G.job, null, { timeout: 20000 }).catch(() => {});
   const tk = await p.evaluate(() => { const g = __game; g.G.rnd = g.G.rnd0; return g.G.job && g.G.job.task; });
   check('颱風天會接到互助任務', !!tk, tk);
+  // 7. 颱風前夜「扶住招牌」：停穩 3 秒才算完成；騎著經過不算
+  await p.evaluate(() => {
+    const g = __game; g.G.chase = null; g.G.t = 80; g.G.rnd0 = g.G.rnd; g.G.rnd = () => 0.1; g.G.job = null; g.G.jobCooldown = 0;
+  });
+  await p.waitForFunction(() => __game.G.job, null, { timeout: 20000 }).catch(() => {});
+  const hold = await p.evaluate(() => { const g = __game, j = g.G.job; g.G.rnd = g.G.rnd0; if (!j || !j.hold) return { task: j && j.task }; g.player.reset(j.shop.x, j.shop.z, 0); g.G.money0 = g.G.money; return { task: j.task }; });
+  await p.waitForFunction(() => !__game.G.job || __game.G.job.held > 0.5, null, { timeout: 20000 }).catch(() => {});
+  const mid = await p.evaluate(() => !!__game.G.job);
+  await p.waitForFunction(() => !__game.G.job, null, { timeout: 30000 }).catch(() => {});
+  const fin = await p.evaluate(() => ({ done: !__game.G.job, paid: __game.G.money - __game.G.money0 }));
+  check('颱風前夜扶住招牌：停穩一陣子才完成', hold.task === '幫阿寬收雞排招牌' && mid && fin.done && fin.paid > 0, JSON.stringify({ ...hold, mid, ...fin }));
   if (URL.includes('vrm=')) check('自訂角色（.vrm）有坐上機車', await p.evaluate(() => !!(__game.vrm && __game.player.custom && __game.player.custom.parent)));
   check('沒有程式錯誤', errs.length === 0, errs.join(' | '));
   await b.close();
