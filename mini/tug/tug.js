@@ -12,7 +12,7 @@
 import { Ease, Spring } from '../../js/feel.js';
 import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, patch, myUid, readPath, logPlay } from '../rally.js';
 import { mountSupport } from '../support.js';
-import { roundIndex, roundKey, roundLeft, roundSec, ropePos, comeback, weatherNow, weatherMult, tally, Rhythm, beatPos, beatTime, clock, dataWeek, STAMINA, MAX_PER_SEND, SEND_GAP_MS, ROUND_CAP } from './tug_core.js';
+import { roundIndex, roundKey, roundLeft, roundSec, ropePos, comeback, weatherNow, weatherMult, tally, Rhythm, beatPos, beatTime, clock, dataWeek, epochWeek, lastWeekResult, STAMINA, MAX_PER_SEND, SEND_GAP_MS, ROUND_CAP } from './tug_core.js';
 
 const $ = (id) => document.getElementById(id);
 const MOCK = new URLSearchParams(location.search).has('mock');
@@ -471,12 +471,33 @@ $('btn-share').onclick = async () => {
   } catch { /* 取消分享 */ }
 };
 
+// ───────── 上週冠軍 ─────────
+// 上週的題目用「7 天前」的 weekKey 查 topics.json，結果讀 mini/tug/w<上週>/r
+async function showChamp() {
+  if (MOCK) return;
+  try {
+    const j = await (await fetch('topics.json?v=20261222a')).json();
+    const lastKey = weekKey(new Date(Date.now() + 8 * 3600e3 - 7 * 864e5));
+    const t = j[lastKey] || j.default;
+    const rounds = (await readPath(`mini/tug/w${epochWeek() - 1}/r`)) || {};
+    const res = lastWeekResult(rounds);
+    if (!res) return;
+    const el = $('champ');
+    el.textContent = '';
+    const b = document.createElement('b');
+    b.textContent = res.winner ? `${t[res.winner].team}` : '平手';
+    el.append('上週冠軍：', b, `（${t.title}，贏的回合 ${res.a}:${res.b}）看戰報 ›`);
+    el.hidden = false;
+  } catch { /* 讀不到就不顯示 */ }
+}
+
 // ───────── 開始 ─────────
 (async () => {
   await loadTopic();
   resize();
   for (const s of ['a', 'b']) for (const f of ['laugh', 'sad', 'stand']) loadImg(`${T[s].cap}_${f}`);
   mountSupport($('support'));
+  showChamp();
   ensureRhythm(); paintMe(); paintWeather(); setInterval(paintWeather, 15000);
   await syncAll(); await syncRecent();
   if (!me.side) openJoin();

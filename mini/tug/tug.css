@@ -60,3 +60,5 @@ h2{margin:4px 0 8px;font-size:22px;font-family:"Noto Serif TC","Songti TC",serif
 .pull.tired{filter:saturate(.25) brightness(1.1);font-size:20px;letter-spacing:.05em}
 .support{margin:10px 0 0;padding:10px;border:2px dashed var(--ink);border-radius:14px;background:#fff3c9;font-size:13px;line-height:1.6;text-align:left}
 .support-btn{text-align:center;text-decoration:none;background:var(--accent);color:#fff}
+.champ{display:block;margin:6px 14px 0;padding:6px 10px;border:2px solid var(--ink);border-radius:12px;background:#fffaf1;font-size:13px;font-weight:800;text-align:center;color:var(--ink);text-decoration:none}
+.champ b{color:var(--accent)}
