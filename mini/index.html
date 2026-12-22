@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>沙沙小檢定｜台灣日常的一分鐘小遊戲</title>
-<meta name="description" content="沙沙天氣台出題的一分鐘小檢定：收衣服、躲雨、颱風前一晚。免費、不用註冊，玩完拿一張成績單。">
+<meta name="description" content="沙沙天氣台出題的一分鐘小檢定：午後雷陣雨收衣服、紅燈 60 秒穿雨衣、每週一題的全台大拔河。免費、不用註冊，玩完拿一張成績單傳給朋友。">
 <meta property="og:title" content="沙沙小檢定｜台灣日常的一分鐘小遊戲">
-<meta property="og:image" content="https://sasa-games.web.app/mini/laundry/og.png">
+<meta property="og:description" content="收衣服、紅燈穿雨衣、全台大拔河。一分鐘玩完，拿一張成績單傳給朋友。免費、不用註冊。">
+<meta property="og:image" content="https://sasa-games.web.app/mini/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sasa-games.web.app/mini/">
+<meta property="og:site_name" content="沙沙小檢定">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://sasa-games.web.app/mini/">
 <meta name="theme-color" content="#f6efe3">
 <style>
 :root{--ink:#3b2a20;--paper:#f6efe3;--accent:#e8743b}
@@ -28,7 +37,11 @@ h2{font-size:14px;letter-spacing:.1em;color:var(--accent);margin:0 0 10px}
 .card b{display:block;font-size:18px;margin-bottom:4px}
 .card span{font-size:14px;line-height:1.6;opacity:.85}
 .card .new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;vertical-align:2px}
+.card em{font-style:normal;font-weight:800}
+.card .rec{display:none;margin-top:6px;font-size:13px;font-weight:800;color:#2f8f5b;opacity:1}
+.card .rec.on{display:block}
 .soon{opacity:.55;box-shadow:none;border-style:dashed}
+[hidden]{display:none!important}
 .board{margin:0;padding:14px;list-style:none;background:#fffaf1;border:3px solid var(--ink);border-radius:18px;font-size:14px}
 .board li{display:flex;align-items:center;gap:8px;padding:3px 0}
 .board li i{font-style:normal;width:22px;font-weight:800;text-align:right}
@@ -36,6 +49,10 @@ h2{font-size:14px;letter-spacing:.1em;color:var(--accent);margin:0 0 10px}
 .board .bar{flex:1;height:10px;border-radius:5px;background:#f3e6cf;overflow:hidden}
 .board .bar b{display:block;height:100%;background:var(--accent);border-radius:5px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
 .board li.me{font-weight:800}.board li.me .bar b{background:#2f8f5b}
+.board li.note{display:block;line-height:1.6}
+.more{display:block;width:100%;margin:10px 0 0;padding:10px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);
+  font:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.more:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 footer{margin-top:26px;font-size:13px;line-height:1.7;opacity:.8}
 footer a{color:inherit}
 </style>
@@ -55,19 +72,21 @@ footer a{color:inherit}
   <a class="card" href="tug/">
     <div class="no">戰</div>
     <div><b>沙沙世紀大拔河<i class="new">NEW</i></b>
-    <span>本週題目：南部粽 vs 北部粽。全台分兩隊拉同一條繩子，每 10 分鐘一回合，看各縣市站哪邊。</span></div>
+    <span><em id="tug-topic">每週一題。</em>全台分兩隊拉同一條繩子，每 10 分鐘一回合，看各縣市站哪邊。</span></div>
   </a>
 
   <h2>天氣系列</h2>
   <a class="card" href="laundry/">
     <div class="no">01</div>
     <div><b>午後雷陣雨收衣服檢定</b>
-    <span>三個下午，雲一個比一個快。被單夾子特別多，隔壁阿伯的花襯衫別收。</span></div>
+    <span>三個下午，雲一個比一個快。被單夾子特別多，隔壁阿伯的花襯衫別收。</span>
+    <span class="rec" data-rec="laundry"></span></div>
   </a>
   <a class="card" href="raincoat/">
     <div class="no">02</div>
     <div><b>紅燈 60 秒穿雨衣檢定<i class="new">NEW</i></b>
-    <span>騎到一半下雨，前面剛好紅燈。掀坐墊、套頭、拉拉鍊、鞋套，綠燈亮之前穿好。</span></div>
+    <span>騎到一半下雨，前面剛好紅燈。掀坐墊、套頭、拉拉鍊、鞋套，綠燈亮之前穿好。</span>
+    <span class="rec" data-rec="raincoat"></span></div>
   </a>
   <div class="card soon">
     <div class="no">03</div>
@@ -83,6 +102,7 @@ footer a{color:inherit}
   <h2 id="rally" style="margin-top:26px">沙沙天氣台 縣市大賽・本週排行</h2>
   <p style="font-size:14px;line-height:1.6;margin:0 0 10px">玩任何一件小檢定，都替你選的縣市加分。每週一 00:00 重新計分。</p>
   <ol class="board" id="board"><li>讀取中……</li></ol>
+  <button class="more" id="board-more" type="button" hidden>看全部 22 縣市</button>
 
   <footer>
     想幫你的店做一個會被分享的小檢定？<a href="../studio/">看沙漏工作室接案</a><br>
@@ -95,21 +115,55 @@ const LIVE = ['laundry/', 'raincoat/', 'tug/'];
 document.getElementById('random').href = LIVE[Math.floor(Math.random() * LIVE.length)];
 </script>
 <script type="module">
-import { board, myCounty } from './rally.js';
-const ol = document.getElementById('board');
-board().then((list) => {
+import { board, myCounty, weekKey } from './rally.js';
+// 縣市大賽：預設列前 8 名（自己的縣市不在裡面就補在最後），從結果頁點「看全台排行」進來（#rally）就整份攤開
+const ol = document.getElementById('board'), more = document.getElementById('board-more');
+const TOP = 8;
+function paint(list, all) {
   const top = list[0].s || 1, me = myCounty();
   ol.innerHTML = '';
-  list.forEach((x, i) => {
+  if (!list[0].s) {
+    const li = document.createElement('li'); li.className = 'note';
+    li.textContent = '這一週還沒有人加分。現在去玩一局，你的縣市就是第一名。';
+    ol.appendChild(li); more.hidden = true; return;
+  }
+  const rows = all ? list : list.slice(0, TOP);
+  const mine = list.find((x) => x.c === me);
+  if (!all && mine && !rows.includes(mine)) rows.push(mine);
+  for (const x of rows) {
     const li = document.createElement('li'); if (x.c === me) li.className = 'me';
-    const n = document.createElement('i'); n.textContent = i + 1;
+    const n = document.createElement('i'); n.textContent = list.indexOf(x) + 1;
     const sp = document.createElement('span'); sp.textContent = x.name;
     const bar = document.createElement('div'); bar.className = 'bar'; const b = document.createElement('b'); b.style.width = '0%'; bar.appendChild(b);
     const sc = document.createElement('small'); sc.textContent = x.s;
     li.append(n, sp, bar, sc); ol.appendChild(li);
     requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = `${x.s ? Math.max(2, (x.s / top) * 100) : 0}%`; }));
-  });
-}).catch(() => { ol.innerHTML = '<li>天氣台暫時連不上，晚點再來看。</li>'; });
+  }
+  more.hidden = all;
+  more.onclick = () => paint(list, true);
+}
+board().then((list) => paint(list, location.hash === '#rally'))
+  .catch(() => { ol.innerHTML = '<li class="note">天氣台暫時連不上，晚點再來看。</li>'; });
+
+// 拔河卡片的本週題目（每週一自動換；讀不到就留著原本那句）
+fetch('tug/topics.json').then((r) => r.json()).then((t) => {
+  const topic = t[weekKey()] || t.default;
+  if (topic && topic.title) document.getElementById('tug-topic').textContent = `本週題目：${topic.title}。`;
+}).catch(() => { /* 留著原本那句 */ });
+
+// 玩過的小檢定，卡片上顯示自己的最高紀錄（紀錄存在這支手機裡）
+for (const el of document.querySelectorAll('[data-rec]')) {
+  const id = el.dataset.rec;
+  let best = null;
+  try { best = JSON.parse(localStorage.getItem(`sasa-mini-best-${id}`) || 'null'); } catch { /* 無痕模式 */ }
+  if (!best || !Number.isFinite(best.s)) continue;
+  import(`./${id}/grades.js`).then(({ GRADES }) => {
+    const g = GRADES.find((x) => best.s >= x.min);
+    if (!g) return;
+    el.textContent = `你的紀錄：${g.g}「${g.name}」${best.s}%`;
+    el.classList.add('on');
+  }).catch(() => { /* 讀不到就不顯示 */ });
+}
 </script>
 <script src="../js/line_promo.js?v=20261218" data-into=".wrap > footer"></script>
 </body>
