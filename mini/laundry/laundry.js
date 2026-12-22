@@ -604,6 +604,7 @@ function paintCard() {
     })),
   });
   $('res-img').src = c.toDataURL('image/png');
+  $('res-img').alt = `檢定結果卡：${grade.g}「${grade.name}」，${QUIZ.unit} ${score}%`;
   cardBlob = null; c.toBlob((b) => { if (seq === cardSeq) cardBlob = b; }, 'image/png');
 }
 

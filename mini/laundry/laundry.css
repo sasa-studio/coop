@@ -75,3 +75,16 @@ h2{margin:0 0 8px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;f
   .dare{margin-bottom:8px;padding:8px 10px}
   .fine{margin-top:10px}
 }
+
+/* 手機橫放：畫面很矮，開場和結果都改成左右兩欄，開始鍵和分享鍵不用捲就按得到 */
+@media (max-height:480px) and (min-width:560px){
+  #scr-title{width:min(94vw,640px);column-count:2;column-gap:22px;text-align:left}
+  #scr-title h1 br{display:none}
+  #scr-title .how{break-before:column;margin-top:0;max-width:none}
+  #scr-title .kicker,#scr-title h1,#scr-title .lead,#scr-title .dare,#scr-title .how,#scr-title .btn{break-inside:avoid}
+  #scr-title::after{content:"把手機轉直玩，衣服比較大件、比較好點。";display:block;margin-top:8px;font-size:12px;opacity:.7}
+  .result{width:min(96vw,720px);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:start;text-align:left}
+  .result > *{grid-column:2;min-width:0}
+  .result img{grid-column:1;grid-row:1 / span 12;width:auto;height:calc(94vh - 36px);position:sticky;top:0}
+  .res-line{margin-top:0}
+}
