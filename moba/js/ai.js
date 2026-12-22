@@ -6,11 +6,13 @@ const DIST = (a, b) => Math.sqrt(D2(a, b));
 const LANE_ORDER = ['mid', 'top', 'bot', 'top', 'bot'];
 
 export function aiInit(G) {
+  // 難度只套在「玩家的對手」：自己隊上的電腦隊友一律普通，不會因為選輕鬆就變笨
+  const humanTeams = new Set(G.heroes.filter((h) => h.ctrl !== 'bot').map((h) => h.team));
   for (let team = 0; team < 2; team++) {
     const hs = G.heroes.filter((h) => h.team === team);
     // 玩家固定走中路以外的路會亂，所以電腦照順序補位：玩家當第一位
     const cnt = {};
-    hs.forEach((h, i) => { if (!h.lane) h.lane = LANE_ORDER[i % 5]; cnt[h.lane] = (cnt[h.lane] || 0) + 1; h.ai = { next: 0.5 + i * 0.13, buildI: 0, mode: 'lane', side: cnt[h.lane] % 2, fight: null, fightUntil: 0, backUntil: 0, lx: h.x, ly: h.y, stillT: 0 }; });
+    hs.forEach((h, i) => { if (!h.lane) h.lane = LANE_ORDER[i % 5]; cnt[h.lane] = (cnt[h.lane] || 0) + 1; h.ai = { diff: humanTeams.size === 1 && humanTeams.has(team) ? 'normal' : G.diff, next: 0.5 + i * 0.13, buildI: 0, mode: 'lane', side: cnt[h.lane] % 2, fight: null, fightUntil: 0, backUntil: 0, lx: h.x, ly: h.y, stillT: 0 }; });
   }
 }
 
@@ -48,7 +50,7 @@ export function aiStep(G, dt) {
     else { A.stillT = 0; A.lx = h.x; A.ly = h.y; }
     A.next -= dt;
     if (A.next > 0) continue;
-    const P = G.T.ai[G.diff];
+    const P = G.T.ai[A.diff || G.diff];
     h.ai.next = P.react * (0.7 + G.rand() * 0.6);
     think(G, h, P);
   }
@@ -61,7 +63,7 @@ function think(G, h, P) {
   shop(G, h);
   if (h.respawnT > 0) { A.mode = 'lane'; A.fight = null; return; }
   // 後期一起推
-  const late = G.t > 10 * 60;
+  const late = G.t > (h.ai.diff === 'easy' ? 14 : 10) * 60;
   const lane = late ? pushLane(G, h) : h.lane;
   const [fx, fy] = T.teams[h.team].fountain;
   const hp = h.hp / h.maxHp, atHome = (h.x - fx) ** 2 + (h.y - fy) ** 2 < 600 * 600;
@@ -223,7 +225,7 @@ function laning(G, h, P, lane, late) {
     const kill = safe.filter(canKill).sort((a, b) => a.hp - b.hp)[0];
     if (kill && G.rand() < P.lastHit) { attack(G, h, kill); return; }
     const t = safe.sort((a, b) => a.hp - b.hp)[0];
-    if (t && (G.diff !== 'easy' || G.rand() < 0.7)) { attack(G, h, t); return; }
+    if (t && (h.ai.diff !== 'easy' || G.rand() < 0.7)) { attack(G, h, t); return; }
   }
   // 拆塔：自己的小兵在塔下扛
   const tws = enemyTowers(G, h.team).filter((t) => D2(t, h) < 1100 * 1100 && !protectedBuilding(G, t));

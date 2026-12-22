@@ -237,7 +237,7 @@ function planPath(G, u, x, y) {
     while (j > i && !lineFree(blocked, N, C, ax, ay, raw[j][0], raw[j][1], 14)) j--;
     out.push(raw[j]); [ax, ay] = raw[j]; i = j + 1;
   }
-  u.path = out;
+  u.path = out.length ? out : [[x, y]]; // 找不到路（目標在樹裡）就直直走，撞到會停
 }
 // 往某點走一步；回傳是否已到
 function stepToward(G, u, x, y, dt, stopDist = 8) {
@@ -275,7 +275,7 @@ export function damage(G, src, tgt, amt, kind = 'atk', opts = {}) {
   if (sh && kind !== 'pure' && (tgt.kind === 'tower' || tgt.kind === 'core') && !G.ents.some((c) => !c.dead && c.kind === 'creep' && c.team === sh.team && d2(c.x, c.y, tgt.x, tgt.y) < 700 * 700)) amt *= G.T.towers.noCreepMul;
   if (kind === 'atk') { const a = armorOf(tgt); amt *= a >= 0 ? 1 - (0.06 * a) / (1 + 0.06 * a) : 1.05; }
   if (kind === 'spell' && sh) amt *= 1 + (sh.spell || 0);
-  if (sh && sh.team !== tgt.team && sh.ctrl === 'bot' && sh.kind === 'hero') amt *= G.T.ai[G.diff].dmg;
+  if (sh && sh.team !== tgt.team && sh.ctrl === 'bot' && sh.kind === 'hero') amt *= G.T.ai[(sh.ai && sh.ai.diff) || G.diff].dmg;
   amt *= 1 - Math.min(0.8, buffSum(tgt, 'dr'));
   if (tgt.shield > 0) { const a = Math.min(tgt.shield, amt); tgt.shield -= a; amt -= a; }
   amt = Math.max(0, amt);

@@ -6,8 +6,9 @@ import { itemIcon, skillIcon, HERO_COLOR } from './art.js';
 import { Sfx } from '../../rts/js/audio.js';
 import { clamp } from '../../rts/js/util.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
+import { createGuide } from './guide.js';
 
-const V_ = '20261222a';
+const V_ = '20261222b';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DT = 1 / 30;
@@ -132,8 +133,10 @@ function startSession(sess, opts = {}) {
     $('#touch').hidden = !IS_TOUCH;
     buildPanel();
     app.sfx.start(); app.sfx.play('horn');
-    setTimeout(() => { if (app.sess === sess && !app.ended) toast(IS_TOUCH ? '先買裝備：點右上角「商店」或泉水旁的雜貨店' : '先買裝備：點右上角「商店」、泉水旁的雜貨店，或按 B', 'good', 4); }, 900);
-    if (!localStorage.getItem('moba-helped')) { localStorage.setItem('moba-helped', '1'); $('#help').hidden = false; }
+    const old = document.getElementById('guide'); if (old) old.remove();
+    app.guide = sess.kind === 'local' && !opts.nocd ? createGuide(app, IS_TOUCH) : null;
+    if (!app.guide) setTimeout(() => { if (app.sess === sess && !app.ended) toast(IS_TOUCH ? '先買裝備：點右上角「商店」或泉水旁的雜貨店' : '先買裝備：點右上角「商店」、泉水旁的雜貨店，或按 B', 'good', 4); }, 900);
+    if (!app.guide && !localStorage.getItem('moba-helped')) { localStorage.setItem('moba-helped', '1'); $('#help').hidden = false; }
     run();
   };
   requestAnimationFrame(go);
@@ -149,6 +152,7 @@ function run() {
     raf = requestAnimationFrame(loop);
     const sess = app.sess; if (!sess) return;
     let dt = Math.min(0.25, (now - last) / 1000); last = now;
+    if (sess.bgTicked) { sess.bgTicked = false; acc = 0; dt = 0; } // 背景計時器剛補跑過，不要重複算
     if (!app.paused || sess.kind !== 'local') {
       acc += dt;
       while (acc >= DT) { sess.tick(DT); acc -= DT; }
@@ -197,6 +201,7 @@ const ERR = { mana: '精力不夠', cd: '還在冷卻', gold: '錢不夠', full:
 function onEvent(V, e, me) {
   const T = app.T, R = app.R, sfx = app.sfx;
   R.onEvent(V, e, me);
+  if (app.guide) app.guide.onEvent(e, me);
   const near = (x, y) => { const c = R.cam; const d = Math.hypot(x - c.x, y - c.y); return d < 1200 ? 1 - d / 1400 : 0; };
   switch (e.e) {
     case 'hit': { const v = near(e.x, e.y); if (v > 0.2 && (e.by === me.id || e.id === me.id || Math.random() < 0.3)) sfx.play('hit', v); break; }
@@ -320,6 +325,7 @@ function hud(V, me) {
   $('#next').textContent = V.t < T.creeps.firstWave ? `小兵 ${Math.ceil(T.creeps.firstWave - V.t)} 秒後出發` : '';
   void nw;
   $('#gold').textContent = Math.floor(me.gold);
+  if (app.guide) app.guide.update(V, me);
   $('#me-lv').textContent = me.level;
   const tab = T.hero.xpTable, lo = tab[me.level - 1] || 0, hi = tab[me.level];
   $('#me-xp').style.strokeDashoffset = hi ? 182 * (1 - (me.xp - lo) / (hi - lo)) : 0;
@@ -341,7 +347,7 @@ function hud(V, me) {
     // 有錢可以買推薦的下一件
     const rec = nextRec(me), canBuy = !!rec && me.gold >= priceFor(V, me, rec).cost;
     $('#b-shop').classList.toggle('glow', canBuy);
-    app.R.shopHint = canBuy && nearShop(V, me) && $('#shop').hidden;
+    app.R.shopHint = (canBuy && nearShop(V, me) || (app.guide && app.guide.wantShop(V, me))) && $('#shop').hidden;
   }
   // 復活
   if (me.respawnT > 0) { $('#dead').hidden = false; $('#dead-t').textContent = Math.ceil(me.respawnT); $('#dead-img').src = `art/${me.key}_sad.webp`; }

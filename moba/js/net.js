@@ -188,12 +188,23 @@ function hostSession(G, S, hub) {
     alpha: (acc) => acc / DT,
     close() { clearInterval(bg); hub.close(); },
   };
-  const bg = setInterval(() => {
-    if (!document.hidden) return;
-    const now = performance.now(); let k = Math.min(10, Math.floor((now - lastTick) / (DT * 1000)));
-    while (k-- > 0) sess.tick(DT);
+  // 背景計時器用 Worker：一般 setInterval 在背景分頁會被壓到一秒一次，朋友那邊就變慢動作
+  // 條件看「上次往下跑是多久前」，不看 document.hidden（被遮住的視窗畫面更新也會變很慢）
+  const catchUp = () => {
+    const now = performance.now();
+    if (now - lastTick < 120) return;
+    const k = Math.min(30, Math.floor((now - lastTick) / (DT * 1000)));
+    const from = lastTick;
+    for (let i = 0; i < k; i++) sess.tick(DT);
+    lastTick = k === 30 ? now : from + k * DT * 1000; // 零頭留到下次，時間才不會越跑越慢
+    sess.bgTicked = true;
     localEv.length = Math.min(localEv.length, 200);
-  }, 100);
+  };
+  let worker = null;
+  try { worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50);'], { type: 'text/javascript' }))); worker.onmessage = catchUp; } catch { worker = null; }
+  const bg = worker ? 0 : setInterval(catchUp, 100);
+  const close0 = sess.close;
+  sess.close = () => { if (worker) worker.terminate(); close0(); };
   return sess;
 }
 
