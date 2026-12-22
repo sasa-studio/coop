@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createGame, step, applyCmd, defaultSlots, get, damage, protectedBuilding, priceFor, buy, canLearn, learn, addXp, snapshot, SKEYS, LANES } from '../js/sim.js';
 import { aiInit, aiStep } from '../js/ai.js';
 import { cleanCmd, applySnapshot } from '../js/net.js';
+import { aiGame } from './ai_metrics.mjs';
 
 globalThis.performance ??= { now: () => Date.now() };
 const T = JSON.parse(readFileSync(new URL('../data/tuning.json', import.meta.url)));
@@ -52,6 +53,24 @@ console.log('小兵與塔');
   ok(!protectedBuilding(G, core), '拆掉一座守門沙堡，大沙漏可以打');
   damage(G, G.me, core, 1e9, 'pure'); step(G, 1 / 30);
   ok(G.over && G.winner === 0, '大沙漏倒了就贏');
+}
+
+console.log('小兵不會一路追到底');
+{
+  const G = game(); run(G, 12);
+  const LE = T.creeps.leash, h = G.me;
+  for (const c of G.ents) if (c.kind === 'creep' && c.team === 0) c.dead = true;
+  const c = G.ents.find((e) => !e.dead && e.kind === 'creep' && e.team === 1 && e.lane === 'mid' && e.range < 200);
+  h.stunT = 99; // 英雄站著不動，只看小兵怎麼反應
+  h.x = c.x - 140; h.y = c.y + 140; run(G, 0.6);
+  ok(c.target === h.id, '英雄站到小兵旁邊會被盯上');
+  h.x = c.x - (LE.chase + 80) * 0.71; h.y = c.y + (LE.chase + 80) * 0.71; run(G, 0.6);
+  ok(c.target !== h.id, `英雄跑開超過 ${LE.chase}，小兵就放手回路上`, '還在追');
+  // 小兵被引到離路很遠的地方：不再找英雄麻煩，自己走回路上
+  c.x += (LE.lane + 120) * 0.71; c.y += (LE.lane + 120) * 0.71; c.target = h.id;
+  h.x = c.x + 90; h.y = c.y; run(G, 0.6);
+  ok(c.target !== h.id && c.stray, `小兵離開自己的路超過 ${LE.lane} 就不追英雄`);
+  ok(LE.notice < LE.chase, '盯上的距離比放手的距離短（不會放了又追）');
 }
 
 console.log('防偷拆');
@@ -141,14 +160,17 @@ console.log('連線');
   ok(V.heroes.length === 10 && Math.abs(V.t - G.t) < 0.1, '客人收到快照後看到一樣的戰場');
 }
 
-console.log('電腦對打要打得完（約 30 秒）');
+console.log('電腦對打要打得完，而且打得像樣（約 30 秒）');
 {
   for (const [seed, diff] of [[5, 'normal'], [11, 'hard']]) {
-    const slots = defaultSlots(T, 'sasa').map((s) => ({ ...s, ctrl: 'bot' }));
-    const G = createGame(T, { slots, seed, diff }); aiInit(G);
-    run(G, 30 * 60, true);
+    const r = aiGame(T, { seed, diff }), G = r.G;
     ok(G.over && G.t < 25 * 60, `種子 ${seed}（${diff}）25 分鐘內分出勝負`, Math.round(G.t) + ' 秒');
     ok(G.heroes.every((h) => h.level >= 6), '每位電腦英雄都升到 6 級以上');
+    // 2026-12-22 以前電腦會衝塔、追進對面家裡，一場被沙堡和沙浴池打倒約 20 次（現在 0～3 次）
+    const fed = (r.causes.tower || 0) + (r.causes.proj || 0);
+    ok(fed <= 6, '電腦很少被沙堡或對面沙浴池打倒（一場最多 6 次）', fed + ' 次');
+    ok(r.earlyDive <= 4, '前 5 分鐘很少倒在敵方沙堡下或家裡（最多 4 次）', r.earlyDive + ' 次');
+    ok(r.stuckMax < 4, '沒有英雄下了命令卻卡在原地 4 秒以上', r.stuckMax.toFixed(1) + ' 秒');
   }
 }
 

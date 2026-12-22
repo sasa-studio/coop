@@ -168,6 +168,11 @@
    "ranged"
   ],
   "heavyEvery": 3,
+  "leash": {
+   "notice": 420,
+   "chase": 520,
+   "lane": 420
+  },
   "melee": {
    "name": "小兵",
    "hp": 520,
