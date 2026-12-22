@@ -8,7 +8,7 @@ import { clamp } from '../../rts/js/util.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { createGuide } from './guide.js';
 
-const V_ = '20261222b';
+const V_ = '20261222c';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DT = 1 / 30;
@@ -330,8 +330,8 @@ function hud(V, me) {
   const tab = T.hero.xpTable, lo = tab[me.level - 1] || 0, hi = tab[me.level];
   $('#me-xp').style.strokeDashoffset = hi ? 182 * (1 - (me.xp - lo) / (hi - lo)) : 0;
   $('#me-stats').innerHTML = `攻 ${Math.round(me.atk)}　甲 ${Math.round(armorOf(me))}　速 ${Math.round(me.speedNow != null ? me.speedNow : speedOf(V, me))}`;
-  // 背包
-  const key = JSON.stringify(me.items) + me.gold;
+  // 背包：內容變了才重畫。按鈕要是每 0.1 秒就換一顆新的，滑鼠「按下」和「放開」會落在不同顆上，點了等於沒點
+  const key = JSON.stringify(me.items);
   if (key !== panelKey) {
     panelKey = key;
     const box = $('#items'); box.innerHTML = '';
@@ -344,11 +344,11 @@ function hud(V, me) {
     // 手機：快速吃果子
     const cons = me.items.findIndex((it) => T.items[it.id].use);
     const tb = $('#t-item'); tb.style.backgroundImage = cons >= 0 ? `url(${iconUrl(me.items[cons].id)})` : 'none'; tb.disabled = cons < 0; tb.dataset.s = cons;
-    // 有錢可以買推薦的下一件
-    const rec = nextRec(me), canBuy = !!rec && me.gold >= priceFor(V, me, rec).cost;
-    $('#b-shop').classList.toggle('glow', canBuy);
-    app.R.shopHint = (canBuy && nearShop(V, me) || (app.guide && app.guide.wantShop(V, me))) && $('#shop').hidden;
   }
+  // 有錢可以買推薦的下一件：商店鈕發亮、雜貨店頭上冒提示
+  const rec = nextRec(me), canBuy = !!rec && me.gold >= priceFor(V, me, rec).cost;
+  $('#b-shop').classList.toggle('glow', canBuy);
+  app.R.shopHint = (canBuy && nearShop(V, me) || (app.guide && app.guide.wantShop(V, me))) && $('#shop').hidden;
   // 復活
   if (me.respawnT > 0) { $('#dead').hidden = false; $('#dead-t').textContent = Math.ceil(me.respawnT); $('#dead-img').src = `art/${me.key}_sad.webp`; }
   else $('#dead').hidden = true;
@@ -593,7 +593,7 @@ function autoAim(k) {
 }
 
 // ================== 商店 ==================
-let shopSel = null;
+let shopSel = null, shopKey = '';
 function onStall(e) {
   const me = app.sess.me; if (!me) return false;
   const [x, y] = app.R.toWorld(e.clientX, e.clientY), [sx, sy] = app.R.stallAt(me.team);
@@ -605,7 +605,8 @@ function renderShop(soft = false) {
   const T = app.T, V = app.sess.V, me = app.sess.me;
   $('#shop-gold').textContent = Math.floor(me.gold);
   const here = nearShop(V, me);
-  $('#shop-note').textContent = here ? '在雜貨店旁邊，買了馬上放進背包。' : '離商店有點遠：買了會由紙飛機快遞送過去。';
+  const note = (here ? '在雜貨店旁邊，買了馬上放進背包。' : '離商店有點遠：買了會由紙飛機快遞送過去。') + (IS_TOUCH ? '' : '清單上點兩下或按右鍵也能直接買。');
+  if ($('#shop-note').textContent !== note) $('#shop-note').textContent = note;
   const rec = nextRec(me);
   if (!shopSel) shopSel = rec || 'fruit';
   const groups = [['消耗品', (I) => I.use], ['基本', (I) => !I.use && !I.from], ['合成', (I) => I.from]];
@@ -615,6 +616,7 @@ function renderShop(soft = false) {
       b.querySelector('canvas').getContext('2d').drawImage(itemIcon(b.dataset.id, 34), 0, 0);
       b.onclick = () => { shopSel = b.dataset.id; app.sfx.play('click'); renderShop(true); };
       b.ondblclick = () => send({ c: 'buy', i: b.dataset.id });
+      b.oncontextmenu = (e) => { e.preventDefault(); shopSel = b.dataset.id; send({ c: 'buy', i: b.dataset.id }); };
     }
   }
   for (const b of $$('#shop-list .it')) {
@@ -623,14 +625,24 @@ function renderShop(soft = false) {
     b.classList.toggle('poor', me.gold < cost); b.classList.toggle('on', b.dataset.id === shopSel);
   }
   const I = T.items[shopSel], { cost } = priceFor(V, me, shopSel);
-  const have = {}; for (const it of me.items.concat(me.stash || [])) have[it.id] = (have[it.id] || 0) + (it.n || 1);
-  const from = I.from ? `<div class="from">由 ${I.from.map((p) => { const ok = have[p] > 0; if (ok) have[p]--; return `<span class="${ok ? 'have' : ''}"><canvas data-i="${p}" width="44" height="44"></canvas>${T.items[p].name}${ok ? ' ✓' : ''}</span>`; }).join('＋')}＋${I.cost} 金合成</div>` : '';
-  $('#shop-detail').innerHTML = `<div class="hd"><canvas data-i="${shopSel}" width="96" height="96"></canvas><div><h4>${I.name}</h4><b>${cost} 金</b></div></div>${from}<p>${I.desc}</p><button type="button" class="btn primary buy" ${me.gold < cost ? 'disabled' : ''}>${me.gold < cost ? `還差 ${Math.ceil(cost - me.gold)} 金` : '買下來'}</button>`;
-  for (const c of $$('#shop-detail canvas[data-i]')) c.getContext('2d').drawImage(itemIcon(c.dataset.i, c.width / 2), 0, 0);
-  $('#shop-detail .buy').onclick = () => send({ c: 'buy', i: shopSel });
-  $('#shop-bag').innerHTML = '';
-  for (let i = 0; i < 6; i++) { const it = me.items[i]; const s = document.createElement('div'); s.className = 'slot' + (it ? '' : ' empty'); if (it) { s.style.backgroundImage = `url(${iconUrl(it.id)})`; if (it.n > 1) s.innerHTML = `<span class="n">${it.n}</span>`; } $('#shop-bag').appendChild(s); }
-  if ((me.stash || []).length) { const s = document.createElement('span'); s.style.fontSize = '12px'; s.textContent = `快遞中 ${me.stash.length} 件`; $('#shop-bag').appendChild(s); }
+  // 右邊說明與背包：選的東西或身上的東西變了才重畫。每 0.1 秒重畫的話，「買下來」會在滑鼠按下到放開之間被換成新的一顆，真人怎麼點都買不到
+  const key = shopSel + '|' + JSON.stringify(me.items) + '|' + JSON.stringify(me.stash || []);
+  if (key !== shopKey || !$('#shop-detail .buy')) {
+    shopKey = key;
+    const have = {}; for (const it of me.items.concat(me.stash || [])) have[it.id] = (have[it.id] || 0) + (it.n || 1);
+    const from = I.from ? `<div class="from">由 ${I.from.map((p) => { const ok = have[p] > 0; if (ok) have[p]--; return `<span class="${ok ? 'have' : ''}"><canvas data-i="${p}" width="44" height="44"></canvas>${T.items[p].name}${ok ? ' ✓' : ''}</span>`; }).join('＋')}＋${I.cost} 金合成</div>` : '';
+    $('#shop-detail').innerHTML = `<div class="hd"><canvas data-i="${shopSel}" width="96" height="96"></canvas><div><h4>${I.name}</h4><b class="cost"></b></div></div>${from}<p>${I.desc}</p><button type="button" class="btn primary buy"></button>`;
+    for (const c of $$('#shop-detail canvas[data-i]')) c.getContext('2d').drawImage(itemIcon(c.dataset.i, c.width / 2), 0, 0);
+    $('#shop-detail .buy').onclick = () => send({ c: 'buy', i: shopSel });
+    $('#shop-bag').innerHTML = '';
+    for (let i = 0; i < 6; i++) { const it = me.items[i]; const s = document.createElement('div'); s.className = 'slot' + (it ? '' : ' empty'); if (it) { s.style.backgroundImage = `url(${iconUrl(it.id)})`; if (it.n > 1) s.innerHTML = `<span class="n">${it.n}</span>`; } $('#shop-bag').appendChild(s); }
+    if ((me.stash || []).length) { const s = document.createElement('span'); s.style.fontSize = '12px'; s.textContent = `快遞中 ${me.stash.length} 件`; $('#shop-bag').appendChild(s); }
+  }
+  // 價錢與按鈕：原地改字，不換元素
+  const poor = me.gold < cost, btn = $('#shop-detail .buy'), label = poor ? `還差 ${Math.ceil(cost - me.gold)} 金` : '買下來';
+  if (btn.disabled !== poor) btn.disabled = poor;
+  if (btn.textContent !== label) btn.textContent = label;
+  const cb = $('#shop-detail .cost'); if (cb.textContent !== cost + ' 金') cb.textContent = cost + ' 金';
 }
 
 // ================== 戰績、選單、援軍 ==================
