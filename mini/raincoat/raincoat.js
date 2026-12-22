@@ -4,7 +4,7 @@
 import '../compat.js';
 import { Ease, Spring } from '../../js/feel.js';
 import { logPlay } from '../rally.js';
-import { setupQuiz } from '../quiz.js?v=20261222b'; // 帶版本號：瀏覽器裡還留著舊 quiz.js（沒有 setupQuiz）的人也拿得到新的
+import { setupQuiz } from '../quiz.js?v=20261223a'; // 帶版本號：瀏覽器裡還留著舊 quiz.js（沒有 setupQuiz）的人也拿得到新的
 import { QUIZ, GRADES, gradeOf } from './grades.js';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -363,8 +363,10 @@ function drawScooter() {
   const BODY = '#e8743b', BODY_D = '#c95f2c', DARK = '#2b2b33';
   const c = COAT[G.round];
   ctx.fillStyle = 'rgba(20,22,32,.34)'; ctx.beginPath(); ctx.ellipse(296, 426, 98, 8, 0, 0, 7); ctx.fill();
-  // 車頭燈的光
-  ctx.fillStyle = 'rgba(255,243,196,.15)';
+  // 車頭燈的光：越遠越淡（電腦、平板的畫面比 400 寬，光束尾端看得到，不能是一刀切的硬邊）
+  const beam = ctx.createLinearGradient(368, 0, 520, 0);
+  beam.addColorStop(0, 'rgba(255,243,196,.24)'); beam.addColorStop(0.55, 'rgba(255,243,196,.1)'); beam.addColorStop(1, 'rgba(255,243,196,0)');
+  ctx.fillStyle = beam;
   ctx.beginPath(); ctx.moveTo(368, 326); ctx.lineTo(368, 340); ctx.lineTo(520, 392); ctx.lineTo(520, 286); ctx.closePath(); ctx.fill();
   // 輪子
   for (const wx of [232, 360]) {
