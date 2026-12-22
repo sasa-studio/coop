@@ -33,6 +33,12 @@
 - 測試：`node rts/tests/test.mjs`（規則 32 項）；`node rts/tests/bot.mjs normal 30`（機器人照一般開局玩，看難度曲線）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node rts/tests/playtest.cjs`（瀏覽器實際操作＋截圖）。
 - 網址參數：`?play` 跳過標題直接開始、`?reveal` 全圖亮（測試用）。
 
+## 沙沙推塔隊（moba/，原創三路推塔）
+網址 https://sasa-studio.github.io/coop/moba/ 。晴天隊對月夜隊，5 對 5 或 3 對 3，可以對電腦，也可以開房連線。借用 `rts/js/` 的 util、sprites、minions、audio、path（改那幾個檔要連這裡的測試一起跑）。
+- 數值：`moba/data/tuning.json`（改了要同時改 `index.html` 與 `js/main.js` 的版本號；改超過 2 倍要在 PR 列出）。
+- 測試：`node moba/tests/test.mjs`（規則＋電腦互打）；`node moba/tests/ai_metrics.mjs 8 normal`（電腦互打統計：衝塔送死、發呆、掉頭次數，調電腦或數值後拿來前後對照）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node moba/tests/playtest.cjs`（瀏覽器用真人手速點商店與背包、手機橫拿）。
+- 網址參數：`?play&hero=mimi&diff=easy&size=3` 直接開打、`?nocd` 練習、`?touch` 手機介面、`?local` 同台兩分頁測連線、`#room=房號` 邀請連結。
+
 ## 共用設定（所有遊戲同一套，不用登入）
 - `js/net_config.js`：TURN 中繼（Metered 免費方案）。
 - `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。
@@ -56,6 +62,11 @@
 - 試玩測試：在 coop 根目錄開 `python3 -m http.server 8765`，再跑 `node mini/tests/laundry_playtest.cjs 快手|慢手|亂點`。
 - 縣市大賽：`mini/rally.js`（mini/rally/<週>/<縣市> 每週積分、mini/plays/<作品>/<日> 遊玩次數，規則在 firebase/database.rules.json 的 mini 區塊）。
 - `mini/tug/`：沙沙世紀大拔河（每週題目在 `topics.json`，規則與計分 `tug_core.js`，測試 `node mini/tests/tug_core_test.mjs`、`node mini/tests/tug_playtest.cjs`；網址加 `?mock` 用假資料）。玩法是「嘿咻節奏」：跟著節拍按才有力、狂點會「太急了」，每人每回合 120 點力氣。防作弊靠資料庫規則：每人 1.8 秒最多寫一次、每回合最多 900、只能寫伺服器時間算出的這一回合、選邊鎖定；資料週路徑是 `w2972` 這種（1970 年起第幾個台北週）。付費支持「沙沙加油團」設定在 `mini/support.js`（Gumroad 商品上架後把 LIVE 改 true），謝禮桌布在 `mini/gift/`。
+- 拔河的自動試玩分四段（主流程、六種螢幕版面、換回合、只有一個人），只跑其中幾段用 `ONLY=2,3 node mini/tests/tug_playtest.cjs`；`?mock=solo` 是「全台只有我一個人在拉」的樣子。
+- `node mini/tests/tug_live_test.cjs`：拔河的「真實連線路徑」測試（不用 `?mock`）。測試裡有一個照資料庫規則擋寫入的假 Firebase，再把頁面時鐘撥快、撥慢、撥到下一週，確認都對得好時、寫進伺服器認定的回合、不會一直重新整理。改到對時、送出、規則相關的程式都要跑。
+- `mini/share.js`：分享按鈕組（傳到 LINE、發到 Threads、存圖或分享圖片、複製連結），小檢定與拔河共用。圖檔和連結分開分享，是因為把圖丟給 LINE 時文字和網址常被丟掉。分享次數記在 `mini/plays/<作品>share/<日>`。
+- `mini/compat.js`：舊手機相容（iOS 15 以下的畫布沒有 `roundRect`，沒補整個畫面會停住），用到畫布圓角的頁面都要 import。
+- 上線注意：主機上目錄網址（`/mini/tug/` 這種）的 HTML 會被瀏覽器快取一小時，JS／CSS 五分鐘。剛上線那一小時回訪的人是「舊 HTML 配新 JS／CSS」，所以新程式要能配上一版的 HTML（新加的元素先檢查在不在），改 JS／CSS 要一起改 `?v=` 版本號，並避開宣傳貼文的時段上線。
 - 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）。
 
 ## 電子賀卡（card/）與產品總站（store/）
