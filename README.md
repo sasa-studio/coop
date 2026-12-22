@@ -74,7 +74,7 @@
 - `mini/share.js`：分享按鈕組（傳到 LINE、發到 Threads、存圖或分享圖片、複製連結），小檢定與拔河共用。圖檔和連結分開分享，是因為把圖丟給 LINE 時文字和網址常被丟掉。分享次數記在 `mini/plays/<作品>share/<日>`。
 - `mini/compat.js`：舊手機相容（iOS 15 以下的畫布沒有 `roundRect`，沒補整個畫面會停住），用到畫布圓角的頁面都要 import。
 - 上線注意：主機上目錄網址（`/mini/tug/` 這種）的 HTML 會被瀏覽器快取一小時，JS／CSS 五分鐘。剛上線那一小時回訪的人是「舊 HTML 配新 JS／CSS」，所以新程式要能配上一版的 HTML（新加的元素先檢查在不在），改 JS／CSS 要一起改 `?v=` 版本號，並避開宣傳貼文的時段上線。共用模組（`mini/quiz.js` 這種）多了新的 export、而某一頁的新程式要用到時，那一頁 import 它的地方也要帶 `?v=`（HTML 裡的 modulepreload 要寫一樣的網址）：剛逛過別頁的人瀏覽器裡還留著舊模組五分鐘，沒帶版本號會整頁載入失敗。
-- 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）。
+- 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）、`sitemap.xml`，卡片加 `<span class="rec" data-rec="<作品>">` 就會顯示玩家自己的最高紀錄。首頁的拔河卡片會自己讀 `tug/topics.json` 顯示本週題目。檢查用 `node mini/tests/index_test.cjs`（會順便確認每件上線的作品都在首頁和 sitemap 裡、都有 canonical，並印出拔河題目還排了幾週）。首頁的分享預覽圖 `mini/og.png` 用 `node mini/tests/make_og.cjs` 產。
 
 ## 電子賀卡（card/）與產品總站（store/）
 - 產品總站：https://sasa-games.web.app/store/ （所有作品一頁看完，分類篩選；新產品上線記得加一格，圖放 `store/art/`）。
