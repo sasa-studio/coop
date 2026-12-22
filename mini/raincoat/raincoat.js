@@ -4,7 +4,7 @@
 import '../compat.js';
 import { Ease, Spring } from '../../js/feel.js';
 import { logPlay } from '../rally.js';
-import { setupQuiz } from '../quiz.js';
+import { setupQuiz } from '../quiz.js?v=20261222b'; // 帶版本號：瀏覽器裡還留著舊 quiz.js（沒有 setupQuiz）的人也拿得到新的
 import { QUIZ, GRADES, gradeOf } from './grades.js';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
