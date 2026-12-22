@@ -1,6 +1,7 @@
 /* 午後雷陣雨收衣服檢定：米白底、深咖啡粗線，跟沙沙貼圖同一套平塗風格 */
 :root{--ink:#3b2a20;--paper:#f6efe3;--accent:#e8743b;--ok:#2f8f5b}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);
   font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -27,9 +28,26 @@ h2{margin:0 0 8px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;f
 .fine{margin:14px 0 0;font-size:13px;opacity:.75}
 .fine a{color:inherit}
 .result{padding:14px 14px 16px;width:min(94vw,420px)}
-.result img{display:block;width:100%;height:auto;border-radius:12px;border:2px solid var(--ink)}
+.result img{display:block;width:100%;height:auto;aspect-ratio:4/5;border-radius:14px;background:var(--paper)}
 .result .btns{margin-top:6px}
 #promo:empty{display:none}
+
+/* 朋友戰帖（從分享連結進來才有）、個人最佳 */
+.dare{margin:0 0 12px;padding:10px 12px;border:3px solid var(--ink);border-radius:14px;background:#ffe9b8;
+  font-size:14px;line-height:1.55;transform:rotate(-1.2deg);box-shadow:0 3px 0 var(--ink)}
+.dare b{display:block;font-size:16px}
+.best{margin:12px 0 0;font-weight:700;opacity:.9}
+/* 結果頁：跟朋友或跟自己比的那一行、玩完去哪 */
+.res-line{margin:10px 2px 0;font-size:15px;line-height:1.5;font-weight:800}
+.res-line:empty{display:none}
+.result .btn.ghost{margin-top:4px}
+.next{display:flex;gap:8px;margin:14px 0 0}
+.next:empty{display:none}
+.next a{flex:1;display:block;padding:10px 12px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:inherit;
+  text-align:left;text-decoration:none;box-shadow:0 3px 0 var(--ink);transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.next a:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.next i{display:block;font-style:normal;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--accent)}
+.next b{display:block;margin-top:2px;font-size:14px;line-height:1.4}
 
 /* 縣市大賽 */
 .rally{margin:14px 0 4px;padding:14px;border:3px solid var(--ink);border-radius:16px;background:#fff;text-align:left}
@@ -47,3 +65,13 @@ h2{margin:0 0 8px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;f
 .rally li.me .bar b{background:var(--ok)}
 .rally .small{font-size:12px;opacity:.7;margin-top:8px}
 .rally a{color:inherit}
+
+/* 矮螢幕（iPhone SE、橫放）：開場卡壓扁一點，開始鍵不用捲就按得到 */
+@media (max-height:640px){
+  .panel{padding:18px 18px 14px}
+  h1{font-size:27px;margin-bottom:8px}
+  .lead{font-size:14px;margin-bottom:10px}
+  .how{margin-bottom:12px;padding:8px 12px 8px 30px;font-size:13px;line-height:1.6}
+  .dare{margin-bottom:8px;padding:8px 10px}
+  .fine{margin-top:10px}
+}
