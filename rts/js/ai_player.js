@@ -37,7 +37,7 @@ export function playerAiStep(G, P, dt) {
   // ---------- 經濟 ----------
   const wantW = D.workers;
   const res = P.res;
-  const saving = savingFor(G, P, workers.length, done('barracks').length, army.length);
+  const saving = savingFor(G, P, workers.length, done('barracks').length, army.length, wantW);
   if (workers.length + queued(wid) < wantW && core.queue.length < 2 && canAffordKeep(G, P, G.tuning.units[wid].cost, saving)) cmdTrain(G, P.i, core.id, 'worker');
 
   // 房子
@@ -46,7 +46,8 @@ export function playerAiStep(G, P, dt) {
 
   // 營房
   const nb = any('barracks').length;
-  if ((nb === 0 && workers.length >= 7) || (nb === 1 && P.age >= 2 && workers.length >= 14 && res.wood > 250) || (nb === 2 && P.age >= 3 && res.wood > 400)) tryBuild(G, P, 'barracks', core, workers, 5, 12);
+  // 最多幾間看難度（tuning ai.player.*.barracks）：輕鬆只蓋兩間，後期的兵才不會一波比一波多得太快
+  if (nb < (D.barracks || 3) && ((nb === 0 && workers.length >= 7) || (nb === 1 && P.age >= 2 && workers.length >= 14 && res.wood > 250) || (nb === 2 && P.age >= 3 && res.wood > 400))) tryBuild(G, P, 'barracks', core, workers, 5, 12);
 
   // 倉庫：木頭／金沙離最近的放置點太遠
   if (any('storage').length < 3 && workers.length >= 6 && !blds.some((b) => b.built < 1 && b.type === 'storage')) {
@@ -81,15 +82,19 @@ export function playerAiStep(G, P, dt) {
   if (P.diffKey === 'hard' && P.age >= 2 && any('castle').length < 2 && res.sand > 250 && res.wood > 150) tryBuild(G, P, 'castle', core, workers, 5, 8);
 
   // 閒著的工人：補最缺的資源
-  assignWorkers(G, P, workers, core);
+  assignWorkers(G, P, workers, core, saving);
 
   // ---------- 練兵 ----------
   const enemyRoles = countEnemyRoles(G, P);
+  // 輕鬆：隔一段時間才下一張練兵單（tuning ai.player.easy.trainEvery）。以前輕鬆的工人少、錢都拿去練兵，
+  // 20 分鐘內練出來的兵反而比普通還多
+  const pace = D.trainEvery || 0;
   for (const b of done('barracks')) {
     if (b.queue.length >= 2) continue;
+    if (pace && G.t < (A.nextTrain || 0)) break;
     const slot = pickUnit(G, P, enemyRoles);
     const id = trainId(G, P.i, slot);
-    if (!whyCant(G, P.i, 'unit', id) && canAffordKeep(G, P, G.tuning.units[id].cost, saving)) cmdTrain(G, P.i, b.id, slot);
+    if (!whyCant(G, P.i, 'unit', id) && canAffordKeep(G, P, G.tuning.units[id].cost, saving)) { cmdTrain(G, P.i, b.id, slot); A.nextTrain = G.t + pace; }
     if (!b.rally) b.rally = { x: core.x + (G.N * G.T / 2 - core.x) * 0.25, y: core.y + (G.N * G.T / 2 - core.y) * 0.25, id: 0 };
   }
 
@@ -142,53 +147,103 @@ function rallyPoint(G, core) {
 }
 
 // 升紀元前先存錢：升級那一刻要用的資源不要拿去練兵
-function savingFor(G, P, nw, nb, na = 99) {
-  if (P.age === 1 && nb && nw >= 10) return G.tuning.ages[1].cost;
-  if (P.age === 2 && nw >= 16 && na >= 6) return G.tuning.ages[2].cost; // 先有 6 個兵才存錢升星砂紀
+// 門檻要跟「可以開始升級」的條件一樣（工人 12／17 個）。以前早兩個人就開始存（10／16 個），
+// 結果存錢擋住練工人、工人不夠又不能升級，營房蓋得早的那幾場會卡一兩分鐘：果子堆到三四百，工人停在 10 個
+// 升琉璃紀要留足（重兵、快兵、科技都靠它）；升星砂紀只留八成五，兵照練，營房排滿了自然存得到。
+// 以前兩個都只留 85%：果子在 340～390 之間一直被拿去練工人和小兵，永遠存不到升琉璃紀要的 400
+function savingFor(G, P, nw, nb, na = 99, wantW = 99) {
+  if (P.age === 1 && nb && nw >= Math.min(wantW, 12)) return G.tuning.ages[1].cost;
+  if (P.age === 2 && nw >= Math.min(wantW, 17) && na >= 6) { // 先有 6 個兵才存錢升星砂紀
+    const c = G.tuning.ages[2].cost, keep = {};
+    for (const k in c) keep[k] = c[k] * 0.85;
+    return keep;
+  }
   return null;
 }
 function canAffordKeep(G, P, cost, keep) {
   if (!canAfford(G, P.i, cost)) return false;
   if (!keep) return true;
-  for (const k in cost) if ((P.res[k] || 0) - cost[k] < (keep[k] || 0) * 0.85 && cost[k] > 0) return false;
+  for (const k in cost) if ((P.res[k] || 0) - cost[k] < (keep[k] || 0) && cost[k] > 0) return false;
   return true;
 }
 
-function wantMix(P) {
+function wantMix(P, avail) {
   const w = P.age === 1 ? { food: 0.5, wood: 0.38, sand: 0.12 } : P.age === 2 ? { food: 0.45, wood: 0.25, sand: 0.3 } : { food: 0.42, wood: 0.26, sand: 0.32 };
-  for (const k in w) { const v = P.res[k]; if (v > 700) w[k] *= 0.3; else if (v > 400) w[k] *= 0.6; else if (v < 120) w[k] *= 1.4; }
+  for (const k in w) { const v = avail(k); if (v > 700) w[k] *= 0.3; else if (v > 400) w[k] *= 0.6; else if (v < 120) w[k] *= 1.4; }
   return w;
 }
 
-function assignWorkers(G, P, workers, core) {
-  // 某種資源堆太多、另一種快沒了：抽一兩個人過去
-  const res = P.res;
-  // 堆太多＝超過 600 且是最少那種的 3 倍以上；快沒了＝低於 250
-  const ks = ['food', 'wood', 'sand'];
-  const lo = ks.reduce((a, k) => (res[k] < res[a] ? k : a), 'food');
-  const over = ks.filter((k) => res[k] > 600 && res[k] > res[lo] * 3).sort((a, b) => res[b] - res[a])[0];
-  const under = res[lo] < 250 ? lo : null;
-  if (over && under && over !== under) {
-    let moved = 0;
-    for (const w of workers) {
-      const o = w.order;
-      if (moved >= 3 || !o || o.type !== 'gather' || o.res !== over || w.carry.n > 4) continue;
-      w.order = null; moved++;
+// 這塊果園現在有沒有人顧（去放果子的路上也算有）
+function farmFree(G, f) {
+  const u = f.farmer && get(G, f.farmer);
+  const o = u && !u.dead && u.order;
+  return !(o && ((o.type === 'gather' && o.id === f.id) || (o.type === 'return' && o.back === f.id)));
+}
+// 這個工人是不是在顧果園
+function onFarm(G, w) {
+  const o = w.order;
+  const t = o && (o.type === 'gather' ? get(G, o.id) : o.type === 'return' && o.back ? get(G, o.back) : null);
+  return !!t && t.kind === 'building';
+}
+
+function assignWorkers(G, P, workers, core, saving) {
+  const res = P.res, ks = ['food', 'wood', 'sand'];
+  const farms = G.list.filter((b) => !b.dead && b.team === P.i && b.kind === 'building' && b.built >= 1 && G.tuning.buildings[b.type].farm);
+  const taken = new Set(); // 這一輪已經派人去的果園
+  // 派去採某一種：果子先補空著的果園（蓋了就要有人顧），再找最近的資源點
+  const send = (w, k) => {
+    let tg = null;
+    if (k === 'food') { tg = farms.find((f) => !taken.has(f.id) && farmFree(G, f)); if (tg) taken.add(tg.id); }
+    if (!tg) tg = nearestRes(G, P.i, w.x, w.y, k, G.T * 30);
+    if (!tg) return false;
+    cmdSmart(G, P.i, [w.id], tg.x, tg.y, tg.id);
+    return true;
+  };
+  const on = (k) => workers.filter((w) => w.order && (w.order.type === 'gather' || w.order.type === 'return') && w.order.res === k).length;
+  // 真的能花的＝手上的扣掉要留著升紀元的
+  const avail = (k) => res[k] - ((saving && saving[k]) || 0);
+
+  // 某一種見底、另一種堆很多：抽兩個人過去。
+  // 以前看帳面數字（低於 250 才算缺、別種要超過 600 而且是 3 倍）。存錢升級時果子帳面 500 其實一顆都不能花，
+  // 沒有人會去補，結果 20 個工人全在砍木頭、木頭堆到兩千、果園空著、兵練不出來
+  const poor = ks.reduce((a, k) => (avail(k) < avail(a) ? k : a), 'food');
+  const rich = ks.reduce((a, k) => (avail(k) > avail(a) ? k : a), 'food');
+  if (poor !== rich && avail(poor) < 150 && avail(rich) > 500) {
+    const movable = workers.filter((w) => w.order && w.order.type === 'gather' && w.order.res === rich && w.carry.n <= 4 && !(rich === 'food' && onFarm(G, w)));
+    const n = Math.min(2, on(rich) - 2, movable.length);
+    for (let i = 0; i < n; i++) if (!send(movable[i], poor)) break;
+  }
+  // 正在存錢升琉璃紀，缺的那一種卻沒幾個人在採：從已經存夠的那種抽人過去
+  // （常常果子 350、金沙只差 50，沒人去採，就這樣卡在細沙紀好幾分鐘）。
+  // 只管第一次升級：升星砂紀是邊練兵邊存，交給上面那條就好
+  if (saving && P.age === 1) {
+    for (const k of ks) {
+      if (res[k] >= (saving[k] || 0)) continue;
+      // 差一點點（100 以內）派 2 個就夠；差很多才派兩成的人
+      const want = saving[k] - res[k] <= 100 ? 2 : Math.max(2, Math.round(workers.length * 0.2)), have = on(k);
+      if (have >= want) continue;
+      const from = ks.filter((d) => d !== k && res[d] >= (saving[d] || 0)).sort((a, b) => on(b) - on(a))[0];
+      if (!from || on(from) <= 3) continue;
+      let moved = 0;
+      for (const w of workers) {
+        const o = w.order;
+        if (moved >= want - have) break;
+        if (!o || o.type !== 'gather' || o.res !== from || w.carry.n > 4 || onFarm(G, w)) continue;
+        if (!send(w, k)) break;
+        moved++;
+      }
     }
   }
+
+  // 閒著的人：依「最缺人」的順序一種一種試，那一種附近沒得採就換下一種（以前直接改去砍木頭）
   const idle = workers.filter((w) => !w.order);
   if (!idle.length) return;
-  const count = { food: 0, wood: 0, sand: 0 };
-  for (const w of workers) { const o = w.order; if (o && (o.type === 'gather' || o.type === 'return') && o.res) count[o.res]++; }
-  const want = wantMix(P);
+  const count = { food: on('food'), wood: on('wood'), sand: on('sand') };
+  const want = wantMix(P, avail);
   const total = workers.length;
   for (const w of idle) {
-    let best = 'food', bd = -9;
-    for (const k of ['food', 'wood', 'sand']) { const def = want[k] * total - count[k]; if (def > bd) { bd = def; best = k; } }
-    let tg = nearestRes(G, P.i, w.x, w.y, best, G.T * 30);
-    if (!tg && best === 'food') tg = G.list.find((b) => !b.dead && b.team === P.i && b.kind === 'building' && b.built >= 1 && G.tuning.buildings[b.type].farm && (!b.farmer || !get(G, b.farmer)));
-    if (!tg) for (const k of ['wood', 'food', 'sand']) { tg = nearestRes(G, P.i, w.x, w.y, k, G.T * 30); if (tg) { best = k; break; } }
-    if (tg) { cmdSmart(G, P.i, [w.id], tg.x, tg.y, tg.id); count[best]++; }
+    const order = ks.slice().sort((a, b) => (want[b] * total - count[b]) - (want[a] * total - count[a]));
+    for (const k of order) if (send(w, k)) { count[k]++; break; }
   }
   void core;
 }
@@ -207,7 +262,8 @@ function tryBuild(G, P, type, near, workers, r0, r1) {
       const [x, y] = pts[(k + off * 3) % pts.length];
       if (!roomy(G, x, y, d.w, d.h, N) || !canPlace(G, P.i, type, x, y)) continue;
       const bx = (x + d.w / 2) * T, by = (y + d.h / 2) * T;
-      const ws = workers.filter((w) => !w.order || w.order.type === 'gather' || w.order.type === 'return').sort((a, b) => d2(a.x, a.y, bx, by) - d2(b.x, b.y, bx, by) || a.id - b.id).slice(0, d.w >= 3 ? 3 : 2);
+      // 顧果園的人排最後：以前常把他們叫去蓋房子，蓋完不會回去，果園就空在那裡
+      const ws = workers.filter((w) => !w.order || w.order.type === 'gather' || w.order.type === 'return').sort((a, b) => (onFarm(G, a) ? 1 : 0) - (onFarm(G, b) ? 1 : 0) || d2(a.x, a.y, bx, by) - d2(b.x, b.y, bx, by) || a.id - b.id).slice(0, d.w >= 3 ? 3 : 2);
       if (!ws.length) return false;
       if (cmdBuild(G, P.i, type, x, y, ws.map((w) => w.id))) return true;
     }

@@ -96,6 +96,20 @@ export function createRenderer(G, art) {
     if (canBlur) fogBigG.filter = 'none';
   }
 
+  // 地圖邊緣：往外慢慢暗下去。以前是一條 30 px 的硬邊，看起來像圖沒畫完
+  let edgeG = null;
+  function drawEdge(ctx, S) {
+    const w = 60, col = (a) => `rgba(34,27,40,${a})`;
+    if (!edgeG || edgeG.ctx !== ctx) {
+      const mk = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, col(1)); g.addColorStop(0.25, col(0.55)); g.addColorStop(0.6, col(0.15)); g.addColorStop(1, col(0)); return g; };
+      edgeG = { ctx, l: mk(0, 0, w, 0), r: mk(S, 0, S - w, 0), t: mk(0, 0, 0, w), b: mk(0, S, 0, S - w) };
+    }
+    ctx.fillStyle = edgeG.l; ctx.fillRect(-60, -60, w + 60, S + 120);
+    ctx.fillStyle = edgeG.r; ctx.fillRect(S - w, -60, w + 60, S + 120);
+    ctx.fillStyle = edgeG.t; ctx.fillRect(-60, -60, S + 120, w + 60);
+    ctx.fillStyle = edgeG.b; ctx.fillRect(-60, S - w, S + 120, w + 60);
+  }
+
   const isMold = (team) => team >= 0 && G.players[team] && G.players[team].faction === 'mold';
   // ---------- 事件 → 特效 ----------
   function onEvent(e, sel) {
@@ -176,7 +190,7 @@ export function createRenderer(G, art) {
     ambient(dt);
     updateFog();
     ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
-    ctx.fillStyle = '#2b2230'; ctx.fillRect(0, 0, V.w, V.h);
+    ctx.fillStyle = '#221b28'; ctx.fillRect(0, 0, V.w, V.h); // 地圖外面跟還沒探索的迷霧同一個顏色，接起來才沒有縫
     ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -V.x * z * V.dpr, -V.y * z * V.dpr);
     const vx0 = V.x, vy0 = V.y, vx1 = V.x + V.w / z, vy1 = V.y + V.h / z;
     // 地形
@@ -227,8 +241,7 @@ export function createRenderer(G, art) {
     // 迷霧
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(fogBig, 0, 0, N * T, N * T);
-    // 地圖邊緣
-    ctx.strokeStyle = 'rgba(43,34,48,0.9)'; ctx.lineWidth = 30; ctx.strokeRect(-15, -15, N * T + 30, N * T + 30);
+    drawEdge(ctx, N * T);
 
     // 血條（迷霧之上）
     for (const [, e] of items) if (e.kind === 'unit' || e.kind === 'building') drawHp(ctx, e, t, V);

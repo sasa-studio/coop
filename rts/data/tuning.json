@@ -658,7 +658,9 @@
         "workers": 14,
         "attackAt": 10,
         "firstAttack": 540,
-        "apm": 0.5
+        "apm": 0.5,
+        "barracks": 2,
+        "trainEvery": 30
       },
       "normal": {
         "name": "普通",
@@ -666,7 +668,8 @@
         "workers": 20,
         "attackAt": 12,
         "firstAttack": 420,
-        "apm": 1.0
+        "apm": 1.0,
+        "trainEvery": 17
       },
       "hard": {
         "name": "困難",
@@ -674,7 +677,8 @@
         "workers": 26,
         "attackAt": 14,
         "firstAttack": 330,
-        "apm": 1.6
+        "apm": 1.6,
+        "trainEvery": 12
       }
     }
   },
@@ -897,12 +901,12 @@
       "color": "#4aa3b8",
       "body": "tadpole",
       "tag": "遠程最強",
-      "desc": "呱滴的荷花池。遠程射程 +40，採果子 +15%，小兵血量 +8%，沒在打架就會慢慢回血。",
+      "desc": "呱滴的荷花池。遠程射程 +40，採果子 +15%，小兵血量 +15%，沒在打架就會慢慢回血。",
       "mods": {
         "rangedRange": 40,
-        "regen": 2,
+        "regen": 3,
         "gatherFood": 1.15,
-        "hp": 1.08
+        "hp": 1.15
       },
       "bnames": {
         "tower": "荷葉亭"
@@ -1050,7 +1054,7 @@
       }
     },
     "guadi": {
-      "hp": 260,
+      "hp": 300,
       "atk": 12,
       "range": 180,
       "cd": 1.4,

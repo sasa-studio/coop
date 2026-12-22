@@ -17,7 +17,7 @@ const sfx = new Sfx();
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const tapWord = (t) => (isTouch ? t.replace(/右鍵點/g, '再點').replace(/按 ([QW])/g, '點「$1」按鈕') : t);
 
-const tuning = expandTuning(await fetch('data/tuning.json?v=20261222a').then((r) => r.json()));
+const tuning = expandTuning(await fetch('data/tuning.json?v=20261222b').then((r) => r.json()));
 const art = await loadArt();
 const T = tuning.map.tile;
 const W = () => (G ? G.N * T : 72 * T);
@@ -77,7 +77,11 @@ function newGame(c) {
   V.zoom = V.tz = Math.min(innerWidth, innerHeight) < 520 ? 0.72 : innerWidth < 1000 ? 0.85 : 1;
   const tw = G.list.find((e) => e.type === 'tower' && e.team === G.me);
   if (tw) centerOn(tw.x + 60 * (tw.x < W() / 2 ? 1 : -1), tw.y - 20);
+  setGoalMin(false);
   showGoal();
+  // 手機畫面小：對戰的目標就那一句，看 7 秒就自己收成一小條（教學任務要照著做，不收）
+  clearTimeout(goalMinT);
+  if (!goals() && Math.min(innerWidth, innerHeight) < 520) goalMinT = setTimeout(() => { if (G && !goals() && state === 'play') setGoalMin(true); }, 7000);
 }
 
 // 送出指令：單機直接套用；連線先排隊，等兩邊都到了才一起算
@@ -97,6 +101,22 @@ const app = {
   cancelQueue(i) {
     const b = [...V.sel].map((id) => get(G, id)).find((e) => e && e.kind === 'building' && e.team === G.me);
     if (b) { issue({ c: 'cancel', bid: b.id, i }); sfx.play('click'); }
+  },
+  // 基地總覽的快捷鈕：主堡、全部工人、閒著的工人、全部隊伍、英雄
+  quick(what) {
+    if (!G || state !== 'play') return;
+    const mine = G.list.filter((e) => !e.dead && e.team === G.me);
+    if (what === 'idle') { selectIdle(); return; }
+    if (what === 'hero') { selectHero(); return; }
+    let pick = [];
+    if (what === 'tower') pick = mine.filter((e) => e.kind === 'building' && e.type === 'tower').slice(0, 1);
+    else if (what === 'workers') pick = mine.filter((e) => e.kind === 'unit' && role(e) === 'worker');
+    else if (what === 'army') { pick = mine.filter((e) => e.kind === 'unit' && role(e) !== 'worker'); if (!pick.some((e) => role(e) !== 'hero')) pick = []; } // 英雄跟著隊伍一起選；只有英雄不算有隊伍
+    if (!pick.length) { sfx.play('error'); ui.toast(what === 'army' ? '還沒有小兵：先蓋營房' : what === 'workers' ? '沒有工人：到主堡訓練' : '找不到', 'warn', 'think'); return; }
+    V.sel.clear(); for (const e of pick) select(e.id);
+    // 都不在畫面上才把鏡頭帶過去
+    if (!pick.some((e) => onScreen(e.x, e.y, 0))) { const cx = pick.reduce((a, e) => a + e.x, 0) / pick.length, cy = pick.reduce((a, e) => a + e.y, 0) / pick.length; const near = pick.reduce((b, e) => ((e.x - cx) ** 2 + (e.y - cy) ** 2 < (b.x - cx) ** 2 + (b.y - cy) ** 2 ? e : b)); centerOn(near.x, near.y); }
+    selSound();
   },
   runSlot(s) {
     if (!s) return;
@@ -463,7 +483,9 @@ function checkGoal() {
   const el = $('#goal'); el.classList.add('done'); setTimeout(() => el.classList.remove('done'), 400);
   showGoal();
 }
-$('#goal-x').addEventListener('click', () => { const el = $('#goal'); el.classList.toggle('min'); $('#goal-x').textContent = el.classList.contains('min') ? '＋' : '－'; });
+let goalMinT = 0;
+function setGoalMin(on) { $('#goal').classList.toggle('min', on); $('#goal-x').textContent = on ? '＋' : '－'; }
+$('#goal-x').addEventListener('click', () => { clearTimeout(goalMinT); setGoalMin(!$('#goal').classList.contains('min')); });
 
 // ---------- 事件 → 音效、通知（只管「我」看得到的） ----------
 function onScreen(x, y, pad = 100) { return x > V.x - pad && x < V.x + V.w / V.zoom + pad && y > V.y - pad && y < V.y + V.h / V.zoom + pad; }
