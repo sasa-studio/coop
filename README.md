@@ -66,6 +66,7 @@
 - 測試：`node card/tests/lib.test.mjs`、`node card/tests/secret.test.mjs`（加解密、錯密碼、竄改）；在 coop 根目錄 `python3 -m http.server 8765` 後 `node card/tests/view_playtest.cjs [截圖資料夾]`（每個版型手機＋電腦從頭玩到信紙、XSS、壞連結）。
 - 祕密內容（密碼鎖，互動版功能）：`card/secret.js` 在瀏覽器用 PBKDF2-SHA256 60 萬次＋AES-256-GCM 加密，密文放 `sx`、提示放 `sh`；明文與密碼不進網址、不進 localStorage。隱私權說明 `card/privacy.html`，改資料流程要一起改。
 - 下載版網頁檔：`card/pack.js` 在瀏覽器把 view.html＋view.css＋lib/art/secret/view.js（包成 IIFE）＋貼紙圖＋卡片內容＋照片（最多 9 張，縮到 1280px）組成單一 .html。照片只進下載檔。view.js 新增 import 時要維持 `import { … } from './x.js';` 單行寫法，打包才認得。測試 `node card/tests/download_playtest.cjs [照片…]`（斷網用 file:// 打開驗證）。
+- 中英切換：共用 `js/i18n.js`；靜態字的英文對照在 `card/en.js`（三頁共用），程式產生的字用 lib.js 的 `T(中, 英)`、版型／場合／特效／貼紙的英文名用 `L(物件, "name")`（資料裡的 `nameEn`／`lineEn`／`titleEn`）。英文模式產生的連結會帶 `?lang=en`，下載檔也預設英文。新增中文介面字要一起加英文，測試 `node card/tests/en_playtest.cjs` 會抓殘留中文。
 - 參數：`&p=1` 製作頁預覽（膠囊可先偷看）、`&demo=1` 範例卡（顯示「範例」）。
 
 ## 生日氣象台（bday/）

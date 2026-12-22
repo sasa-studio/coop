@@ -8,43 +8,47 @@ export const MAX = { to: 16, ti: 20, m: 500, f: 16, ch: 300, qq: 40, qa: 20, sh:
 
 // 版型：free＝免費、其餘要賀卡碼
 export const TEMPLATES = [
-  { id: 'letter', name: '拆一封信', free: true, line: '點開封蠟，信紙從信封裡滑出來。' },
-  { id: 'fold', name: '對摺卡片', free: true, line: '像實體卡片一樣翻開，裡面是你寫的話。' },
-  { id: 'candle', name: '吹蠟燭', free: false, line: '對著手機吹氣（或點火焰），蠟燭全熄才看得到。' },
-  { id: 'scratch', name: '刮刮卡', free: false, line: '用手指刮開銀色那層，一字一字露出來。' },
-  { id: 'stars', name: '星星連線', free: false, line: '照順序點星星，連成形狀，夜空才會說話。' },
-  { id: 'capsule', name: '時光膠囊', free: false, line: '指定日期時間前打不開，到了才能敲開。' },
-  { id: 'story', name: '限時動態', free: false, line: '像看朋友的限動，一頁一句，點一下換下一頁。' },
-  { id: 'ticket', name: '演唱會門票', free: false, line: '撕開門票進場，每段回憶是一首歌。' },
-  { id: 'delivery', name: '特別快遞', free: false, line: '一疊卡片：吹蠟燭、聊天紀錄、小測驗，最後才是信。' },
-  { id: 'bouquet', name: '一束花', free: false, line: '點花苞一朵一朵開，每朵藏一句話，開滿才綁上緞帶。' },
+  { id: 'letter', name: '拆一封信', free: true, line: '點開封蠟，信紙從信封裡滑出來。', nameEn: 'Open a letter', lineEn: 'Tap the wax seal and the letter slides out of the envelope.' },
+  { id: 'fold', name: '對摺卡片', free: true, line: '像實體卡片一樣翻開，裡面是你寫的話。', nameEn: 'Folded card', lineEn: 'Opens like a real card, with your words inside.' },
+  { id: 'candle', name: '吹蠟燭', free: false, line: '對著手機吹氣（或點火焰），蠟燭全熄才看得到。', nameEn: 'Blow the candles', lineEn: 'Blow at the phone (or tap the flames). The message appears when every candle is out.' },
+  { id: 'scratch', name: '刮刮卡', free: false, line: '用手指刮開銀色那層，一字一字露出來。', nameEn: 'Scratch card', lineEn: 'Scratch off the silver layer with a finger to reveal each word.' },
+  { id: 'stars', name: '星星連線', free: false, line: '照順序點星星，連成形狀，夜空才會說話。', nameEn: 'Connect the stars', lineEn: 'Tap the stars in order to draw a shape, and the night sky speaks.' },
+  { id: 'capsule', name: '時光膠囊', free: false, line: '指定日期時間前打不開，到了才能敲開。', nameEn: 'Time capsule', lineEn: 'Locked until the date you choose, then they get to crack it open.' },
+  { id: 'story', name: '限時動態', free: false, line: '像看朋友的限動，一頁一句，點一下換下一頁。', nameEn: 'Stories', lineEn: 'Like a friend’s story: one line per page, tap for the next.' },
+  { id: 'ticket', name: '演唱會門票', free: false, line: '撕開門票進場，每段回憶是一首歌。', nameEn: 'Concert ticket', lineEn: 'Tear the ticket to get in. Every memory is a song.' },
+  { id: 'delivery', name: '特別快遞', free: false, line: '一疊卡片：吹蠟燭、聊天紀錄、小測驗，最後才是信。', nameEn: 'Special delivery', lineEn: 'A stack of cards: a candle, a chat log, a quiz, and finally the letter.' },
+  { id: 'bouquet', name: '一束花', free: false, line: '點花苞一朵一朵開，每朵藏一句話，開滿才綁上緞帶。', nameEn: 'A bouquet', lineEn: 'Tap the buds to bloom one by one. Each flower holds a line; tie the ribbon at the end.' },
 ];
 
 // 背景動態（所有版型都能選）
 export const EFFECTS = [
-  { id: 'none', name: '不要' }, { id: 'snow', name: '飄雪' }, { id: 'petal', name: '花瓣' }, { id: 'heart', name: '愛心泡泡' },
-  { id: 'star', name: '星光' }, { id: 'confetti', name: '彩帶雨' }, { id: 'lantern', name: '天燈' },
+  { id: 'none', name: '不要', nameEn: 'None' }, { id: 'snow', name: '飄雪', nameEn: 'Snow' }, { id: 'petal', name: '花瓣', nameEn: 'Petals' }, { id: 'heart', name: '愛心泡泡', nameEn: 'Heart bubbles' },
+  { id: 'star', name: '星光', nameEn: 'Starlight' }, { id: 'confetti', name: '彩帶雨', nameEn: 'Confetti' }, { id: 'lantern', name: '天燈', nameEn: 'Sky lanterns' },
 ];
 // 角色貼紙（沙沙跟朋友，所有版型都能選）
 export const STICKERS = [
-  { id: 'none', name: '不要' }, { id: 'sasa_love', name: '沙沙比心' }, { id: 'sasa_congrats', name: '沙沙恭喜' }, { id: 'sasa_hi', name: '沙沙揮手' },
-  { id: 'sasa_wow', name: '沙沙驚喜' }, { id: 'f_hulu', name: '呼嚕' }, { id: 'f_mimi', name: '米米' }, { id: 'f_mianmian', name: '棉棉' }, { id: 'f_dangdang', name: '噹噹' }, { id: 'f_guadi', name: '呱滴' },
+  { id: 'none', name: '不要', nameEn: 'None' }, { id: 'sasa_love', name: '沙沙比心', nameEn: 'Sasa heart' }, { id: 'sasa_congrats', name: '沙沙恭喜', nameEn: 'Sasa cheers' }, { id: 'sasa_hi', name: '沙沙揮手', nameEn: 'Sasa waves' },
+  { id: 'sasa_wow', name: '沙沙驚喜', nameEn: 'Sasa surprised' }, { id: 'f_hulu', name: '呼嚕', nameEn: 'Hulu' }, { id: 'f_mimi', name: '米米', nameEn: 'Mimi' }, { id: 'f_mianmian', name: '棉棉', nameEn: 'Mianmian' }, { id: 'f_dangdang', name: '噹噹', nameEn: 'Dangdang' }, { id: 'f_guadi', name: '呱滴', nameEn: 'Guadi' },
 ];
 // 訊息分頁：空一行＝下一頁（限時動態、演唱會門票、一束花用）
 export const pages = (m) => String(m || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
+// 中英：英文模式（js/i18n.js 的 SasaI18n）用 xxxEn 欄位
+export const isEn = () => !!(globalThis.SasaI18n && globalThis.SasaI18n.lang === 'en');
+export const L = (o, k) => (isEn() && o[k + 'En']) || o[k];
+export const T = (zh, en) => (isEn() ? en : zh);
 export const tpl = (id) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
 
 // 場合：預設標題＋配色（bg 背景、paper 信紙、ink 字、accent 主色、accent2 副色）
 export const OCCASIONS = [
-  { id: 'bday', name: '生日', title: '生日快樂', c: { bg: '#f6d9c4', paper: '#fffaf2', ink: '#4a2f24', accent: '#e0674f', accent2: '#f2b84b' } },
-  { id: 'xmas', name: '聖誕', title: '聖誕快樂', c: { bg: '#2f4a3c', paper: '#fbf6ec', ink: '#2c3a30', accent: '#c4433a', accent2: '#e7c36a' } },
-  { id: 'newyear', name: '新年', title: '新年快樂', c: { bg: '#b8352c', paper: '#fff6e8', ink: '#4a2219', accent: '#d2412f', accent2: '#e9b949' } },
-  { id: 'thanks', name: '謝謝你', title: '謝謝你', c: { bg: '#dfe7d3', paper: '#fdfcf6', ink: '#33402c', accent: '#6f9a5a', accent2: '#e2a85b' } },
-  { id: 'valentine', name: '情人節', title: '情人節快樂', c: { bg: '#5a1f2e', paper: '#fff7f5', ink: '#4a1d27', accent: '#d8435f', accent2: '#f5b3a6' } },
-  { id: 'love', name: '想你／告白', title: '給你的心裡話', c: { bg: '#f3d3d6', paper: '#fffafa', ink: '#4b2a32', accent: '#d65a73', accent2: '#f0a8b4' } },
-  { id: 'sorry', name: '對不起', title: '對不起', c: { bg: '#d9dfea', paper: '#fbfcfe', ink: '#2f3747', accent: '#5f7aa8', accent2: '#e6b980' } },
-  { id: 'cheer', name: '加油／畢業', title: '你一定可以', c: { bg: '#f4e3b5', paper: '#fffdf4', ink: '#45361c', accent: '#d68a24', accent2: '#5e9bc2' } },
-  { id: 'any', name: '其他', title: '寫給你', c: { bg: '#ece3d6', paper: '#fffcf6', ink: '#3b2f27', accent: '#9a6b4f', accent2: '#c9a66b' } },
+  { id: 'bday', name: '生日', title: '生日快樂', nameEn: "Birthday", titleEn: "Happy Birthday", c: { bg: '#f6d9c4', paper: '#fffaf2', ink: '#4a2f24', accent: '#e0674f', accent2: '#f2b84b' } },
+  { id: 'xmas', name: '聖誕', title: '聖誕快樂', nameEn: "Christmas", titleEn: "Merry Christmas", c: { bg: '#2f4a3c', paper: '#fbf6ec', ink: '#2c3a30', accent: '#c4433a', accent2: '#e7c36a' } },
+  { id: 'newyear', name: '新年', title: '新年快樂', nameEn: "New Year", titleEn: "Happy New Year", c: { bg: '#b8352c', paper: '#fff6e8', ink: '#4a2219', accent: '#d2412f', accent2: '#e9b949' } },
+  { id: 'thanks', name: '謝謝你', title: '謝謝你', nameEn: "Thank you", titleEn: "Thank You", c: { bg: '#dfe7d3', paper: '#fdfcf6', ink: '#33402c', accent: '#6f9a5a', accent2: '#e2a85b' } },
+  { id: 'valentine', name: '情人節', title: '情人節快樂', nameEn: "Valentine's Day", titleEn: "Happy Valentine's Day", c: { bg: '#5a1f2e', paper: '#fff7f5', ink: '#4a1d27', accent: '#d8435f', accent2: '#f5b3a6' } },
+  { id: 'love', name: '想你／告白', title: '給你的心裡話', nameEn: "Love / Miss you", titleEn: "From My Heart", c: { bg: '#f3d3d6', paper: '#fffafa', ink: '#4b2a32', accent: '#d65a73', accent2: '#f0a8b4' } },
+  { id: 'sorry', name: '對不起', title: '對不起', nameEn: "I'm sorry", titleEn: "I'm Sorry", c: { bg: '#d9dfea', paper: '#fbfcfe', ink: '#2f3747', accent: '#5f7aa8', accent2: '#e6b980' } },
+  { id: 'cheer', name: '加油／畢業', title: '你一定可以', nameEn: "Cheer / Graduation", titleEn: "You Can Do It", c: { bg: '#f4e3b5', paper: '#fffdf4', ink: '#45361c', accent: '#d68a24', accent2: '#5e9bc2' } },
+  { id: 'any', name: '其他', title: '寫給你', nameEn: "Other", titleEn: "For You", c: { bg: '#ece3d6', paper: '#fffcf6', ink: '#3b2f27', accent: '#9a6b4f', accent2: '#c9a66b' } },
 ];
 export const occ = (id) => OCCASIONS.find((o) => o.id === id) || OCCASIONS[OCCASIONS.length - 1];
 
