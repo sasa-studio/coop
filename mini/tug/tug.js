@@ -14,7 +14,7 @@
 // （新加的元素都用 $opt 取，沒有就跳過），不然剛上線那一小時回訪的人會壞掉。
 import '../compat.js';
 import { Ease, Spring } from '../../js/feel.js';
-import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, patch, myUid, readPath, logPlay } from '../rally.js';
+import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, dayKey, patch, myUid, readPath, logPlay } from '../rally.js';
 import { mountSupport } from '../support.js';
 import { mountShare } from '../share.js';
 import { roundIndex, roundKey, roundLeft, roundSec, ropePos, comeback, weatherNow, weatherMult, tally, Rhythm, beatPos, beatTime, clock, clockSample, clockCoarse, clockSettle, dataWeek, epochWeek, lastWeekResult, STAMINA, MAX_PER_SEND, SEND_GAP_MS, ROUND_CAP, ROUND_MIN } from './tug_core.js';
@@ -226,7 +226,10 @@ function pull() {
   if (res.kind !== 'miss') me.ok = (me.ok || 0) + 1;
   S.pend[rh.round] = (S.pend[rh.round] || 0) + res.power;
   S.cur[me.side] += res.power; // 先在自己畫面上動，等同步再校正
-  me.pulls += res.power; saveMe();
+  me.pulls += res.power;
+  const dk = dayKey();
+  if (me.day !== dk) { me.day = dk; if (!MOCK) logPlay('tugday'); } // 每支手機每天第一次出力記一筆：主控台看得到每天有多少人真的在拉
+  saveMe();
   const big = res.kind === 'perfect';
   (me.side === 'a' ? S.jerkA : S.jerkB).kick((me.side === 'a' ? -1 : 1) * (big ? 110 : res.kind === 'good' ? 70 : 20));
   S.floats.push({ side: me.side, t: 0, x: (Math.random() - 0.5) * 40, mult: res.power });
@@ -638,8 +641,14 @@ async function showChamp() {
   try {
     const lastKey = weekKey(new Date(Date.now() + 8 * 3600e3 - 7 * 864e5));
     const t = TOPICS[lastKey] || TOPICS.default;
-    const rounds = (await readPath(`mini/tug/w${epochWeek() - 1}/r`)) || {};
-    const res = lastWeekResult(rounds);
+    // 上週的結果不會再變：算過一次就記在手機上，不用每次開頁面都把上週一千回合重抓一次（省流量）
+    const ck = `sasa-tug-champ-w${epochWeek() - 1}`;
+    let res = null;
+    try { res = JSON.parse(localStorage.getItem(ck) || 'null'); } catch { /* 無痕模式 */ }
+    if (!res) {
+      res = lastWeekResult((await readPath(`mini/tug/w${epochWeek() - 1}/r`)) || {});
+      if (res && roundIndex() > 0) { try { localStorage.setItem(ck, JSON.stringify(res)); } catch { /* 無痕模式 */ } } // 週一頭 10 分鐘先不記，最後一回合可能還有力在路上
+    }
     if (!res) return;
     const el = $('champ');
     el.textContent = '';
