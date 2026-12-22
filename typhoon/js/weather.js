@@ -10,9 +10,10 @@ const LOOK = {
   morning: { top: '#7fc3ea', bot: '#fff1d6', fog: '#e9f1f2', sun: '#fff1d8', sunI: 2.4, hemi: 1.25, sunEl: 0.95, sunAz: 0.6 },
   shower:  { top: '#6f7f8e', bot: '#b9c2c6', fog: '#a7b2b8', sun: '#d7dde2', sunI: 0.7, hemi: 1.1, sunEl: 1.0, sunAz: 1.2 },
   evening: { top: '#5e7cc0', bot: '#ffb27a', fog: '#e6b6a0', sun: '#ffb36b', sunI: 2.0, hemi: 1.0, sunEl: 0.32, sunAz: 2.2 },
-  pre:     { top: '#1e2a4a', bot: '#6d5a78', fog: '#4f4a62', sun: '#9fa6d8', sunI: 0.45, hemi: 0.75, sunEl: 0.8, sunAz: 2.6 },
+  // 颱風前夜：火燒雲（Gemini 颱風景象參考 #6，天空上藍灰、地平線橘紅）
+  pre:     { top: '#4a5677', bot: '#f29a5e', fog: '#86646c', sun: '#ffa066', sunI: 0.9, hemi: 0.8, sunEl: 0.22, sunAz: 2.6 },
   typhoon: { top: '#141c28', bot: '#3a4a55', fog: '#2f3d47', sun: '#8a9bb0', sunI: 0.3, hemi: 0.62, sunEl: 0.9, sunAz: 2.8 },
-  after:   { top: '#8ccbf0', bot: '#fff6df', fog: '#eef5f2', sun: '#fff4dc', sunI: 2.5, hemi: 1.3, sunEl: 0.7, sunAz: 0.4 },
+  after:   { top: '#8ccbf0', bot: '#ffe2c4', fog: '#eef5f2', sun: '#fff4dc', sunI: 2.5, hemi: 1.3, sunEl: 0.7, sunAz: 0.4 },
 };
 
 export class WeatherFx {
