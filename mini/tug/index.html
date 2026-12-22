@@ -4,22 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>沙沙世紀大拔河｜全台一起拉，每週一個吵不完的題目</title>
-<meta name="description" content="每週一個台灣人吵不完的題目，全台分兩隊在同一條繩子上拔河。每 10 分鐘一回合，贏最多回合的那一派拿冠軍。">
+<meta name="description" content="每週一個台灣人吵不完的題目，全台分兩隊在同一條繩子上拔河。每 10 分鐘一回合，贏最多回合的那一派拿冠軍。免費、不用註冊。">
+<link rel="canonical" href="https://sasa-games.web.app/mini/tug/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="沙沙小檢定">
 <meta property="og:title" content="沙沙世紀大拔河：每週一個吵不完的題目">
 <meta property="og:description" content="全台分兩隊在同一條繩子上拔河，你站哪一邊？">
+<meta property="og:url" content="https://sasa-games.web.app/mini/tug/">
 <meta property="og:image" content="https://sasa-games.web.app/mini/tug/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f6efe3">
-<link rel="stylesheet" href="tug.css?v=20261222b">
+<link rel="stylesheet" href="tug.css?v=20261222c">
 </head>
 <body>
 <div id="app">
   <header class="top">
+    <button class="chip left" id="btn-help" type="button">玩法</button>
+    <button class="chip right" id="btn-sound" type="button">聲音：開</button>
     <p class="kicker">沙沙世紀大拔河・本週題目</p>
     <h1 id="t-title">南部粽 vs 北部粽</h1>
     <div class="score">
-      <span class="sa" id="s-a">0</span>
-      <span class="mid"><small>本週贏的回合</small><b id="r-left">--:--</b><small>這回合剩下</small></span>
-      <span class="sb" id="s-b">0</span>
+      <span class="sa"><b id="s-a">0</b><small id="c-a"></small></span>
+      <span class="mid"><small>本週贏的回合</small><b id="r-left">--:--</b><small id="r-note">這回合剩下</small></span>
+      <span class="sb"><b id="s-b">0</b><small id="c-b"></small></span>
     </div>
   </header>
 
@@ -31,27 +40,46 @@
     <p class="me" id="me-line"></p>
     <div class="stam" aria-live="polite"><div class="st-bar"><i id="st-fill"></i></div><small id="st-num"></small></div>
     <button class="pull" id="btn-pull" type="button">拉！</button>
+    <div class="row" id="row-tired" hidden>
+      <button class="btn primary" id="btn-rescue" type="button">分享戰報找救兵</button>
+      <a class="btn" id="btn-mini" href="../">先玩一件小檢定</a>
+    </div>
     <div class="row">
       <button class="btn" id="btn-map" type="button">各縣市站哪邊</button>
       <button class="btn" id="btn-card" type="button">我的戰報卡</button>
     </div>
-    <button class="btn ghost small" id="btn-sound" type="button">聲音：開</button>
     <p class="net" id="net"></p>
   </footer>
 
-  <!-- 選邊 -->
+  <!-- 選邊：先選一邊、再選縣市、按確定。確定鈕黏在面板底部，小螢幕也一直看得到 -->
   <section class="sheet" id="sh-join" hidden>
-    <div class="panel">
-      <p class="kicker">沙沙世紀大拔河</p>
+    <div class="panel join">
+      <p class="kicker">沙沙世紀大拔河・本週題目</p>
       <h2 id="j-ask">粽子到底是水煮的還是蒸的？</h2>
-      <p class="lead">選一邊，全台跟你同一派的人會拉同一條繩子。每 10 分鐘一回合，這週贏最多回合的那一派拿冠軍。這週選了就不能換。</p>
-      <p class="how"><b>怎麼拉最有力？</b>跟著「嘿、咻」的節拍按：外圈縮到中間那一刻按下去力氣最大，連續抓準還有加成。亂按會「太急了」白費力氣。每回合有 120 點力氣，用完等下一回合。</p>
       <div class="sides">
         <button class="side" id="j-a" type="button"><img alt=""><b></b><span></span></button>
         <button class="side" id="j-b" type="button"><img alt=""><b></b><span></span></button>
       </div>
-      <label class="county">你在哪個縣市？（算進各縣市地圖）<select id="j-county"><option value="">選縣市</option></select></label>
+      <label class="county">你在哪個縣市？<small>（算進「各縣市站哪邊」）</small><select id="j-county"><option value="">選縣市</option></select></label>
+      <div class="go-wrap"><button class="btn primary go off" id="j-go" type="button">先選一邊</button></div>
+      <p class="lead">全台同一派的人拉同一條繩子。每 10 分鐘一回合，這週贏最多回合的那一派拿冠軍。選了這週就不能換。</p>
+      <p class="how"><b>怎麼拉最有力？</b>跟著「嘿、咻」的節拍：繩結滑到中間圓圈的那一刻按「拉」，連續抓準還有加成。亂按會「太急了」白費力氣。每回合 120 點力氣，用完等下一回合。</p>
       <p class="fine">純屬好玩，不代表任何地方的優劣。不用註冊，你選的隊伍只存在這支手機上。</p>
+    </div>
+  </section>
+
+  <!-- 玩法 -->
+  <section class="sheet" id="sh-help" hidden>
+    <div class="panel">
+      <h2>怎麼玩</h2>
+      <ol class="rules">
+        <li><b>跟著節拍拉。</b>「嘿」「咻」兩顆繩結滑到中間圓圈的那一刻按「拉」，力氣最大；連續抓準有加成。</li>
+        <li><b>不要狂點。</b>按太快會「太急了」，一點力都沒有。</li>
+        <li><b>每回合 120 點力氣。</b>用完就等下一回合（每 10 分鐘一回合），力氣會回滿。</li>
+        <li><b>贏回合，不是比總數。</b>每回合拉得多的那一派贏一回合；這週贏最多回合的拿冠軍，每週一換新題目。</li>
+        <li><b>落後的一方力氣變大</b>，所以隨時都翻得了盤。每小時 20～29 分還有突發天氣。</li>
+      </ol>
+      <button class="btn primary" data-close type="button">回到繩子</button>
     </div>
   </section>
 
@@ -69,15 +97,14 @@
   <section class="sheet" id="sh-card" hidden>
     <div class="panel">
       <img id="c-img" alt="我的拔河戰報卡">
-      <button class="btn primary" id="btn-share" type="button">分享戰報卡</button>
-      <button class="btn" id="btn-save" type="button">存成圖片</button>
+      <div id="share"></div>
       <button class="btn ghost" data-close type="button">回到繩子</button>
       <div id="support"></div>
       <div id="promo"></div>
     </div>
   </section>
 </div>
-<script type="module" src="tug.js?v=20261222b"></script>
+<script type="module" src="tug.js?v=20261222c"></script>
 <script src="../../js/line_promo.js?v=20261218" data-into="#promo"></script>
 </body>
 </html>

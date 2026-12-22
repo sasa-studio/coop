@@ -9,9 +9,29 @@ export const SEND_GAP_MS = 2200;   // 兩次送出至少隔多久（規則擋 1.
 export const STAMINA = 120;        // 每回合每人力氣（按一下扣 1）
 export const ROUND_CAP = 900;      // 每人每回合最多出力（規則也擋）＝120 × 3 × 1.5 × 1.6 再取整
 
-// 伺服器時間校正：每次寫入成功後用伺服器回傳的時間更新（手機時鐘不準也不會寫錯回合、節拍全台同步）
-export const clock = { off: 0 };
+// 伺服器時間校正（手機時鐘不準也不會寫錯回合）。
+// est：目前最好的估計；off：畫面與節拍實際用的值。
+// 兩個分開的原因：每次寫入成功都會拿到一筆「伺服器時間 − 手機收到回應的時間」，但回程網路延遲每次不一樣，
+// 直接拿來用的話節拍會跟著前後抖（行動網路抖幾十毫秒，剛好是「完美」的判定寬度）。
+// 所以 off 只在差很多（超過 0.25 秒）時才馬上跟，小的修正等玩家沒在按的空檔再用 clockSettle() 對齊。
+export const clock = { off: 0, est: 0, samples: [] };
 export const serverNow = () => Date.now() + clock.off;
+// sample＝伺服器時間 − 手機收到回應那一刻的時間。回程延遲只會讓它偏小，所以取最近 20 筆裡最大的當估計。
+export function clockSample(sample) {
+  if (!Number.isFinite(sample)) return;
+  const s = clock.samples;
+  if (s.length && Math.abs(sample - clock.est) > 2000) s.length = 0; // 手機時間被改過：舊樣本全部作廢
+  s.push(sample); if (s.length > 20) s.shift();
+  clock.est = Math.max(...s);
+  if (Math.abs(clock.est - clock.off) > 250) clock.off = clock.est;
+}
+// 粗校正（開頁面時用主機回應的 Date 標頭，只準到秒）：只有手機時鐘差超過 1.5 秒才採用
+export function clockCoarse(off) {
+  if (!Number.isFinite(off) || Math.abs(off) <= 1500 || clock.samples.length) return;
+  clock.off = clock.est = off;
+}
+// 把小修正對齊進來（玩家沒在按的空檔呼叫）
+export function clockSettle() { clock.off = clock.est; }
 // 資料庫裡的「週」：1970 年起第幾個台北週（週一 00:00 起算）。規則用同一條公式算，所以只能寫進現在這一週。
 export function epochWeek(nowMs = serverNow()) { return Math.floor((nowMs + 8 * 3600e3 - 4 * 864e5) / (7 * 864e5)); }
 export const dataWeek = (nowMs = serverNow()) => 'w' + epochWeek(nowMs);
@@ -102,7 +122,8 @@ export class Rhythm {
   constructor(stamina = STAMINA) { this.stamina = stamina; this.combo = 0; this.cal = 0; this.last = -1e9; this.usedBeat = -1; }
   // sec：回合第幾秒；env：落後加成×天氣（最多算 1.6）
   tap(sec, env = 1) {
-    const gap = sec - this.last; this.last = sec;
+    let gap = sec - this.last; this.last = sec;
+    if (gap < -1) gap = 1e9; // 時間往回跳（剛換回合或時鐘校正）不算狂點
     if (gap < RUSH_GAP) { this.combo = 0; return { kind: 'rush', power: 0, combo: 0 }; }
     if (this.stamina <= 0) return { kind: 'tired', power: 0, combo: this.combo };
     const t = sec - this.cal; // 扣掉這支手機慣性的早按／晚按
