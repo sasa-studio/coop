@@ -94,6 +94,13 @@
 - 收款：Gumroad「沙沙實況素材包 Vol.1」NT$150（sasastudio.gumroad.com/l/sasa-stream），付款後的內容是雲端硬碟「沙沙實況素材包 Vol.1（買家下載）」資料夾連結（12 檔＋使用說明）。
 - 影片由程式畫（角色只整張位移、旋轉、以腳底伸縮，不變形臉；動作都用緩動／彈簧），產生腳本在專案檔 `stream-pack/stream.py`。
 
+## 桌寵「沙沙陪你專注」（desk/）
+網址 https://sasa-games.web.app/desk/ 。番茄鐘＋會動的沙沙：專注時打字、休息時喝茶、放著會打瞌睡，點頭、戳肚子、按住拎起來都有反應；每完成一段專注得一顆金沙，集到數量朋友會搬進來。電腦桌面版（透明視窗）的外殼在 `sasa-studio` 的 `products/desk-steam`，用同一份 `desk/`。
+- 動畫：`actor.js`（彈簧、跳躍、換姿勢、眨眼動嘴的計算，跟畫面分開，可以直接用 node 測）＋ `sprites.js`／`sprite/`（官方表情圖對齊後的格子，由 `sasa-studio` 的 `tools/desk_sprites/make_sprites.py` 產生，不要手改）。換姿勢一律在壓到最扁那一刻換圖；移動、縮放都走彈簧，不用線性。
+- 桌面版介面：頁面偵測到 `window.sasaApp` 就進桌面模式（`body.app`）。外殼要提供 `getWeather`、`onWeather`、`unlockAchievement`，另外可選 `setHit(是否擋滑鼠)`、`showMenu()`、`dragStart()`／`dragMove()`／`dragEnd()`。
+- 測試：`node desk/actor.test.js`、`node desk/achieve.test.js`；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node desk/tests/playtest.cjs`（假時鐘把整套互動走一遍，只跑幾段用 `ONLY=3,4`）；`node desk/tests/film.cjs enter|wave|pat|poke|angry|celebrate|focus|carry|sleep|friend [app|phone]` 會把一段動作逐格截圖排成一張總表，改動作後用眼睛看。
+- 坑：場景下雨時會加上 `rain` 狀態字，場景裡的元素不要再取名 `.rain`（以前撞名，下雨天整個場景被藏起來）；小窗關掉時要把畫面更新改回主頁排（`reschedule`）；自動試玩只要有攔網路，Playwright 會讓小窗裡的圖載不出來，小窗那段改成在頁面裡頂掉 `fetch`。
+
 ## 搜尋與分享預覽（2026-12-21）
 - 每個遊戲頁都有 `og:image`（同資料夾的 `og.jpg`，1200×630 遊戲畫面）、描述與 `canonical`（一律指向 https://sasa-games.web.app/ ），貼到 LINE、臉書、Threads 會出大圖預覽。從 `sasa-game` 同步 index.html 時不要把這些 meta 蓋掉；新遊戲頁照著加，並加進 `sitemap.xml`。
 - `robots.txt`、`sitemap.xml` 在根目錄；`google9b610e8bd6c8e8c8.html` 是 Google Search Console 驗證檔，不能刪。

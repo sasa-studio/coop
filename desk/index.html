@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>沙沙陪你專注（試作）</title>
+<title>沙沙陪你專注</title>
 <link rel="canonical" href="https://sasa-games.web.app/desk/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="沙沙與朋友們">
-<meta property="og:title" content="沙沙陪你專注（試作）">
-<meta property="og:description" content="沙沙陪你上班、讀書的番茄鐘。跟著台灣即時天氣換心情，專注一次得一顆金沙，集滿讓朋友們搬來陪你。">
+<meta property="og:title" content="沙沙陪你專注">
+<meta property="og:description" content="沙沙陪你上班、讀書的番茄鐘桌寵。會眨眼、揮手、打瞌睡，摸頭、戳肚子、拎起來都有反應；專注一次得一顆金沙，集滿讓朋友們搬來陪你。">
 <meta property="og:url" content="https://sasa-games.web.app/desk/">
 <meta property="og:image" content="https://sasa-games.web.app/desk/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="沙沙陪你上班、讀書的番茄鐘。跟著台灣即時天氣換心情，專注一次得一顆金沙，集滿讓朋友們搬來陪你。">
+<meta name="description" content="沙沙陪你上班、讀書的番茄鐘桌寵。會眨眼、揮手、打瞌睡，摸頭、戳肚子、拎起來都有反應；專注一次得一顆金沙，集滿讓朋友們搬來陪你。">
 <meta name="theme-color" content="#ffe0a8">
-<link rel="icon" href="art/sasa_hi.webp">
-<link rel="stylesheet" href="desk.css">
+<link rel="icon" href="sprite/sasa_wave.webp?v=20261222d">
+<link rel="preload" as="image" href="sprite/sasa_idle.webp?v=20261222d">
+<link rel="stylesheet" href="desk.css?v=20261222d">
 </head>
 <body>
 <main id="app">
@@ -29,11 +30,13 @@
         <select id="city"></select>
       </label>
       <button id="btn-sound" class="chip" aria-label="音效">🔔</button>
-      <button id="btn-rain" class="chip" aria-label="雨聲白噪音">🌧️ 雨聲</button>
+      <button id="btn-rain" class="chip" aria-label="雨聲白噪音" title="雨聲白噪音">🌧️<span class="lbl"> 雨聲</span></button>
     </div>
   </header>
 
   <!-- 場景：窗外天氣＋書桌＋沙沙＋朋友 -->
+  <div class="scene-wrap">
+  <div id="weather-tag" class="weather-tag">讀取天氣中…</div>
   <section id="scene" class="scene day clear">
     <div class="window">
       <div class="sky"></div>
@@ -41,15 +44,16 @@
       <div class="moon"></div>
       <div class="stars"></div>
       <div class="cloud c1"></div><div class="cloud c2"></div>
-      <div class="rain"></div>
+      <div class="rainfall"></div>
       <div class="frame"></div>
     </div>
-    <div id="weather-tag" class="weather-tag">讀取天氣中…</div>
-    <div class="bubble" id="bubble">嗨，今天也一起加油吧</div>
-    <img id="sasa" class="sasa" src="art/sasa_hi.webp" alt="沙沙" draggable="false">
     <div class="desk"></div>
+    <!-- 沙沙：圖由 actor.js 疊進來；點一下有反應，按住可以拎起來 -->
+    <div id="sasa" class="sasa" role="button" tabindex="0" aria-label="沙沙：點一下有反應，按住可以拎起來"></div>
+    <div class="bubble gone" id="bubble" aria-live="polite"></div>
     <div id="friends" class="friends"></div>
   </section>
+  </div>
 
   <!-- 計時器 -->
   <section class="timer-card">
@@ -87,15 +91,16 @@
   </section>
 
   <footer class="foot">
-    <p>試作版　·　天氣資料：Open-Meteo　·　資料只存在你的瀏覽器</p>
-    <p>沙漏工作室・沙沙與朋友</p>
+    <p>點沙沙、摸摸頭、按住把他拎起來，都會有反應</p>
+    <p>天氣資料：Open-Meteo　·　資料只存在你的瀏覽器</p>
+    <p>沙漏工作室・沙沙與朋友　·　<a href="../store/">看更多沙沙的作品</a></p>
   </footer>
 </main>
 
 <!-- 小窗模式（Document Picture-in-Picture）內容 -->
 <template id="mini-tpl">
   <div class="mini">
-    <img class="mini-sasa" alt="沙沙">
+    <div class="mini-stage"><div class="mini-sasa"></div></div>
     <div class="mini-time">25:00</div>
     <button class="btn small mini-go">開始</button>
   </div>
@@ -103,8 +108,10 @@
 
 <div id="toast" class="toast hidden"></div>
 <canvas id="fx" class="fx"></canvas>
-<script src="achieve.js"></script>
-<script src="desk.js"></script>
+<script src="sprites.js?v=20261222d"></script>
+<script src="actor.js?v=20261222d"></script>
+<script src="achieve.js?v=20261222d"></script>
+<script src="desk.js?v=20261222d"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="#app > footer.foot"></script>
 </body>

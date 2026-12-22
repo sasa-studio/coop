@@ -26,7 +26,7 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .chip.on { background: var(--blue); }
 
 /* 場景 */
-.scene { position: relative; height: 330px; border: 5px solid var(--line); border-radius: 30px; box-shadow: 0 0 0 6px #fff, 0 10px 0 6px var(--line); overflow: hidden; background: #f6e7cc; }
+.scene { --sasa-h: 190px; --sasa-bottom: 42px; --friend-h: 68px; position: relative; height: 330px; border: 5px solid var(--line); border-radius: 30px; box-shadow: 0 0 0 6px #fff, 0 10px 0 6px var(--line); overflow: hidden; background: #f6e7cc; }
 .scene::before { /* 牆面淡淡的直條紋 */
   content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 18px, transparent 18px 36px); }
 .window { position: absolute; left: 50%; top: 22px; width: 220px; height: 150px; transform: translateX(-50%); border-radius: 18px; overflow: hidden; border: 5px solid var(--line); }
@@ -43,7 +43,8 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .cloud::before { content: ""; position: absolute; width: 30px; height: 30px; background: #fff; border: 4px solid var(--line); border-bottom: none; border-radius: 50% 50% 0 0; left: 12px; top: -18px; }
 .cloud.c1 { width: 80px; left: 18px; top: 40px; animation: drift 9s ease-in-out infinite alternate; }
 .cloud.c2 { width: 64px; left: 110px; top: 86px; animation: drift 11s ease-in-out infinite alternate-reverse; }
-.rain { position: absolute; inset: -20px 0 0; display: none; background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(255,255,255,.85) 14px 16px, transparent 16px 30px); background-size: 30px 40px; animation: rain .5s linear infinite; }
+/* 注意：雨絲這一層不能叫 .rain。場景本身下雨時會加上 rain 這個狀態字，撞名會讓整個場景被 display:none 藏起來 */
+.rainfall { position: absolute; inset: -20px 0 0; display: none; background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(255,255,255,.85) 14px 16px, transparent 16px 30px); background-size: 30px 40px; animation: rain .5s linear infinite; }
 
 .scene.night .sky { background: linear-gradient(#2d3a6a, #4d5c96); }
 .scene.night .sun { display: none; }
@@ -52,20 +53,33 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .scene.cloudy .sky { background: linear-gradient(#a9c3d6, #dbe7ef); }
 .scene.rain .sky { background: linear-gradient(#7d93a6, #b6c4cf); }
 .scene.rain .sun, .scene.cloudy .sun { display: none; }
-.scene.rain .rain { display: block; }
+.scene.rain .rainfall { display: block; }
 .scene.night.rain .sky, .scene.night.cloudy .sky { background: linear-gradient(#26304f, #3b4670); }
 .scene.hot .sky { background: linear-gradient(#ffb86b, #ffe3a6); }
 
-.weather-tag { position: absolute; left: 14px; top: 14px; font-weight: 900; font-size: 14px; background: var(--paper); border: 3px solid var(--line); border-radius: 999px; padding: 4px 10px; z-index: 3; }
+/* 天氣牌掛在場景左上角的框線上（不佔場景裡面的位置，才不會被沙沙的對話泡泡蓋到） */
+.scene-wrap { position: relative; }
+.weather-tag { position: absolute; left: 22px; top: -13px; z-index: 5; font-weight: 900; font-size: 14px; line-height: 1.3; background: var(--paper); border: 3px solid var(--line); border-radius: 999px; padding: 3px 12px; box-shadow: 0 3px 0 var(--line); white-space: nowrap; }
 .desk { position: absolute; left: -10px; right: -10px; bottom: 0; height: 74px; background: var(--wood); border-top: 5px solid var(--line); }
 .desk::after { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 6px; background: var(--wood-dark); opacity: .5; }
-.sasa { position: absolute; left: 50%; bottom: 34px; width: 190px; height: 190px; margin-left: -95px; transform-origin: 50% 92%; z-index: 2; cursor: pointer; user-select: none; -webkit-user-drag: none; }
-.bubble { position: absolute; left: 50%; bottom: 222px; transform: translateX(-50%); z-index: 4; max-width: 86%; background: #fff; border: 4px solid var(--line); border-radius: 20px; padding: 7px 14px; font-weight: 800; font-size: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform-origin: 50% 100%; }
-.bubble::after { content: ""; position: absolute; left: 50%; bottom: -12px; width: 14px; height: 14px; background: #fff; border-right: 4px solid var(--line); border-bottom: 4px solid var(--line); transform: translateX(-50%) rotate(45deg); }
+/* 角色（actor.js）：容器的原點＝腳底中央，每一格圖疊在裡面，位置與大小由程式依 sprites.js 設定 */
+.sasa { position: absolute; left: 50%; bottom: var(--sasa-bottom); z-index: 2; outline: none; }
+.actor { width: 0; height: 0; }
+.actor-body { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+.actor-body img { position: absolute; display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+.actor-body img[hidden] { display: none; }
+.actor-shadow { position: absolute; border-radius: 50%; background: var(--line); opacity: .28; pointer-events: none; }
+.sasa .actor-body img { cursor: grab; touch-action: none; }
+.sasa.held .actor-body img { cursor: grabbing; }
+.sasa:focus-visible .actor-shadow { box-shadow: 0 0 0 4px var(--blue); }
+/* 泡泡：位置由程式設定（講話的人頭頂上），從尖角那一點彈出來 */
+.bubble { position: absolute; left: 50%; bottom: 0; z-index: 4; width: max-content; max-width: min(88%, 19em); background: #fff; border: 4px solid var(--line); border-radius: 20px; padding: 7px 14px; font-weight: 800; font-size: 16px; line-height: 1.35; text-align: center; text-wrap: balance; transform-origin: calc(50% + var(--tail, 0px)) calc(100% + 12px); pointer-events: none; will-change: transform; }
+.bubble.gone { visibility: hidden; }
+.bubble::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -11px; width: 14px; height: 14px; background: #fff; border-right: 4px solid var(--line); border-bottom: 4px solid var(--line); transform: translateX(-50%) rotate(45deg); }
 
 .friends { position: absolute; left: 0; right: 0; bottom: 6px; height: 80px; z-index: 3; pointer-events: none; }
-.friend { position: absolute; bottom: 0; width: 70px; height: 70px; transform-origin: 50% 95%; pointer-events: auto; cursor: pointer; }
-.friend img { width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.friend { position: absolute; bottom: 0; width: 70px; height: 70px; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.friend .f-anchor { position: absolute; left: 50%; bottom: 3px; }
 .friend.back { width: 59px; height: 59px; filter: brightness(.96); }
 
 /* 計時卡 */
@@ -85,7 +99,7 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 .len { font-weight: 800; font-size: 15px; background: #fff; border: 3px solid var(--line); border-radius: 999px; padding: 4px 12px; }
 .len.on { background: var(--pink); }
 .ctrl { display: flex; align-items: center; gap: 14px; }
-.btn { font: 900 20px/1 var(--font); background: var(--paper); border: 4px solid var(--line); border-radius: 999px; padding: 12px 22px; box-shadow: 0 0 0 4px #fff, 0 7px 0 4px var(--line); letter-spacing: 1px; transform-origin: 50% 80%; }
+.btn { white-space: nowrap; font: 900 20px/1 var(--font); background: var(--paper); border: 4px solid var(--line); border-radius: 999px; padding: 12px 22px; box-shadow: 0 0 0 4px #fff, 0 7px 0 4px var(--line); letter-spacing: 1px; transform-origin: 50% 80%; }
 .btn.primary { background: var(--yellow); }
 .btn.big { font-size: 24px; padding: 16px 34px; min-width: 180px; }
 .btn.small { font-size: 16px; padding: 9px 14px; }
@@ -102,6 +116,7 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 
 .foot { text-align: center; font-size: 12px; font-weight: 700; opacity: .7; }
 .foot p { margin: 2px 0; }
+.foot a { color: inherit; }
 
 .toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 30; background: var(--paper); border: 4px solid var(--line); border-radius: 20px; padding: 10px 18px; font-weight: 900; font-size: 18px; box-shadow: 0 6px 0 var(--line); display: flex; align-items: center; gap: 10px; }
 .toast img { width: 48px; height: 48px; }
@@ -109,7 +124,8 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 
 /* 小窗 */
 .mini { height: 100vh; display: grid; justify-items: center; align-content: center; gap: 4px; background: radial-gradient(ellipse at 50% 20%, #fff3d6, #ffe0a8); font-family: var(--font); }
-.mini-sasa { width: 130px; height: 130px; transform-origin: 50% 92%; }
+.mini-stage { position: relative; width: 150px; height: 138px; }
+.mini-sasa { position: absolute; left: 50%; bottom: 6px; cursor: pointer; }
 .mini-time { font-size: 40px; font-weight: 900; color: var(--paper); -webkit-text-stroke: .12em var(--line); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
 
 @keyframes sunPulse { 50% { box-shadow: 0 0 0 14px rgba(255,214,107,.3); } }
@@ -117,32 +133,48 @@ button { font-family: var(--font); color: var(--text); cursor: pointer; }
 @keyframes drift { to { transform: translateX(24px); } }
 @keyframes rain { to { background-position: -10px 40px; } }
 
+/* 手機、或視窗不高的筆電：計時圈和開始鈕並排，開始鈕不用往下捲就按得到 */
+@media (max-width: 420px), (max-height: 820px) {
+  .timer-card { grid-template-columns: auto 1fr; grid-template-areas: "modes modes" "ring ctrl" "len len"; align-items: center; column-gap: 16px; }
+  .modes { grid-area: modes; justify-self: center; }
+  .ring-wrap { grid-area: ring; width: 136px; height: 136px; justify-self: end; }
+  .time { font-size: 36px; }
+  .len-row { grid-area: len; justify-self: center; }
+  .ctrl { grid-area: ctrl; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 230px; }
+  .ctrl .btn.big { order: -1; flex: 1 0 100%; min-width: 0; padding: 15px 10px; }
+}
 @media (max-width: 420px) {
-  .scene { height: 300px; }
-  .sasa { width: 170px; height: 170px; margin-left: -85px; }
-  .bubble { bottom: 200px; font-size: 15px; }
+  #app { gap: 14px; }
+  .top { flex-wrap: nowrap; gap: 6px; }
+  .logo { gap: 6px; }
+  .logo small { font-size: 15px; padding: 3px 9px; letter-spacing: 1px; white-space: nowrap; }
+  .top-right { gap: 6px; }
+  .chip, .city-pick select { font-size: 14px; padding: 6px 10px; }
+  .city-pick select { padding-right: 24px; }
+  .chip .lbl { display: none; }
+  .scene { height: 300px; --sasa-h: 170px; --friend-h: 56px; }
+  .bubble { font-size: 15px; }
   .window { width: 190px; height: 128px; }
-  .logo span { font-size: 34px; }
+  .logo span { font-size: 30px; letter-spacing: 1px; }
   .friend { width: 58px; height: 58px; }
   .friend.back { width: 49px; height: 49px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sun, .stars, .cloud, .rain { animation: none; }
+  .sun, .stars, .cloud, .rainfall { animation: none; }
 }
 
-/* ---------- Steam 桌面版（body.app）：透明常駐小窗，只留沙沙、朋友和精簡計時器 ---------- */
+/* ---------- 桌面版（body.app）：透明常駐小窗，只留沙沙、朋友和精簡計時器 ---------- */
+/* 沙沙和朋友站在計時器那塊板子上；透明的地方滑鼠會穿過去（外殼負責），拖動也由外殼移動視窗 */
 html:has(body.app), body.app { background: transparent !important; overflow: hidden; }
-body.app { min-height: 0; -webkit-app-region: drag; } /* 空白處可拖曳整個視窗 */
-body.app button, body.app .sasa, body.app .friend, body.app select { -webkit-app-region: no-drag; }
+body.app { min-height: 0; user-select: none; }
 body.app #app { max-width: none; padding: 0 14px 18px; gap: 6px; }
-body.app .top, body.app .stats-card, body.app .foot, body.app .window, body.app .desk, body.app .len-row { display: none !important; }
-body.app .scene { height: 250px; border: none; box-shadow: none; background: transparent; border-radius: 0; overflow: visible; }
+body.app .top, body.app .stats-card, body.app .foot, body.app .window, body.app .desk, body.app .len-row, body.app .weather-tag { display: none !important; }
+body.app .scene { --sasa-h: 150px; --sasa-bottom: -3px; --friend-h: 58px; height: 250px; border: none; box-shadow: none; background: transparent; border-radius: 0; overflow: visible; z-index: 2; }
 body.app .scene::before { display: none; }
-body.app .sasa { bottom: 8px; width: 160px; height: 160px; margin-left: -80px; filter: drop-shadow(0 4px 0 rgba(58,42,30,.25)); }
-body.app .bubble { bottom: 172px; font-size: 14px; padding: 5px 12px; }
-body.app .weather-tag { font-size: 12px; padding: 2px 8px; top: 4px; left: 4px; opacity: .9; }
-body.app .friends { bottom: 0; }
-body.app .timer-card { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; border-radius: 999px; }
+body.app .actor-shadow { margin-top: 7px; }
+body.app .bubble { font-size: 14px; padding: 5px 12px; }
+body.app .friends { bottom: -6px; }
+body.app .timer-card { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; border-radius: 999px; cursor: grab; }
 body.app .timer-card .modes { display: none; }
 body.app .ring-wrap { width: 64px; height: 64px; }
 body.app .ring-wrap .time { font-size: 17px; }
