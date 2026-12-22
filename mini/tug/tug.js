@@ -17,15 +17,19 @@ import { Ease, Spring } from '../../js/feel.js';
 import { COUNTIES, countyName, myCounty, setMyCounty, weekKey, dayKey, patch, myUid, readPath, logPlay } from '../rally.js';
 import { mountSupport } from '../support.js';
 import { mountShare } from '../share.js';
-import { roundIndex, roundKey, roundLeft, roundSec, ropePos, comeback, weatherNow, weatherMult, tally, Rhythm, beatPos, beatTime, clock, clockSample, clockCoarse, clockSettle, dataWeek, epochWeek, lastWeekResult, STAMINA, MAX_PER_SEND, SEND_GAP_MS, ROUND_CAP, ROUND_MIN } from './tug_core.js';
+import { roundIndex, roundKey, roundLeft, roundSec, ropePos, comeback, weatherNow, weatherMult, tally, Rhythm, beatPos, beatTime, clock, clockSample, clockCoarse, clockSettle, clockRestore, serverNow, dataWeek, epochWeek, lastWeekResult, STAMINA, MAX_PER_SEND, SEND_GAP_MS, ROUND_CAP, ROUND_MIN } from './tug_core.js';
 
 const $ = (id) => document.getElementById(id);
 const MOCK = new URLSearchParams(location.search).has('mock');
-const WEEK = weekKey();          // 題目與手機紀錄用（2026w52 這種，好讀）
+// 同一個分頁上次對時的結果先拿來用：手機日期差很多的人重新整理後，才不會又先用錯的日期算出錯的週
+const CLOCK_KEY = 'sasa-tug-clock';
+try { clockRestore(Number(sessionStorage.getItem(CLOCK_KEY) || 0)); } catch { /* 無痕模式 */ }
+const keepClock = () => { try { sessionStorage.setItem(CLOCK_KEY, String(clock.off)); } catch { /* 無痕模式 */ } };
+const WEEK = weekKey(new Date(serverNow() + 8 * 3600e3)); // 題目與手機紀錄用（2026w52 這種，好讀）
 const DW = dataWeek();           // 資料庫路徑用（w2972 這種：1970 年起第幾個台北週，規則算得出來）
 const LS = `sasa-tug-${WEEK}`;
 const SHARE_URL = 'https://sasa-games.web.app/mini/tug/';
-const TOPICS_URL = 'topics.json?v=20261222c';
+const TOPICS_URL = 'topics.json?v=20261222d';
 
 // ───────── 題目 ─────────
 let T = null, TOPICS = null;
@@ -61,6 +65,7 @@ const api = MOCK ? {
     const r = (mock.r[round] ||= { a: 0, b: 0 }); r[side] += n;
     if (county) { const c = (mock.c[county] ||= { a: 0, b: 0 }); c[side] += n; }
   },
+  async hello() { /* 假後端不用對時 */ },
   async rounds() { return JSON.parse(JSON.stringify(mock.r)); },
   async recent(from) { const o = {}; for (const [k, v] of Object.entries(mock.r)) if (k >= from) o[k] = { ...v }; return o; },
   async counties() { return JSON.parse(JSON.stringify(mock.c)); },
@@ -70,14 +75,23 @@ const api = MOCK ? {
     const inc = { '.sv': { increment: n } };
     const body = { [`t/${uid}`]: { '.sv': 'timestamp' }, [`s/${uid}`]: side, [`u/${round}/${uid}`]: inc, [`r/${round}/${side}`]: inc };
     if (county) body[`c/${county}/${side}`] = inc;
-    const res = await patch(`mini/tug/${DW}`, body);
-    const st = res && Number(res[`t/${uid}`]);
-    if (st > 1.6e12) clockSample(st - Date.now()); // 伺服器時間（細校正，做法見 tug_core.js 的 clock）
+    sampleFrom(await patch(`mini/tug/${DW}`, body), uid);
+  },
+  // 報到：只寫一筆時間戳，拿伺服器時間回來對時（規則允許單獨寫 t，一樣受 1.8 秒限制）
+  async hello() {
+    const uid = await myUid();
+    sampleFrom(await patch(`mini/tug/${DW}`, { [`t/${uid}`]: { '.sv': 'timestamp' } }), uid);
   },
   async rounds() { return (await readPath(`mini/tug/${DW}/r`)) || {}; },
   async recent(from) { return (await readPath(`mini/tug/${DW}/r`, `orderBy=%22$key%22&startAt=%22${from}%22`)) || {}; },
   async counties() { return (await readPath(`mini/tug/${DW}/c`)) || {}; },
 };
+// 寫入的回應是巢狀的 { t: { <玩家>: 伺服器時間 }, r: {…} }，不是 't/<玩家>' 這種扁的 key。
+// （12/22 以前讀成扁的，所以細校正其實從來沒生效，線上實測才發現。）
+function sampleFrom(res, uid) {
+  const st = res && res.t && Number(res.t[uid]);
+  if (st > 1.6e12) { clockSample(st - Date.now()); keepClock(); }
+}
 if (MOCK) {
   // 假裝全台有人在拉：兩隊輪流有一波人潮（?mock=solo 就沒有別人，看「只有我一個人」的樣子）
   const solo = new URLSearchParams(location.search).get('mock') === 'solo';
@@ -97,7 +111,7 @@ async function coarseClock() {
     const t0 = Date.now();
     const r = await fetch(TOPICS_URL, { method: 'HEAD', cache: 'no-store' });
     const t1 = Date.now(), d = Date.parse(r.headers.get('date') || '');
-    if (d && t1 - t0 < 3000) clockCoarse(d + 500 - (t0 + t1) / 2);
+    if (d && t1 - t0 < 3000) { clockCoarse(d + 500 - (t0 + t1) / 2); keepClock(); }
   } catch { /* 連不上就先用手機時間 */ }
 }
 
@@ -174,7 +188,17 @@ function announce() {
 // S.pend：{ 回合: 還沒送出的力 }。換回合也不會把舊回合的力灌進新回合；
 // 剛換回合時上一回合最後幾秒的力照樣送回上一回合，更早的就作廢。
 const pendTotal = () => Object.values(S.pend).reduce((x, y) => x + y, 0);
+// 還沒對過時（這次開頁面還沒成功寫入過）：先寫一筆只有時間戳的「報到」，拿伺服器時間回來校正節拍，
+// 這樣節拍在開始拉之前就對好，不會拉到一半才跳。選邊之後才做（路過的人不用為了對時去拿匿名身分）；最多試 3 次。
+async function hello() {
+  if (MOCK || S.sending || !me.side || clock.samples.length || (S.helloN || 0) >= 3) return;
+  S.sending = true; S.helloN = (S.helloN || 0) + 1;
+  try { await api.hello(); } catch { /* 對不到就算了，送力的時候還會再對 */ }
+  S.lastWrite = performance.now(); S.sending = false;
+}
 async function flush() {
+  const wait = 1900 - (performance.now() - (S.lastWrite || -1e9)); // 規則：同一個人 1.8 秒內不能再寫
+  if (wait > 0) { setTimeout(flush, wait); return; }
   const now = roundIndex();
   for (const k of Object.keys(S.pend)) if (Number(k) < now - 1) delete S.pend[k];
   const k = Object.keys(S.pend).map(Number).sort((x, y) => x - y).find((r) => S.pend[r] >= 1);
@@ -191,8 +215,8 @@ async function flush() {
       } else S.online = false;
       if (S.denied > 5) { S.pend = {}; S.denied = 0; } // 一直被擋就放掉，不要卡住
     }
-    S.sending = false; paintNet();
-  }
+    S.lastWrite = performance.now(); S.sending = false; paintNet();
+  } else await hello();
   setTimeout(flush, SEND_GAP_MS);
 }
 S.pendTotal = pendTotal;
@@ -310,7 +334,10 @@ function frame(now) {
   S.floats = S.floats.filter((f) => f.t < 0.9);
   if (S.banner && (S.banner.t += dt) > 5.5) S.banner = null;
   // 時鐘的小修正等玩家沒在按、也不在回合交界時才對齊，節拍才不會在按到一半時跳一下
-  if (clock.est !== clock.off && now - S.lastPull > 3000) { const sec = roundSec(); if (sec > 2 && sec < ROUND_MIN * 60 - 2) clockSettle(); }
+  if (clock.est !== clock.off && now - S.lastPull > 3000) {
+    const sec = roundSec(), was = clock.off;
+    if (sec > 2 && sec < ROUND_MIN * 60 - 2) { clockSettle(40); if (clock.off !== was) keepClock(); }
+  }
   const left = roundLeft();
   const mmss = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   if (mmss !== S.mmss) { S.mmss = mmss; $('r-left').textContent = mmss; } // 字變了才寫，不要每一格都動版面
@@ -337,11 +364,19 @@ function frame(now) {
     if (S.beatK !== undefined && Math.abs(S.pos.value) < 0.98) { S.jerkA.kick(-18); S.jerkB.kick(18); }
     S.beatK = k; S.beatHit = 0; tick(false);
     if (rhythm && rhythm.round !== roundIndex()) { paintMe(); if (me.side) { tick(true); buzz(30); } } // 換回合：力氣回滿
-    if (dataWeek() !== DW && !MOCK) location.reload();     // 換週：重新載入，換新題目
+    if (dataWeek() !== DW && !MOCK) reloadForNewWeek();    // 換週：重新載入，換新題目
   }
   S.beat = bp; S.beatSec = roundSec();
   if (S.judge) S.judge.t += dt;
   try { draw(now / 1000); } catch (e) { if (!drawErr++) console.error(e); }
+}
+// 一分鐘內最多重新載入一次，而且要先記得住「剛載入過」才載入：時鐘怪怪的手機才不會一直重新整理
+function reloadForNewWeek() {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem('sasa-tug-reload') || 0) < 60000) return;
+    sessionStorage.setItem('sasa-tug-reload', String(Date.now()));
+  } catch { return; }
+  location.reload();
 }
 function draw(t) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -517,6 +552,7 @@ function openJoin() {
   const join = (s) => {
     me.side = s; me.county = sel.value === 'none' ? '' : sel.value; if (me.county) setMyCounty(me.county); saveMe();
     sh.hidden = true; paintMe(); if (!MOCK) logPlay('tug');
+    hello();
   };
   const nudge = (el) => { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); };
   const paint = () => {
@@ -639,7 +675,7 @@ $opt('btn-rescue', (el) => { el.onclick = openCard; });
 async function showChamp() {
   if (MOCK) return;
   try {
-    const lastKey = weekKey(new Date(Date.now() + 8 * 3600e3 - 7 * 864e5));
+    const lastKey = weekKey(new Date(serverNow() + 8 * 3600e3 - 7 * 864e5));
     const t = TOPICS[lastKey] || TOPICS.default;
     // 上週的結果不會再變：算過一次就記在手機上，不用每次開頁面都把上週一千回合重抓一次（省流量）
     const ck = `sasa-tug-champ-w${epochWeek() - 1}`;

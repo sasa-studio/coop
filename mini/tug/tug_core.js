@@ -25,13 +25,15 @@ export function clockSample(sample) {
   clock.est = Math.max(...s);
   if (Math.abs(clock.est - clock.off) > 250) clock.off = clock.est;
 }
-// 粗校正（開頁面時用主機回應的 Date 標頭，只準到秒）：只有手機時鐘差超過 1.5 秒才採用
+// 粗校正（開頁面時用主機回應的 Date 標頭，只準到秒）：跟現在用的值差超過 1.5 秒才採用；已經有細校正就不用
 export function clockCoarse(off) {
-  if (!Number.isFinite(off) || Math.abs(off) <= 1500 || clock.samples.length) return;
+  if (!Number.isFinite(off) || clock.samples.length || Math.abs(off - clock.off) <= 1500) return;
   clock.off = clock.est = off;
 }
-// 把小修正對齊進來（玩家沒在按的空檔呼叫）
-export function clockSettle() { clock.off = clock.est; }
+// 沿用上次對時的結果（同一個分頁重新整理時用，之後照樣會再校正）
+export function clockRestore(off) { if (Number.isFinite(off) && !clock.samples.length) clock.off = clock.est = off; }
+// 把小修正對齊進來（玩家沒在按的空檔呼叫）。差不到 min 毫秒就不動，節拍才不會為了一點點誤差一直微調
+export function clockSettle(min = 0) { if (Math.abs(clock.est - clock.off) > min) clock.off = clock.est; }
 // 資料庫裡的「週」：1970 年起第幾個台北週（週一 00:00 起算）。規則用同一條公式算，所以只能寫進現在這一週。
 export function epochWeek(nowMs = serverNow()) { return Math.floor((nowMs + 8 * 3600e3 - 4 * 864e5) / (7 * 864e5)); }
 export const dataWeek = (nowMs = serverNow()) => 'w' + epochWeek(nowMs);
