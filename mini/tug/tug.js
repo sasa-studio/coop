@@ -23,7 +23,7 @@ const LS = `sasa-tug-${WEEK}`;
 // ───────── 題目 ─────────
 let T = null;
 async function loadTopic() {
-  const j = await (await fetch('topics.json?v=20261221a')).json();
+  const j = await (await fetch('topics.json?v=20261222a')).json();
   T = j[WEEK] || j.default;
   $('t-title').textContent = T.title;
   document.documentElement.style.setProperty('--a', T.a.color);
