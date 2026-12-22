@@ -61,13 +61,14 @@ footer a{color:inherit}
   <h2>天氣系列</h2>
   <a class="card" href="laundry/">
     <div class="no">01</div>
-    <div><b>午後雷陣雨收衣服檢定<i class="new">NEW</i></b>
+    <div><b>午後雷陣雨收衣服檢定</b>
     <span>三個下午，雲一個比一個快。被單夾子特別多，隔壁阿伯的花襯衫別收。</span></div>
   </a>
-  <div class="card soon">
+  <a class="card" href="raincoat/">
     <div class="no">02</div>
-    <div><b>紅燈 60 秒穿雨衣</b><span>製作中。兩件式雨衣、鞋套，綠燈亮之前穿好。</span></div>
-  </div>
+    <div><b>紅燈 60 秒穿雨衣檢定<i class="new">NEW</i></b>
+    <span>騎到一半下雨，前面剛好紅燈。掀坐墊、套頭、拉拉鍊、鞋套，綠燈亮之前穿好。</span></div>
+  </a>
   <div class="card soon">
     <div class="no">03</div>
     <div><b>颱風前一晚的超市</b><span>製作中。高麗菜一直漲，預算內買齊三天的菜。</span></div>
@@ -90,7 +91,7 @@ footer a{color:inherit}
 </div>
 <script>
 // 隨機抽一個已上線的小檢定（之後作品變多會自動派上用場）
-const LIVE = ['laundry/', 'tug/'];
+const LIVE = ['laundry/', 'raincoat/', 'tug/'];
 document.getElementById('random').href = LIVE[Math.floor(Math.random() * LIVE.length)];
 </script>
 <script type="module">
