@@ -131,10 +131,14 @@ h2{margin:4px 0 8px;font-size:22px;font-family:"Noto Serif TC","Songti TC",serif
   .pull{padding:12px;font-size:24px}
   .panel{padding:12px 16px}
   .panel h2{font-size:19px;margin:2px 0 6px}
-  .side{display:flex;align-items:center;gap:8px;padding:6px 8px;text-align:left}
-  .side img{width:54px;height:54px;margin:0;flex:none}
-  .side b{margin:0 0 2px;font-size:16px}
+  .side{display:grid;grid-template-columns:54px minmax(0,1fr);column-gap:8px;align-items:center;padding:6px 8px;text-align:left}
+  .side img{width:54px;height:54px;margin:0;grid-row:1 / span 2}
+  .side b{margin:0;font-size:16px;align-self:end}
+  .side span{align-self:start}
   .county{margin-top:8px}
   .go-wrap{bottom:-12px;margin:0 -16px;padding:8px 16px 12px}
   .btn.go{padding:10px}
 }
+
+/* 對面還沒有人時，戰報卡按鈕變成「找對手來拉」 */
+.btn.cta{background:var(--accent);color:#fff}

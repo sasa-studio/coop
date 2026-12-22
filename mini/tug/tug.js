@@ -30,7 +30,12 @@ const TOPICS_URL = 'topics.json?v=20261222c';
 // ───────── 題目 ─────────
 let T = null, TOPICS = null;
 async function loadTopic() {
-  TOPICS = await (await fetch(TOPICS_URL)).json();
+  for (let i = 0; ; i++) { // 網路不穩（App 內建瀏覽器常見）時多試兩次
+    try { const r = await fetch(TOPICS_URL); if (!r.ok) throw new Error('topics ' + r.status); TOPICS = await r.json(); break; } catch (e) {
+      if (i >= 2) throw e;
+      await new Promise((ok) => setTimeout(ok, 1200));
+    }
+  }
   T = TOPICS[WEEK] || TOPICS.default;
   $('t-title').textContent = T.title;
   document.documentElement.style.setProperty('--a', T.a.color);
@@ -194,7 +199,7 @@ S.pendTotal = pendTotal;
 setTimeout(flush, SEND_GAP_MS);
 // 同步頻率：正在拉的人 3 秒一次；只是看的人 7 秒一次；分頁切到背景就停（省流量，免費額度才撐得住人多的時候）
 async function syncLoop() {
-  if (!document.hidden) await syncRecent();
+  try { if (!document.hidden) await syncRecent(); } catch (e) { console.error(e); } // 出錯也要排下一次，不然比分會停住
   const active = performance.now() - S.lastPull < 12000;
   setTimeout(syncLoop, MOCK ? 1000 : active ? 3000 : 7000);
 }
@@ -204,6 +209,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && T)
 const SAY = { perfect: '嘿咻！完美', good: '不錯', miss: '偏了', rush: '太急了！跟節拍', tired: '沒力了' };
 const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch { /* 不支援 */ } };
 function pull() {
+  if (!T) return; // 題目還沒讀到
   if (!me.side) { openJoin(); return; }
   audio();
   const rh = ensureRhythm();
@@ -233,10 +239,18 @@ addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && !doc
 
 // ───────── 文字區 ─────────
 const $opt = (id, fn) => { const el = $(id); if (el) fn(el); };
+// 對面這回合和上一回合都沒人拉（剛開站、冷門時段常見）：一個人拉沒意思，這時候最該做的事是找對手
+const noRival = () => {
+  if (!me.side || S.synced < 0) return false;
+  const o = me.side === 'a' ? 'b' : 'a';
+  return !(S.cur[o] || 0) && !(S.prev[o] || 0);
+};
 function paintScore() {
   $('s-a').textContent = S.score.a; $('s-b').textContent = S.score.b;
   $opt('c-a', (el) => { el.textContent = `這回合 ${Math.round(S.cur.a)}`; });
   $opt('c-b', (el) => { el.textContent = `這回合 ${Math.round(S.cur.b)}`; });
+  const lone = noRival() && !(rhythm && rhythm.stamina <= 0), card = $('btn-card'); // 沒力時上面已經有一顆「找救兵」，不用兩顆都亮
+  if (card.classList.contains('cta') !== lone) { card.classList.toggle('cta', lone); card.textContent = lone ? '找對手來拉' : '我的戰報卡'; }
 }
 // 還沒抓準過 3 拍的新手：按鈕上方那行字先教怎麼按，學會了才換成「你是哪一派・出力多少」
 const learning = () => !!me.side && (me.ok || 0) < 3;
@@ -296,7 +310,7 @@ function frame(now) {
   if (clock.est !== clock.off && now - S.lastPull > 3000) { const sec = roundSec(); if (sec > 2 && sec < ROUND_MIN * 60 - 2) clockSettle(); }
   const left = roundLeft();
   const mmss = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
-  $('r-left').textContent = mmss;
+  if (mmss !== S.mmss) { S.mmss = mmss; $('r-left').textContent = mmss; } // 字變了才寫，不要每一格都動版面
   // 最後一分鐘：倒數變紅、旁邊寫「最後衝刺」
   const sprintNow = left <= 60;
   if (sprintNow !== S.sprintUi) {
@@ -309,7 +323,8 @@ function frame(now) {
     const tired = rhythm.stamina <= 0, btn = $('btn-pull');
     btn.classList.toggle('tired', tired);
     $opt('row-tired', (el) => { if (el.hidden === tired) el.hidden = !tired; });
-    if (tired) btn.textContent = `沒力了・${mmss} 後回滿`;
+    const tiredText = `沒力了・${mmss} 後回滿`;
+    if (tired) { if (btn.textContent !== tiredText) btn.textContent = tiredText; }
     else if (btn.textContent.startsWith('沒力了')) paintMe();
   }
   // 節拍：每到一拍兩隊隊長一起用力，開了聲音就咚一聲
@@ -535,6 +550,7 @@ function openJoin() {
 
 // ───────── 縣市地圖 ─────────
 $('btn-map').onclick = async () => {
+  if (!T) return;
   $('sh-map').hidden = false;
   const ol = $('m-list'); ol.innerHTML = '<li>讀取中……</li>';
   let c = {};
@@ -591,8 +607,13 @@ function makeCard() {
   return c;
 }
 let cardBlob = null, shareUi = null;
-const shareText = () => { const t = T[me.side] || T.a; return `我是${t.team}，這週出力 ${Math.round(me.pulls)}。${T.ask}你站哪邊？`; };
+const shareText = () => {
+  const t = T[me.side] || T.a, o = T[me.side === 'a' ? 'b' : 'a'];
+  if (noRival()) return `${T.ask}我是${t.team}，${o.team}到現在還沒有人敢來拉。你站哪邊？`;
+  return `我是${t.team}，這週出力 ${Math.round(me.pulls)}。${T.ask}你站哪邊？`;
+};
 function openCard() {
+  if (!T) return;
   if (!me.side) { openJoin(); return; }
   const c = makeCard(); $('c-img').src = c.toDataURL('image/png');
   cardBlob = null; c.toBlob((b) => { cardBlob = b; }, 'image/png');

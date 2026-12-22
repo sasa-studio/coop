@@ -123,7 +123,7 @@ export class Rhythm {
   // sec：回合第幾秒；env：落後加成×天氣（最多算 1.6）
   tap(sec, env = 1) {
     let gap = sec - this.last; this.last = sec;
-    if (gap < -1) gap = 1e9; // 時間往回跳（剛換回合或時鐘校正）不算狂點
+    if (gap < 0) gap = 1e9; // 時間往回跳（時鐘剛校正）不算狂點
     if (gap < RUSH_GAP) { this.combo = 0; return { kind: 'rush', power: 0, combo: 0 }; }
     if (this.stamina <= 0) return { kind: 'tired', power: 0, combo: this.combo };
     const t = sec - this.cal; // 扣掉這支手機慣性的早按／晚按
