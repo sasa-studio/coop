@@ -6,6 +6,7 @@
 // 二、版面：小手機、矮螢幕、橫向，一般與「沒力了」兩種狀態，所有按鈕都要在畫面內。
 // 三、換回合（把時鐘撥到回合結束前）：力氣回滿、比分加一回合、宣布上一回合結果。
 // 四、只有自己一個人（?mock=solo）：戰報卡按鈕變成「找對手來拉」。
+// 五、隊長站位：每一週的兩位隊長、繩子在最左／中間／最右、兩種手機寬度，隊長的尾巴和手都不能被螢幕邊切到。
 // 每一段都把頁面的時鐘固定在指定時刻開始（之後照常走），結果才不會跟「剛好在回合的第幾分鐘跑測試」有關。
 const { chromium } = require('playwright');
 const out = process.argv[2] || '/tmp/tug_shots';
@@ -255,6 +256,48 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem(Object.key
     await ctx.close();
   }
 
+  // ───────── 五、隊長不會被螢幕邊切到 ─────────
+  // 隊長的圖都有深色外框線，被切到的話畫布最左或最右那兩行像素一定會出現深色；背景（天空、山、雲）都是淺色。
+  // 要查哪幾週：topics.json 裡每一組沒查過的隊長搭配各查一週（以後加新題目、換新隊長，這裡自己會跟著查）
+  const { monday, WEEK_RE } = require('./make_tug_pages.cjs');
+  const topics = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'tug', 'topics.json'), 'utf8'));
+  const pairs = new Set();
+  const WEEKS = Object.keys(topics).filter((k) => WEEK_RE.test(k)).sort().filter((k) => {
+    const id = `${topics[k].a.cap}/${topics[k].b.cap}`;
+    return pairs.has(id) ? false : !!pairs.add(id);
+  });
+  for (const week of run(5) ? WEEKS : []) {
+    const noon = new Date(monday(week).getTime() + (36 * 3600 + 180) * 1000); // 那一週的星期二 12:03（台北）
+    for (const [w, h] of [[360, 640], [430, 932]]) {
+      const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+      const p = await ctx.newPage(); watch(p, `[隊長 ${week} ${w}x${h}]`);
+      await p.clock.install({ time: noon });
+      await p.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch { /* 存不了就算了 */ } }, [`sasa-tug-${week}`, JSON.stringify({ side: 'a', county: '', pulls: 0, ok: 0 })]);
+      await p.goto(PAGE + '=solo', { waitUntil: 'networkidle' });
+      await p.waitForFunction(() => window.__tug);
+      for (const [pos, name] of [[-1, '左邊大贏'], [0, '平手'], [1, '右邊大贏']]) {
+        // 把繩子釘在指定位置（換成一個不會動的假彈簧），等圖載完、畫幾格
+        await p.evaluate((v) => { window.__tug.pos = { value: v, target: v, velocity: 0, step: () => v, kick() { }, settled: () => true }; }, pos);
+        await p.clock.runFor(600);
+        const dark = await p.evaluate(() => {
+          const cv = document.getElementById('cv'), W = cv.clientWidth, H = cv.clientHeight, k = cv.width / W;
+          const laneH = Math.max(40, Math.min(60, H * 0.24)), gy = H - laneH, size = Math.max(64, Math.min(130, W * 0.3, gy * 0.72));
+          const y0 = Math.max(0, Math.floor((gy - size * 1.15) * k)), y1 = Math.floor((gy - 6) * k), n = Math.max(2, Math.round(2 * k));
+          const count = (x0) => {
+            const d = cv.getContext('2d').getImageData(x0, y0, n, y1 - y0).data; let c = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 < 80) c++;
+            return c;
+          };
+          return { 左: count(0), 右: count(cv.width - n) };
+        });
+        if (dark.左 || dark.右) errs.push(`${week} ${w}x${h} ${name}：隊長被螢幕邊切到（最左兩行深色像素 ${dark.左}、最右 ${dark.右}）`);
+        if (pos === 0 || w === 430) await p.screenshot({ path: `${out}/C_${week}_${w}_${pos}.png`, clip: { x: 0, y: 120, width: w, height: Math.min(h - 120, 560) } });
+      }
+      await ctx.close();
+    }
+  }
+
+  if (run(5)) { if (!WEEKS.length) errs.push('topics.json 裡找不到任何一週可以查隊長站位'); console.log(JSON.stringify({ 隊長站位查了: WEEKS })); }
   console.log('錯誤', errs.length ? errs : '無');
   await b.close();
   if (errs.length) process.exit(1);

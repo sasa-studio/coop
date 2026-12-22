@@ -46,6 +46,8 @@ async function stage(browser, { time, week, side, topics }) {
   if (side) await p.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch { /* 存不了就算了 */ } }, [`sasa-tug-${week}`, JSON.stringify({ side, county: '', pulls: 0, ok: 0 })]);
   await p.goto(`${BASE}/mini/tug/?mock=solo`, { waitUntil: 'networkidle' });
   await p.clock.runFor(2600);
+  // 選邊面板最底下那行小字剛好會被圖的下緣切一半，拍之前先藏起來（位置留著，版面不動）
+  if (!side) await p.addStyleTag({ content: '#sh-join .fine{visibility:hidden}' });
   const state = await p.evaluate(() => ({ title: document.getElementById('t-title').textContent, join: !document.getElementById('sh-join').hidden }));
   if (errs.length) throw new Error(`拔河頁有錯：${errs.join('；')}`);
   if (!!side === state.join) throw new Error(`畫面不是預期的狀態（${week} ${side || '沒選邊'}，選邊面板${state.join ? '開著' : '關著'}）`);
