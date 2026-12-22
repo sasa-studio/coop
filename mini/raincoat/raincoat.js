@@ -4,8 +4,10 @@
 import '../compat.js';
 import { Ease, Spring } from '../../js/feel.js';
 import { logPlay } from '../rally.js';
-import { setupQuiz } from '../quiz.js?v=20261223a'; // 帶版本號：瀏覽器裡還留著舊 quiz.js（沒有 setupQuiz）的人也拿得到新的
-import { QUIZ, GRADES, gradeOf } from './grades.js';
+// 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
+// 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
+import { setupQuiz } from '../quiz.js?v=5d729fb1';
+import { QUIZ, GRADES, gradeOf } from './grades.js?v=961ad875';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
 // 每一步：k 種類（tap 點一下／mash 連點 n 下／alt 左右交替 n 下／hold 按住 sec 秒／aim 抓時機）、label 指示、part 完成後穿上哪個部位

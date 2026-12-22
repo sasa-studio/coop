@@ -51,5 +51,6 @@ async function play(p, mode, out) {
   }
 }
 
-// oldHtml：上一版（共用分享流程上線前）的 index.html，用來驗「舊頁面配新程式」
-runQuizSuite({ id: 'raincoat', hook: '__raincoat', mode, out, play, sets, oldHtml: 'd9c32eb' }).catch((e) => { console.error(e); process.exit(1); });
+// oldHtml：以前上線過的 index.html，用來驗「舊頁面配新程式」。
+//   d9c32eb＝最早那一版（共用分享流程上線前，新程式要自己補分享列那些區塊）；c595fb4＝版本號改用內容雜湊前的最後一版
+runQuizSuite({ id: 'raincoat', hook: '__raincoat', mode, out, play, sets, oldHtml: ['d9c32eb', 'c595fb4'] }).catch((e) => { console.error(e); process.exit(1); });

@@ -3,11 +3,11 @@
 // 三個下午難度遞增，結束開一張可分享的結果卡（1080×1350）。
 import '../compat.js';
 import { Ease, Spring } from '../../js/feel.js';
-import { COUNTIES, countyName, myCounty, setMyCounty, rallyPoints, addRally, board, logPlay } from '../rally.js';
-import { mountShare } from '../share.js';
-import { drawCard } from '../card.js';
-import { readDare, shareUrl, getBest, saveBest, oncePerSession, todayText, verdict } from '../quiz.js';
-import { QUIZ, GRADES, gradeOf } from './grades.js';
+import { logPlay } from '../rally.js';
+// 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
+// 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
+import { setupQuiz } from '../quiz.js?v=5d729fb1';
+import { QUIZ, GRADES, gradeOf } from './grades.js?v=fc5b3f03';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
 // t：衣服種類；p：哪一根竹竿（0 上、1 下）；g：同一個章魚夾的襪子共用編號
@@ -559,11 +559,11 @@ function showRound(i) {
   show('scr-round');
 }
 $('btn-start').onclick = () => { audio(); G.results = []; logPlay('laundry'); showRound(0); };
-$('btn-go').onclick = () => { audio(); show(null); G.saidSoon = false; if (G.round === ROUNDS.length - 1) preloadFaces(); startRound(G.round); };
+$('btn-go').onclick = () => { audio(); show(null); G.saidSoon = false; if (G.round === ROUNDS.length - 1) quizUI.preloadFaces(G.results); startRound(G.round); };
 $('btn-again').onclick = () => { audio(); G.results = []; logPlay('laundry'); logPlay('laundryagain'); showRound(0); };
 
-// ───────── 結果卡 ─────────
-// 等第與稱號在 grades.js（分享頁產生器也讀同一份）
+// ───────── 結果 ─────────
+// 等第與稱號在 grades.js；結果卡、分享、朋友戰帖、個人最佳、縣市大賽都在共用的 ../quiz.js
 function summary() {
   const R = G.results;
   const score = Math.round(R.reduce((a, r) => a + r.score, 0) / R.length);
@@ -574,167 +574,14 @@ function summary() {
   if (R.every((r) => r.beatRain)) notes.push('三個下午都比雨快。');
   return { score, grade, notes, R };
 }
-// 結果卡上的沙沙用 512px 大圖（遊戲裡的小圖放大會糊）。最後一回合開始時，先把還有可能拿到的等第載好。
-const bigFaces = {};
-function bigFace(face, onload) {
-  let im = bigFaces[face];
-  if (!im) { im = bigFaces[face] = new Image(); im.src = `../art/sasa_${face}_512.webp`; }
-  if (onload && !(im.complete && im.naturalWidth)) im.addEventListener('load', onload, { once: true });
-  return im;
-}
-function preloadFaces() {
-  const sum = G.results.reduce((a, r) => a + r.score, 0), n = ROUNDS.length;
-  const lo = sum / n, hi = (sum + 100) / n;
-  GRADES.forEach((g, i) => { if (g.min <= hi && (i ? GRADES[i - 1].min : 101) > lo) bigFace(g.face); });
-}
-const DAYS = ['週一', '週三', '週五'];
-let cardBlob = null, cardSeq = 0;
-function paintCard() {
-  const { score, grade, notes, R } = summary();
-  const seq = ++cardSeq;
-  // 大圖還沒到就先用小圖，到了再重畫一次（還停在同一張結果才換）
-  const big = bigFace(grade.face, () => { if (seq === cardSeq && G.scene === 'result') paintCard(); });
-  const small = imgs[grade.face] || imgs.great2; // 小圖沒有這個表情（例如喝茶）就先借一張開心的
-  const face = big.complete && big.naturalWidth ? big : small && small.complete && small.naturalWidth ? small : null;
-  const c = drawCard({
-    quiz: QUIZ, grade, score, hi: 78, notes, face, date: todayText(),
-    rows: R.map((r, i) => ({
-      day: DAYS[i], score: r.score, a: `收回 ${r.dry}/${r.total} 件乾的`,
-      b: r.beatRain ? `比雨早 ${(ROUNDS[i].cloudT - r.time).toFixed(1)} 秒` : '雨先到',
-    })),
-  });
-  $('res-img').src = c.toDataURL('image/png');
-  $('res-img').alt = `檢定結果卡：${grade.g}「${grade.name}」，${QUIZ.unit} ${score}%`;
-  cardBlob = null; c.toBlob((b) => { if (seq === cardSeq) cardBlob = b; }, 'image/png');
-}
-
-// ───────── 朋友戰帖、個人最佳、分享 ─────────
-// 上線後一小時內，回訪的人拿到的可能還是舊版 index.html（主機快取），所以新版多出來的區塊找不到就自己補。
-function ensure(id, tag, cls, place) {
-  let el = $(id);
-  if (!el) { el = document.createElement(tag); el.id = id; if (cls) el.className = cls; place(el); }
-  return el;
-}
-const dare = readDare(GRADES); // 朋友的成績（從分享連結進來才有）
-if (dare && oncePerSession('sasa-mini-in-laundry')) logPlay('laundryin');
-function paintTitle() {
-  const lead = document.querySelector('#scr-title .lead');
-  const d = ensure('dare', 'p', 'dare', (el) => lead.before(el));
-  d.hidden = !dare;
-  if (dare) {
-    d.textContent = '';
-    const b = document.createElement('b'); b.textContent = `朋友拿到${dare.grade.g}「${dare.grade.name}」`;
-    d.append(b, dare.score !== null ? `${QUIZ.unit} ${dare.score}%。換你收收看。` : '換你收收看。');
-  }
-  const best = getBest('laundry');
-  const p = ensure('best', 'p', 'fine best', (el) => $('btn-start').after(el));
-  p.hidden = !best;
-  if (best) p.textContent = `你的最高紀錄：${gradeOf(best.s).g}「${gradeOf(best.s).name}」${best.s}%`;
-}
-paintTitle();
-
-function shareText() {
-  const { score, grade } = summary();
-  const tail = score >= 78 ? '換你，看你家陽台撐不撐得過西北雨：' : '你應該不會比我還慘吧：';
-  return `我的收衣服檢定拿到${grade.g}「${grade.name}」，${QUIZ.unit} ${score}%。${tail}`;
-}
-let share = null;
-function showResult() {
-  const { score, grade } = summary();
-  const rec = saveBest('laundry', score);
-  G.scene = 'result';
-  paintCard();
-  // 舊版頁面上的兩顆舊按鈕拿掉，換成新的分享列
-  for (const id of ['btn-share', 'btn-save']) { const b = $(id); if (b) b.remove(); }
-  const line = ensure('res-line', 'p', 'res-line', (el) => $('res-img').after(el));
-  line.textContent = verdict({ score, dare, rec, unit: QUIZ.unit, again: '再收一次' });
-  const box = ensure('share', 'div', '', (el) => line.after(el));
-  if (!share) {
-    share = mountShare(box, {
-      game: 'laundry', text: shareText, url: () => { const s = summary(); return shareUrl(QUIZ, s.grade, s.score); },
-      blob: () => cardBlob, img: $('res-img'), fileName: 'laundry.png', saveName: '收衣服檢定結果.png',
-    });
-  } else share.update();
-  nextBox();
-  show('scr-result');
-  $('scr-result').scrollTop = 0;
-  logPlay(`laundryg${grade.id}`);
-  paintTitle();
-  rallyBox();
-}
-// 玩完還想玩：帶去下一件小檢定和本週拔河
-function nextBox() {
-  const box = ensure('next', 'div', 'next', (el) => $('rally').before(el));
-  if (box.firstChild) return;
-  const items = [['../raincoat/', '下一件', '紅燈 60 秒穿雨衣檢定'], ['../tug/', '全台對戰', '沙沙世紀大拔河：本週你站哪邊']];
-  for (const [href, k, t] of items) {
-    const a = document.createElement('a'); a.href = href;
-    const i = document.createElement('i'); i.textContent = k;
-    const b = document.createElement('b'); b.textContent = t;
-    a.append(i, b); box.appendChild(a);
-  }
-}
-
-// ───────── 縣市大賽 ─────────
-let rallyDone = false;
-function rallyBox() {
-  const box = $('rally'); rallyDone = false;
-  const pts = rallyPoints(summary().score);
-  const c = myCounty();
-  if (!c) {
-    box.innerHTML = '<h3>沙沙天氣台 縣市大賽</h3><p>這次可以替你的縣市加 <b></b> 分。每週一重新計分。</p><select id="rally-pick"><option value="">選你的縣市</option></select><button class="btn primary" id="rally-go" type="button">替這個縣市加分</button>';
-    box.querySelector('b').textContent = pts;
-    const sel = $('rally-pick');
-    for (const [k, n] of COUNTIES) { const o = document.createElement('option'); o.value = k; o.textContent = n; sel.appendChild(o); }
-    $('rally-go').onclick = () => { if (!sel.value) { sel.focus(); return; } setMyCounty(sel.value); sendRally(sel.value, pts); };
-  } else sendRally(c, pts);
-}
-async function sendRally(c, pts) {
-  const box = $('rally');
-  if (rallyDone) return; rallyDone = true;
-  box.innerHTML = '<h3>沙沙天氣台 縣市大賽</h3><p>正在替你的縣市加分……</p>';
-  let ok = true;
-  try { await addRally(c, pts); } catch { ok = false; }
-  let list = [];
-  try { list = await board(); } catch { /* 讀不到就只顯示文字 */ }
-  const rank = list.findIndex((x) => x.c === c) + 1;
-  box.innerHTML = '';
-  const h = document.createElement('h3'); h.textContent = '沙沙天氣台 縣市大賽'; box.appendChild(h);
-  const p = document.createElement('p');
-  p.textContent = ok
-    ? `你替${countyName(c)}加了 ${pts} 分。` + (rank ? `${countyName(c)}本週第 ${rank} 名。` : '')
-    : '天氣台今天連不上，分數先沒加到，晚點再玩一次。';
-  box.appendChild(p);
-  if (list.length) {
-    const top = list[0].s || 1;
-    const ol = document.createElement('ol');
-    const show5 = list.slice(0, 5);
-    if (rank > 5) show5.push(list[rank - 1]);
-    for (const x of show5) {
-      const li = document.createElement('li'); if (x.c === c) li.className = 'me';
-      const i = document.createElement('i'); i.textContent = list.indexOf(x) + 1;
-      const sp = document.createElement('span'); sp.textContent = x.name;
-      const bar = document.createElement('div'); bar.className = 'bar';
-      const b = document.createElement('b'); b.style.width = '0%'; bar.appendChild(b);
-      const n = document.createElement('small'); n.textContent = x.s;
-      li.append(i, sp, bar, n); ol.appendChild(li);
-      requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = `${Math.max(2, (x.s / top) * 100)}%`; }));
-    }
-    box.appendChild(ol);
-  }
-  const f = document.createElement('p'); f.className = 'small';
-  f.innerHTML = '<a href="../#rally">看全台 22 縣市排行</a>　·　<a href="#" id="rally-change">換縣市</a>';
-  box.appendChild(f);
-  $('rally-change').onclick = (e) => { e.preventDefault(); changeCounty(); };
-}
-// 換縣市：只記下來，下次玩才替新縣市加分（這次已經加過了）
-function changeCounty() {
-  const box = $('rally');
-  box.innerHTML = '<h3>換縣市</h3><p>這次的分數已經加過了，下次玩就替新的縣市加分。</p><select id="rally-pick"></select><button class="btn" id="rally-save" type="button">記住這個縣市</button>';
-  const sel = $('rally-pick');
-  for (const [k, n] of COUNTIES) { const o = document.createElement('option'); o.value = k; o.textContent = n; o.selected = k === myCounty(); sel.appendChild(o); }
-  $('rally-save').onclick = () => { setMyCounty(sel.value); box.querySelector('p').textContent = `好，下次替${countyName(sel.value)}加分。`; };
-}
+const quizUI = setupQuiz({
+  quiz: QUIZ, grades: GRADES, summary, rounds: ROUNDS.length,
+  row: (r, i) => ({ a: `收回 ${r.dry}/${r.total} 件乾的`, b: r.beatRain ? `比雨早 ${(ROUNDS[i].cloudT - r.time).toFixed(1)} 秒` : '雨先到' }),
+  small: (face) => imgs[face] || imgs.great2, // 小圖沒有這個表情（例如喝茶）就先借一張開心的
+  enter: () => { G.scene = 'result'; show('scr-result'); },
+  live: () => G.scene === 'result',
+});
+function showResult() { quizUI.showResult(); }
 G.showResult = showResult;
 // 開場時讓竿子上先掛第一回合的衣服當背景
 G.items = layout(ROUNDS[0]);
