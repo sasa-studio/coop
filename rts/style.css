@@ -334,6 +334,9 @@ button { font-family: inherit; color: inherit; }
   #mini { display: none; }
   #info { height: 104px; margin-bottom: 0; }
   .qi { width: 32px; height: 32px; } /* 排隊中的小圖縮一點，資訊卡才放得下名字、血條、排隊三排 */
+  /* 直拿很窄：長說明收起來，只留名字、血條、數值、現在在做什麼；「視野」那格放不下也收起來 */
+  #info .desc, #info .role { display: none; }
+  #info .stat span:nth-child(n+5) { display: none; }
   #cmds { grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(2, 40px); }
   #cmds.none { display: none; }
   #hud.nocmd ~ #touchbar { bottom: calc(122px + env(safe-area-inset-bottom)); }
