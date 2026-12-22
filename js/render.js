@@ -49,9 +49,9 @@ const TERRAIN = {
     block: { kind: 'rock', fill: '#a7b8d3', shade: '#8a9fc0', under: '#8fa3c3', light: '#cbd8ec', cap: ['#fdfeff', 'rgba(96,136,180,.45)', 0.4, 0.13, 'drip'] },
     pit: [44, 60, 96],
   },
-  valley: {   // 風之山谷：灰褐色的岩壁，草皮底下一層土
-    ground: { kind: 'rock', fill: '#cfc5b0', shade: '#b0a58e', light: '#e5dccb', soil: '#b98f66', cap: ['#93d26f', 'rgba(46,104,48,.55)', 0.28, 0.13, 'blade'] },
-    block: { kind: 'rock', fill: '#c4bba8', shade: '#a59b86', under: '#aba18c', light: '#ded5c3', soil: '#b98f66', cap: ['#93d26f', 'rgba(46,104,48,.55)', 0.28, 0.13, 'blade'] },
+  valley: {   // 風之山谷：暖色的砂岩岩壁（跟荷花池偏綠的石頭、遠景偏灰的山分得開），草皮底下一層土
+    ground: { kind: 'rock', fill: '#d9c6a2', shade: '#b9a37f', light: '#ecdfc4', soil: '#b98f66', cap: ['#93d26f', 'rgba(46,104,48,.55)', 0.28, 0.13, 'blade'] },
+    block: { kind: 'rock', fill: '#cdb893', shade: '#ac9670', under: '#b39d78', light: '#e4d5b6', soil: '#b98f66', cap: ['#93d26f', 'rgba(46,104,48,.55)', 0.28, 0.13, 'blade'] },
     pit: [46, 66, 74],
   },
   street: {   // 老街：紅磚（原樣）
@@ -1645,9 +1645,17 @@ export class Renderer {
     const Hq = this.heights[q.d.id] || 1.1, top = near ? Math.min(p.y - H, q.y - Hq) : p.y - H;
     const [tx, ty0] = this.toScreen(p.x + (near ? (i ? 0.75 : -0.75) : 0), top - 0.3);
     // 名牌會蓋到看板的字：整個抬到看板上緣之上（彈簧移過去）；抬上去會撞到畫面頂的資訊列就乾脆收起來
+    // 看板會上下疊著擺：抬過一塊可能又撞到上面那塊，所以用抬過之後的位置再比一輪，直到都不擋
     let lift = 0;
-    for (const [bx, by, bw, bh] of this.signRects) if (tx + 28 > bx && tx - 28 < bx + bw && ty0 + 10 > by && ty0 - 36 < by + bh) lift = Math.max(lift, ty0 + 10 - (by - 6));
+    for (let n = 0; n < 4; n++) {
+      let more = lift;
+      for (const [bx, by, bw, bh] of this.signRects) if (tx + 28 > bx && tx - 28 < bx + bw && ty0 - lift + 10 > by && ty0 - lift - 36 < by + bh) more = Math.max(more, ty0 + 10 - (by - 6));
+      if (more === lift) break;
+      lift = more;
+    }
     if (lift > 0 && ty0 - lift - 34 < 96) tagOn = false;
+    // 名牌還沒露出來、或剛開場鏡頭還在就位時，直接放到定位（不然會從看板的字上面滑過去）；其餘時候用彈簧移過去
+    if (f.tag.value < 0.25 || this.hud.banner < 0.6) { f.tagLift.value = lift; f.tagLift.velocity = 0; }
     f.tagLift.target = lift; f.tagLift.step(dt);
     const ty = ty0 - f.tagLift.value;
     f.tag.target = tagOn ? 1 : 0; f.tag.step(dt);
