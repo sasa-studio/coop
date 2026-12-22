@@ -14,6 +14,7 @@ const APP_STUB = () => {
     getWeather: () => 'clear', onWeather: () => {}, unlockAchievement: () => {},
     setHit: (v) => window.__app.hits.push(v), showMenu: () => { window.__app.menu++; },
     dragStart: () => window.__app.drag.push('start'), dragMove: () => window.__app.drag.push('move'), dragEnd: () => window.__app.drag.push('end'),
+    onSummon: (f) => { window.__app.summon = f; },
   };
 };
 async function open(browser, { vp = { width: 600, height: 900 }, store = null, app = false, calm = false, clock = true, init = null, still = true, wx = { temperature_2m: 22, weather_code: 2, is_day: 1 } } = {}) {
@@ -278,6 +279,16 @@ async function open(browser, { vp = { width: 600, height: 900 }, store = null, a
     ok(a.drag[0] === 'start' && a.drag.includes('move') && a.drag[a.drag.length - 1] === 'end', '拖計時器空白處也能移動視窗');
     ok(await t.page.evaluate(() => getComputedStyle(document.querySelector('#weather-tag')).display === 'none' && getComputedStyle(document.querySelector('.stats-card')).display === 'none'), '桌面版只留沙沙和計時器');
     ok(await t.page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor === 'rgba(0, 0, 0, 0)'), '背景是透明的');
+    // 沙沙已經開著時又點了一次程式：外殼會通知頁面，沙沙揮手說她在這裡（使用者才知道已經開著了）；打瞌睡時是被叫醒
+    await t.run(5000);
+    await t.page.evaluate(() => window.__app.summon()); await t.run(300);
+    s = await t.st();
+    ok(s.acting && ['我在這裡喔', '找我嗎，我在這', '嗨，我一直都在'].includes(s.bubble.text) && (await t.page.evaluate(() => window.__desk.summons)) === 1, `再點一次程式：沙沙揮手說她在這裡（${s.bubble.text}）`);
+    await t.run(8000);
+    await t.page.evaluate(() => window.__desk.nap()); await t.run(4000);
+    const dozing = (await t.st()).napping;
+    await t.page.evaluate(() => window.__app.summon()); await t.run(500);
+    ok(dozing && !(await t.st()).napping, `打瞌睡時被叫出來：會醒（叫之前${dozing ? '睡著了' : '沒睡著'}）`);
     ok(t.errs.length === 0, '沒有錯誤：' + t.errs.join(' / '));
     await t.ctx.close();
   }
