@@ -2,7 +2,7 @@
 // 伺服器（Firebase 託管）只送出靜態網頁，收不到密文，也從來沒有密碼。
 // 演算法：PBKDF2-SHA256（60 萬次）把密碼變成 256 位元金鑰 → AES-GCM 加密（附驗證，改一個字就解不開）。
 // 格式：版本 1 byte | salt 16 bytes | iv 12 bytes | 密文＋驗證碼，整串 base64url。
-import { b64u } from './lib.js';
+import { b64u } from './lib.js?v=20261222c';
 
 export const ITER = 600000;
 export const SECRET_MAX = 300;   // 祕密內容最多字數

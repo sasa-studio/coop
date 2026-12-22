@@ -1,5 +1,5 @@
 // 生日氣象台製作頁：填資料 → 試看前兩幕 → 貼 Gumroad 通行碼 → 產生完整連結。
-import { COUNTIES, SCRIPTS, encode, clean, isGumroadKey, GUMROAD, t, isEN } from './lib.js?v=20261222b';
+import { COUNTIES, SCRIPTS, encode, clean, stamp, isGumroadKey, GUMROAD, t, isEN } from './lib.js?v=20261222c';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
@@ -24,8 +24,12 @@ $('#preview').addEventListener('click', () => preview(false));
 let deb = 0; form.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => { if (getComputedStyle($('.side')).display !== 'none') pv.src = viewUrl({ ...data(), k: '' }, true, true); }, 900); });
 pv.src = viewUrl({ ...data(), k: '' }, true, true);
 
-// ---- Gumroad 通行碼：先查（不計次），產生連結時才計次；網路不通就放行 ----
-let keyOk = '';
+// ---- Gumroad 通行碼：先查（不計次），產生連結時才計次 ----
+// 這個碼在這台裝置確認成功過，之後遇到網路不通才放行；從沒確認過的碼一定要連得上才算數
+// （連結不再帶碼給觀看頁複查，製作頁這關不能靠「斷網」矇混過去）。
+const SEEN = 'sasa-bday-key-ok';
+const seen = (key) => { try { return localStorage.getItem(SEEN) === key; } catch { return false; } };
+let keyOk = '', counted = '';
 async function gumroad(key, inc) {
   if (!GUMROAD.product_id) return { ok: true };
   try {
@@ -36,8 +40,12 @@ async function gumroad(key, inc) {
     if (pu.refunded || pu.chargebacked || pu.disputed) return { ok: false, why: t('這個通行碼已經退款，不能使用。', 'This pass code was refunded and can’t be used.') };
     const cap = GUMROAD.usesPerCopy * Math.max(1, pu.quantity || 1), uses = j.uses || 0;
     if (uses > cap || (!inc && uses >= cap)) return { ok: false, why: t(`這個通行碼的 ${cap} 次已經用完了。再開一座要再買一份。`, `All ${cap} uses of this pass code are used up. Buy another copy to open a new station.`) };
+    try { localStorage.setItem(SEEN, key); } catch { /* 無痕模式 */ }
     return { ok: true, left: cap - uses };
-  } catch { return { ok: true }; }
+  } catch {
+    if (seen(key)) return { ok: true };
+    return { ok: false, why: t('現在連不上收款平台，沒辦法確認通行碼。請檢查網路，或暫時關掉擋廣告的外掛再試一次；一直不行的話寫信到 sasastudio.tw@gmail.com，我們幫你處理。', 'We can’t reach the payment platform to check this pass code. Check your connection, or pause your ad blocker and try again. Still stuck? Email sasastudio.tw@gmail.com and we’ll sort it out.') };
+  }
 }
 const msg = $('#keymsg');
 async function checkKey() {
@@ -57,9 +65,16 @@ form.addEventListener('submit', async (e) => {
   if (!k) { msg.className = 'msg bad'; msg.textContent = t('還沒有通行碼：先按「用信用卡購買」，或按「試看前兩幕」看看效果。', 'No pass code yet: tap “Buy with card” first, or “Preview 2 scenes” to try it out.'); $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const btn = $('#make-link'); btn.disabled = true;
   if (keyOk !== k && !(await checkKey())) { btn.disabled = false; return; }
-  const r = await gumroad(k, true); btn.disabled = false;
-  if (!r.ok) { msg.className = 'msg bad'; msg.textContent = r.why; return; }
-  const url = viewUrl({ ...data(), k }, false);
+  // 通行碼只留在這台裝置，不放進連結；連結放的是綁定內容的完整版標記
+  const d = { ...data(), k: '' }; delete d.p; d.p = stamp(d);
+  // 產生連結才扣 1 次。同一份內容重按一次不會再扣
+  if (counted !== d.p) {
+    const r = await gumroad(k, true);
+    if (!r.ok) { btn.disabled = false; msg.className = 'msg bad'; msg.textContent = r.why; return; }
+    counted = d.p;
+  }
+  btn.disabled = false;
+  const url = viewUrl(d, false);
   $('#link').value = url; $('#open').href = url;
   $('#line').href = 'https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(url);
   const res = $('#result'); res.hidden = false; res.scrollIntoView({ behavior: 'smooth', block: 'center' });

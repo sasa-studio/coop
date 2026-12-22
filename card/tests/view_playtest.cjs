@@ -16,12 +16,12 @@ const CASES = [
   { t: 'bouquet', o: 'valentine', m: LONG, k: 'PAID', fx: 'petal', st: 'sasa_love' }, { t: 'stars', o: 'valentine', k: 'PAID' },
 ];
 (async () => {
-  const { makeCode } = await import('../lib.js');
+  const lib = await import('../lib.js'); const { makeCode } = await import('./code.mjs');
   const browser = await chromium.launch();
   let fail = 0;
   for (const vp of [{ name: 'phone', width: 390, height: 844, isMobile: true, hasTouch: true }, { name: 'desk', width: 1280, height: 800 }]) {
     for (const cs of CASES) {
-      const d = { to: '小安', ti: '', m: msg, f: '阿哲', ...cs }; if (d.k === 'PAID') d.k = makeCode();
+      const d = { to: '小安', ti: '', m: msg, f: '阿哲', ...cs }; if (d.k === 'PAID') { delete d.k; d.p = lib.stamp(d); }
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
       const page = await ctx.newPage(); const errs = [];
       page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && !/fonts/.test(m.text()) && errs.push(m.text()));
@@ -86,6 +86,19 @@ const CASES = [
   const ctx = await browser.newContext(); const page = await ctx.newPage();
   await page.goto(BASE + 'view.html#d=' + enc({ t: 'stars', o: 'love', m: 'x' })); await page.waitForTimeout(300);
   if (!(await page.isVisible('#ribbon'))) { fail++; console.log('FAIL 沒碼的付費版型沒有預覽版標示'); } else console.log('ok   沒碼＝預覽版');
+  // 2026-12-22：新連結帶互動版標記、不帶通行碼；內容被改過標記就失效；舊連結（碼在 k）照樣認
+  const calls = []; await page.route('https://api.gumroad.com/**', (r) => { calls.push(new URLSearchParams(r.request().postData() || '').get('license_key')); return r.fulfill({ status: 404, contentType: 'application/json', body: '{"success":false}' }); });
+  const paid = { t: 'stars', o: 'love', to: '小安', m: '原本的內容' };
+  const tell = (ok, name) => { if (!ok) { fail++; console.log('FAIL', name); } else console.log('ok  ', name); };
+  await page.goto(BASE + 'view.html#d=' + enc({ ...paid, p: lib.stamp(paid) })); await page.reload(); await page.waitForTimeout(400);
+  tell(await page.isHidden('#ribbon') && calls.length === 0, '帶標記的連結是正式版，而且不用連收款平台');
+  await page.goto(BASE + 'view.html#d=' + enc({ ...paid, m: '被改過的內容', p: lib.stamp(paid) })); await page.reload(); await page.waitForTimeout(400);
+  tell(await page.isVisible('#ribbon'), '內容被改過，標記失效＝預覽版');
+  await page.goto(BASE + 'view.html#d=' + enc({ ...paid, k: makeCode() })); await page.reload(); await page.waitForTimeout(400);
+  tell(await page.isHidden('#ribbon'), '舊連結（賀卡碼在 k）照樣是正式版');
+  await page.goto(BASE + 'view.html#d=' + enc({ ...paid, k: '00000000-00000000-00000000-00000000' })); await page.reload(); await page.waitForTimeout(600);
+  tell(await page.isVisible('#ribbon') && calls.length === 1, '舊連結帶假的 Gumroad 碼：上網確認後變預覽版');
+  await page.unroute('https://api.gumroad.com/**');
   // 壞連結
   await page.goto(BASE + 'view.html#d=%%%'); await page.reload(); await page.waitForTimeout(300);
   if (!/不完整/.test(await page.textContent('body'))) { fail++; console.log('FAIL 壞連結沒提示'); } else console.log('ok   壞連結有提示');

@@ -86,7 +86,9 @@ export function clean(d) {
   }
   // 祕密內容：只收密文（secret.js 加密），預覽用 sx='preview'
   if (d && typeof d.sx === 'string' && (d.sx === 'preview' || /^[A-Za-z0-9_-]{60,1400}$/.test(d.sx))) { out.sx = d.sx; out.sh = s(d.sh, MAX.sh); }
+  // 舊連結（2026-12-22 以前產生的）把通行碼放在 k，照樣認；新連結不放碼，只放互動版標記 p
   if (d && d.k) out.k = s(d.k, 40).toUpperCase();
+  if (d && typeof d.p === 'string' && /^[A-Z2-9]{10}$/.test(d.p)) out.p = d.p;
   return out;
 }
 
@@ -109,16 +111,31 @@ export function validCode(raw) {
   const m = String(raw || '').trim().toUpperCase().match(/^CARD-([A-Z2-9]{4})-([A-Z2-9]{2})$/);
   return !!m && [...m[1]].every((c) => A32.includes(c)) && checksum(m[1]) === m[2];
 }
-export function makeCode(rand = Math.random) {
-  let body = ''; for (let i = 0; i < 4; i++) body += A32[Math.floor(rand() * 32)];
-  return `CARD-${body}-${checksum(body)}`;
-}
 // Gumroad 授權碼（買「互動賀卡通行碼」自動寄出）：8 組 4 段的十六進位
 export const isGumroadKey = (k) => /^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/.test(String(k || '').trim().toUpperCase());
 export const GUMROAD = { product_id: 'fEDp-1DV1NBaIjOdKgs0Xg==', url: 'https://sasastudio.gumroad.com/l/sasa-card', maxUses: 30 };
-// 這張卡能不能以正式版顯示（離線判斷）：免費版型、有效 CARD 碼、或格式正確的 Gumroad 碼（看卡頁會再上網驗）
+
+// ---- 互動版標記（連結裡的 p）----
+// 通行碼只在製作頁用，不放進連結也不放進下載檔：連結會傳給別人，碼跟著外流的話，
+// 拿到連結的人能用掉買家的張數，還能拿碼去查買家的購買資料。
+// 改放一個綁定卡片內容的短標記：內容被改過標記就失效（防君子，跟賀卡碼同等級）。
+function mix(str) { // cyrb53 雜湊，取兩個 32 位元數
+  let a = 0xdeadbeef ^ 29, b = 0x41c6ce57 ^ 29;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return [a >>> 0, b >>> 0];
+}
+export function stamp(d) {
+  const c = clean(d); delete c.k; delete c.p;
+  let out = '';
+  for (const n of mix('沙沙賀卡互動版' + JSON.stringify(c))) for (let i = 0; i < 5; i++) out += A32[(n >>> (i * 5)) & 31];
+  return out;
+}
+export const stampOk = (d) => !!(d && d.p) && d.p === stamp(d);
+// 這張卡能不能以正式版顯示（離線判斷）：免費版型、有互動版標記；舊連結看 CARD 碼或 Gumroad 碼格式（看卡頁會再上網驗）
 // 祕密內容是互動版功能：免費版型加了祕密內容也要解鎖
-export const isPaidOk = (d) => (tpl(d.t).free && !d.sx) || validCode(d.k) || isGumroadKey(d.k);
+export const isPaidOk = (d) => (tpl(d.t).free && !d.sx) || stampOk(d) || validCode(d.k) || isGumroadKey(d.k);
 
 // 時光膠囊：開啟時間（當地時間）
 export function openTime(at) {

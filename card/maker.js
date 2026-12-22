@@ -1,9 +1,9 @@
 // 賀卡製作頁：選版型、場合，寫字，右邊即時預覽，最後產生連結（付費版型要賀卡碼）。
 // 草稿只存在這台裝置的 localStorage；訂單只送張數與 email，不送卡片內容。
-import { SECRET_MAX, PW_MIN } from './secret.js';
-import { L, T, isEn } from './lib.js';
-import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js';
-import { thumb } from './art.js';
+import { SECRET_MAX, PW_MIN } from './secret.js?v=20261222c';
+import { L, T, isEn } from './lib.js?v=20261222c';
+import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20261222c';
+import { thumb } from './art.js?v=20261222c';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'sasa-card-draft-v1';
@@ -109,7 +109,7 @@ document.querySelectorAll('[data-idea]').forEach((b) => b.addEventListener('clic
 
 // ---- 預覽與狀態 ----
 let pvTimer = 0, pvN = 0;
-function refreshPreview() { $('#pv').onload = sendPhotos; $('#pv').src = `view.html?pv=${++pvN}#d=${encode(hasSecret() ? { ...draft, sx: 'preview' } : draft)}&p=1`; }
+function refreshPreview() { $('#pv').onload = sendPhotos; $('#pv').src = `view.html?pv=${++pvN}#d=${encode(payload(hasSecret() ? { ...draft, sx: 'preview' } : draft))}&p=1`; }
 $('#replay').addEventListener('click', refreshPreview);
 function changed() {
   save();
@@ -120,7 +120,7 @@ function changed() {
   $('#x-capsule').hidden = t.id !== 'capsule';
   $('#x-delivery').hidden = t.id !== 'delivery';
   $('#page-tip').hidden = !['story', 'ticket', 'bouquet'].includes(t.id);
-  const ok = (t.free && !hasSecret() && !photos.length) || validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
+  const ok = (t.free && !hasSecret() && !photos.length) || unlocked();
   $('#send-free').hidden = !ok; $('#send-paid').hidden = ok;
   $('#paid-name').textContent = t.free ? (hasSecret() ? T('「祕密內容」', 'The secret message') : T('「照片相簿」', 'The photo album')) : T(`「${t.name}」`, `“${t.nameEn}”`);
   $('#paid-kind').textContent = t.free ? T('是互動版功能', ' is an interactive feature') : T('是互動版型', ' is an interactive template');
@@ -152,7 +152,7 @@ function renderPhotos() {
 $('#ph-file').addEventListener('change', async (e) => {
   const files = [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, MAX_PHOTOS - photos.length);
   e.target.value = ''; $('#ph-msg').textContent = files.length ? T('處理中…', 'Processing…') : '';
-  const { shrinkPhoto } = await import('./pack.js');
+  const { shrinkPhoto } = await import('./pack.js?v=20261222c');
   for (const f of files) { try { photos.push(await shrinkPhoto(f)); } catch { $('#ph-msg').textContent = T(`有一張讀不了（${f.name}），換一張試試。`, `Couldn’t read ${f.name}. Try another photo.`); } }
   if ($('#ph-msg').textContent === T('處理中…', 'Processing…')) $('#ph-msg').textContent = '';
   renderPhotos(); changed();
@@ -164,7 +164,7 @@ $('#dl').addEventListener('click', async () => {
   const b = $('#dl'), msg = $('#dl-msg'); if (!lastD) return;
   b.disabled = true; msg.textContent = T('打包中…', 'Packing…');
   try {
-    const { buildHtml } = await import('./pack.js');
+    const { buildHtml } = await import('./pack.js?v=20261222c');
     const html = await buildHtml({ d: lastD, sticker: draft.st, photos, lang: isEn() ? 'en' : 'zh' });
     const who = (draft.to || T('你', 'you')).replace(/[\\/:*?"<>|\s]/g, '');
     const name = T(`給${who}的卡片.html`, `card-for-${who}.html`);
@@ -176,13 +176,21 @@ $('#dl').addEventListener('click', async () => {
 });
 
 // ---- 4 送出 ----
+// 通行碼只留在這台裝置（草稿），不放進連結、也不放進下載檔：連結是要傳給別人的。
+// 解鎖後改放「互動版標記」，綁定這張卡的內容（lib.js 的 stamp）。
+const unlocked = () => validCode(draft.k) || (isGumroadKey(draft.k) && keyOk === draft.k);
+function payload(d) {
+  const c = { ...d, k: '' }; delete c.p;
+  if (unlocked()) c.p = stamp(c);
+  return c;
+}
 async function linkFor() {
   let d = draft;
   if (hasSecret()) {
-    const { seal } = await import('./secret.js');
+    const { seal } = await import('./secret.js?v=20261222c');
     d = { ...draft, sx: await seal(secret.text, secret.pw) };
   }
-  lastD = encode(d);
+  lastD = encode(payload(d));
   // 英文模式產生的卡片，對方打開也是英文介面（i18n.js 讀 ?lang=en）
   return new URL('view.html', location.href).href + (isEn() ? '?lang=en' : '') + '#d=' + lastD;
 }
@@ -196,12 +204,18 @@ $('#make-link').addEventListener('click', async () => {
   if (!draft.m.trim()) { F.m.placeholder = T('先寫一兩句吧，對方會很開心的。', 'Write a line or two first. They’ll love it.'); F.m.focus(); F.m.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const sp = secretProblem();
   if (sp) { $('#sx-msg').textContent = sp; $('#x-secret').open = true; $('#f-pw').focus(); $('#f-pw').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-  if ((!tpl(draft.t).free || hasSecret()) && isGumroadKey(draft.k) && !validCode(draft.k)) {
-    const b = $('#make-link'); b.disabled = true;
-    const g = await gumroad(draft.k, true); b.disabled = false;
-    if (!g.ok) { keyOk = ''; changed(); $('#code-msg').textContent = g.why; $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-  }
-  const url = await linkFor(), r = $('#result');
+  const b = $('#make-link'); b.disabled = true;
+  let url = '';
+  try {
+    url = await linkFor();
+    // 用 Gumroad 通行碼做互動版：這時才扣 1 張。同一張卡（內容沒變）重按一次不會再扣
+    if ((!tpl(draft.t).free || hasSecret()) && isGumroadKey(draft.k) && !validCode(draft.k) && counted !== lastD) {
+      const g = await gumroad(draft.k, true);
+      if (!g.ok) { keyOk = ''; lastD = ''; changed(); $('#code-msg').textContent = g.why; $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      counted = lastD;
+    }
+  } finally { b.disabled = false; }
+  const r = $('#result');
   $('#r-link').value = url; $('#r-to').textContent = draft.to || T('對方', 'them');
   const text = T(`${draft.to ? draft.to + '，' : ''}我寫了一張卡片給你，點開來看看：\n${url}`, `${draft.to ? draft.to + ', ' : ''}I wrote you a card. Open it:\n${url}`);
   $('#share-line').href = 'https://line.me/R/share?text=' + encodeURIComponent(text);
@@ -217,8 +231,12 @@ $('#copy').addEventListener('click', async () => {
   $('#copy').textContent = T('已複製', 'Copied'); setTimeout(() => { $('#copy').textContent = T('複製', 'Copy'); }, 1600);
 });
 $('#to-free').addEventListener('click', () => { draft.t = 'letter'; changed(); renderTpl(); grid.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-// Gumroad 通行碼：用 licenses/verify 驗證；產生連結時才計次（increment）。網路不通就放行（防君子）。
-let keyOk = '';
+// Gumroad 通行碼：用 licenses/verify 驗證；產生連結時才計次（increment）。
+// 這個碼在這台裝置確認成功過，之後遇到網路不通才放行；從沒確認過的碼一定要連得上才算數
+// （連結不再帶碼給看卡頁複查，製作頁這關不能靠「斷網」矇混過去）。
+const SEEN = 'sasa-card-key-ok';
+const seen = (key) => { try { return localStorage.getItem(SEEN) === key; } catch { return false; } };
+let keyOk = '', counted = '';
 async function gumroad(key, inc) {
   try {
     const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: new URLSearchParams({ product_id: GUMROAD.product_id, license_key: key, increment_uses_count: inc ? 'true' : 'false' }) });
@@ -228,8 +246,12 @@ async function gumroad(key, inc) {
     if (pu.refunded || pu.chargebacked || pu.disputed) return { ok: false, why: T('這個通行碼已經退款，不能使用。', 'This pass code was refunded and can’t be used.') };
     const uses = j.uses || 0, cap = GUMROAD.maxUses * Math.max(1, pu.quantity || 1);
     if (uses > cap || (!inc && uses >= cap)) return { ok: false, why: T(`這個通行碼的 ${cap} 張已經用完了，謝謝你這麼常寫卡片！可以再買一組。`, `All ${cap} cards on this pass code are used. Thanks for writing so many! You can buy another set.`) };
+    try { localStorage.setItem(SEEN, key); } catch { /* 無痕模式 */ }
     return { ok: true, left: cap - uses };
-  } catch { return { ok: true, offline: true }; }
+  } catch {
+    if (seen(key)) return { ok: true, offline: true };
+    return { ok: false, why: T('現在連不上收款平台，沒辦法確認通行碼。請檢查網路，或暫時關掉擋廣告的外掛再試一次；一直不行的話寫信到 sasastudio.tw@gmail.com，我們幫你處理。', 'We can’t reach the payment platform to check this pass code. Check your connection, or pause your ad blocker and try again. Still stuck? Email sasastudio.tw@gmail.com and we’ll sort it out.') };
+  }
 }
 $('#unlock').addEventListener('submit', async (e) => {
   e.preventDefault();

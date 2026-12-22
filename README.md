@@ -61,7 +61,7 @@
 ## 電子賀卡（card/）與產品總站（store/）
 - 產品總站：https://sasa-games.web.app/store/ （所有作品一頁看完，分類篩選；新產品上線記得加一格，圖放 `store/art/`）。
 - 電子賀卡：https://sasa-games.web.app/card/ 製作頁，`card/view.html#d=…` 看卡頁。卡片內容整包在網址 # 後面（base64url JSON，見 `card/lib.js`），不經伺服器。
-- 版型：拆一封信、對摺卡片（免費）；吹蠟燭、刮刮卡、星星連線、時光膠囊、限時動態、演唱會門票、特別快遞、一束花（互動版）。互動版解鎖：Gumroad 通行碼（NT$150／30 張，`card/lib.js` 的 `GUMROAD`，用 Gumroad licenses/verify API 驗證、產生連結時計次）或轉帳後寄的賀卡碼 `CARD-XXXX-YY`（演算法在 `checksum`／`makeCode`）。沒解鎖的互動版型顯示「預覽版」。特效 6 種、沙沙與朋友貼紙 9 款每種版型都能用。
+- 版型：拆一封信、對摺卡片（免費）；吹蠟燭、刮刮卡、星星連線、時光膠囊、限時動態、演唱會門票、特別快遞、一束花（互動版）。互動版解鎖：Gumroad 通行碼（NT$150／30 張，`card/lib.js` 的 `GUMROAD`，用 Gumroad licenses/verify API 驗證、產生連結時計次）或轉帳後寄的賀卡碼 `CARD-XXXX-YY`（檢查在 `checksum`；產碼用 `node card/tests/code.mjs`，tests/ 不上線）。通行碼不放進卡片連結與下載檔（連結會傳給別人），解鎖後連結改帶綁定內容的互動版標記 `p`（`stamp`）；2026-12-22 以前的舊連結把碼放在 `k`，照樣認。沒解鎖的互動版型顯示「預覽版」。特效 6 種、沙沙與朋友貼紙 9 款每種版型都能用。
 - 下單：買賀卡碼與客製詢價都進 Firebase `orders`（plan 開頭「電子賀卡」或「客製電子賀卡」），不送卡片內容。
 - 測試：`node card/tests/lib.test.mjs`、`node card/tests/secret.test.mjs`（加解密、錯密碼、竄改）；在 coop 根目錄 `python3 -m http.server 8765` 後 `node card/tests/view_playtest.cjs [截圖資料夾]`（每個版型手機＋電腦從頭玩到信紙、XSS、壞連結）。
 - 祕密內容（密碼鎖，互動版功能）：`card/secret.js` 在瀏覽器用 PBKDF2-SHA256 60 萬次＋AES-256-GCM 加密，密文放 `sx`、提示放 `sh`；明文與密碼不進網址、不進 localStorage。隱私權說明 `card/privacy.html`，改資料流程要一起改。
@@ -72,7 +72,7 @@
 ## 生日氣象台（bday/）
 - https://sasa-games.web.app/bday/ 製作頁，`bday/view.html#d=…` 觀看頁（內容 base64url JSON 在 # 後面，不經伺服器；`bday/lib.js`）。沒帶內容＝範例（整套可看）；`?preview` 試看版只到第 2 幕；`?mute` 不自動開音樂。
 - 溫馨篇 7 幕：開台、零點倒數、今日生日天氣、撥雲找星星、點亮星星、私房特報、吹蠟燭，最後產生 1080×1350 紀念卡 PNG。音樂是 WebAudio 現場合成的原創音樂盒旋律（沒有音檔）。
-- 收款：Gumroad「生日氣象台通行碼」NT$99（sasastudio.gumroad.com/l/sasa-bday，可選數量），`GUMROAD.product_id` 在 `bday/lib.js`。一份可產生 3 次連結（licenses/verify 計次，數量 N 份＝3N 次），退款就擋；網路不通放行。搞笑篇、敬長輩篇在 `SCRIPTS` 先標「製作中」。
+- 收款：Gumroad「生日氣象台通行碼」NT$99（sasastudio.gumroad.com/l/sasa-bday，可選數量），`GUMROAD.product_id` 在 `bday/lib.js`。一份可產生 3 次連結（licenses/verify 計次，數量 N 份＝3N 次；同一份內容重按不重複計），退款就擋；這台裝置確認成功過的碼遇到網路不通才放行。通行碼不放進連結，連結帶綁定內容的完整版標記 `p`（`stamp`）；2026-12-22 以前的舊連結把碼放在 `k`，照樣認。搞笑篇、敬長輩篇在 `SCRIPTS` 先標「製作中」。
 - 測試：`node bday/tests/lib.test.mjs`；開 `python3 -m http.server 8765` 後 `node bday/tests/playtest.cjs [截圖資料夾]`（手機、小手機、電腦各跑範例整套、付費整套、試看版、無碼連結、製作頁產生連結、XSS）。
 
 ## 沙沙實況素材包（stream/）

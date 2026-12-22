@@ -24,7 +24,8 @@ const CJK = /[\u4e00-\u9fff]/;
     const l = await leftovers(); check(!l.length, `${u} 沒有中文 ${l.join(' / ')}`);
   }
   for (const t of lib.TEMPLATES) {
-    const d = lib.encode({ t: t.id, o: t.id === 'bouquet' ? 'valentine' : 'bday', to: 'Anne', m: 'One\n\nTwo\n\nThree', f: 'Jay', n: 3, at: '2020-01-01T00:00', k: lib.makeCode() });
+    const c = { t: t.id, o: t.id === 'bouquet' ? 'valentine' : 'bday', to: 'Anne', m: 'One\n\nTwo\n\nThree', f: 'Jay', n: 3, at: '2020-01-01T00:00' };
+    const d = lib.encode({ ...c, p: lib.stamp(c) });
     await p.goto('about:blank'); await p.goto(`${BASE}view.html?lang=en#d=${d}`); await p.waitForTimeout(1200);
     const l = await leftovers(); check(!l.length, `看卡頁 ${t.id} 沒有中文 ${l.join(' / ')}`);
   }
