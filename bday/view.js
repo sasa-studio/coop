@@ -1,6 +1,7 @@
 // 生日氣象站觀看頁：溫馨篇《零點，替你留一盞星光》7 幕＋紀念卡。
 // 使用者內容一律用 textContent 放進畫面（網址可被任何人改，當不可信資料）。
-import { decode, clean, station, forecast, dateText, isGumroadKey, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20261222a';
+import { decode, clean, station, forecast, dateText, isGumroadKey, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20261222b';
+import { LINES } from './scripts.js?v=20261222b';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -93,36 +94,40 @@ function nextBtn(label = t('下一幕', 'Next')) {
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 const N = D.n, F = forecast(D), C = countyName(D.c);
+// 劇本台詞：{N}{C}{F}{D} 一次代入（壽星名字裡就算有 {C} 也不會被再換一次）
+const L = LINES[D.s] || LINES.warm;
+const T = (k) => t(...L[k]).replace(/\{([NCFD])\}/g, (_, x) => ({ N, C, F: D.f, D: dateText(D) })[x]);
+if (D.s !== 'warm') document.body.classList.add('s-' + D.s);
 $('#stationName').textContent = station(D);
 document.title = t(`${station(D)}｜今晚只為你播報`, `${station(D)} | On air just for you tonight`);
 
 // ---- 7 幕 ----
 const SCENES = [
   async function open() {
-    setScene(`<div><p class="big">23:59</p><p class="sub">${t('深夜，有一座氣象站亮起了燈', 'Late at night, a weather station switches on its lights')}</p></div>`);
-    say('sasa_hi2', t(`晚安。這裡是只為${N}開的氣象站，今晚的播報，只有你一個觀眾。`, `Good evening. This station opened just for ${N}. Tonight’s broadcast has only one viewer: you.`));
+    setScene(`<div><p class="big">${L.clockStart.join(':')}</p><p class="sub">${T('openSub')}</p></div>`);
+    say('sasa_hi2', T('openSay'));
     await wait(700); $('#sign').classList.add('on');
-    await nextBtn(t('開始播報', 'Start the broadcast'));
+    await nextBtn(T('openBtn'));
     if (!musicOn && !params.has('mute')) setMusic(true);
   },
   async function countdown() {
-    setScene(`<div><div class="clock" id="clk">23:59:57</div><p class="sub">${t('點三下，幫我們數到零點', 'Tap three times to count us down to midnight')}</p><button type="button" class="btn tapme" id="tap">${t('再一秒', 'One more second')}</button></div>`);
-    say('mimi_stand', t('還差三秒。一起數，好嗎？', 'Three seconds to go. Count with us?'));
+    setScene(`<div><div class="clock" id="clk">${L.clockStart.join(':')}:57</div><p class="sub">${T('cdSub')}</p><button type="button" class="btn tapme" id="tap">${t('再一秒', 'One more second')}</button></div>`);
+    say('mimi_stand', T('cdSay'));
     const clk = $('#clk'), tap = $('#tap');
     for (let i = 58; i <= 60; i++) {
       await new Promise((r) => tap.addEventListener('click', r, { once: true }));
-      clk.textContent = i === 60 ? '00:00:00' : `23:59:${i}`; clk.classList.remove('tick'); void clk.offsetWidth; clk.classList.add('tick'); chime(72 + (i - 58) * 4);
+      clk.textContent = i === 60 ? L.clockEnd : `${L.clockStart.join(':')}:${i}`; clk.classList.remove('tick'); void clk.offsetWidth; clk.classList.add('tick'); chime(72 + (i - 58) * 4);
     }
     tap.remove(); glow = 1; confetti();
-    scene.querySelector('.sub').textContent = t(`${dateText(D)}，${N}生日快樂`, `${dateText(D)}. Happy birthday, ${N}!`);
-    say('mimi_laugh', t(`零點了！${N}，生日快樂！`, `It’s midnight! Happy birthday, ${N}!`));
+    scene.querySelector('.sub').textContent = T('cdDone');
+    say('mimi_laugh', T('cdSay2'));
     await nextBtn(t('看今天的天氣', 'See today’s weather'));
   },
   async function weather() {
-    const box = el('div', 'wx'); box.append(el('h3', '', t(`${C}・今日生日天氣`, `${C} · Birthday Forecast`)), el('p', 'date', t(`${dateText(D)}　發布：生日氣象站`, `${dateText(D)} · Issued by the Birthday Station`)));
+    const box = el('div', 'wx'); box.append(el('h3', '', T('wxTitle')), el('p', 'date', t(`${dateText(D)}　發布：生日氣象站`, `${dateText(D)} · Issued by the Birthday Station`)));
     const dl = el('dl'); box.append(dl); setScene(''); scene.append(box); box.classList.add('fade-in');
-    const rows = [[t('天氣', 'Sky'), F.sky], [t('降雨機率', 'Chance of rain'), '0%', 'num'], [t('降禮物機率', 'Chance of gifts'), '100%', 'num'], [t('笑容指數', 'Smile index'), `${F.smile}`, 'num'], [t('體感溫度', 'Feels like'), F.feel], [t('風', 'Wind'), F.wind]];
-    say('sasa_tea2', t('我平常很怕熱。不過今天的暖，我可以。', 'I usually can’t stand the heat. But today’s warmth? I’m fine with it.'));
+    const rows = [[t('天氣', 'Sky'), F.sky], [t('降雨機率', 'Chance of rain'), '0%', 'num'], [T('wxGift'), '100%', 'num'], [t('笑容指數', 'Smile index'), `${F.smile}`, 'num'], [t('體感溫度', 'Feels like'), F.feel], [t('風', 'Wind'), F.wind]];
+    say('sasa_tea2', T('wxSay'));
     for (const [k, v, c] of rows) {
       const dt = el('dt', 'row', k), dd = el('dd', 'row' + (c ? ' ' + c : ''), v); dl.append(dt, dd);
       await wait(60); dt.classList.add('on'); dd.classList.add('on');
@@ -133,7 +138,7 @@ const SCENES = [
   async function clouds() {
     setScene('<div class="cloudbox" id="cb"></div>');
     const cb = $('#cb'); cb.innerHTML = starSVG('hidden-star', .5);
-    say('mimi_surprised', t('咦，雲有點多。把雲撥開，下面藏著東西。', 'Hmm, it’s cloudy. Push the clouds away. Something is hiding underneath.'));
+    say('mimi_surprised', T('cloudSay'));
     const POS = [[8, 8], [46, 2], [18, 34], [52, 30], [28, 58], [58, 62]];
     let left = POS.length;
     await new Promise((done) => POS.forEach(([x, y], i) => {
@@ -144,32 +149,32 @@ const SCENES = [
       b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); push(260); } });
       cb.append(b);
     }));
-    say('sasa_wow2', t('找到了。是一顆還沒有名字的星星。', 'Found it. A star that doesn’t have a name yet.'));
+    say('sasa_wow2', T('cloudDone'));
     await nextBtn();
   },
   async function star() {
     setScene(`<div><button type="button" class="star-btn" id="st" aria-label="${t('點亮星星', 'Light the star')}">${starSVG('', 1)}</button><p class="star-name" id="sn"></p><p class="sub" id="hint">${t('點一下，把它點亮', 'Tap to light it up')}</p></div>`);
-    say('mimi_stand', t('這顆星星，想送給你。', 'We’d like to give this star to you.'));
+    say('mimi_stand', T('starSay'));
     const st = $('#st'); await new Promise((r) => st.addEventListener('click', r, { once: true }));
-    st.classList.add('lit'); glow = 2; chime(88); const sn = $('#sn'); sn.textContent = t(`${N}星`, `Star ${N}`); sn.classList.add('on'); $('#hint').textContent = t('從今天起，它有名字了', 'From today on, it has a name');
-    say('sasa_love2', t('我們替你留了一盞星光。以後抬頭，就知道有人記得你。', 'We saved a little starlight for you. Whenever you look up, you’ll know someone remembers you.'));
-    await nextBtn(t('還有一則特報', 'One more special report'));
+    st.classList.add('lit'); glow = 2; chime(88); const sn = $('#sn'); sn.textContent = T('starName'); sn.classList.add('on'); $('#hint').textContent = T('starHint');
+    say('sasa_love2', T('starSay2'));
+    await nextBtn(T('starBtn'));
   },
   async function alert() {
-    const a = el('div', 'alert'), bar = el('div', 'bar'), sp = el('span', '', t(`生日特報　${C}地區　${N}生日快樂　請注意：今天會被很多人想念　`, `BIRTHDAY ALERT · ${C} area · Happy birthday, ${N} · Advisory: you will be missed by many people today · `)); bar.append(sp);
-    const letter = el('div', 'letter', D.m || t(`${N}，生日快樂。\n願你新的一歲，天天都是好天氣。`, `Happy birthday, ${N}.\nMay every day of your new year be fair weather.`));
+    const a = el('div', 'alert'), bar = el('div', 'bar'), sp = el('span', '', T('ticker')); bar.append(sp);
+    const letter = el('div', 'letter', D.m || T('letter'));
     if (D.f) letter.append(el('p', 'from', `— ${D.f}`));
     a.append(bar, letter); setScene(''); scene.append(a); a.classList.add('fade-in');
-    say('sasa_hi2', D.f ? t(`這是${D.f}托我們轉播的私房特報。`, `${D.f} asked us to relay this private report.`) : t('這是一則只給你的私房特報。', 'This is a private report, just for you.'));
-    await nextBtn(t('最後，許個願', 'Finally, make a wish'));
+    say('sasa_hi2', D.f ? T('alertSayF') : T('alertSay'));
+    await nextBtn(T('alertBtn'));
   },
   async function wish() {
-    setScene(`<div><button type="button" class="cake" id="cake" aria-label="${t('吹熄蠟燭', 'Blow out the candle')}">${cakeSVG()}</button><p class="sub" id="wh">${t('閉上眼睛許願，再點火焰吹熄它', 'Close your eyes, make a wish, then tap the flame')}</p></div>`);
-    say('mimi_laugh', t('許好了嗎？我們不偷看。', 'Done wishing? We won’t peek.'));
+    setScene(`<div><button type="button" class="cake" id="cake" aria-label="${t('吹熄蠟燭', 'Blow out the candle')}">${cakeSVG()}</button><p class="sub" id="wh">${T('wishHint')}</p></div>`);
+    say('mimi_laugh', T('wishSay'));
     const cake = $('#cake'); await new Promise((r) => cake.addEventListener('click', r, { once: true }));
     cake.classList.add('out'); chime(84); await wait(300); confetti(innerWidth / 2, innerHeight * .4, 110); glow = 3;
-    $('#wh').textContent = t('願望已送達氣象站', 'Wish delivered to the station');
-    say('sasa_congrats2', t(`${N}，生日快樂。今天的天氣，會一直這麼好。`, `Happy birthday, ${N}. May the weather stay this lovely.`));
+    $('#wh').textContent = T('wishDone');
+    say('sasa_congrats2', T('wishSay2'));
     await nextBtn(t('收下紀念卡', 'Take your keepsake card'));
   },
 ];
@@ -198,21 +203,23 @@ function cakeSVG() {
 async function card() {
   try { await document.fonts.load('900 60px "Noto Serif TC"'); } catch {}
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
-  const gr = x.createLinearGradient(0, 0, 0, 1350); gr.addColorStop(0, '#1d2350'); gr.addColorStop(.75, '#3a3f7a'); gr.addColorStop(1, '#5b4f86'); x.fillStyle = gr; x.fillRect(0, 0, 1080, 1350);
+  // 三篇底色：溫馨＝夜空、搞笑＝糖果紫、敬長輩＝清晨
+  const GR = { warm: ['#1d2350', '#3a3f7a', '#5b4f86'], fun: ['#33204f', '#6a3470', '#b0577a'], elder: ['#25335f', '#6c6896', '#d79a7e'] }[D.s] || ['#1d2350', '#3a3f7a', '#5b4f86'];
+  const gr = x.createLinearGradient(0, 0, 0, 1350); gr.addColorStop(0, GR[0]); gr.addColorStop(.75, GR[1]); gr.addColorStop(1, GR[2]); x.fillStyle = gr; x.fillRect(0, 0, 1080, 1350);
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 160; i++) { x.globalAlpha = .3 + rnd() * .7; x.fillStyle = '#fff6e3'; x.beginPath(); x.arc(rnd() * 1080, rnd() * 900, .8 + rnd() * 2.4, 0, 6.29); x.fill(); }
   x.globalAlpha = 1; x.textAlign = 'center'; x.fillStyle = '#ffd77a';
   const serif = isEN() ? 'Georgia, "Times New Roman", serif' : '"Noto Serif TC", "Songti TC", serif', sans = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-  x.font = `700 30px ${sans}`; x.fillText(t('生 日 氣 象 台 ・ 紀 念 卡', 'BIRTHDAY WEATHER STATION · KEEPSAKE'), 540, 110);
+  x.font = `700 30px ${sans}`; x.fillText(T('cardHead'), 540, 110, 980);
   x.fillStyle = '#fff6e3'; x.font = `900 ${isEN() ? (station(D).length > 34 ? 40 : 50) : (station(D).length > 11 ? 62 : 72)}px ${serif}`; x.fillText(station(D), 540, 205, 960);
-  x.font = `500 32px ${sans}`; x.globalAlpha = .8; x.fillText(t(`${dateText(D)}　零點播報`, `${dateText(D)} · Midnight broadcast`), 540, 260); x.globalAlpha = 1;
+  x.font = `500 32px ${sans}`; x.globalAlpha = .8; x.fillText(T('cardWhen'), 540, 260); x.globalAlpha = 1;
   // 預報卡
   rr(x, 90, 300, 900, 330, 34, '#fff6e3'); x.textAlign = 'left'; x.fillStyle = '#3b2d25';
-  const rows = [[t('天氣', 'Sky'), F.sky], [t('降雨機率', 'Rain'), '0%'], [t('降禮物機率', 'Gifts'), '100%'], [t('體感溫度', 'Feels like'), F.feel], [t('今晚', 'Tonight'), t(`替你點亮了「${N}星」`, `We lit “Star ${N}” for you`)]];
-  rows.forEach(([k, v], i) => { x.font = `500 30px ${sans}`; x.fillStyle = '#8a7563'; x.fillText(k, 140, 368 + i * 58); x.font = `800 34px ${sans}`; x.fillStyle = /%/.test(v) ? '#d9693f' : '#3b2d25'; x.fillText(v, 340, 368 + i * 58, 620); });
+  const rows = [[t('天氣', 'Sky'), F.sky], [t('降雨機率', 'Rain'), '0%'], [T('wxGift'), '100%'], [t('體感溫度', 'Feels like'), F.feel], [T('cardTonight'), T('cardStar')]];
+  rows.forEach(([k, v], i) => { x.font = `500 30px ${sans}`; x.fillStyle = '#8a7563'; x.fillText(k, 140, 368 + i * 58, 185); x.font = `800 34px ${sans}`; x.fillStyle = /%/.test(v) ? '#d9693f' : '#3b2d25'; x.fillText(v, 340, 368 + i * 58, 620); });
   // 私房祝福（最多 6 行）
   x.fillStyle = '#fff6e3'; x.font = `500 34px ${sans}`;
-  const lines = wrap(x, D.m || t(`${N}，生日快樂。願你新的一歲，天天都是好天氣。`, `Happy birthday, ${N}. May every day of your new year be fair weather.`), 840).slice(0, 6);
+  const lines = wrap(x, D.m || T('letter'), 840).slice(0, 6);
   lines.forEach((l, i) => x.fillText(l, 120, 710 + i * 52));
   if (D.f) { x.textAlign = 'right'; x.font = `700 32px ${sans}`; x.fillStyle = '#ffd77a'; x.fillText(`— ${D.f}`, 960, 710 + lines.length * 52 + 14); }
   // 角色
@@ -231,8 +238,8 @@ function wrap(x, text, w) {
 const img = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(new Image()); i.src = src; });
 
 async function ending() {
-  setScene(`<div class="end-card"><p class="sub">${t('紀念卡做好了，長按或下載存起來', 'Your keepsake card is ready. Long-press or download to keep it')}</p></div>`);
-  say('mimi_laugh', t('這張卡給你留著。明年，氣象站還會為你開。', 'Keep this card. Next year, the station will open for you again.'));
+  setScene(`<div class="end-card"><p class="sub">${T('endSub')}</p></div>`);
+  say('mimi_laugh', T('endSay'));
   const url = await card(); const box = scene.querySelector('.end-card');
   const im = el('img'); im.src = url; im.alt = t(`${station(D)}紀念卡`, `${station(D)} keepsake card`); box.append(im);
   const row = el('div', 'row2'); const dl = el('a', 'btn', t('下載紀念卡', 'Download card')); dl.href = url; dl.download = t(`${N}的生日氣象站.png`, `${N}-birthday-station.png`);
@@ -245,7 +252,7 @@ function lockPanel() {
   box.append(el('p', 'big', t('試看到這裡', 'End of preview')), el('p', 'sub', PREVIEW ? t('解鎖後會看到完整 7 幕、私房特報和紀念卡。', 'Unlock to see all 7 scenes, the private report and the keepsake card.') : t('這座氣象站還沒解鎖完整版，請送禮的人到製作頁輸入通行碼。', 'This station isn’t fully unlocked yet. Ask the sender to enter a pass code on the maker page.')));
   const a = el('a', 'btn', PREVIEW ? t('去解鎖', 'Unlock') : t('我也要開一座', 'Make my own')); a.href = './'; if (PREVIEW) { a.href = './#unlock'; a.target = '_top'; }
   box.append(a); setScene(''); scene.append(box); box.classList.add('fade-in');
-  say('sasa_hi2', t('後面還有零點倒數、一顆星星，和一則私房特報。', 'Still to come: the midnight countdown, a star and a private report.'));
+  say('sasa_hi2', T('lockSay'));
 }
 
 const dots = $('#dots'); dots.innerHTML = SCENES.map(() => '<i></i>').join('');
