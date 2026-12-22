@@ -58,7 +58,7 @@
 ## 沙沙小檢定（mini/）
 學台灣詞洞的做法：一分鐘玩完、玩完拿一張可分享的成績單，題材是台灣日常＋天氣。目錄 https://sasa-games.web.app/mini/ 。正本就放這裡。
 - `mini/laundry/`：午後雷陣雨收衣服檢定（三個下午，數值在 `laundry.js` 最上面的 `ROUNDS`、`KIND`）。
-- `mini/raincoat/`：紅燈 60 秒穿雨衣檢定（三個晚上，數值在 `raincoat.js` 最上面的 `STEP`、`ROUNDS`）。
+- `mini/raincoat/`：紅燈 60 秒穿雨衣檢定（三個晚上，數值在 `raincoat.js` 最上面的 `STEP`、`ROUNDS`）。街景、機車、雨衣、雨褲、鞋套、安全帽都是程式畫的（`raincoat.js` 的「畫圖」那一段），穿在沙沙身上的東西用貼圖裡的相對位置 `P(u, v)` 定位，照正面的貼圖畫，所以穿好上衣以後只用正面的表情（`faceNow()`）。畫面改了要重跑 `node mini/tests/make_share_pages.cjs raincoat` 和 `node mini/tests/make_og.cjs raincoat`，預覽圖裡的遊戲畫面才會跟著換。
 - 角色圖 `mini/art/` 由 sasa-studio 的 `assets/characters/sasa/expressions/` 縮成 256px（遊戲裡用）。結果卡和分享預覽圖要大圖，用 `sasa_<表情>_512.webp`，要用 `python3 mini/tests/import_face.py <來源> <目的>` 搬進來，不要直接複製：原圖去背後在手臂和身體之間留了透明小洞和洋紅細線，放大就看得到，這支會補掉。挑表情前先放大看尾巴：congrats2、ok2、bye2 的尾巴在原圖就被切平了，不要用在結果卡上。
 - 做新的小檢定，只要寫「怎麼玩」，玩完之後的整套都是共用的：
   - `mini/<作品>/grades.js`：作品設定 `QUIZ`（標題、網址、單位、分享用的句子、玩完推薦去哪）和等第表 `GRADES`（id 固定 s／a／b／c／d）。
@@ -74,7 +74,7 @@
 - `mini/share.js`：分享按鈕組（傳到 LINE、發到 Threads、存圖或分享圖片、複製連結），小檢定與拔河共用。圖檔和連結分開分享，是因為把圖丟給 LINE 時文字和網址常被丟掉。分享次數記在 `mini/plays/<作品>share/<日>`。
 - `mini/compat.js`：舊手機相容（iOS 15 以下的畫布沒有 `roundRect`，沒補整個畫面會停住），用到畫布圓角的頁面都要 import。
 - 上線注意：主機上目錄網址（`/mini/tug/` 這種）的 HTML 會被瀏覽器快取一小時，JS／CSS 五分鐘。剛上線那一小時回訪的人是「舊 HTML 配新 JS／CSS」，所以新程式要能配上一版的 HTML（新加的元素先檢查在不在），改 JS／CSS 要一起改 `?v=` 版本號，並避開宣傳貼文的時段上線。共用模組（`mini/quiz.js` 這種）多了新的 export、而某一頁的新程式要用到時，那一頁 import 它的地方也要帶 `?v=`（HTML 裡的 modulepreload 要寫一樣的網址）：剛逛過別頁的人瀏覽器裡還留著舊模組五分鐘，沒帶版本號會整頁載入失敗。
-- 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）、`sitemap.xml`，卡片加 `<span class="rec" data-rec="<作品>">` 就會顯示玩家自己的最高紀錄。首頁的拔河卡片會自己讀 `tug/topics.json` 顯示本週題目。檢查用 `node mini/tests/index_test.cjs`（會順便確認每件上線的作品都在首頁和 sitemap 裡、都有 canonical，並印出拔河題目還排了幾週）。首頁的分享預覽圖 `mini/og.png` 用 `node mini/tests/make_og.cjs` 產。
+- 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）、`sitemap.xml`，卡片加 `<span class="rec" data-rec="<作品>">` 就會顯示玩家自己的最高紀錄。首頁的拔河卡片會自己讀 `tug/topics.json` 顯示本週題目。檢查用 `node mini/tests/index_test.cjs`（會順便確認每件上線的作品都在首頁和 sitemap 裡、都有 canonical，並印出拔河題目還排了幾週）。頁面本身的分享預覽圖用 `node mini/tests/make_og.cjs [hub raincoat]` 產（`hub` 是首頁的 `mini/og.png`，`raincoat` 是穿雨衣首頁的 `mini/raincoat/og.png`，左邊放真的遊戲畫面）。
 
 ## 電子賀卡（card/）與產品總站（store/）
 - 產品總站：https://sasa-games.web.app/store/ （所有作品一頁看完，分類篩選；新產品上線記得加一格，圖放 `store/art/`）。
