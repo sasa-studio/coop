@@ -12,7 +12,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap">
+<script src="../js/i18n.js?v=20261222a"></script>
 <style>
+html[lang="en"] { --serif: Georgia, "Times New Roman", "Noto Serif TC", serif; }
+@media (max-width: 520px) { html[lang="en"] .logo small { display: none; } }
 /* 產品總站。學的做法（不抄）：
    Aesop＝米白底、大量留白、每項一句話＋價格；teenage engineering＝同色底的商品格、名稱價格放格子下方、分類列、大小格混排；
    Paperless Post＝季節主打放最前面、免費／付費講清楚、三步驟說明怎麼買。 */
@@ -29,7 +32,8 @@ a { color: inherit; }
 header { max-width: 1200px; margin: 0 auto; padding: 18px 24px 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .logo { font-family: var(--serif); font-weight: 900; font-size: 22px; letter-spacing: .1em; text-decoration: none; }
 .logo small { font-family: var(--sans); font-weight: 600; font-size: 12px; letter-spacing: .02em; color: var(--soft); margin-left: 10px; }
-header nav { display: flex; gap: 18px; font-size: 14px; }
+header nav { display: flex; gap: 18px; font-size: 14px; margin-left: auto; }
+.sasa-lang { align-self: center; --lang-on: var(--bg); }
 header nav a { text-decoration: none; color: var(--soft); }
 .hero { max-width: 1200px; margin: 0 auto; padding: 20px 24px 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; }
 .hero .eyebrow { margin: 0 0 10px; font-size: 13px; letter-spacing: .24em; color: var(--accent); font-weight: 800; }
@@ -189,7 +193,7 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
   <a class="item" data-c="sasa" href="../mini/calendar/sasa-weather-2027-free.pdf" download>
     <div class="pic"><div class="center"><img src="../mini/art/sasa_wow2.webp" alt="沙沙" loading="lazy"></div><i class="badge">免費</i></div>
     <div class="meta"><b>2027 沙沙天氣手帳</b><span>免費</span></div>
-    <p>十二個月月曆，每月一位朋友講天氣。A4 PDF，可以印。</p>
+    <p>十二個月月曆，每月一位朋友講天氣。A4 電子檔，可以印。</p>
   </a>
   <a class="item" data-c="sasa" href="../stream/">
     <div class="pic"><img src="art/stream.webp" alt="沙沙實況素材包畫面" loading="lazy"><i class="badge new">新品</i></div>
@@ -257,7 +261,7 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
   <h2>怎麼買</h2>
   <ol class="steps">
     <li><b>先免費用</b><span>每樣付費商品都有免費版，先試到滿意再說。</span></li>
-    <li><b>留 email 下單</b><span>現在不用付款。我們寄付款方式給你，通常當天回覆。</span></li>
+    <li><b>留信箱下單</b><span>現在不用付款。我們寄付款方式給你，通常當天回覆。</span></li>
     <li><b>收到碼或成品</b><span>確認收款後寄解鎖碼或成品。寄出前都可以全額取消。</span></li>
   </ol>
 </section>
@@ -273,7 +277,7 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
 <footer><span>© 2026 沙漏工作室</span><span><a href="../card/">電子賀卡</a>　·　<a href="../studio/">接案</a>　·　<a href="../mini/">小檢定</a></span></footer>
 
 <script type="module">
-import { thumb } from '../card/art.js?v=20261221a';
+import { thumb } from '../card/art.js?v=20261222a';
 import { occ } from '../card/lib.js?v=20261221a';
 document.querySelectorAll('[data-thumb]').forEach((el) => { const [t, o] = el.dataset.thumb.split(':'); el.innerHTML = thumb(t, occ(o).c); });
 
@@ -285,13 +289,14 @@ function show(f) {
     const on = f === 'all' || it.dataset.c === f; it.hidden = !on; it.classList.remove('in');
     if (on) { it.style.animationDelay = `${Math.min(n, 8) * 45}ms`; void it.offsetWidth; it.classList.add('in'); n++; }
   });
-  count.textContent = `${n} 項`;
+  count.textContent = SasaI18n.t(`${n} 項`, `${n} ${n === 1 ? 'item' : 'items'}`);
   document.querySelectorAll('.filters button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
 }
 document.querySelectorAll('.filters button').forEach((b) => b.addEventListener('click', () => { show(b.dataset.f); history.replaceState(null, '', b.dataset.f === 'all' ? '#all' : `#${b.dataset.f}`); }));
 const h = location.hash.slice(1);
 show(['gift', 'shop', 'made', 'sasa', 'play'].includes(h) ? h : 'all');
 </script>
-<script src="../js/line_promo.js?v=20261218" data-into="body > footer"></script>
+<script src="en.js?v=20261222a"></script>
+<script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
 </body>
 </html>

@@ -543,8 +543,8 @@ function ticket(d, o) {
   const c = o.c, ps = pages(d.m); if (!ps.length) ps.push('（寄件人沒有寫字，但他想到你了）');
   document.body.classList.add('concert');
   const today = new Intl.DateTimeFormat('zh-TW', { month: '2-digit', day: '2-digit' }).format(new Date());
-  stage.innerHTML = `<div class="tk-wrap"><div class="tk"><div class="tk-main"><div class="tk-top"><span>LIVE MEMOIR</span><span>ADMIT ONE</span></div>
-    <h1 class="tk-title"></h1><p class="tk-sub"></p><div class="tk-meta"><div><small>DATE</small><b>${today}</b></div><div><small>SEAT</small><b>你身邊</b></div><div><small>TRACKS</small><b>${ps.length}</b></div></div></div>
+  stage.innerHTML = `<div class="tk-wrap"><div class="tk"><div class="tk-main"><div class="tk-top"><span>回憶演唱會</span><span>憑票入場</span></div>
+    <h1 class="tk-title"></h1><p class="tk-sub"></p><div class="tk-meta"><div><small>日期</small><b>${today}</b></div><div><small>座位</small><b>你身邊</b></div><div><small>曲目</small><b>${ps.length}</b></div></div></div>
     <button class="tk-stub" type="button" aria-label="撕開票根進場"><span class="bar-code"></span><b>撕開進場</b></button></div><p class="hint">往下拉票根，或點一下撕開</p></div>`;
   $('.tk-title').textContent = d.ti || o.title; $('.tk-sub').textContent = d.to ? `給 ${d.to}` : '給你';
   const code = $('.bar-code'); for (let i = 0; i < 34; i++) { const s = el('i'); s.style.width = `${1 + (i * 7 % 4)}px`; code.appendChild(s); }
@@ -586,7 +586,7 @@ function delivery(d, o) {
   const mk = (cls) => { const s = el('section', 'dcard ' + cls); s.appendChild(el('span', 'tape')); deck.appendChild(s); cards.push({ el: s, done: false }); return cards[cards.length - 1]; };
   // 1 封面＋蠟燭
   const c1 = mk('cover');
-  c1.el.append(el('p', 'sd', 'SPECIAL DELIVERY'), el('h2', 'dt', d.ti || `${o.title}${d.to ? '，' + d.to : ''}！`));
+  c1.el.append(el('p', 'sd', '限時專送'), el('h2', 'dt', d.ti || `${o.title}${d.to ? '，' + d.to : ''}！`));
   const cd = el('button', 'one-candle'); cd.type = 'button'; cd.setAttribute('aria-label', '吹熄蠟燭');
   cd.innerHTML = `<svg viewBox="0 0 60 120"><g class="flame"><path d="M30 6 C40 22 38 38 30 40 C22 38 20 22 30 6Z" fill="#ffb53a"/><path d="M30 20 C34 28 34 35 30 36 C26 35 26 28 30 20Z" fill="#fff1b8"/></g><path d="M30 40 v8" stroke="${c.ink}" stroke-width="2"/><rect x="22" y="48" width="16" height="64" rx="4" fill="${c.accent2}"/><path d="M22 62 l16-8 M22 80 l16-8 M22 98 l16-8" stroke="#fff" stroke-width="4" opacity=".7"/></svg>`;
   c1.el.append(cd, el('p', 'hint2', '點一下蠟燭，許個願'));

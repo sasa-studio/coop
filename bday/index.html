@@ -13,10 +13,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap">
-<link rel="stylesheet" href="maker.css?v=20261221a">
+<link rel="stylesheet" href="maker.css?v=20261222a">
+<script src="../js/i18n.js?v=20261222a"></script>
 </head>
 <body>
-<header><a class="logo" href="../store/">沙漏工作室</a><a class="back" href="../store/">← 所有作品</a></header>
+<header><a class="logo" href="../store/">沙漏工作室</a><nav class="hnav"><a class="back" href="../store/">← 所有作品</a></nav></header>
 
 <section class="hero">
   <div>
@@ -50,6 +51,7 @@
     <fieldset class="step" id="unlock"><legend><i>4</i>解鎖完整版</legend>
       <p class="muted">試看只到第 2 幕。買一份 NT$99 會收到一組通行碼，貼上就能產生完整連結。同一組碼可以改 3 次（打錯字不用重買）。</p>
       <a class="btn" id="buy" href="https://sasastudio.gumroad.com/l/sasa-bday" target="_blank" rel="noopener">用信用卡購買 NT$99</a>
+      <p class="hint">付款由國際收款平台處理，付款頁是英文：按購買鈕、填信用卡就好，台灣發的卡都能刷。付款後通行碼會顯示在頁面上，也會寄到你的信箱。</p>
       <label>通行碼<input name="k" id="key" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" spellcheck="false"></label>
       <p class="msg" id="keymsg" role="status"></p>
     </fieldset>
@@ -79,7 +81,8 @@
   </dl>
 </section>
 <footer><span>© 2026 沙漏工作室・沙沙與米米是沙漏工作室的原創角色</span><span><a href="../card/">電子賀卡</a>　·　<a href="../store/">所有作品</a></span></footer>
-<script type="module" src="maker.js?v=20261221a"></script>
-<script src="../js/line_promo.js?v=20261218" data-into="body > footer"></script>
+<script src="en.js?v=20261222a"></script>
+<script type="module" src="maker.js?v=20261222a"></script>
+<script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
 </body>
 </html>
