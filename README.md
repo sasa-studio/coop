@@ -24,7 +24,10 @@
 ## 颱風假 Typhoon Day Off: Harbor Run（typhoon/，原創開放世界城市試玩雛型）
 網址 https://sasa-studio.github.io/coop/typhoon/ 。虛構台灣港都「浪港市」騎機車跑外送，天氣從晴天、午後雷陣雨一路變到颱風天（鐵捲門拉下、招牌被吹飛、警察抓闖紅燈）。不是沙沙品牌，正本就放這裡（不從 sasa-game 同步）。three.js 與 RoundedBoxGeometry 借用 `bakery/vendor/`。
 - 數值：`typhoon/data/tuning.json`（改超過 2 倍要在 PR 列出）。
-- 測試：`node typhoon/tests/test.mjs`（規則）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node typhoon/tests/playtest.cjs`（瀏覽器試玩：跑單、車流、警察）。
+- 測試：`node typhoon/tests/test.mjs`（規則 18 項）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node typhoon/tests/playtest.cjs`（瀏覽器試玩 22 項：跑單、車流、警察、三種螢幕的標題與手機版面、手機負擔上限，約 5 分鐘）。
+- 量手感：`node typhoon/tests/riders.cjs`（新手、手機休閒、急躁、硬核、搗蛋、收集控六種人照導航真的騎 10 分鐘，印送達數、星數、等紅燈秒數、罰款；後面加 `逃跑` 或 `手機逃跑` 量警察追人）。改紅綠燈、罰單、接單數值，前後各跑一次對照。
+- 看模型：`typhoon/tests/rider-pose.html`（騎士四個角度，`?rain`、`?night`）。
+- 改到規則檔（`js/sim.js`、`js/citydata.js`、`js/util.js`、`data/tuning.json`）要跑 `node typhoon/tests/golden.mjs > golden.json`，交給 Unity 版（sasa-game `Assets/Typhoon` 的 C# 規則要逐項對得上）。
 - 網址參數：`?play` 直接開始、`?phase=typhoon` 從某段天氣開始、`?fixed` 固定時間步（自動測試用）。
 
 ## 沙漏紀元：沙丘鎮保衛戰（rts/，原創即時戰略）
@@ -34,7 +37,7 @@
 - 介面的按鈕一律用「按住 0.1 秒再放開」測（`playtest.cjs` 的 `humanClick`）：整排重畫的介面，真人按下到放開之間按鈕被換掉就點不到，瞬間按放的 `click()` 測不出來。
 - 點選判定只有一支 `pickAt`（`rts/js/main.js`）：角色優先，建築看畫出來的樣子（`render.js` 的 `hitBuilding`，透明的地方不算）。另外畫上去的會動零件（塔頂沙漏、風車扇葉）要在 `hitBuilding` 補範圍。
 - 跟每格時間有關的動畫（鏡頭縮放的彈簧）要在很慢的電腦上也穩：`playtest.cjs` 會把畫面壓到每秒 8 格再按「+」。連線對戰開房時會比對版本（`main.js` 的 `VER`），改數值或規則記得換版本號。
-- 電腦對手 `rts/js/ai_player.js`，三種難度的差別都在 `tuning.json` 的 `ai.player`（採集倍率、工人數、第一波時間、`trainEvery` 幾秒下一張練兵單、輕鬆最多 `barracks` 間營房）。調電腦或四族數值後，用四族互打至少 144 場看勝率（單一輪 12 場的雜訊很大）。
+- 電腦對手 `rts/js/ai_player.js`，三種難度的差別都在 `tuning.json` 的 `ai.player`（採集倍率、工人數、第一波時間、`trainEvery` 幾秒下一張練兵單、輕鬆最多 `barracks` 間營房）。調電腦或四族數值的前後，用 `node rts/tests/ai_metrics.mjs balance 12`（四族互打 144 場，約 4 分鐘；單一輪 12 場的雜訊很大）、`difficulty`（同族互打看三種難度）、`pressure`（對不動的玩家：幾分升紀元、第一波、累計練兵）對照；`ROOT=舊版資料夾` 可以量舊程式。
 - 網址參數：`?play` 跳過標題直接開始、`?reveal` 全圖亮（測試用）。
 
 ## 沙沙推塔隊（moba/，原創三路推塔）

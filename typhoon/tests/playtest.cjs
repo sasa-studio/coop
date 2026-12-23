@@ -1,4 +1,4 @@
-// 《颱風假》瀏覽器試玩檢查（Playwright）：跑單一輪、闖紅燈會被追、車流 3 分鐘不卡死
+// 《颱風假》瀏覽器試玩檢查（Playwright）：跑單一輪、闖紅燈會被追、車流 3 分鐘不卡死、標題畫面、手機版面
 // 用法：在 coop 根目錄 python3 -m http.server 8765，然後 node typhoon/tests/playtest.cjs
 // 自訂角色：URL='http://127.0.0.1:8765/typhoon/?play&fixed&vrm=你的.vrm' node typhoon/tests/playtest.cjs
 const { chromium } = require('playwright');
@@ -7,8 +7,23 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  // 數每一格送去畫的次數與三角形（手機負擔）：包住 WebGL 的畫圖函式
+  await p.addInitScript(() => {
+    window.__dc = 0; window.__tri = 0;
+    for (const P of [window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, window.WebGLRenderingContext && WebGLRenderingContext.prototype]) {
+      if (!P) continue;
+      for (const fn of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+        const o = P[fn]; if (!o) continue;
+        P[fn] = function (...a) { window.__dc++; window.__tri += (fn.startsWith('drawElements') ? a[1] : a[2]) / 3 * (fn.endsWith('Instanced') ? a[a.length - 1] : 1); return o.apply(this, a); };
+      }
+    }
+  });
   await p.goto(URL); await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
   let fail = 0; const check = (name, ok, info) => { console.log(ok ? '✓' : '✗', name, info ?? ''); if (!ok) fail++; };
+  // 0. 手機負擔：一格畫面的三角形與繪圖次數有上限（2026-12-23 換新騎士、路人時一度多了四成，壓回來後立這條）
+  await p.waitForTimeout(1200);
+  const load = await p.evaluate(() => new Promise((res) => { let n = 0; window.__dc = 0; window.__tri = 0; const f = () => { if (++n >= 20) res({ 繪圖次數: Math.round(window.__dc / 20), 三角形: Math.round(window.__tri / 20) }); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+  check('一格畫面不超過 50 萬個三角形、400 次繪圖（手機跑得動）', load.三角形 < 500000 && load.繪圖次數 < 400, JSON.stringify(load));
   // 1. 跑單：取貨→送達→拿到錢與星星
   await p.evaluate(() => { __game.G.jobCooldown = 0; });
   await p.waitForFunction(() => __game.G.job, null, { timeout: 20000 });
@@ -21,21 +36,45 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   // 2. 車流：模擬 3 分鐘
   const r2 = await p.evaluate(() => {
     const tr = __game.traffic, start = tr.all.map((v) => [v.x, v.z]), stuck = tr.all.map(() => 0), mx = tr.all.map(() => 0);
-    let t = 0; const lf = (it) => { const C = 30, k = (((t + it.offset) % C) + C) % C; return { x: k < 12 ? 'g' : k < 15 ? 'y' : 'r', z: k < 15 ? 'r' : k < 27 ? 'g' : 'y' }; };
+    const gr = __game.T.traffic.green, ye = __game.T.traffic.yellow, C = 2 * (gr + ye);   // 跟 sim.lightState 同一套秒數
+    let t = 0; const lf = (it) => { const k = (((t + it.offset) % C) + C) % C; return { x: k < gr ? 'g' : k < gr + ye ? 'y' : 'r', z: k < gr + ye ? 'r' : k < 2 * gr + ye ? 'g' : 'y' }; };
     for (let f = 0; f < 5400; f++) { t += 1 / 30; tr.update(1 / 30, t, lf, { x: -999, z: -999 }, { rain: 0, wind: 0 }); tr.all.forEach((v, i) => { stuck[i] = v.v < 0.2 ? stuck[i] + 1 / 30 : 0; mx[i] = Math.max(mx[i], stuck[i]); }); }
     return { moved: tr.all.filter((v, i) => Math.hypot(v.x - start[i][0], v.z - start[i][1]) > 30).length, n: tr.all.length, maxStuck: Math.max(...mx) };
   });
   check('車流 3 分鐘：九成以上的車跑超過 30 公尺、沒有車卡超過 40 秒', r2.moved >= r2.n * 0.9 && r2.maxStuck < 40, r2);
   // 3. 闖紅燈被追
-  await p.evaluate(() => {
-    const g = __game, it = g.city.inters.find((q) => q.i === 2 && q.j === 2);
-    for (let k = 0; k < 60; k += 0.25) { const C = 30, kk = (((g.G.t + k + it.offset) % C) + C) % C; if (kk >= 16 && kk < 26) { g.G.t += k; break; } }
-    g.T.police.noticeChance = 1; g.G.chase = null; g.player.reset(it.x - 13, it.z + 4.5, Math.PI / 2); g.player.vx = 12;
-  });
-  await p.keyboard.down('KeyW');
-  await p.waitForFunction(() => __game.G.chase, null, { timeout: 30000 }).catch(() => {});
-  await p.keyboard.up('KeyW');
-  check('紅燈直衝路口會被警察追', await p.evaluate(() => !!__game.G.chase));
+  const runRed = async () => {
+    await p.evaluate(() => {
+      const g = __game, it = g.city.inters.find((q) => q.i === 2 && q.j === 2);
+      const gr = g.T.traffic.green, ye = g.T.traffic.yellow, C = 2 * (gr + ye);
+      for (let k = 0; k < 60; k += 0.25) { const kk = (((g.G.t + k + it.offset) % C) + C) % C; if (kk >= gr + ye + 1 && kk < C - 4) { g.G.t += k; break; } }
+      g.T.police.noticeChance = 1; g.G.chase = null; g.player.reset(it.x - 13, it.z + 4.5, Math.PI / 2); g.player.vx = 12;
+    });
+    await p.keyboard.down('KeyW');
+    await p.waitForFunction(() => __game.G.chase, null, { timeout: 30000 }).catch(() => {});
+    await p.keyboard.up('KeyW');
+    return p.evaluate(() => !!__game.G.chase);
+  };
+  check('紅燈直衝路口會被警察追', await runRed());
+  // 3b. 被攔下：第一次只勸導不扣錢，第二次才開單；欠錢時錢包顯示負號
+  const caught = async () => {   // 警察已經貼上來：直接算攔到
+    await p.evaluate(() => { const g = __game; g.G.chase.x = g.player.x + 1; g.G.chase.z = g.player.z; g.G.chase.caught = 99; });
+    await p.waitForFunction(() => !__game.G.chase, null, { timeout: 10000 }).catch(() => {});
+    return p.evaluate(() => ({ money: __game.G.money, n: __game.G.offenses, banner: document.getElementById('banner-big').textContent }));
+  };
+  await p.evaluate(() => { __game.G.money = 200; __game.G.offenses = 0; });
+  const c1 = await caught();
+  const again = await runRed(), c2 = again ? await caught() : {};
+  check('第一次被攔只勸導、第二次才開單', c1.money === 200 && c1.n === 1 && /勸導/.test(c1.banner) && c2.n === 2 && c2.money === 200 - 300 && /罰款/.test(c2.banner), JSON.stringify([c1, c2]));
+  await p.waitForTimeout(1500);
+  const debt = await p.evaluate(() => ({ cls: document.querySelector('.money').classList.contains('debt'), text: document.getElementById('money').textContent }));
+  check('欠錢時錢包變紅、有負號（不是印出 -100 這種看不出來的數字）', debt.cls && /^\d+$/.test(debt.text), JSON.stringify(debt));
+  // 3c. 切到別的分頁：自動停在路邊，回來按繼續
+  await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const hid = await p.evaluate(() => ({ paused: __game.G.paused, shown: !document.getElementById('scr-pause').classList.contains('hidden') }));
+  await p.evaluate(() => { delete document.hidden; });
+  await p.click('#btn-resume');
+  check('切到別的分頁會自動暫停，回來可以繼續', hid.paused && hid.shown && await p.evaluate(() => !__game.G.paused), JSON.stringify(hid));
   // 4. 摸貓、廟口求籤（停在旁邊）
   await p.evaluate(() => { const g = __game; g.G.chase = null; const c = g.extras.cats.find((q) => !q.got); g.player.reset(c.x + 1.2, c.z, 0); });
   await p.waitForFunction(() => __game.extras.catCount >= 1, null, { timeout: 20000 }).catch(() => {});
@@ -83,6 +122,62 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.waitForFunction(() => !__game.G.job, null, { timeout: 30000 }).catch(() => {});
   const fin = await p.evaluate(() => ({ done: !__game.G.job, paid: __game.G.money - __game.G.money0 }));
   check('颱風前夜扶住招牌：停穩一陣子才完成', hold.task === '幫阿寬收雞排招牌' && mid && fin.done && fin.paid > 0, JSON.stringify({ ...hold, mid, ...fin }));
+  // 8. 標題畫面：三種螢幕都看得到騎士的臉，而且沒有被字蓋住；放到下雨再按出發，會回到晴朗早晨的順向車道
+  const BASE = URL.split('?')[0];
+  for (const [name, w, h] of [['電腦', 1280, 720], ['手機橫拿', 844, 390], ['手機直拿', 390, 844]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: name !== '電腦', isMobile: name !== '電腦' });
+    const t = await ctx.newPage(); t.on('pageerror', (e) => errs.push(name + '：' + e.message));
+    await t.goto(BASE + '?fixed'); await t.waitForFunction(() => window.__game && !document.getElementById('scr-title').classList.contains('hidden'), null, { timeout: 60000 });
+    await t.waitForTimeout(400);
+    const face = await t.evaluate(() => {
+      const g = __game, at = (obj) => { const v = obj.position.clone().set(0, 0, 0); obj.localToWorld(v); v.project(g.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; };
+      const out = {};
+      for (const [k, obj] of [['臉', g.player.rider.userData.head], ['車', g.player.model]]) {
+        const [x, y] = at(obj), el = document.elementFromPoint(x, y);
+        out[k] = { x: Math.round(x), y: Math.round(y), 在畫面內: x > 16 && x < innerWidth - 16 && y > 16 && y < innerHeight - 16, 被字蓋住: !!(el && el.closest('.title')) };
+      }
+      const r = document.querySelector('.title').getBoundingClientRect();
+      out.字 = { 在畫面內: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 出發鈕: !!document.getElementById('btn-start').offsetParent };
+      return out;
+    });
+    check(`標題畫面（${name}）：看得到騎士的臉，字都在畫面裡`, face.臉.在畫面內 && !face.臉.被字蓋住 && face.車.在畫面內 && face.字.在畫面內 && face.字.出發鈕, JSON.stringify(face));
+    if (name === '電腦') {
+      await t.evaluate(() => { const g = __game; g.G.paused = true; for (let i = 0; i < 60 * 30; i++) g.step(1 / 30); g.G.paused = false; });
+      const wet = await t.evaluate(() => __game.player.coatS.value > 0.5);
+      await t.click('#btn-start'); await t.waitForTimeout(300);
+      const st = await t.evaluate(() => ({ t: __game.G.t, wx: document.getElementById('wx-name').textContent, x: __game.player.x, z: __game.player.z, lane: __game.player.z - __game.city.P(2), view: !!__game.camera.view && __game.camera.view.enabled }));
+      check('標題放到下雨再按出發：回到晴朗早晨、人在順向機車道、鏡頭回到車後', wet && st.t < 10 && st.wx === '晴朗早晨' && Math.abs(st.lane - 4.6) < 0.2 && !st.view, JSON.stringify(st));
+    }
+    await ctx.close();
+  }
+  // 9. 手機版面：左上、右上、搖桿、按鈕互相不壓到；提示最多兩則，送達結果一定留著
+  for (const [name, w, h] of [['手機橫拿', 844, 390], ['小手機橫拿', 667, 375], ['手機直拿', 390, 844]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    const t = await ctx.newPage(); t.on('pageerror', (e) => errs.push(name + '：' + e.message));
+    await t.goto(BASE + '?play&fixed'); await t.waitForFunction(() => window.__game && __game.G.state === 'play', null, { timeout: 60000 });
+    if (h > w) { await t.waitForTimeout(300); await t.tap('#btn-rotate-ok'); }
+    await t.evaluate(() => { __game.G.jobCooldown = 0; __game.G.money = 2364; });
+    await t.waitForFunction(() => __game.G.job, null, { timeout: 20000 });
+    await t.waitForTimeout(1200);
+    const lay = await t.evaluate(() => {
+      const sel = ['.money', '#rating', '#collect', '#job', '#wx', '#minimap', '#where', '#btn-pause', '#stick', '.tb.small', '.tb.gas', '.tb:not(.small):not(.gas)'];
+      const rc = sel.map((q) => { const el = document.querySelector(q), r = el.getBoundingClientRect(); return { q, show: r.width > 0 && getComputedStyle(el).display !== 'none', l: r.left, t: r.top, r: r.right, b: r.bottom }; }).filter((o) => o.show);
+      const bad = [];
+      for (let i = 0; i < rc.length; i++) for (let j = i + 1; j < rc.length; j++) { const a = rc[i], c = rc[j]; if (Math.min(a.r, c.r) - Math.max(a.l, c.l) > 1 && Math.min(a.b, c.b) - Math.max(a.t, c.t) > 1) bad.push(a.q + ' 壓到 ' + c.q); }
+      const out = rc.filter((o) => o.l < 0 || o.t < 0 || o.r > innerWidth || o.b > innerHeight).map((o) => o.q + ' 超出畫面');
+      return bad.concat(out);
+    });
+    check(`手機版面（${name}）：介面互相不壓到、都在畫面內`, lay.length === 0, lay.join('、'));
+    // 一口氣來四則提示：最多留兩則，而且「送達」那則一定在
+    const ts = await t.evaluate(async () => {
+      const g = __game; document.getElementById('toasts').innerHTML = '';
+      g.toast('店家｜慢慢騎', 'say', 3); g.toast('送達　+$100', 'good', 3); g.toast('手機推播　今天有雨', 'push', 3); g.toast('玩法提示', 'info', 3);
+      await new Promise((r) => setTimeout(r, 300));
+      return [...document.getElementById('toasts').children].map((c) => c.textContent);
+    });
+    check(`手機提示（${name}）：最多疊兩則，送達結果不會被擠掉`, ts.length === 2 && ts.some((x) => x.startsWith('送達')), JSON.stringify(ts));
+    await ctx.close();
+  }
   if (URL.includes('vrm=')) check('自訂角色（.vrm）有坐上機車', await p.evaluate(() => !!(__game.vrm && __game.player.custom && __game.player.custom.parent)));
   check('沒有程式錯誤', errs.length === 0, errs.join(' | '));
   await b.close();

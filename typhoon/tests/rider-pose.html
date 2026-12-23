@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- 檢查預設騎士與路人：正面、斜前、側面、背面（遊戲裡的視角）各一張；?rain 穿雨衣；?night 夜晚。
+     用法：在 coop 根目錄開 python3 -m http.server 8765，瀏覽器開 typhoon/tests/rider-pose.html -->
+<meta charset="utf-8"><style>body{margin:0;background:#bfe3f2}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../../bakery/vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { Scooter } from '../js/scooter.js';
+import { setOutlineResolution } from '../js/toon.js';
+const Q = new URLSearchParams(location.search);
+const W = 1600, H = 520, N = 4, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(W, H); r.setScissorTest(true); r.outputColorSpace = THREE.SRGBColorSpace; document.body.append(r.domElement);
+setOutlineResolution(W / N, H, 1);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(Q.has('night') ? '#2f3d47' : '#bfe3f2');
+sc.add(new THREE.HemisphereLight('#fff', '#b9a48c', Q.has('night') ? 0.62 : 1.25));
+const d = new THREE.DirectionalLight('#fff1d8', Q.has('night') ? 0.3 : 2.4); d.position.set(3, 6, 4); sc.add(d);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshLambertMaterial({ color: '#8a8a8a' })); ground.rotation.x = -Math.PI / 2; sc.add(ground);
+const T = await (await fetch('../data/tuning.json')).json();
+const bike = new Scooter(sc, T.scooter); bike.reset(0, 0, 0);
+const rain = Q.has('rain') ? 1 : 0;
+for (let k = 0; k < 90; k++) bike.step(1 / 60, { throttle: 0, brake: 0, steer: 0, boost: false }, { wet: rain, rain, windX: 0, windZ: 0, puddle: false, sheltered: false }, { resolve: () => null });
+bike.sync(1, { wind: rain * 0.6, night: Q.has('night') ? 1 : 0, rain });
+const cam = new THREE.PerspectiveCamera(30, (W / N) / H, 0.1, 80);
+// 正面、斜前、側面、遊戲鏡頭（後上方）
+const views = [[0, 1.5, 5.2], [2.9, 1.7, 3.6], [5.0, 1.3, 0], [0, 3.3, -7.2]];
+views.forEach(([x, y, z], i) => {
+  if (i === 3) { cam.fov = 58; cam.updateProjectionMatrix(); cam.position.set(x, y, z); cam.lookAt(0, 1.3, 4.5); }
+  else { cam.fov = 30; cam.updateProjectionMatrix(); cam.position.set(x, y, z); cam.lookAt(0, 1.05, 0); }
+  r.setViewport(i * W / N, 0, W / N, H); r.setScissor(i * W / N, 0, W / N, H); r.render(sc, cam);
+});
+window.__done = true;
+</script>
