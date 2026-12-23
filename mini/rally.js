@@ -1,6 +1,7 @@
 // 沙沙天氣台 縣市大賽：玩任何一件小檢定，都替自己選的縣市加分；每週一 00:00（台北）重新計分。
 // 資料：Firebase sasa-games 的 mini/rally/<週>/<縣市代碼> ＝ 本週總分（只能往上加，一次最多 20 分，規則見 firebase/database.rules.json）。
 // 遊玩次數：mini/plays/<作品>/<YYYYMMDD> 每玩一次 +1（只有主控台看得到，給停損判斷用）。
+// 進站人數：mini/plays/<頁>v/<YYYYMMDD>，由 visit.js 記（每支裝置每天每頁一次）。網址加過 ?staff=1 的裝置是自己人，進站和遊玩都不記。
 import { CLOUD_CONFIG } from '../js/cloud_config.js';
 
 export const COUNTIES = [
@@ -33,12 +34,20 @@ export const rallyPoints = (score) => 5 + Math.max(0, Math.min(10, Math.round(sc
 const LS_AUTH = 'sasa-order-auth'; // 跟下單頁共用同一個匿名身分
 // 身分證明一小時有效；拿到後記在記憶體 50 分鐘，不用每次寫入都去換一張（拔河每 2 秒寫一次）
 let cached = null; // { tok, uid, exp }
+let pending = null; // 正在換身分證明的那一次請求
 const uidOf = (tok) => { try { return JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id || ''; } catch { return ''; } };
-async function token(cfg = CLOUD_CONFIG) {
-  if (cached && Date.now() < cached.exp) return cached.tok;
-  const tok = await freshToken(cfg);
-  cached = { tok, uid: uidOf(tok), exp: Date.now() + 50 * 60e3 };
-  return tok;
+// 幾個地方幾乎同時要身分證明時（一進站就記進站人數，手快的人馬上又按開始），共用同一次請求，不然第一次來的人會被開兩個匿名帳號
+function token(cfg = CLOUD_CONFIG) {
+  if (cached && Date.now() < cached.exp) return Promise.resolve(cached.tok);
+  if (pending) return pending;
+  const p = freshToken(cfg).then((tok) => {
+    cached = { tok, uid: uidOf(tok), exp: Date.now() + 50 * 60e3 };
+    return tok;
+  });
+  const done = () => { if (pending === p) pending = null; };
+  p.then(done, done);
+  pending = p;
+  return p;
 }
 // 這支手機的匿名玩家編號（規則用它限制每人寫入速度）
 export async function myUid() { await token(); return cached.uid; }
@@ -76,8 +85,10 @@ export async function patch(path, body) {
   return r.json();
 }
 
-// 記一次遊玩（失敗不影響遊戲）
-export function logPlay(game) { return increment(`mini/plays/${game}/${dayKey()}`, 1).catch(() => null); }
+// 自己人（網址加過 ?staff=1 的裝置，見 visit.js）：計數不算他們，主控台的數字才是外面來的人
+const isStaff = () => { try { return localStorage.getItem('sasa-mini-staff') === '1'; } catch { return false; } };
+// 記一次遊玩（失敗不影響遊戲；回傳記完後的次數，沒記到回傳 null）
+export function logPlay(game) { return isStaff() ? Promise.resolve(null) : increment(`mini/plays/${game}/${dayKey()}`, 1).catch(() => null); }
 // 替縣市加分，回傳加完後的總分
 export function addRally(county, pts) { return increment(`mini/rally/${weekKey()}/${county}`, pts); }
 // 本週排行：[{c, name, s}] 由高到低，22 縣市都列（0 分也列）

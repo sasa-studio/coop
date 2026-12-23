@@ -88,6 +88,8 @@ export function setupQuiz(o) {
   const gradeOf = (s) => grades.find((g) => s >= g.min);
   const dare = readDare(grades); // 朋友的成績（從分享連結進來才有）
   if (dare && oncePerSession(`sasa-mini-in-${quiz.id}`)) logPlay(`${quiz.id}in`);
+  // 進站計數（每支裝置每天一次，主控台 mini/plays/<作品>v）。動態載入：計數那支檔就算壞了，遊戲照常
+  import('./visit.js').then((m) => m.countVisit(quiz.id)).catch(() => {});
 
   // 結果卡上的沙沙用 512px 大圖（遊戲裡的小圖放大會糊）。最後一回合開始時，先把還有可能拿到的等第載好。
   const bigFaces = {};

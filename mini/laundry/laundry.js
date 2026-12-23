@@ -6,7 +6,7 @@ import { Ease, Spring } from '../../js/feel.js';
 import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
-import { setupQuiz } from '../quiz.js?v=5d729fb1';
+import { setupQuiz } from '../quiz.js?v=809eb69f';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=fc5b3f03';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
