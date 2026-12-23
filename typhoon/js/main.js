@@ -148,7 +148,7 @@ function readInput() {
   return { throttle, brake, steer, boost };
 }
 // 觸控：左邊搖桿、右邊油門／煞車／喇叭
-if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touchmode'); $('touch').classList.remove('hidden'); document.querySelector('#scr-title .note').textContent = '左邊搖桿轉彎，右邊油門、煞車。橫著拿比較好騎。'; }
+if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touchmode'); $('touch').classList.remove('hidden'); document.querySelector('#scr-title .note').innerHTML = '<span>左邊搖桿轉彎，右邊油門、煞車。</span><span>橫著拿比較好騎。</span>'; }
 {
   const stick = $('stick'), knob = $('knob'); let sid = null, cx = 0, cy = 0;
   stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; const r = stick.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; stick.setPointerCapture(sid); move(e); });
@@ -455,18 +455,73 @@ const TITLE = (() => {
   const fx = Math.sin(start.h), fz = Math.cos(start.h), rx = -fz, rz = fx;   // 路的方向（往東）、真正的右手邊（人行道那一側）
   return { fx, fz, rx, rz, x: city.P(4) + city.R / 2 + 9.5, z: city.P(3) + city.R / 2 - 0.7, h: start.h + 0.5 };
 })();
+// 標題那一欄一定要整個放進畫面，也不能蓋住騎士。手機瀏覽器扣掉網址列以後比螢幕矮很多
+// （直拿常常只有 640～700 高、橫拿 320～350），放不下就整欄等比例縮小：
+// 直的畫面最多佔下面 57%（上面留給騎士），橫的畫面不超過扣掉上下留邊以後的高度。
+const titleBox = { el: document.querySelector('.title'), top: 0, fov: 0, dirty: true };
+function fitTitle() {
+  const el = titleBox.el, h = el.offsetHeight; titleBox.dirty = false;
+  if (!h) return;   // 標題畫面收起來了
+  const tall = innerWidth / innerHeight < 1.15, cs = getComputedStyle(el.parentElement), padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+  const k = Math.min(1, (tall ? innerHeight * 0.57 : innerHeight - padT - padB) / h);
+  el.style.transformOrigin = tall ? '50% 100%' : '0 50%';
+  el.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : '';
+  let r = el.getBoundingClientRect();
+  if (k < 1) {
+    // 縮小以後擺回該在的位置：直的貼著下面的留邊，橫的上下置中
+    // （放不下的時候瀏覽器是從上面開始排，不擺回去會掉出畫面下緣）
+    const dy = tall ? innerHeight - padB - r.bottom : (innerHeight - r.height) / 2 - r.top;
+    if (Math.abs(dy) > 0.5) { el.style.transform = `translateY(${dy.toFixed(1)}px) scale(${k.toFixed(3)})`; r = el.getBoundingClientRect(); }
+  }
+  titleBox.top = r.top;
+}
+addEventListener('resize', () => { titleBox.dirty = true; });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { titleBox.dirty = true; });   // 字型載好以後那一欄的高度會變
+if (window.ResizeObserver) new ResizeObserver(() => { titleBox.dirty = true; }).observe(titleBox.el);        // 換上自己的角色後多一排字，也要重排（騎士身高也會變）
+// 騎士連車在鏡頭裡佔多大：把看得到的模型頂點都換到鏡頭座標，回傳左右、上下的斜率範圍（鏡頭要先擺好）。
+// 用量的不用猜的：玩家換上自己的角色（.vrm）身高會不一樣。只在視窗大小變了的時候量一次。
+const _m4 = new THREE.Matrix4(), _v3 = new THREE.Vector3();
+function riderSpan() {
+  const out = { tx0: Infinity, tx1: -Infinity, ty0: Infinity, ty1: -Infinity };
+  const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  player.root.updateMatrixWorld(true); camera.updateMatrixWorld();
+  player.root.traverse((o) => {
+    const pos = o.isMesh && shown(o) && o.geometry.attributes.position; if (!pos) return;
+    _m4.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld);
+    for (let i = 0; i < pos.count; i++) {
+      _v3.fromBufferAttribute(pos, i).applyMatrix4(_m4);
+      const tx = _v3.x / -_v3.z, ty = _v3.y / -_v3.z;
+      if (tx < out.tx0) out.tx0 = tx; if (tx > out.tx1) out.tx1 = tx; if (ty < out.ty0) out.ty0 = ty; if (ty > out.ty1) out.ty1 = ty;
+    }
+  });
+  return out;
+}
 function titleCamera() {
   const { fx, fz, rx, rz } = TITLE, wide = camera.aspect >= 1.15;
-  const along = (wide ? 4.3 : 6.1) + Math.sin(G.t * 0.21) * 0.3, side = 1.05 + Math.sin(G.t * 0.13) * 0.12;   // 慢慢前後晃，不是死的
-  camera.position.set(player.x + fx * along + rx * side, 1.36 + Math.sin(G.t * 0.29) * 0.07, player.z + fz * along + rz * side);
-  camLook.set(player.x, 1.12, player.z); camera.lookAt(camLook);
-  const fov = wide ? 38 : 56;
-  if (camera.fov !== fov || !camera.view || camera.view.fullWidth !== innerWidth || camera.view.fullHeight !== innerHeight) {
-    camera.fov = fov;
-    // 把「看的中心」移到畫面右邊（橫）或上面（直），另一邊留給標題
-    if (wide) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.21, -innerHeight * 0.02, innerWidth, innerHeight);
-    else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.265, innerWidth, innerHeight);
+  const place = (sway) => {   // sway 0＝正中間的位置（量大小用），1＝加上慢慢前後晃
+    const along = (wide ? 4.3 : 6.1) + sway * Math.sin(G.t * 0.21) * 0.3, side = 1.05 + sway * Math.sin(G.t * 0.13) * 0.12;
+    camera.position.set(player.x + fx * along + rx * side, 1.36 + sway * Math.sin(G.t * 0.29) * 0.07, player.z + fz * along + rz * side);
+    camLook.set(player.x, 1.12, player.z); camera.lookAt(camLook);
+  };
+  if (titleBox.dirty || camera.fov !== titleBox.fov || !camera.view || !camera.view.enabled || camera.view.fullWidth !== innerWidth || camera.view.fullHeight !== innerHeight) {
+    fitTitle();
+    const W = innerWidth, H = innerHeight;
+    if (wide) {
+      // 橫的畫面：把「看的中心」移到右邊，左邊留給標題
+      camera.fov = 38; camera.setViewOffset(W, H, -W * 0.21, -H * 0.02, W, H);
+    } else {
+      // 直的畫面：騎士擺在標題那一欄上面的空位正中間，大小剛好放得下（空位矮就拉廣一點，空位高就拉近一點）
+      place(0);
+      const sp = riderSpan(), free = Math.max(120, titleBox.top - 8);
+      const wantH = Math.min(free * 0.9, W * 0.86 * (sp.ty1 - sp.ty0) / (sp.tx1 - sp.tx0));   // 騎士要畫多高：不超過空位，左右也要放得下
+      const tanHalf = clamp(H * (sp.ty1 - sp.ty0) / (2 * wantH), Math.tan(15 * Math.PI / 180), Math.tan(35 * Math.PI / 180));
+      const ppu = H / 2 / tanHalf;                 // 斜率 1 在畫面上是幾個畫素
+      camera.fov = 2 * Math.atan(tanHalf) * 180 / Math.PI;
+      camera.setViewOffset(W, H, ppu * (sp.tx0 + sp.tx1) / 2, H / 2 - ppu * (sp.ty0 + sp.ty1) / 2 - (8 + free / 2), W, H);
+    }
+    titleBox.fov = camera.fov;
   }
+  place(1);
 }
 // 騎士轉頭看鏡頭，偶爾歪一下頭
 const titleLook = () => ({ look: -0.66 + Math.sin(G.t * 0.21) * 0.05, tilt: Math.sin(G.t * 0.9) * 0.035 });

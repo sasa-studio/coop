@@ -169,13 +169,14 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.waitForFunction(() => !__game.G.job, null, { timeout: 30000 }).catch(() => {});
   const fin = await p.evaluate(() => ({ done: !__game.G.job, paid: __game.G.money - __game.G.money0 }));
   check('颱風前夜扶住招牌：停穩一陣子才完成', hold.task === '幫阿寬收雞排招牌' && mid && fin.done && fin.paid > 0, JSON.stringify({ ...hold, mid, ...fin }));
-  // 8. 標題畫面：三種螢幕都看得到騎士的臉，而且沒有被字蓋住；放到下雨再按出發，會回到晴朗早晨的順向車道
+  // 8. 標題畫面：每種螢幕都看得到整個騎士，沒有被字蓋住；放到下雨再按出發，會回到晴朗早晨的順向車道。
+  //    手機瀏覽器扣掉網址列以後比螢幕矮很多（直拿 390×664、橫拿 844×340 才是實際大小），所以矮的也要量
   const BASE = URL.split('?')[0];
-  for (const [name, w, h] of [['電腦', 1280, 720], ['手機橫拿', 844, 390], ['手機直拿', 390, 844]]) {
+  for (const [name, w, h] of [['電腦', 1280, 720], ['手機橫拿', 844, 390], ['手機直拿', 390, 844], ['手機橫拿扣掉網址列', 844, 340], ['小手機橫拿', 568, 320], ['手機直拿扣掉網址列', 390, 664], ['小手機直拿', 360, 640]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: name !== '電腦', isMobile: name !== '電腦' });
     const t = await ctx.newPage(); t.on('pageerror', (e) => errs.push(name + '：' + e.message));
     await t.goto(BASE + '?fixed'); await t.waitForFunction(() => window.__game && !document.getElementById('scr-title').classList.contains('hidden'), null, { timeout: 60000 });
-    await t.waitForTimeout(400);
+    await t.waitForTimeout(600);
     const face = await t.evaluate(() => {
       const g = __game, at = (obj) => { const v = obj.position.clone().set(0, 0, 0); obj.localToWorld(v); v.project(g.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; };
       const out = {};
@@ -183,15 +184,32 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
         const [x, y] = at(obj), el = document.elementFromPoint(x, y);
         out[k] = { x: Math.round(x), y: Math.round(y), 在畫面內: x > 16 && x < innerWidth - 16 && y > 16 && y < innerHeight - 16, 被字蓋住: !!(el && el.closest('.title')) };
       }
-      const r = document.querySelector('.title').getBoundingClientRect();
-      out.字 = { 在畫面內: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 出發鈕: !!document.getElementById('btn-start').offsetParent };
+      // 標題那一欄（每一行的外框合起來，歪歪的標題字也算）
+      const rows = [...document.querySelector('.title').children].filter((c) => c.getClientRects().length).map((c) => c.getBoundingClientRect());
+      const r = { left: Math.min(...rows.map((q) => q.left)), top: Math.min(...rows.map((q) => q.top)), right: Math.max(...rows.map((q) => q.right)), bottom: Math.max(...rows.map((q) => q.bottom)) };
+      out.字 = { 在畫面內: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 出發鈕: !!document.getElementById('btn-start').offsetParent, 範圍: [r.left, r.top, r.right, r.bottom].map(Math.round) };
+      // 騎士連車在畫面上的範圍：看得到的模型頂點全部投影
+      const v = g.camera.position.clone(), shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+      let l = 1e9, rr = -1e9, tp = 1e9, bt = -1e9;
+      g.player.root.updateMatrixWorld(true); g.camera.updateMatrixWorld();
+      g.player.root.traverse((o) => {
+        const pos = o.isMesh && shown(o) && o.geometry.attributes.position; if (!pos) return;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(g.camera);
+          const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+          l = Math.min(l, x); rr = Math.max(rr, x); tp = Math.min(tp, y); bt = Math.max(bt, y);
+        }
+      });
+      const ox = Math.min(rr, r.right) - Math.max(l, r.left), oy = Math.min(bt, r.bottom) - Math.max(tp, r.top);
+      out.騎士 = { 範圍: [l, tp, rr, bt].map(Math.round), 整個在畫面內: l >= 0 && tp >= 0 && rr <= innerWidth && bt <= innerHeight, 被字蓋到: ox > 2 && oy > 2 ? [Math.round(ox), Math.round(oy)] : 0, 佔畫面高: +((bt - tp) / innerHeight).toFixed(2) };
       // 騎士這一側的路緣：後面 10 公尺、前面 6.5 公尺內不能有行道樹或路燈（樹會擋在標題字後面、路燈會貼在鏡頭前）
       const pl = g.player, city = g.city, kerb = pl.z + 0.7;
       out.擋鏡頭的樹或路燈 = [...city.props.trees, ...city.props.lamps].filter((q) => Math.abs(q.z - (kerb + 0.9)) < 0.5 && q.x > pl.x - 10 && q.x < pl.x + 6.5).length;
       out.輪子貼地 = Math.abs(pl.root.position.y) < 0.001;
       return out;
     });
-    check(`標題畫面（${name}）：看得到騎士的臉，字都在畫面裡，沒有樹或路燈擋鏡頭`, face.臉.在畫面內 && !face.臉.被字蓋住 && face.車.在畫面內 && face.字.在畫面內 && face.字.出發鈕 && face.擋鏡頭的樹或路燈 === 0 && face.輪子貼地, JSON.stringify(face));
+    check(`標題畫面（${name}）：整個騎士都看得到、沒被字蓋住，字都在畫面裡，沒有樹或路燈擋鏡頭`, face.臉.在畫面內 && !face.臉.被字蓋住 && face.車.在畫面內 && face.騎士.整個在畫面內 && !face.騎士.被字蓋到 && face.騎士.佔畫面高 > 0.22 &&
+      face.字.在畫面內 && face.字.出發鈕 && face.擋鏡頭的樹或路燈 === 0 && face.輪子貼地, JSON.stringify(face));
     if (name === '電腦') {
       await t.evaluate(() => { const g = __game; g.G.paused = true; for (let i = 0; i < 60 * 30; i++) g.step(1 / 30); g.G.paused = false; });
       const wet = await t.evaluate(() => __game.player.coatS.value > 0.5);

@@ -43,8 +43,10 @@ kbd { font: 900 14px var(--font); background: #fff; border: 2px solid var(--line
 .en { margin: 4px 0 0; padding: 3px 16px; font-size: clamp(13px, 1.7vw, 18px); font-weight: 800; letter-spacing: .14em; color: var(--line); background: var(--paper); border: 3px solid var(--line); border-radius: 999px; transform: rotate(-3deg); }
 .sub { margin: -4px 0 0; font-size: 20px; background: var(--orange); color: #fff; border: 3px solid var(--line); border-radius: 999px; padding: 5px 20px; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
 .pitch { margin: 4px 0 8px; font-size: 19px; text-align: center; background: rgba(255,250,240,.92); border: 3px solid var(--line); border-radius: 18px; padding: 10px 20px; line-height: 1.55; }
+.pitch span { display: inline-block; }   /* 窄螢幕放不下時一段一段換行，不要從「變成」「雷陣雨」中間斷開 */
 .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 10px; font-size: 15px; background: rgba(255,250,240,.88); border: 3px solid var(--line); border-radius: 16px; padding: 8px 14px; max-width: 94vw; }
 .title .note { color: #fff; opacity: 1; text-shadow: 0 2px 0 var(--line); }
+.title .note span { display: inline-block; }   /* 窄螢幕從兩句中間換行，不要只掉一個字到下一行 */
 
 /* HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
@@ -146,8 +148,16 @@ body.touchmode .keys { display: none; }
 .rotate b { font-size: 24px; } .rotate span { font-size: 15px; }
 @media (orientation: portrait) { body.touchmode.playing:not(.rotate-ok) .rotate { display: grid; } }
 @media (max-aspect-ratio: 23/20) { .logo { font-size: clamp(64px, 17vw, 150px); } }
+/* 直的畫面但不高（手機瀏覽器扣掉網址列，常常只剩 640～700）：標題那一欄排緊一點，上面才有位置給騎士。
+   還是放不下的話，main.js 的 fitTitle 會把整欄等比例縮小 */
+@media (max-aspect-ratio: 23/20) and (max-height: 760px) {
+  .title { gap: 8px; } .sub { font-size: 17px; padding: 4px 16px; }
+  .pitch { font-size: 17px; margin: 0 0 2px; padding: 7px 16px; line-height: 1.45; }
+  .btn.big { font-size: 26px; padding: 13px 56px; }
+}
 /* 很矮的橫螢幕（小手機橫拿）：標題整欄要放得進一個畫面 */
 @media (max-height: 420px) and (min-aspect-ratio: 23/20) {
+  #scr-title { padding-top: 6px; padding-bottom: 6px; }
   .title { gap: 5px; width: min(52vw, 620px); } .logo { font-size: 52px; }
   .pitch { font-size: 13px; padding: 5px 10px; margin: 2px 0 4px; } .btn.big { font-size: 20px; padding: 8px 40px; }
   .title .note { font-size: 12px; } .vrm-row { margin-top: 2px; }
