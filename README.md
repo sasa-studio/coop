@@ -78,6 +78,7 @@
 - 計數（`mini/plays/<代號>/<日>`，主控台「資料」看）：`<頁>v` 進站人數（`laundryv`、`raincoatv`、`tugv`、小檢定首頁 `hubv`）、`<作品>` 開始一局、`<作品>g<等第>` 玩完拿到哪個等第（加起來就是完成局數）、`<作品>again` 再玩一次、`<作品>in` 從朋友的分享連結進來、`<作品>share` 按了分享。代號只能小寫英數、最多 16 個字，所以作品代號最多 11 個字。
   - 進站人數由 `mini/visit.js` 記：每支裝置每天每頁一次，機器人、自動測試、還在背景沒被看到的分頁不算。跟「開始」放在一起看，就知道一則貼文帶了幾個人進來、其中幾個人真的玩（進站多、開始少＝開場畫面留不住人；進站也少＝貼文沒帶到人）。
   - 自己人不算：任何一頁網址加 `?staff=1` 開一次（例如 https://sasa-games.web.app/mini/?staff=1 ），這支裝置之後的進站和遊玩都不記，畫面下方會跳一行提示；`?staff=0` 取消。自己測試用的手機、電腦都先開一次，數字才是外面來的人。
+  - 要留意：記進站要用匿名身分，所以每個新訪客一進站就會開一個匿名帳號（以前是按開始才開）。Firebase 匿名登入每個 IP 每小時最多 100 個新帳號，哪天流量爆衝、同一個電信出口的人很多時，先到主控台 Authentication 的設定把註冊額度調高，不然新來的人計數記不到、拔河也加入不了。
   - `visit.js` 是各頁用 `import()` 動態載入的，它壞了不會拖累遊戲；它只能用 `rally.js` 本來就有的 `logPlay`、`dayKey`（`rally.js` 沒帶版本號）。新的頁面要記進站，在那一頁加一行 `import('…/visit.js').then((m) => m.countVisit('<代號>')).catch(() => {})`。測試：`node mini/tests/visit_core_test.mjs`（判斷，PR 自動檢查會跑）、`node mini/tests/visit_test.cjs`（開瀏覽器的六段：一般訪客、不該算的、自己人、背景分頁、連不上雲端、手快的人只開一個匿名帳號）。
 - 縣市大賽：`mini/rally.js`（mini/rally/<週>/<縣市> 每週積分、mini/plays/<作品>/<日> 遊玩次數，規則在 firebase/database.rules.json 的 mini 區塊）。
 - `mini/tug/`：沙沙世紀大拔河（每週題目在 `topics.json`，規則與計分 `tug_core.js`，測試 `node mini/tests/tug_core_test.mjs`、`node mini/tests/tug_playtest.cjs`；網址加 `?mock` 用假資料）。玩法是「嘿咻節奏」：跟著節拍按才有力、狂點會「太急了」，每人每回合 120 點力氣。防作弊靠資料庫規則：每人 1.8 秒最多寫一次、每回合最多 900、只能寫伺服器時間算出的這一回合、選邊鎖定；資料週路徑是 `w2972` 這種（1970 年起第幾個台北週）。付費支持「沙沙加油團」設定在 `mini/support.js`（Gumroad 商品上架後把 LIVE 改 true），謝禮桌布在 `mini/gift/`。
