@@ -39,7 +39,7 @@ textarea { font: 800 17px/1.5 var(--font); color: var(--text); border: 3px solid
 
 .order { margin-top: 6px; max-width: 520px; }
 .order .agree { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; }
-.order .agree input { width: auto; margin-top: 4px; }
+.order .agree input { width: 20px; height: 20px; margin-top: 2px; flex: none; }   /* 手機上要按得到 */
 .msg { margin: 0; min-height: 1.2em; font-weight: 900; color: #b0413e; }
 .unlock { margin-top: 10px; }
 .unlock input { font: 800 17px var(--font); border: 3px solid var(--line); border-radius: 14px; padding: 8px 10px; width: 12em; }
