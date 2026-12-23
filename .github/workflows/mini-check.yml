@@ -1,6 +1,7 @@
-# 小檢定（mini/）的 PR 自動檢查：只跑不用開瀏覽器的兩項，十幾秒跑完。
+# 小檢定（mini/）的 PR 自動檢查：只跑不用開瀏覽器的三項，十幾秒跑完。
 #   1 版本號：小檢定各作品的頁面與程式互相引用的 ?v= 要等於內容雜湊（改了檔卻忘了跑 stamp_versions.cjs，會在這裡擋下來）
 #   2 拔河規則測試（回合、繩子位置、節拍；每一週的題目有沒有產分享頁）
+#   3 進站計數的判斷（真人要算，機器人、自動測試、自己人、今天算過的不算）
 # 要開瀏覽器的試玩測試（laundry_playtest、raincoat_playtest、tug_playtest…）還是在本機跑，做法見 README。
 name: 小檢定檢查
 on:
@@ -26,3 +27,5 @@ jobs:
         run: node mini/tests/stamp_versions.cjs --check
       - name: 拔河規則測試
         run: node mini/tests/tug_core_test.mjs
+      - name: 進站計數判斷
+        run: node mini/tests/visit_core_test.mjs

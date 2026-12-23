@@ -121,6 +121,8 @@ document.getElementById('random').href = LIVE[Math.floor(Math.random() * LIVE.le
 </script>
 <script type="module">
 import { board, myCounty, weekKey } from './rally.js';
+// 進站計數（每支裝置每天一次，主控台 mini/plays/hubv）。動態載入：計數那支檔就算壞了，這一頁照常
+import('./visit.js').then((m) => m.countVisit('hub')).catch(() => {});
 // 縣市大賽：預設列前 8 名（自己的縣市不在裡面就補在最後），從結果頁點「看全台排行」進來（#rally）就整份攤開
 const ol = document.getElementById('board'), more = document.getElementById('board-more');
 const TOP = 8;

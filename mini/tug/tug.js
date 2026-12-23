@@ -44,6 +44,8 @@ const shareUrl = () => (TOPICS && TOPICS[WEEK] ? `${SHARE_URL}w/${WEEK}/${me.sid
   const rest = qs.toString().replace(/=(?=&|$)/g, ''); // ?mock 這種沒有值的參數不要多一個等號
   try { history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash); } catch { /* 改不了網址就算了 */ }
 })();
+// 進站計數（每支裝置每天一次，主控台 mini/plays/tugv）。動態載入：計數那支檔就算壞了，拔河照常；假資料模式不記
+if (!MOCK) import('../visit.js').then((m) => m.countVisit('tug')).catch(() => {});
 
 // ───────── 題目 ─────────
 let T = null, TOPICS = null;

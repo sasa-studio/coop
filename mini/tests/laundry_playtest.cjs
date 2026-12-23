@@ -48,4 +48,4 @@ async function play(p, mode, out) {
 
 // oldHtml：以前上線過的 index.html，用來驗「舊頁面配新程式」。
 //   d45d4d5＝最早那一版（沒有分享列、戰帖、下一件，新程式要自己補）；c595fb4＝搬到共用流程前的最後一版（還連 laundry.css）
-runQuizSuite({ id: 'laundry', hook: '__laundry', mode, out, play, sets, oldHtml: ['d45d4d5', 'c595fb4'] }).catch((e) => { console.error(e); process.exit(1); });
+runQuizSuite({ id: 'laundry', hook: '__laundry', mode, out, play, sets, oldHtml: ['d45d4d5', 'c595fb4', 'cbfe4e2'] }).catch((e) => { console.error(e); process.exit(1); });
