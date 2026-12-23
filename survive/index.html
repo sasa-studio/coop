@@ -137,6 +137,8 @@ table.res td:last-child{text-align:right;font-weight:700}
 .build{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .build .it{display:flex;align-items:center;gap:4px;background:#fff;border:2px solid var(--plum);border-radius:12px;padding:2px 8px 2px 2px;font-size:14px}
 .stickyBar{position:sticky;bottom:-18px;background:var(--cream);padding:10px 0 4px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+/* 暫停、設定：主要按鈕（繼續、完成）固定在卡片下緣，上面的開關自己捲；電腦上跟原本一樣上下疊滿版 */
+.stickyBar.stack{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
 /* 手機橫拿（矮螢幕）主畫面：按鈕改一排三個、招牌縮小，全部功能都點得到（12/19 稽查：844×390 下面四顆鈕被切掉、不能捲） */
 @media (max-height:500px) and (orientation:landscape){
  #screen.title{overflow-y:auto;justify-content:flex-start;gap:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
@@ -149,6 +151,35 @@ table.res td:last-child{text-align:right;font-weight:700}
  #screen.title .menuBtns .btn{min-height:40px;padding:6px 10px;font-size:16px}
  #screen.title .menuBtns .btn.big{min-height:46px;font-size:20px}
  #screen.title .hint{margin-bottom:6px !important}
+ /* 進關後的畫面（12/23 實際用手機橫拿走一遍才看到）：暫停要往下捲才有「繼續」、選隊員一次只露出半排 */
+ .panel{padding:12px 14px}
+ .panel h2{font-size:21px;margin-bottom:6px}
+ .stickyBar{bottom:-12px;padding:8px 0 2px}
+ .stickyBar.stack{flex-direction:row;align-items:center}
+ .stickyBar.stack .btn{flex:1 1 0}
+ .stickyBar .btn.big{min-height:48px;font-size:20px;padding:8px 24px}
+ .toggle{min-height:48px;padding:4px 6px 4px 12px;font-size:16px}
+ .lvtitle{font-size:24px}
+ #screen[data-scr="prep"] .panel>h2:first-of-type{margin:-40px 0 8px !important;line-height:40px;pointer-events:none}
+ #screen[data-scr="prep"] .panel>.grid:not([style]){grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+ #screen[data-scr="prep"] .tile{display:grid;grid-template-columns:76px 1fr;column-gap:8px;row-gap:0;align-items:center;justify-items:start;text-align:left;padding:6px 8px}
+ #screen[data-scr="prep"] .tile .stage{grid-row:1/span 3;width:76px;height:74px;margin:0}
+ #screen[data-scr="prep"] .tile .stage::before{width:70px;height:70px;bottom:2px}
+ #screen[data-scr="prep"] .tile .stage::after{width:40px;height:8px;bottom:3px}
+ #screen[data-scr="prep"] .tile .stage canvas{width:68px !important;height:68px !important}
+ #screen[data-scr="prep"] .tile .padlock{width:24px;height:24px;font-size:12px;right:0;bottom:2px}
+ #screen[data-scr="prep"] .tile .nm{font-size:17px;align-self:end}
+ #screen[data-scr="prep"] .tile .muted{font-size:12px}
+ #screen[data-scr="prep"] .tile .ds{font-size:12px;line-height:1.3;align-self:start}
+ #screen[data-scr="prep"] .tile .btn{grid-column:1/-1;justify-self:stretch;min-height:36px !important;margin-top:4px}
+ #screen[data-scr="prep"] .bubble{margin-top:8px !important;font-size:14px;padding:4px 12px 4px 6px}
+}
+/* 升級三選一：手機橫拿三張一定排同一列（667 寬時第三張原本掉到下一排、只露出一半）。600 以下照下面那段改成直的三列 */
+@media (max-height:500px) and (orientation:landscape) and (min-width:601px){
+ .cards{flex-wrap:nowrap;gap:10px;margin:4px 0}
+ .card{flex:1 1 0;width:auto;min-width:0;max-width:250px;min-height:0;padding:10px 8px 12px}
+ .card .nm{font-size:18px}
+ .card .ds{font-size:14px;line-height:1.35}
 }
 @media (max-width:600px){
  .cards{flex-direction:column;align-items:stretch;gap:10px}
@@ -956,7 +987,8 @@ const Snd = {
 // 全域狀態、畫布
 // =====================================================================
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-const G = { state: 'menu', W: 800, H: 600, dpr: 1, Z: 1, timeScale: 1, god: false, botIn: null, autoPick: false, acc: 0, menuT: 0, shake: 0, touch: false, cam: { x: 0, y: 0 },
+const G = { state: 'menu', W: 800, H: 600, dpr: 1, Z: 1, timeScale: 1, god: false, botIn: null, autoPick: false, acc: 0, menuT: 0, shake: 0, touch: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), // 手機、平板一開始就算觸控：衝刺鈕從第一秒就在，不會先跳出鍵盤說明
+   cam: { x: 0, y: 0 },
   perf: [], cards: [], flash: 0, slowmo: 0, lastFrameMs: 0, hudCache: {} };
 let run = null;
 const STEP = 1 / 60;
@@ -1016,6 +1048,16 @@ function showPlayButtons() {
   const nc = document.getElementById('netChip'); if (nc) nc.style.display = (G.state === 'menu' || G.state === 'results') ? 'block' : 'none';
   btnDash.style.display = inRun && (G.touch || G.W < 700) ? 'block' : 'none';
   if (!inRun) endJoy();
+  syncToasts();
+}
+// 提示條的位置跟著「現在」的畫面走：遊戲中在上面；選卡、選單時移到下面不擋卡片；
+// 結算時疊在下排按鈕的上面（原本成就提示會蓋住「換隊員／場景」）。每次換畫面都重算，
+// 不然選完升級卡回到遊戲，還沒消失的提示會留在畫面下面。
+function syncToasts() {
+  const t = document.getElementById('toasts'), scr = document.getElementById('screen'); if (!t) return;
+  const bar = G.state === 'results' && scr ? scr.querySelector('.stickyBar') : null;
+  t.classList.toggle('low', G.state !== 'play');
+  t.style.bottom = bar ? Math.round(window.innerHeight - bar.getBoundingClientRect().top + 8) + 'px' : '';
 }
 // =====================================================================
 // 工具
@@ -3011,11 +3053,11 @@ function paintStage(cv, stage) {
   c.save(); c.translate(w * 0.28, h * 0.55); CHAR_DRAW[UI.sel.char || 'sasa'](c, 18, { t: 0.2 }); c.restore();
 }
 function show(el, html, cls) { if (el === screenEl) { screenEl.dataset.scr = ''; $('banner').style.display = 'none'; toastsEl.classList.add('low'); if (!UI.dlgBlocking) { clearTimeout(UI.talkTimer); dlgEl.className = ''; dlgEl.innerHTML = ''; } } el.className = 'overlay show ' + (cls || ''); el.innerHTML = html; hydrate(el); el.scrollTop = 0; }
-function hideScreen() { screenEl.className = 'overlay'; screenEl.innerHTML = ''; toastsEl.classList.toggle('low', G.state !== 'play'); }
+function hideScreen() { screenEl.className = 'overlay'; screenEl.innerHTML = ''; syncToasts(); }
 function hideModal() { modalEl.className = 'overlay dim'; modalEl.innerHTML = ''; }
 function toast(msg, gold) {
   if (G.state === 'menu' && !gold) return;
-  toastsEl.classList.toggle('low', G.state !== 'play');
+  syncToasts();
   const d = document.createElement('div'); d.className = 'toast' + (gold ? ' gold' : ''); d.textContent = msg; toastsEl.appendChild(d);
   while (toastsEl.children.length > 3) toastsEl.removeChild(toastsEl.firstChild);
   setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, 2600);
@@ -3139,8 +3181,8 @@ function settingsHtml() {
 function goSettings() {
   show(screenEl, `<div class="panel" style="max-width:480px"><h2>設定</h2><div class="col">${settingsHtml()}
     <button class="btn pink" data-act="reset">清除所有存檔</button>
-    <div class="hint">${storageOK ? '進度自動存在這個瀏覽器中。' : '此環境無法使用儲存空間，進度不會保留。'}</div>
-    <button class="btn" data-act="title">完成</button></div></div>`, 'dim');
+    <div class="hint">${storageOK ? '進度自動存在這個瀏覽器中。' : '此環境無法使用儲存空間，進度不會保留。'}</div></div>
+    <div class="stickyBar stack"><button class="btn" data-act="title">完成</button></div></div>`, 'dim');
 }
 function goHelp() {
   show(screenEl, `<div class="panel" style="max-width:620px"><h2>玩法說明</h2><div style="font-size:16px;line-height:1.65">
@@ -3167,8 +3209,8 @@ function pauseGame() {
   if (G.state !== 'play') return;
   if (run && run.coop) { // 合作模式：世界不暫停，只開選單
     if (UI.coopCards != null) return; UI.coopPause = true;
-    show(screenEl, `<div class="panel" style="max-width:480px"><h2>選單（合作中，遊戲不會暫停）</h2><div class="col">${settingsHtml()}
-      <button class="btn big green" data-act="resume">回到遊戲</button>
+    show(screenEl, `<div class="panel" style="max-width:480px"><h2>選單（合作中，遊戲不會暫停）</h2><div class="col">${settingsHtml()}</div>
+      <div class="stickyBar stack"><button class="btn big green" data-act="resume">回到遊戲</button>
       <button class="btn pink" data-act="quit">${run.client ? '離開這局' : '結束這局（全隊）'}</button></div></div>`, 'coopdim');
     return;
   }
@@ -3180,8 +3222,8 @@ function pauseGame() {
   show(screenEl, `<div class="panel" style="max-width:560px"><h2>暫停中</h2>
     <div class="build">${build}</div>
     <div class="hint" style="margin:8px 0">生命 ${Math.ceil(run.p.hp)}/${s.maxHp}・傷害 ×${s.might.toFixed(2)}・護甲 ${s.armor}・冷卻 ×${s.cd.toFixed(2)}・範圍 ×${s.area.toFixed(2)}・移速 ×${s.speed.toFixed(2)}</div>
-    <div class="col">${settingsHtml()}
-    <button class="btn big green" data-act="resume">繼續</button>
+    <div class="col">${settingsHtml()}</div>
+    <div class="stickyBar stack"><button class="btn big green" data-act="resume">繼續</button>
     <button class="btn pink" data-act="quit">放棄這局</button></div></div>`, 'dim');
 }
 function resumeGame() { if (UI.coopPause) { UI.coopPause = false; hideScreen(); return; } if (G.state !== 'paused') return; hideScreen(); hideModal(); G.state = 'play'; G.acc = 0; showPlayButtons(); }
@@ -3317,6 +3359,7 @@ function showResults() {
     ${run.unlockedStage ? `<div class="bubble" style="max-width:none;margin-top:8px;background:#BDE5B4">新場景開放：${CFG.stages[run.unlockedStage].name}</div>` : ''}
     <div class="stickyBar"><button class="btn gray" data-act="title">主選單</button>${run.coop ? `<button class="btn blue" data-act="lb">排行榜</button><button class="btn green" data-act="online">線上大廳</button>` : `<button class="btn blue" data-act="prep">換隊員／場景</button><button class="btn green" data-act="again">再出發！</button>`}</div>
   </div>`, 'dim');
+  syncToasts(); // 成就提示比結算卡片早出來，卡片排好後把它移到下排按鈕上面
 }
 // ---------- 事件委派 ----------
 screenEl.addEventListener('click', e => {

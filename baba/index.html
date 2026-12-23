@@ -15,6 +15,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -82,6 +84,15 @@
     </button>
     <canvas id="fx"></canvas>
     <canvas id="wipe"></canvas>
+  </div>
+</div>
+<!-- 手機橫拿：這個遊戲是直的畫面，橫著玩舞台只剩三成大（844×390 時按鈕 24px、字 7px），請玩家轉直；可以跳過 -->
+<div id="rotate-tip" class="hidden">
+  <div class="rt-card">
+    <div class="rt-phone"><i></i></div>
+    <b>把手機轉直，畫面會大很多</b>
+    <p>拔拔樂是直的畫面，轉直之後插銷跟字才夠大</p>
+    <button id="rt-skip">橫的也要玩</button>
   </div>
 </div>
 <script type="module" src="js/game.js"></script>
