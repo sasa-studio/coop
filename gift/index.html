@@ -17,8 +17,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="交換禮物抽籤：一台手機主持，保證不會抽到自己。沙沙鑽進沙浴池幫你挖出禮物。4 人免費試玩，正式聚會一場 NT$99。">
-<link rel="stylesheet" href="../shop/shop.css?v=20261218a">
-<link rel="stylesheet" href="gift.css?v=20261218a">
+<link rel="stylesheet" href="../shop/shop.css?v=20261223a">
+<link rel="stylesheet" href="gift.css?v=20261223a">
 </head>
 <body>
 <header class="hero">
@@ -39,7 +39,7 @@
       <div class="stepper"><button type="button" id="minus" aria-label="少一人">－</button><b id="count">4</b><button type="button" id="plus" aria-label="多一人">＋</button></div>
       <span class="hint" id="limit-hint">免費試玩最多 4 人</span>
     </div>
-    <label>名字（一行一個，可留空，留空就用號碼）<textarea id="g-names" rows="5" placeholder="小明&#10;阿華&#10;佳佳&#10;Kevin"></textarea></label>
+    <label>名字（一行一個，可留空，留空就用號碼）<textarea id="g-names" rows="5" placeholder="小明&#10;阿華&#10;佳佳&#10;小芳"></textarea></label>
     <p class="hint">每個人帶來的禮物用跟自己一樣的號碼，例如 3 號帶來的禮物就是「3 號禮物」。</p>
     <div class="cta"><button class="btn primary" type="button" id="to-confirm">下一步</button></div>
   </section>
@@ -94,12 +94,12 @@
     <form class="form order" id="order" novalidate>
       <label>活動名稱<input id="o-title" maxlength="30" autocomplete="off"></label>
       <label>大約幾人<input id="o-count" type="number" min="5" max="40" value="12"></label>
-      <label>Email（寄付款方式與解鎖碼）<input id="o-email" type="email" maxlength="100" required autocomplete="email"></label>
+      <label>信箱（寄付款方式與解鎖碼）<input id="o-email" type="email" maxlength="100" required autocomplete="email"></label>
       <label>想說的話（活動日期等，可留空）<textarea id="o-note" rows="2" maxlength="300"></textarea></label>
       <label class="agree"><input type="checkbox" id="o-agree"> 我了解：解鎖碼是數位內容，寄出後不適用七天解除權；寄出前可全額取消。</label>
       <p class="msg" id="o-msg" role="status"></p>
       <button class="btn primary" type="submit" id="o-send">送出，現在不用付款</button>
-      <p class="hint">送出後我們寄付款方式給你，付款確認後寄解鎖碼。12/24 前的活動，請至少提早一天下單。</p>
+      <p class="hint">送出後我們寄付款方式給你，付款確認後寄解鎖碼。活動前請至少提早一天下單。</p>
     </form>
     <form class="row unlock" id="unlock">
       <label class="lbl" for="code">已經有解鎖碼？</label>
@@ -110,7 +110,7 @@
   </section>
 </main>
 <footer class="foot"><a href="../store/" style="color:inherit">沙漏工作室所有作品</a>　·　<a href="../card/" style="color:inherit">電子賀卡</a>　·　抽籤只在你的手機上進行，名字不會上傳　·　<a href="../shop/" style="color:inherit">小店營業公告包</a>　·　客服 sasastudio.tw@gmail.com</footer>
-<script src="gift.js?v=20261218a"></script>
+<script src="gift.js?v=20261223a"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
 </body>

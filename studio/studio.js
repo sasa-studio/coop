@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 function buildAskMail(o) {
   const subject = `【詢價】${o.svc}${o.shop ? `｜${o.shop}` : ''}`;
-  const body = [`想做：${o.svc}`, `稱呼：${o.name}`, `Email：${o.email}`, `店名或品牌：${o.shop || '（無）'}`, '', '內容：', o.note, '',
+  const body = [`想做：${o.svc}`, `稱呼：${o.name}`, `信箱：${o.email}`, `店名或品牌：${o.shop || '（無）'}`, '', '內容：', o.note, '',
     '（照片或參考圖可以直接附在這封信。）'].join('\n');
   return `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
@@ -25,7 +25,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault(); if (sending) return;
   const name = $('#a-name').value.trim(); const note = $('#a-note').value.trim(); const email = $('#a-email').value.trim();
   if (!name) { $('#a-msg').textContent = '怎麼稱呼你呢？'; $('#a-name').focus(); return; }
-  if (!okEmail(email)) { $('#a-msg').textContent = 'Email 好像不太對，我們要用它回覆報價。'; $('#a-email').focus(); return; }
+  if (!okEmail(email)) { $('#a-msg').textContent = '信箱好像不太對，我們要用它回覆報價。'; $('#a-email').focus(); return; }
   if (!note) { $('#a-msg').textContent = '寫一兩句想做的內容就好。'; $('#a-note').focus(); return; }
   const o = { id: askId(), svc: $('#a-svc').value, name, email, shop: $('#a-shop').value.trim(), note };
   sending = true; const btn = $('#a-send'); btn.disabled = true; btn.textContent = '送出中…';

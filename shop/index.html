@@ -18,14 +18,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="讓沙沙當你小店的臨時店員：輸入店名，一鍵做出剛出爐、今日完售、明日店休等 IG 限時動態公告圖。">
 <link rel="icon" href="art/sasa_hi.webp">
-<link rel="stylesheet" href="shop.css?v=20261217c">
+<link rel="stylesheet" href="shop.css?v=20261223a">
 </head>
 <body>
 <header class="hero">
   <img src="art/sasa_hi.webp" alt="" class="hero-sasa">
   <div>
-    <h1>沙沙小店營業公告包</h1>
-    <p class="lead">麵包剛出爐，限動也好了。</p>
+    <h1><span class="nb">沙沙小店</span><span class="nb">營業公告包</span></h1>
+    <p class="lead"><span class="nb">麵包剛出爐，</span><span class="nb">限動也好了。</span></p>
     <p>剛把熱騰騰的麵包端上架，手機就跳出「今天有開嗎？」輸入一次店名，沙沙幫你備好限時動態公告，從開放預訂到最後一顆賣完，挑一張就能發。</p>
     <p class="cta-line">免費試做，不用註冊。客製無浮水印 6 款 NT$499 起，一次買斷、沒有月費。</p>
     <div class="cta"><a class="btn primary" href="#try">免費試做</a><a class="btn" href="#plans">看購買方案</a></div>
@@ -80,11 +80,11 @@
       <div class="plan"><b>完整版</b><span class="price">NT$990</span><span>12 款全部</span><span>你的店名＋配色・無浮水印</span><span>之後的節慶公告優先通知</span></div>
     </div>
     <ul class="terms">
-      <li>交付：付款確認後 3 個工作天內，以 email 寄出 PNG 圖檔（限時動態尺寸 1080×1920）。</li>
+      <li>交付：付款確認後 3 個工作天內，把圖檔寄到你的信箱（限時動態尺寸 1080×1920）。</li>
       <li>修改：店名、小字、配色可免費修改 1 次。</li>
       <li>使用範圍：一間店可在自家 IG、Facebook、Threads、LINE 官方帳號重複使用，沒有期限。分店各需一份；轉給別家、轉售、改畫角色、做成商品或付費廣告要另外洽談。</li>
       <li>退款：這是依你的店名客製的數位內容，寄出檔案後不適用七天解除權（消保法合理例外），下單前會請你勾選同意；寄出前都可以全額取消。</li>
-      <li>製作方式：沙沙角色與背景由 AI 輔助繪製，工作室逐張檢查後定稿；台詞經工作室挑選校對。</li>
+      <li>製作方式：沙沙角色與背景由人工智慧輔助繪製，工作室逐張檢查後定稿；台詞經工作室挑選校對。</li>
     </ul>
     <form class="order" id="order" novalidate>
       <h3>下單（現在不用付款，我們回信確認後再付）</h3>
@@ -98,7 +98,7 @@
         <label>店名（印在圖上）<input id="o-shop" maxlength="14" autocomplete="organization"></label>
         <label>小字（營業時間、地址或一句話）<input id="o-sub" maxlength="24"></label>
         <label>店型<select id="o-kind"><option>麵包店</option><option>咖啡廳</option><option>甜點店</option><option>其他（備註寫）</option></select></label>
-        <label>你的 Email（回覆報價用）<input id="o-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
+        <label>你的信箱（回覆報價用）<input id="o-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
         <label>風格<select id="o-style"><option>沙沙插畫</option><option>牛皮紙手繪</option><option>米白簡約</option></select></label>
         <label>主色（試做區選的）<span class="accent-show"><i id="o-accent"></i><span id="o-accent-txt"></span></span></label>
         <label class="wide">想說的話（可留空：品牌色色號、想加的公告…）<textarea id="o-note" rows="3" maxlength="300"></textarea></label>
@@ -106,12 +106,12 @@
       <label class="agree"><input type="checkbox" id="o-agree"> 我了解這是客製數位內容，檔案寄出後不適用七天解除權；寄出前可全額取消。</label>
       <p class="hint" id="o-msg" role="status"></p>
       <button class="btn primary" type="submit" id="o-send">送出訂單</button>
-      <p class="hint">送出後我們一個工作天內寄信到你的 Email，告訴你付款方式。現在不用付款。也可以直接寫信到 <b>sasastudio.tw@gmail.com</b>。</p>
+      <p class="hint">送出後我們一個工作天內寄信到你的信箱，告訴你付款方式。現在不用付款。也可以直接寫信到 <b>sasastudio.tw@gmail.com</b>。</p>
     </form>
   </section>
 </main>
 <footer class="foot"><a href="../store/" style="color:inherit">沙漏工作室所有作品</a>　·　<a href="../card/" style="color:inherit">電子賀卡</a>　·　免費體驗的圖片只在你的瀏覽器產生，不會上傳　·　<a href="../studio/" style="color:inherit">想做網站或客製貼圖？</a>　·　<a href="../gift/" style="color:inherit">交換禮物抽籤</a>　·　客服 sasastudio.tw@gmail.com</footer>
-<script src="shop.js?v=20261217c"></script>
+<script src="shop.js?v=20261223a"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
 </body>
