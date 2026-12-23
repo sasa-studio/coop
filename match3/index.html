@@ -15,13 +15,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <style>
 :root{
   --plum:#4B3A4E; --cream:#F6F3EC; --body:#B4BCCF; --shade:#97A1B8; --pink:#F2C2C0; --blush:#F4A7A3; --eye:#2E2433;
   --acorn:#C8935A; --lime:#A8D5A2; --lemon:#F2D16B; --russet:#C8805A; --char:#3E3A44; --blue:#4F7FC1; --red:#D9534F;
   --night:#2E4756; --night2:#3B5A69; --moss:#7DB27A; --paper:#FBF7EE;
   --cs:44px;
-  --font:"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC","WenQuanYi Zen Hei","Noto Sans CJK TC",sans-serif;
+  --font:"Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC","WenQuanYi Zen Hei","Noto Sans CJK TC",sans-serif; /* 粉圓體：跟其他沙沙遊戲同一套字，載不到就用系統字 */
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--night);font-family:var(--font);color:var(--plum);
@@ -165,6 +167,26 @@ svg{display:block}
   .bst{width:64px;height:64px}
   .side-title{display:block;color:var(--cream);font-weight:900;font-size:24px}
 }
+/* 手機橫拿（寬不到 900 的矮螢幕）：棋盤放中間用滿高度，沙沙與道具在左、目標與步數在右。
+   原本照直拿的排法上下疊，棋盤只剩 150px、一格 19px，手指點不到（2026-12-23 實際進關才發現）。 */
+@media (max-height:500px) and (orientation:landscape) and (max-width:899px){
+  #game{grid-template-areas:"foot board hud";grid-template-columns:minmax(132px,1fr) minmax(0,calc(100vh - 4px)) minmax(150px,1fr);grid-template-rows:100%}
+  .boardWrap{padding:0}
+  .hud{justify-content:center;padding:8px 10px 8px 2px;gap:8px;min-width:0}
+  .hudRow{flex-wrap:wrap;justify-content:space-between}
+  .hudRow .goals{order:3;flex-basis:100%;min-height:50px}
+  .moves{width:56px;height:56px}
+  .moves b{font-size:23px}
+  .scoreRow{flex-wrap:wrap;gap:4px 8px}
+  .scoreRow .sbar{flex-basis:100%;order:3}
+  .scoreRow .sc{flex:1;min-width:0}
+  .foot{flex-direction:column;justify-content:center;padding:8px 2px 8px 10px;gap:10px;align-items:center;min-width:0}
+  .sasaBox{flex-direction:column-reverse;flex:0 0 auto;align-items:center;gap:4px;max-width:100%}
+  .sasaAv{width:78px;height:86px}
+  .bubble{font-size:13px;padding:4px 8px}
+  .boosters{flex-wrap:wrap;justify-content:center;gap:8px}
+  .bst{width:50px;height:50px}
+}
 
 /* ---------- fx ---------- */
 .beam{position:absolute;background:var(--cream);border:3px solid var(--plum);border-radius:999px;animation:beam .38s ease-out forwards}
@@ -260,6 +282,32 @@ svg{display:block}
 .friend .btn.small{padding:4px 9px}
 .help{font-size:12px!important;opacity:.8}
 .sceneBox.visit{border-width:3px;border-radius:18px;margin:4px 0}
+/* 這一段要放在樣式表最後面：同樣寫法的規則，後面的才會蓋過前面的 */
+/* 手機橫拿的主畫面與卡片（不分寬度，矮螢幕都適用）：
+   主畫面小屋與按鈕左右排（原本只看得到「開始」，其他要往下捲）；
+   關卡說明、過關、失敗、暫停的卡片放寬，內容自己捲，按鈕固定在卡片下緣（原本「開始！」「再試一次」被切在畫面外）。 */
+@media (max-height:500px) and (orientation:landscape){
+  #home .topbar,#map .topbar{padding:6px 12px}
+  .homeBody{flex-direction:row;align-items:center;justify-content:center;gap:16px;padding:0 14px 8px}
+  .sceneBox{width:min(42vw,calc((100vh - 76px) * 1.5));max-width:none}
+  .sceneBubble{font-size:13px;padding:4px 10px;top:6px}
+  .homeBtns{width:min(46vw,380px);max-width:none;gap:8px}
+  .homeBtns .btn.big{min-height:50px;font-size:20px;padding:8px 20px}
+  .homeBtns .row{gap:8px}
+  .homeBtns .row .btn{min-height:42px;padding:6px 8px;font-size:16px}
+  .progressLine{font-size:13px}
+  #modal{padding:8px}
+  .card{max-width:min(620px,96vw);max-height:calc(100% - 4px);padding:12px 16px}
+  .card h2{font-size:22px;margin:0 0 6px}
+  .card p{margin:4px 0;font-size:15px}
+  .card>.btns{position:sticky;bottom:-12px;z-index:2;background:var(--paper);margin-top:8px;padding:8px 0 4px;flex-direction:row;flex-wrap:wrap;gap:8px;align-items:center}
+  .card>.btns>.btn{flex:1 1 190px;white-space:nowrap}
+  .card>.btns>.btn.big{min-height:50px;font-size:20px;padding:8px 20px}
+  .card>.btns>.btns{flex:2 1 250px;gap:8px}
+  .bigStars{margin:0 0 2px}
+  .bigStars svg{width:46px;height:46px}
+  .bigStars .s2{transform:translateY(-8px)}
+}
 </style>
 </head>
 <body>
@@ -1330,15 +1378,15 @@ const LEVELS = [
     '##....##','#......#','........','........','........','........','#......#','##....##'] },
   { moves: 18, stars: [0, 13500, 24500], colors: 5, goals: [['moss']], layout: [
     '........','........','..mmmm..','..mmmm..','..mmmm..','..mmmm..','........','........'] },
-  { moves: 22, stars: [0, 18000, 29500], colors: 5, goals: [['moss'],['c',2,20]], layout: [
+  { moves: 26, stars: [0, 18000, 29500], colors: 5, goals: [['moss'],['c',2,20]], layout: [ // 步數 22→26（12/23 模擬：只看當下消最多的玩法原本只有四成過）
     'm......m','mm....mm','.m....m.','........','........','.m....m.','mm....mm','m......m'] },
   { moves: 16, stars: [0, 11000, 20500], colors: 5, goals: [['crate']], layout: [
     '........','........','.c.cc.c.','........','........','.c.cc.c.','........','........'] },
-  { moves: 22, stars: [0, 18000, 26000], colors: 5, goals: [['acorn',3]], acornMax: 2, layout: [
+  { moves: 28, stars: [0, 18000, 26000], colors: 5, goals: [['acorn',3]], acornMax: 2, layout: [ // 步數 22→28：第一次出現橡實的關，原本只有兩成多過，教新東西的關不該是難關
     '..a..a..','........','........','........','........','........','........','........'] },
   { moves: 24, stars: [0, 22000, 34000], colors: 5, goals: [['moss']], layout: [
     '........','.MMMMMM.','.M....M.','.M....M.','.M....M.','.M....M.','.MMMMMM.','........'] },
-  { moves: 24, stars: [0, 17500, 29500], colors: 5, goals: [['crate'],['acorn',3]], acornMax: 2, layout: [
+  { moves: 30, stars: [0, 17500, 29500], colors: 5, goals: [['crate'],['acorn',3]], acornMax: 2, layout: [ // 步數 24→30：第一章最後一關，原本只有兩成多過
     '........','........','........','cc....cc','cc....cc','........','........','........'] },
   // ---- 第二章 苔原溪谷 (11-20)
   { moves: 18, stars: [0, 14000, 24000], colors: 5, goals: [['lock'],['c',0,18]], layout: [

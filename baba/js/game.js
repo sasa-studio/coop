@@ -66,6 +66,19 @@ function fit() {
 addEventListener('resize', fit);
 fit();
 
+// 手機橫拿時請玩家轉直：直的舞台塞進橫的手機只剩三成大（844×390 時過關按鈕 55×24px、字約 7px）。
+// 只在觸控的矮螢幕出現（電腦視窗再扁也不跳）；按「橫的也要玩」之後這次開網頁就不再提醒。
+// 玩家的瀏覽器可能還留著舊的 index.html（沒有提示那一塊）卻抓到新的這支程式：找不到就什麼都不做，不能讓整個遊戲開不起來。
+const rotateTip = () => {
+  const tip = $('rotate-tip'); if (!tip) return;
+  let skip = false; try { skip = sessionStorage.getItem('sasa-baba-landscape') === '1'; } catch (e) { /* 無妨 */ }
+  const land = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)').matches;
+  tip.classList.toggle('hidden', !land || skip);
+};
+if ($('rt-skip')) $('rt-skip').addEventListener('click', () => { try { sessionStorage.setItem('sasa-baba-landscape', '1'); } catch (e) { /* 無妨 */ } rotateTip(); });
+addEventListener('resize', rotateTip); addEventListener('orientationchange', rotateTip);
+rotateTip();
+
 // ---------------------------------------------------------------- 關卡建立
 function buildLevel(index) {
   const data = LEVELS[index];
