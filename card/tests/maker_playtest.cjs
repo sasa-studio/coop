@@ -22,14 +22,17 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     check(/格式不對/.test(await p.textContent('#code-msg')), `${vp.width} 錯的碼擋下`);
     // Gumroad 通行碼（API 用假回應）：找不到、用完、可用＋產生連結時計次、網路不通放行
     const calls = [];
-    await p.route('https://api.gumroad.com/**', async (route) => {
+    // 假的收款平台會記張數：計次（increment）一次就加一，跟真的一樣
+    const used = { '600D': 3, FFFF: 30, ED6E: 29, '5EC0': 0 };
+    const mock = async (route) => {
       const f = new URLSearchParams(route.request().postData() || ''); calls.push(f.get('increment_uses_count') + ':' + f.get('license_key').slice(0, 4));
-      const k = f.get('license_key');
-      if (k.startsWith('0FF1')) return route.abort();
-      if (k.startsWith('BAD0')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"success":false,"message":"That license does not exist for the provided product."}' });
-      const uses = k.startsWith('FFFF') ? 30 : 3;
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, uses, purchase: { refunded: false, quantity: 1 } }) });
-    });
+      const k = f.get('license_key'), h = k.slice(0, 4);
+      if (h === '0FF1') return route.abort();
+      if (h === 'BAD0') return route.fulfill({ status: 404, contentType: 'application/json', body: '{"success":false,"message":"That license does not exist for the provided product."}' });
+      if (f.get('increment_uses_count') === 'true') used[h] = (used[h] || 0) + 1;
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, uses: used[h] || 0, purchase: { refunded: false, quantity: 1 } }) });
+    };
+    await p.route('https://api.gumroad.com/**', mock);
     await p.click('.tpl:nth-child(4)'); await p.waitForTimeout(300);
     const key = (h) => `${h}AAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD`;
     await p.fill('#code', key('BAD0')); await p.click('#code-go'); await p.waitForTimeout(300);
@@ -38,6 +41,8 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     check(/用完/.test(await p.textContent('#code-msg')), `${vp.width} Gumroad 用完擋下`);
     await p.fill('#code', key('600D').toLowerCase()); await p.click('#code-go'); await p.waitForTimeout(300);
     check(/剩 27 張/.test(await p.textContent('#code-msg')) && await p.isVisible('#make-link'), `${vp.width} Gumroad 通行碼解鎖`);
+    // 2026-12-23 實際付款測試抓到：解鎖後貼碼那塊會收起來，「還剩幾張」跟著看不見。按鈕上面要留一行看得到的
+    check(await p.isVisible('#key-note') && /還剩 27 張/.test(await p.textContent('#key-note')), `${vp.width} 解鎖後看得到還剩幾張`);
     await p.click('#make-link'); await p.waitForTimeout(400);
     check(calls.includes('true:600D') && /view\.html#d=/.test(await p.inputValue('#r-link')), `${vp.width} 產生連結時計次一次`);
     // 2026-12-22：通行碼不放進連結（連結是要傳給別人的），改放互動版標記
@@ -48,6 +53,13 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     check(calls.filter((c) => c === 'true:600D').length === n1, `${vp.width} 同一張卡重按一次不會再扣張數`);
     await p.fill('#f-m', '第一行\n第二行\n多寫一行'); await p.waitForTimeout(100); await p.click('#make-link'); await p.waitForTimeout(400);
     check(calls.filter((c) => c === 'true:600D').length === n1 + 1, `${vp.width} 內容改了再產生才扣下一張`);
+    check(/還剩 25 張/.test(await p.textContent('#key-note')), `${vp.width} 產生後剩餘張數跟著更新`);
+    // 2026-12-23 實際付款測試抓到：重新整理頁面（手機切去 LINE 再回來常會這樣）後，同一張卡再產生一次會多扣一張
+    const before = await p.inputValue('#r-link');
+    await p.reload(); await p.waitForTimeout(700);
+    check(await p.isVisible('#key-note') && /還剩 25 張/.test(await p.textContent('#key-note')), `${vp.width} 重新整理後自動解鎖、看得到剩餘張數`);
+    await p.click('#make-link'); await p.waitForTimeout(400);
+    check(calls.filter((c) => c === 'true:600D').length === n1 + 1 && await p.inputValue('#r-link') === before, `${vp.width} 重新整理後同一張卡再產生不會多扣，連結也一樣`);
     await p.fill('#f-m', '第一行\n第二行');
     let viewCalls = 0; const countView = (r) => { viewCalls++; return r.abort(); };
     await ctx.route('https://api.gumroad.com/**', countView);   // 製作頁自己的假回應優先，這裡只會接到看卡頁的連線
@@ -100,6 +112,31 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     await sv.close();
     await p.reload(); await p.waitForTimeout(500);
     check(await p.inputValue('#f-sx') === '' && await p.inputValue('#f-sh') === '第一次看海', `${vp.width} 重新整理後祕密不留、提示留著`);
+    // 有祕密的卡每次加密出來的亂碼都不同，也不能每按一次就扣一張
+    await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
+    await p.route('https://api.gumroad.com/**', mock);
+    await p.fill('#f-m', '正文'); await p.click('#x-secret summary'); await p.fill('#f-sx', '只有你知道'); await p.fill('#f-pw', '一二三四');
+    await p.fill('#code', key('5EC0')); await p.click('#code-go'); await p.waitForTimeout(300);
+    await p.click('#make-link'); await p.waitForTimeout(1500);
+    const s1 = used['5EC0']; await p.click('#make-link'); await p.waitForTimeout(1500);
+    check(s1 === 1 && used['5EC0'] === 1 && /還剩 29 張/.test(await p.textContent('#key-note')), `${vp.width} 有祕密的卡重按一次不會再扣`);
+    // 最後一張用完之後：這張卡還拿得到連結，改了內容才會被擋下來
+    await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
+    await p.click('.tpl:nth-child(4)'); await p.fill('#f-m', '最後一張');
+    await p.fill('#code', key('ED6E')); await p.click('#code-go'); await p.waitForTimeout(300);
+    check(/還剩 1 張/.test(await p.textContent('#key-note')), `${vp.width} 剩最後一張時照實說`);
+    await p.click('#make-link'); await p.waitForTimeout(400);
+    const lastLink = await p.inputValue('#r-link');
+    check(used.ED6E === 30 && /剛好用完/.test(await p.textContent('#key-note')) && /view\.html#d=/.test(lastLink), `${vp.width} 最後一張產生成功，並說明張數用完`);
+    await p.reload(); await p.waitForTimeout(700);
+    check(await p.isVisible('#make-link') && /已經用完/.test(await p.textContent('#key-note')), `${vp.width} 張數用完後重新整理，原本那張卡還是解鎖的`);
+    await p.click('#make-link'); await p.waitForTimeout(400);
+    check(used.ED6E === 30 && await p.inputValue('#r-link') === lastLink, `${vp.width} 張數用完後，原本那張卡還拿得到同一個連結`);
+    await p.fill('#f-m', '想多做第 31 張'); await p.waitForTimeout(100); await p.click('#make-link'); await p.waitForTimeout(400);
+    check(await p.isVisible('#send-paid') && /用完/.test(await p.textContent('#code-msg')) && await p.isHidden('#result'), `${vp.width} 張數用完後改了內容就擋下來`);
+    await p.fill('#f-m', '最後一張'); await p.waitForTimeout(100); await p.click('#code-go'); await p.waitForTimeout(300);
+    check(await p.isVisible('#make-link') && /已經用完/.test(await p.textContent('#key-note')), `${vp.width} 改回原本那張又拿得到`);
+    await p.unroute('https://api.gumroad.com/**');
     check(!errs.length, `${vp.width} 沒有錯誤 ${errs.join('|')}`);
     await p.evaluate(() => localStorage.clear()); await ctx.close();
   }

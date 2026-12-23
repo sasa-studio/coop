@@ -10,7 +10,8 @@ const KEY = 'sasa-bday-draft-v1';
 function data() { const f = new FormData(form); return clean(Object.fromEntries(f.entries())); }
 // 草稿存在本機（重新整理不會不見）
 try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) for (const [k, v] of Object.entries(d)) if (form.elements[k]) form.elements[k].value = v; } catch {}
-form.addEventListener('input', () => { try { const d = Object.fromEntries(new FormData(form).entries()); localStorage.setItem(KEY, JSON.stringify(d)); } catch {} keyOk = ''; });
+// 改了內容，舊連結就不是眼前這份了：把「做好了」那一塊收起來，免得改完字又複製到舊連結
+form.addEventListener('input', () => { try { const d = Object.fromEntries(new FormData(form).entries()); localStorage.setItem(KEY, JSON.stringify(d)); } catch {} keyOk = ''; $('#result').hidden = true; });
 
 // 英文版做的連結帶 ?lang=en（收禮的人自己切過語言就照他的）
 const viewUrl = (d, preview, mute) => { const q = [preview && 'preview', mute && 'mute', isEN() && 'lang=en'].filter(Boolean).join('&'); return new URL(`view.html${q ? '?' + q : ''}#d=${encode(d)}`, location.href).href; };
@@ -29,7 +30,18 @@ pv.src = viewUrl({ ...data(), k: '' }, true, true);
 // （連結不再帶碼給觀看頁複查，製作頁這關不能靠「斷網」矇混過去）。
 const SEEN = 'sasa-bday-key-ok';
 const seen = (key) => { try { return localStorage.getItem(SEEN) === key; } catch { return false; } };
-let keyOk = '', counted = '';
+let keyOk = '';
+// 這台裝置上已經算過次數的內容（只記完整版標記，不記內容）。手機切去 LINE 再回來常會整頁重載，
+// 只記在記憶體的話，同一份內容再按一次「產生」就會白白多扣一次（一組只有 3 次）；所以存進 localStorage。
+const DONE = 'sasa-bday-done-v1', DONE_MAX = 40;
+const doneMem = new Set();
+const doneList = () => { try { const a = JSON.parse(localStorage.getItem(DONE) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const isDone = (p) => doneMem.has(p) || doneList().includes(p);
+function markDone(p) {
+  doneMem.add(p);
+  try { localStorage.setItem(DONE, JSON.stringify([...doneList().filter((x) => x !== p), p].slice(-DONE_MAX))); } catch { /* 無痕模式：只記在這個分頁 */ }
+}
+const full = () => { const d = { ...data(), k: '' }; delete d.p; d.p = stamp(d); return d; };
 async function gumroad(key, inc) {
   if (!GUMROAD.product_id) return { ok: true };
   try {
@@ -39,7 +51,7 @@ async function gumroad(key, inc) {
     const pu = j.purchase || {};
     if (pu.refunded || pu.chargebacked || pu.disputed) return { ok: false, why: t('這個通行碼已經退款，不能使用。', 'This pass code was refunded and can’t be used.') };
     const cap = GUMROAD.usesPerCopy * Math.max(1, pu.quantity || 1), uses = j.uses || 0;
-    if (uses > cap || (!inc && uses >= cap)) return { ok: false, why: t(`這個通行碼的 ${cap} 次已經用完了。再開一座要再買一份。`, `All ${cap} uses of this pass code are used up. Buy another copy to open a new station.`) };
+    if (uses > cap || (!inc && uses >= cap)) return { ok: false, used: true, why: t(`這個通行碼的 ${cap} 次已經用完了。再開一座要再買一份。`, `All ${cap} uses of this pass code are used up. Buy another copy to open a new station.`) };
     try { localStorage.setItem(SEEN, key); } catch { /* 無痕模式 */ }
     return { ok: true, left: cap - uses };
   } catch {
@@ -54,6 +66,8 @@ async function checkKey() {
   if (!isGumroadKey(k)) { msg.className = 'msg bad'; msg.textContent = t('格式不對：通行碼是四段英數字（XXXXXXXX-XXXXXXXX-…），在 Gumroad 收據信裡。', 'Wrong format: the pass code is four groups of letters and numbers (XXXXXXXX-XXXXXXXX-…), found in your Gumroad receipt.'); return false; }
   const r = await gumroad(k, false);
   msg.className = 'msg ' + (r.ok ? 'ok' : 'bad'); msg.textContent = r.ok ? t(`通行碼可以用${r.left != null ? `（還能產生 ${r.left} 次）` : ''}。`, `Pass code OK${r.left != null ? ` (${r.left} ${r.left === 1 ? 'use' : 'uses'} left)` : ''}.`) : r.why;
+  // 次數用完了，但眼前這份內容之前算過：告訴他還是拿得到連結
+  if (!r.ok && r.used && isDone(full().p)) { msg.className = 'msg ok'; msg.textContent = t('這組通行碼的次數已經用完。這份內容之前產生過，按「產生氣象站連結」還是拿得到連結；要改內容請再買一份。', 'This pass code is used up. This exact station was made before, so “Create station link” still gives you its link; to change it, please buy another copy.'); }
   if (r.ok) keyOk = k; return r.ok;
 }
 $('#key').addEventListener('change', checkKey);
@@ -62,18 +76,20 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!form.elements.n.value.trim()) { form.elements.n.focus(); return; }
   const k = $('#key').value.trim().toUpperCase();
-  if (!k) { msg.className = 'msg bad'; msg.textContent = t('還沒有通行碼：先按「用信用卡購買」，或按「試看前兩幕」看看效果。', 'No pass code yet: tap “Buy with card” first, or “Preview 2 scenes” to try it out.'); $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-  const btn = $('#make-link'); btn.disabled = true;
-  if (keyOk !== k && !(await checkKey())) { btn.disabled = false; return; }
   // 通行碼只留在這台裝置，不放進連結；連結放的是綁定內容的完整版標記
-  const d = { ...data(), k: '' }; delete d.p; d.p = stamp(d);
-  // 產生連結才扣 1 次。同一份內容重按一次不會再扣
-  if (counted !== d.p) {
+  const d = full();
+  const btn = $('#make-link');
+  // 產生連結才扣 1 次。同一份內容（一字不改）再按幾次都不會再扣，重新整理頁面、次數用完之後也一樣拿得到
+  if (!isDone(d.p)) {
+    if (!k) { msg.className = 'msg bad'; msg.textContent = t('還沒有通行碼：先按「用信用卡購買」，或按「試看前兩幕」看看效果。', 'No pass code yet: tap “Buy with card” first, or “Preview 2 scenes” to try it out.'); $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    btn.disabled = true;
+    if (keyOk !== k && !(await checkKey())) { btn.disabled = false; return; }
     const r = await gumroad(k, true);
-    if (!r.ok) { btn.disabled = false; msg.className = 'msg bad'; msg.textContent = r.why; return; }
-    counted = d.p;
-  }
-  btn.disabled = false;
+    btn.disabled = false;
+    if (!r.ok) { msg.className = 'msg bad'; msg.textContent = r.why; return; }
+    markDone(d.p);
+    if (r.left != null) { msg.className = 'msg ok'; msg.textContent = r.left > 0 ? t(`這次算 1 次，這組通行碼還能再產生 ${r.left} 次。`, `That used 1. ${r.left} ${r.left === 1 ? 'use' : 'uses'} left on this pass code.`) : t('這是這組通行碼的最後 1 次。這份內容之後還是拿得到連結；要改內容請再買一份。', 'That was the last use of this pass code. You can still get this station’s link again; to change it, please buy another copy.'); }
+  } else { msg.className = 'msg ok'; msg.textContent = t('這份內容之前產生過，這次不扣次數。', 'This exact station was made before, so no use was counted.'); }
   const url = viewUrl(d, false);
   $('#link').value = url; $('#open').href = url;
   $('#line').href = 'https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(url);

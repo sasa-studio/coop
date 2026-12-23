@@ -20,7 +20,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .hero { max-width: 1120px; margin: 0 auto; padding: 28px 20px 12px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 28px; align-items: center; }
 .hero h1 { margin: 0 0 14px; font-size: clamp(30px, 5.2vw, 50px); line-height: 1.25; }
-.lead { margin: 0 0 20px; font-size: 16px; color: #5a4a3e; }
+.lead { margin: 0 0 20px; font-size: 16px; color: #5a4a3e; text-wrap: pretty; }
 .perks { list-style: none; padding: 0; margin: -6px 0 22px; display: flex; flex-wrap: wrap; gap: 8px; }
 .perks li { background: #fffaf2; border: 1.5px solid #ead9c6; border-radius: 999px; padding: 5px 14px; font-size: 14px; color: #6b4e3d; }
 .perks li::before { content: "✓ "; color: #c8553d; font-weight: 700; }
@@ -85,6 +85,8 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .chip-s { border: 1px dashed var(--soft); background: none; border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
 .hint { margin: 0; font-size: 13px; color: var(--soft); font-weight: 600; }
 .msg { margin: 0; min-height: 1.2em; font-weight: 800; color: var(--accent); font-size: 14px; }
+/* 解鎖成功後留在「產生連結」按鈕上面的那一行（貼通行碼的區塊這時已經收起來） */
+.keynote { margin: 0 0 10px; color: #2f6b2c; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row input { flex: 1; min-width: 0; }
 .paid-head { margin: 0 0 12px; }
@@ -111,7 +113,7 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .pv-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--soft); }
 
 .custom { max-width: 1120px; margin: 10px auto 0; padding: 26px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
-.custom h2 { margin: 0; font-size: 30px; }
+.custom h2 { margin: 0; font-size: clamp(24px, 7.4vw, 30px); }
 .custom .price { font-family: var(--serif); font-size: 26px; font-weight: 900; color: var(--accent); margin: 4px 0 12px; }
 .custom ul { padding-left: 18px; margin: 0 0 12px; display: grid; gap: 8px; }
 .custom li b { display: block; }

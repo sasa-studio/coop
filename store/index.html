@@ -41,7 +41,7 @@ header nav a { text-decoration: none; color: var(--soft); }
 .hero { max-width: 1200px; margin: 0 auto; padding: 20px 24px 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; }
 .hero .eyebrow { margin: 0 0 10px; font-size: 13px; letter-spacing: .24em; color: var(--accent); font-weight: 800; }
 .hero h1 { font-family: var(--serif); font-weight: 900; font-size: clamp(32px, 5vw, 56px); line-height: 1.2; margin: 0 0 16px; letter-spacing: .02em; }
-.hero p { margin: 0 0 22px; color: #5d4f44; max-width: 30em; }
+.hero p { margin: 0 0 22px; color: #5d4f44; max-width: 30em; text-wrap: pretty; }
 .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 800; font-size: 15px; padding: 13px 22px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; transition: transform .35s var(--spring), background .2s; }
 .btn.primary { background: var(--ink); color: var(--bg); }
 .btn:hover { transform: translateY(-2px); }
@@ -79,7 +79,7 @@ header nav a { text-decoration: none; color: var(--soft); }
 .meta { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .meta b { font-size: 16px; }
 .meta span { font-size: 14px; font-weight: 700; white-space: nowrap; }
-.item p { margin: -6px 0 0; font-size: 14px; color: var(--soft); line-height: 1.55; }
+.item p { margin: -6px 0 0; font-size: 14px; color: var(--soft); line-height: 1.55; text-wrap: pretty; }
 .cards3 { position: absolute; inset: 0; }
 .cards3 > div { position: absolute; width: 40%; border-radius: 10px; overflow: hidden; box-shadow: 0 16px 26px -16px rgba(50,25,10,.5); transition: transform .8s var(--spring); }
 .cards3 svg { display: block; width: 100%; height: auto; }
@@ -309,7 +309,7 @@ document.querySelectorAll('.filters button').forEach((b) => b.addEventListener('
 const h = location.hash.slice(1);
 show(['gift', 'shop', 'made', 'sasa', 'play'].includes(h) ? h : 'all');
 </script>
-<script src="en.js?v=20261223a"></script>
+<script src="en.js?v=20261223b"></script>
 <script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
 </body>
 </html>

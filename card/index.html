@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@600;900&display=swap">
 <script src="../js/i18n.js?v=20261222a"></script>
-<link rel="stylesheet" href="maker.css?v=20261223a">
+<link rel="stylesheet" href="maker.css?v=20261223b">
 </head>
 <body>
 <header class="top">
@@ -104,6 +104,7 @@
     <fieldset class="step" id="send">
       <legend><i>5</i>送出去</legend>
       <div id="send-free">
+        <p class="msg keynote" id="key-note" role="status" hidden></p>
         <button class="btn primary big" type="button" id="make-link">完成，產生卡片連結</button>
       </div>
       <div id="send-paid" hidden>
@@ -139,7 +140,7 @@
         <p class="hint">改了內容要重新按一次「產生」，舊連結還是舊內容。連結不會過期。</p>
         <div class="dlbox">
           <button class="btn" type="button" id="dl">下載成網頁檔（.html）</button>
-          <p class="hint">一個檔案就是整張卡片，加了照片的話相簿也在裡面。可以用 LINE、email 傳檔案，或自己存一份當紀念。用電腦開最穩；手機要用瀏覽器開啟檔案（有些 App 的預覽不會動）。</p>
+          <p class="hint">一個檔案就是整張卡片，加了照片的話相簿也在裡面。可以用 LINE 或電子郵件傳檔案，或自己存一份當紀念。用電腦開最穩；手機要用瀏覽器開啟檔案（有些 App 的預覽不會動）。</p>
           <p class="msg" id="dl-msg" role="status"></p>
         </div>
       </div>
@@ -188,7 +189,7 @@
   <details><summary>免費版和付費互動版差在哪？</summary><p>免費版是「拆一封信」和「對摺卡片」兩種翻開的動畫。互動版型要對方動手：吹熄蠟燭、刮開、連星星、等時間到才敲開膠囊、像限時動態一頁頁點、撕開演唱會門票、拆一份特別快遞、一朵朵打開一束花，收到的人會記比較久。NT$150 的通行碼可以做 30 張，一張 5 塊。</p></details>
   <details><summary>連結會過期嗎？可以改內容嗎？</summary><p>不會過期，比紙本好保存：留在 LINE 聊天室、存到記事本或加入書籤，幾年後點開還是一樣會動。改內容要重新產生連結，再傳一次新的；舊連結還是舊內容。改內容重新產生會再用掉一次，30 張很夠改。</p></details>
   <details><summary>怎麼付款？可以退費嗎？</summary><p>信用卡由國際收款平台 Gumroad 處理，付完馬上拿到通行碼。付款頁是英文，金額會從新台幣換成美元顯示（NT$150 大約 4.5 美元），實際扣款以付款頁上的數字為準；因為是海外刷卡，發卡銀行可能會另外收大約 1.5% 的手續費（大約 2 元）。沒有信用卡可以用轉帳下單，我們確認收款後寄賀卡碼。通行碼是數位內容，拿到後不適用七天鑑賞期；用不了或有問題，寫信到 sasastudio.tw@gmail.com，我們會幫你處理到好。</p></details>
-  <details><summary>可以下載下來保存嗎？</summary><p>可以。產生連結後按「下載成網頁檔」，整張卡片（動畫、貼紙、祕密內容，還有你加的照片相簿）會變成一個 .html 檔，不靠我們的網站也打得開，可以用 LINE、email 傳，或自己存一份。照片只會放進這個檔案，不會上傳。用電腦開最穩，手機請用瀏覽器開啟檔案。</p></details>
+  <details><summary>可以下載下來保存嗎？</summary><p>可以。產生連結後按「下載成網頁檔」，整張卡片（動畫、貼紙、祕密內容，還有你加的照片相簿）會變成一個 .html 檔，不靠我們的網站也打得開，可以用 LINE 或電子郵件傳，或自己存一份。照片只會放進這個檔案，不會上傳。用電腦開最穩，手機請用瀏覽器開啟檔案。</p></details>
   <details><summary>「祕密內容」安全嗎？</summary><p>祕密在你的手機上用密碼加密（AES-256），連結裡只有亂碼，密碼不會存在任何地方，連我們都解不開。對方輸入密碼才在他的手機上打開。忘了密碼就救不回來；也請別放帳號、證件這類重要資料。詳細看<a href="privacy.html">隱私權說明</a>。</p></details>
   <details><summary>吹蠟燭一定要開麥克風嗎？</summary><p>不用。不想開麥克風就直接點火焰。麥克風只在對方的手機上判斷音量，不錄音也不上傳。</p></details>
 </section>
@@ -196,8 +197,8 @@
 <footer class="foot">
   <p><a href="../store/">沙漏工作室所有作品</a>　·　<a href="../studio/">網站、貼圖接案</a>　·　客服 sasastudio.tw@gmail.com　·　<a href="privacy.html">隱私權說明</a></p>
 </footer>
-<script src="en.js?v=20261223a"></script>
-<script type="module" src="maker.js?v=20261223a"></script>
+<script src="en.js?v=20261223b"></script>
+<script type="module" src="maker.js?v=20261223b"></script>
 <script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
 </body>
 </html>
