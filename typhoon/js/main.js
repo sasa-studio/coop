@@ -63,7 +63,7 @@ loadBar(0.85, '看一下天氣預報…'); await frame();
 
 // 出發點：舊城區的路上，靠右的機車道（之前放在中線另一邊，一開局就逆向）
 const start = startSpot(city);
-player.reset(start.x, start.z, start.h);
+player.reset(start.x, start.z, start.h);   // 標題畫面另外擺在路邊（下面 TITLE），按出發才回到這裡
 
 // ---- 目標標記：光柱＋跳動的圖示＋地上的圈 ----
 function makeMarker(color) {
@@ -104,7 +104,8 @@ const G = {
   intro: !Q.has('phase'), route: null,
   arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
-window.__game = { G, T, player, city, traffic, extras, save, step };   // step：自動測試用（不畫畫面、直接往前算）
+G.t0 = G.t;   // 出發時的時間（標題畫面放著看，天氣照樣會走；按出發再回到這裡）
+window.__game = { G, T, player, city, traffic, peds, extras, save, step };   // step：自動測試用（不畫畫面、直接往前算）
 
 // ---- 輸入 ----
 const keys = new Set(), touch = { x: 0, y: 0, gas: false, brake: false };
@@ -162,12 +163,23 @@ if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touc
 for (const b of document.querySelectorAll('.btn')) pressBounce(b);
 
 // ---- 介面 ----
-function toast(text, cls = 'info', dur = 2.6) {
-  const el = document.createElement('div'); el.className = 'toast ' + cls; el.textContent = text;
-  $('toasts').appendChild(el);
+// 提示泡泡。重要程度：送達結果、罰單（good／bad）＞玩法提示（info）＞店家與客人的閒聊（say）＞手機推播（push）
+const TOAST_RANK = { push: 0, say: 1, info: 2, good: 3, bad: 3 };
+function toast(text, cls = 'info', dur = 2.6, tries = 0) {
+  const box = $('toasts'), rank = TOAST_RANK[cls] ?? 2;
+  // 小畫面（手機橫拿很矮、直拿很窄）最多疊兩則：三則會把前面的路跟紅綠燈整個蓋住
+  const cap = innerHeight < 520 || innerWidth < 480 ? 2 : 3;
+  if (box.children.length >= cap) {
+    // 滿了就讓位給重要的：送達結果、罰單馬上出來；比較不重要的等一下再說（等三次還沒位子才擠掉最舊的）
+    let worst = box.firstChild;
+    for (const c of box.children) if (+c.dataset.rank < +worst.dataset.rank) worst = c;
+    if (rank < 3 && rank <= +worst.dataset.rank && tries < 3) { setTimeout(() => toast(text, cls, dur, tries + 1), 1300); return; }
+    worst.remove();
+  }
+  const el = document.createElement('div'); el.className = 'toast ' + cls; el.textContent = text; el.dataset.rank = rank;
+  box.appendChild(el);
   tween(0.35, Ease.outBack, (k) => { el.style.transform = `translateY(${(1 - k) * -18}px) scale(${0.6 + 0.4 * k})`; el.style.opacity = Math.min(1, k * 2); });
   setTimeout(() => tween(0.3, Ease.inCubic, (k) => { el.style.opacity = 1 - k; el.style.transform = `scale(${1 - 0.2 * k})`; }).then(() => el.remove()), dur * 1000);
-  while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
 }
 let bannerTimer = 0;
 function banner(small, big, dur = 3.2) {
@@ -397,12 +409,7 @@ function drawMinimap(tgt) {
 // ---- 鏡頭 ----
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function updateCamera(dt, impact) {
-  if (G.state === 'title') {
-    const a = G.t * 0.05;
-    camera.position.set(city.size / 2 + Math.cos(a) * 120, 70, city.size / 2 + Math.sin(a) * 120);
-    camera.lookAt(city.size / 2, 0, city.size / 2); camera.fov = 50; camera.updateProjectionMatrix();
-    return;
-  }
+  if (G.state === 'title') { titleCamera(); return; }
   const sp = Math.abs(player.speed);
   if (player.speed > -1) G.camYaw += angleDiff(G.camYaw, player.h) * (1 - Math.exp(-4.2 * dt));
   const dist = 7.2 + sp * 0.2, h = 3.3 + sp * 0.06;
@@ -419,6 +426,29 @@ function updateCamera(dt, impact) {
   G.fov.target = 58 + clamp(sp - 10, 0, 12) * 0.8; G.fov.step(dt);
   camera.fov = G.fov.value; camera.updateProjectionMatrix();
 }
+
+// 標題畫面：騎士停在出發點後面一點的路邊，車頭斜斜朝外（正要騎出去），鏡頭從前方路緣看過去，
+// 一進來就看到主角長什麼樣子、這是什麼遊戲。橫的畫面騎士在右邊、字在左邊；直的畫面騎士在上半部、字在下面。
+// 鏡頭只待在路緣那一小條：再靠裡面是路燈、行道樹、路人走的地方，再靠外面是機車道。
+const TITLE = (() => {
+  const fx = Math.sin(start.h), fz = Math.cos(start.h), rx = -fz, rz = fx;   // 路的方向、真正的右手邊（人行道那一側）
+  return { fx, fz, rx, rz, x: start.x - fx * 5.5 + rx * 1.7, z: start.z - fz * 5.5 + rz * 1.7, h: start.h + 0.5 };
+})();
+function titleCamera() {
+  const { fx, fz, rx, rz } = TITLE, wide = camera.aspect >= 1.15;
+  const along = (wide ? 4.3 : 6.1) + Math.sin(G.t * 0.21) * 0.3, side = 1.05 + Math.sin(G.t * 0.13) * 0.12;   // 慢慢前後晃，不是死的
+  camera.position.set(player.x + fx * along + rx * side, 1.52 + Math.sin(G.t * 0.29) * 0.07, player.z + fz * along + rz * side);
+  camLook.set(player.x, 1.28, player.z); camera.lookAt(camLook);
+  const fov = wide ? 38 : 56;
+  if (camera.fov !== fov || !camera.view || camera.view.fullWidth !== innerWidth || camera.view.fullHeight !== innerHeight) {
+    camera.fov = fov;
+    // 把「看的中心」移到畫面右邊（橫）或上面（直），另一邊留給標題
+    if (wide) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.21, -innerHeight * 0.02, innerWidth, innerHeight);
+    else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.265, innerWidth, innerHeight);
+  }
+}
+// 騎士轉頭看鏡頭，偶爾歪一下頭
+const titleLook = () => ({ look: -0.66 + Math.sin(G.t * 0.21) * 0.05, tilt: Math.sin(G.t * 0.9) * 0.035 });
 
 // ---- 主迴圈 ----
 let last = performance.now();
@@ -506,7 +536,8 @@ function step(dt) {
   $('wx-next').textContent = `${Math.ceil(w.left)} 秒後 ${w.next.name}`;
   wxEl.classList.toggle('storm', w.id === 'typhoon' || w.id === 'pre');
   // 世界
-  player.sync(G.t, { wind: w.wind, night: w.night, rain: w.rain });
+  if (G.state === 'title') player.idle(dt, { wet: w.wet, rain: w.rain });
+  player.sync(G.t, G.state === 'title' ? { wind: w.wind, night: w.night, rain: w.rain, ...titleLook() } : { wind: w.wind, night: w.night, rain: w.rain });
   traffic.update(dt, G.t, lightFn, player, w); traffic.render();
   G.scareCd = Math.max(0, G.scareCd - dt);
   if (peds.update(dt, G.t, w, G.state === 'play' ? player : null) && G.scareCd <= 0) { G.scareCd = 8; toast(['路人：騎慢一點啦！', '路人：嚇死我了！', '阿伯：人行道是走路的啦'][Math.floor(Math.random() * 3)], 'bad', 2); }
@@ -526,7 +557,11 @@ function startGame() {
   sfx.start();
   G.state = 'play'; document.body.classList.add('playing');
   $('scr-title').classList.add('hidden'); $('hud').classList.remove('hidden');
-  camera.position.set(player.x - 8, 6, player.z); G.camYaw = player.h;
+  // 標題畫面放著看的時間不算進天氣：按出發一律從頭開始（不然看久一點，一出發就下雨、甚至直接颱風）
+  G.t = G.t0;
+  player.reset(start.x, start.z, start.h);
+  camera.clearViewOffset(); camera.fov = 58; camera.updateProjectionMatrix();
+  camera.position.set(player.x - Math.sin(player.h) * 9, 5, player.z - Math.cos(player.h) * 9); G.camYaw = player.h;
   banner('浪港市　' + weatherAt(G.t, T.weather, G.intro).name, '開始跑單', 2.2);
   G.lastWx = weatherAt(G.t, T.weather, G.intro).id;
 }
@@ -552,6 +587,7 @@ if (Q.get('vrm')) await useVrm(await (await fetch(Q.get('vrm'))).arrayBuffer(), 
 else { const saved = await loadSavedVrm(); if (saved) await useVrm(saved, { keep: false }); }
 
 loadBar(1, '好了！');
+player.reset(TITLE.x, TITLE.z, TITLE.h);
 $('scr-load').classList.add('hidden'); $('scr-title').classList.remove('hidden');
 if (Q.has('play')) startGame();
 requestAnimationFrame(loop);

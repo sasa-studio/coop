@@ -1,6 +1,6 @@
 // 車流與行人：汽車、機車沿車道走、看紅綠燈、跟車、路口隨機轉彎；行人走人行道、下雨撐傘。
 import * as THREE from 'three';
-import { toon, addInstancedOutline, addOutline } from './toon.js';
+import { toon, addInstancedOutline, addOutline, tintWhiteOnly } from './toon.js';
 import { GeoBuf } from './citymesh.js';
 import { rng, clamp, damp } from './util.js';
 
@@ -31,16 +31,17 @@ function riderGeometry() {
   b.box(-0.22, 1.05, -0.45, 0.22, 1.62, -0.05, w);
   b.box(-0.3, 1.36, -0.2, -0.17, 1.48, 0.42, w); b.box(0.17, 1.36, -0.2, 0.3, 1.48, 0.42, w);
   b.box(-0.2, 0.8, -0.2, 0.2, 1.05, 0.3, pants);
-  const head = new THREE.SphereGeometry(0.22, 12, 8);
-  b.geo(head, new THREE.Matrix4().makeTranslation(0, 1.86, -0.22), skin);
-  b.geo(new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.Matrix4().makeTranslation(0, 1.9, -0.22), w);
+  // 頭比身體大一點（跟玩家的騎士同一種公仔比例），安全帽跟著每台車的顏色
+  const head = new THREE.SphereGeometry(0.25, 12, 8);
+  b.geo(head, new THREE.Matrix4().makeTranslation(0, 1.9, -0.22), skin);
+  b.geo(new THREE.SphereGeometry(0.285, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.Matrix4().makeRotationX(-0.3).setPosition(0, 1.93, -0.22), w);
   return b.build();
 }
 
 export class Traffic {
   constructor(scene, city, T) {
     this.city = city; this.T = T; this.r = rng(city.cfg.seed + 99);
-    const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon('#fff').gradientMap });
+    const mat = tintWhiteOnly(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon('#fff').gradientMap }));
     this.cars = []; this.scoots = [];
     const nC = T.cars, nS = T.scooters;
     this.carMesh = new THREE.InstancedMesh(carGeometry(), mat, nC); this.carMesh.castShadow = true;
@@ -200,16 +201,23 @@ export class Traffic {
 export class Pedestrians {
   constructor(scene, city, n) {
     this.city = city; const r = rng(city.cfg.seed + 5);
-    const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon('#fff').gradientMap });
-    const b = new GeoBuf();
-    b.box(-0.2, 0.75, -0.13, 0.2, 1.35, 0.13, C('#ffffff'));
-    b.box(-0.17, 0.0, -0.1, -0.03, 0.78, 0.1, C('#4a5a78')); b.box(0.03, 0.0, -0.1, 0.17, 0.78, 0.1, C('#4a5a78'));
-    b.geo(new THREE.SphereGeometry(0.19, 12, 8), new THREE.Matrix4().makeTranslation(0, 1.56, 0), C('#f2c9a5'));
-    b.geo(new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), new THREE.Matrix4().makeTranslation(0, 1.6, -0.01), C('#3b2f2f'));
+    const mat = tintWhiteOnly(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon('#fff').gradientMap }));
+    // 路人：圓圓的身體、大一點的頭、兩隻手、看得到眼睛（面向 +z）。只有衣服跟著每個人的顏色變
+    const b = new GeoBuf(), M = (x, y, z, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z);
+    const white = C('#ffffff'), skin = C('#f2c9a5'), pants = C('#4a5a78'), hair = C('#3b2f2f');
+    b.geo(new THREE.CapsuleGeometry(0.21, 0.32, 3, 10), M(0, 1.02, 0, 1, 1, 0.82), white);
+    b.box(-0.17, 0.0, -0.1, -0.03, 0.72, 0.1, pants); b.box(0.03, 0.0, -0.1, 0.17, 0.72, 0.1, pants);
+    for (const sx of [-1, 1]) {
+      b.geo(new THREE.CapsuleGeometry(0.062, 0.26, 2, 6), M(sx * 0.27, 1.04, 0), white);
+      b.geo(new THREE.SphereGeometry(0.062, 6, 5), M(sx * 0.27, 0.82, 0), skin);
+      b.geo(new THREE.SphereGeometry(0.036, 8, 6), M(sx * 0.098, 1.6, 0.228, 1, 1.3, 0.45), C('#2a2222'));
+    }
+    b.geo(new THREE.SphereGeometry(0.25, 12, 8), M(0, 1.6, 0), skin);
+    b.geo(new THREE.SphereGeometry(0.265, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.47), new THREE.Matrix4().makeRotationX(-0.25).setPosition(0, 1.62, -0.01), hair);
     this.body = new THREE.InstancedMesh(b.build(), mat, n); this.body.castShadow = true; this.body.frustumCulled = false; addInstancedOutline(this.body, 0.8);
-    const ug = new THREE.ConeGeometry(0.7, 0.32, 10, 1, true); ug.translate(0, 2.05, 0);
-    const ub = new GeoBuf(); ub.geo(ug, new THREE.Matrix4(), C('#ffffff')); ub.geo(new THREE.CylinderGeometry(0.015, 0.015, 0.75, 4), new THREE.Matrix4().makeTranslation(0, 1.6, 0), C('#3b2f2f'));
-    this.umb = new THREE.InstancedMesh(ub.build(), new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide, gradientMap: toon('#fff').gradientMap }), n);
+    const ug = new THREE.ConeGeometry(0.74, 0.32, 10, 1, true); ug.translate(0, 2.14, 0);
+    const ub = new GeoBuf(); ub.geo(ug, new THREE.Matrix4(), C('#ffffff')); ub.geo(new THREE.CylinderGeometry(0.015, 0.015, 0.95, 4), new THREE.Matrix4().makeTranslation(0.27, 1.6, 0), C('#3b2f2f'));
+    this.umb = new THREE.InstancedMesh(ub.build(), tintWhiteOnly(new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide, gradientMap: toon('#fff').gradientMap })), n);
     this.umb.frustumCulled = false; this.umb.castShadow = true;
     scene.add(this.body, this.umb);
     const blocks = city.blocks.filter((q) => q.type !== 'port');

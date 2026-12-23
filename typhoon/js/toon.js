@@ -46,10 +46,13 @@ export function toon(color, extra = {}, rim = 0.6) {
   return m;
 }
 
-// 外框：把背面往法線方向推出去，推的距離用「螢幕像素」算，遠近粗細都一樣（跟 2D 線稿一致）
+// 外框：把背面往法線方向推出去，推的距離用「螢幕像素」算（跟 2D 線稿一致）。
+// 近處粗細固定；超過 uFade.x 公尺以後跟著距離變細（最細到 uFade.y 倍），不然遠處的路人、機車只有十幾個像素高，
+// 還描一樣粗的線，整個人會糊成一團黑。
 const outlineUniforms = {
   uRes: { value: new THREE.Vector2(1280, 720) },
   uWidth: { value: 3.2 },
+  uFade: { value: new THREE.Vector2(20, 0.2) },
 };
 export function setOutlineResolution(w, h, dpr) {
   outlineUniforms.uRes.value.set(w * dpr, h * dpr);
@@ -64,7 +67,7 @@ export function outlineMaterial(scale = 1, color = INK) {
     uniforms: { ...outlineUniforms, uScale: { value: scale }, uColor: { value: color } },
     side: THREE.BackSide,
     vertexShader: /* glsl */`
-      uniform vec2 uRes; uniform float uWidth; uniform float uScale;
+      uniform vec2 uRes; uniform float uWidth; uniform float uScale; uniform vec2 uFade;
       void main() {
         vec4 p0 = vec4(position, 1.0); vec3 n0 = normal;
         #ifdef USE_INSTANCING
@@ -76,7 +79,8 @@ export function outlineMaterial(scale = 1, color = INK) {
         vec2 dir = (projectionMatrix * vec4(n, 0.0)).xy;
         float len = length(dir);
         if (len > 1e-5) dir /= len;
-        clip.xy += dir * uWidth * uScale * clip.w * 2.0 / uRes;
+        float far = clamp(uFade.x / max(clip.w, 0.001), uFade.y, 1.0);
+        clip.xy += dir * uWidth * uScale * far * clip.w * 2.0 / uRes;
         gl_Position = clip;
       }`,
     fragmentShader: /* glsl */`
@@ -128,6 +132,25 @@ export function toonifyGLB(root, outline = 1) {
   });
   if (outline) for (const b of bodies) addOutline(b, outline);
   return root;
+}
+
+// InstancedMesh 每一個的顏色只染「純白的頂點」（衣服、車殼、安全帽）；皮膚、褲子、輪胎、玻璃保持原色
+// （three 內建是整個乘上去，穿紅衣服的路人連臉都變紅）
+export function tintWhiteOnly(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', /* glsl */`
+      #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+        vColor = vec3( 1.0 );
+      #endif
+      #ifdef USE_COLOR
+        vColor *= color;
+      #endif
+      #ifdef USE_INSTANCING_COLOR
+        vColor.xyz = mix( vColor.xyz, vColor.xyz * instanceColor.xyz, step( 0.98, min( color.r, min( color.g, color.b ) ) ) );
+      #endif`);
+  };
+  mat.customProgramCacheKey = () => 'tintWhiteOnly';
+  return mat;
 }
 
 // InstancedMesh 的外框：共用同一份 instanceMatrix
