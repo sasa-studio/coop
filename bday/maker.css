@@ -14,7 +14,7 @@ h1 { font-family: var(--serif); font-weight: 900; font-size: clamp(28px, 4.2vw, 
 h2 { font-family: var(--serif); font-weight: 900; font-size: 24px; margin: 0 0 14px; }
 .price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .price b { font-family: var(--serif); font-size: 34px; font-weight: 900; color: var(--accent); }
-.price span { font-size: 14px; color: var(--soft); }
+.price span { font-size: 14px; color: var(--soft); text-wrap: pretty; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font: 800 15px var(--sans); padding: 12px 22px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; transition: transform .4s var(--spring); }
 .btn:hover { transform: translateY(-2px); }
 .btn:active { transform: scale(.95); }
@@ -51,6 +51,8 @@ textarea { resize: vertical; line-height: 1.7; }
 .faq dt { font-weight: 800; margin-top: 12px; } .faq dd { margin: 4px 0 0; color: var(--soft); }
 footer { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; font-size: 13px; color: var(--soft); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 860px) { .hero, .make { grid-template-columns: 1fr; } .side { display: none; } }
+/* 手機：大標第一行是 13 個全形字，28px 會把最後的「站，」擠到下一行變成孤字；字級跟著螢幕寬度縮一點，剛好排成兩行 */
+@media (max-width: 430px) { h1 { font-size: clamp(20px, calc((100vw - 50px) / 13), 28px); } .price span { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* 中英切換鈕放在右上 */

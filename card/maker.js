@@ -1,9 +1,9 @@
 // 賀卡製作頁：選版型、場合，寫字，右邊即時預覽，最後產生連結（付費版型要賀卡碼）。
 // 草稿只存在這台裝置的 localStorage；訂單只送張數與 email，不送卡片內容。
-import { SECRET_MAX, PW_MIN } from './secret.js?v=20261223a';
-import { L, T, isEn } from './lib.js?v=20261223a';
-import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20261223a';
-import { thumb } from './art.js?v=20261223a';
+import { SECRET_MAX, PW_MIN } from './secret.js?v=20261223b';
+import { L, T, isEn } from './lib.js?v=20261223b';
+import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20261223b';
+import { thumb } from './art.js?v=20261223b';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'sasa-card-draft-v1';
@@ -122,6 +122,7 @@ function changed() {
   $('#page-tip').hidden = !['story', 'ticket', 'bouquet'].includes(t.id);
   const ok = (t.free && !hasSecret() && !photos.length) || unlocked();
   $('#send-free').hidden = !ok; $('#send-paid').hidden = ok;
+  renderNote();
   $('#paid-name').textContent = t.free ? (hasSecret() ? T('「祕密內容」', 'The secret message') : T('「照片相簿」', 'The photo album')) : T(`「${t.name}」`, `“${t.nameEn}”`);
   $('#paid-kind').textContent = t.free ? T('是互動版功能', ' is an interactive feature') : T('是互動版型', ' is an interactive template');
   $('#sx-count').textContent = `${secret.text.length} / ${SECRET_MAX}`;
@@ -152,7 +153,7 @@ function renderPhotos() {
 $('#ph-file').addEventListener('change', async (e) => {
   const files = [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, MAX_PHOTOS - photos.length);
   e.target.value = ''; $('#ph-msg').textContent = files.length ? T('處理中…', 'Processing…') : '';
-  const { shrinkPhoto } = await import('./pack.js?v=20261223a');
+  const { shrinkPhoto } = await import('./pack.js?v=20261223b');
   for (const f of files) { try { photos.push(await shrinkPhoto(f)); } catch { $('#ph-msg').textContent = T(`有一張讀不了（${f.name}），換一張試試。`, `Couldn’t read ${f.name}. Try another photo.`); } }
   if ($('#ph-msg').textContent === T('處理中…', 'Processing…')) $('#ph-msg').textContent = '';
   renderPhotos(); changed();
@@ -164,7 +165,7 @@ $('#dl').addEventListener('click', async () => {
   const b = $('#dl'), msg = $('#dl-msg'); if (!lastD) return;
   b.disabled = true; msg.textContent = T('打包中…', 'Packing…');
   try {
-    const { buildHtml } = await import('./pack.js?v=20261223a');
+    const { buildHtml } = await import('./pack.js?v=20261223b');
     const html = await buildHtml({ d: lastD, sticker: draft.st, photos, lang: isEn() ? 'en' : 'zh' });
     const who = (draft.to || T('你', 'you')).replace(/[\\/:*?"<>|\s]/g, '');
     const name = T(`給${who}的卡片.html`, `card-for-${who}.html`);
@@ -187,7 +188,7 @@ function payload(d) {
 async function linkFor() {
   let d = draft;
   if (hasSecret()) {
-    const { seal } = await import('./secret.js?v=20261223a');
+    const { seal } = await import('./secret.js?v=20261223b');
     d = { ...draft, sx: await seal(secret.text, secret.pw) };
   }
   lastD = encode(payload(d));
@@ -208,11 +209,14 @@ $('#make-link').addEventListener('click', async () => {
   let url = '';
   try {
     url = await linkFor();
-    // 用 Gumroad 通行碼做互動版：這時才扣 1 張。同一張卡（內容沒變）重按一次不會再扣
-    if ((!tpl(draft.t).free || hasSecret()) && isGumroadKey(draft.k) && !validCode(draft.k) && counted !== lastD) {
+    // 用 Gumroad 通行碼做互動版：這時才扣 1 張。同一張卡（內容沒變）再按幾次都不會再扣，重新整理頁面之後也一樣
+    const fp = fingerprint();
+    if ((!tpl(draft.t).free || hasSecret()) && isGumroadKey(draft.k) && !validCode(draft.k) && !isDone(fp)) {
       const g = await gumroad(draft.k, true);
-      if (!g.ok) { keyOk = ''; lastD = ''; changed(); $('#code-msg').textContent = g.why; $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-      counted = lastD;
+      if (!g.ok) { keyOk = ''; lastD = ''; note = ''; changed(); $('#code-msg').textContent = g.why; $('#unlock').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      markDone(fp);
+      if (!g.offline) note = g.left > 0 ? NOTE.left(g.left) : NOTE.last();
+      renderNote();
     }
   } finally { b.disabled = false; }
   const r = $('#result');
@@ -236,7 +240,32 @@ $('#to-free').addEventListener('click', () => { draft.t = 'letter'; changed(); r
 // （連結不再帶碼給看卡頁複查，製作頁這關不能靠「斷網」矇混過去）。
 const SEEN = 'sasa-card-key-ok';
 const seen = (key) => { try { return localStorage.getItem(SEEN) === key; } catch { return false; } };
-let keyOk = '', counted = '';
+let keyOk = '';
+// 這台裝置上已經算過張數的卡片（只記內容指紋，不記內容）。手機切去 LINE 再回來常會整頁重載，
+// 只記在記憶體的話，同一張卡再按一次「產生」就會白白多扣一張；所以存進 localStorage。
+// 指紋不含通行碼，也不含加密後的祕密（祕密每次加密結果都不同，放進來會每按一次扣一張）。
+const DONE = 'sasa-card-done-v1', DONE_MAX = 120;
+const doneMem = new Set();
+const doneList = () => { try { const a = JSON.parse(localStorage.getItem(DONE) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const fingerprint = () => stamp({ ...draft, k: '', sx: hasSecret() ? 'preview' : '' });
+const isDone = (fp) => doneMem.has(fp) || doneList().includes(fp);
+function markDone(fp) {
+  doneMem.add(fp);
+  try { localStorage.setItem(DONE, JSON.stringify([...doneList().filter((x) => x !== fp), fp].slice(-DONE_MAX))); } catch { /* 無痕模式：只記在這個分頁 */ }
+}
+// 解鎖之後，貼通行碼那一塊會收起來；在按鈕上面留一行，讓人知道解鎖成功、這組還剩幾張
+let note = '';
+const NOTE = {
+  ok: () => T('互動版已解鎖。', 'Interactive version unlocked.'),
+  left: (n) => T(`互動版已解鎖，這組通行碼還剩 ${n} 張。`, `Interactive version unlocked. ${n} ${n === 1 ? 'card' : 'cards'} left on this pass code.`),
+  last: () => T('這組通行碼的張數剛好用完了。這張卡的連結之後還是可以再產生；要做新的卡片，請再買一組。', 'That was the last card on this pass code. You can still get this card’s link again; to make new cards, please buy another set.'),
+  again: () => T('這組通行碼的張數已經用完。這張卡之前產生過，可以再拿一次連結；要做新的卡片，請再買一組。', 'This pass code is used up. This card was made before, so you can get its link again; to make new cards, please buy another set.'),
+};
+function renderNote() {
+  const n = $('#key-note'), t = tpl(draft.t);
+  const show = unlocked() && !(t.free && !hasSecret() && !photos.length);
+  n.hidden = !show; n.textContent = show ? (note || NOTE.ok()) : '';
+}
 async function gumroad(key, inc) {
   try {
     const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: new URLSearchParams({ product_id: GUMROAD.product_id, license_key: key, increment_uses_count: inc ? 'true' : 'false' }) });
@@ -245,7 +274,7 @@ async function gumroad(key, inc) {
     const pu = j.purchase || {};
     if (pu.refunded || pu.chargebacked || pu.disputed) return { ok: false, why: T('這個通行碼已經退款，不能使用。', 'This pass code was refunded and can’t be used.') };
     const uses = j.uses || 0, cap = GUMROAD.maxUses * Math.max(1, pu.quantity || 1);
-    if (uses > cap || (!inc && uses >= cap)) return { ok: false, why: T(`這個通行碼的 ${cap} 張已經用完了，謝謝你這麼常寫卡片！可以再買一組。`, `All ${cap} cards on this pass code are used. Thanks for writing so many! You can buy another set.`) };
+    if (uses > cap || (!inc && uses >= cap)) return { ok: false, used: true, why: T(`這個通行碼的 ${cap} 張已經用完了，謝謝你這麼常寫卡片！可以再買一組。`, `All ${cap} cards on this pass code are used. Thanks for writing so many! You can buy another set.`) };
     try { localStorage.setItem(SEEN, key); } catch { /* 無痕模式 */ }
     return { ok: true, left: cap - uses };
   } catch {
@@ -256,12 +285,15 @@ async function gumroad(key, inc) {
 $('#unlock').addEventListener('submit', async (e) => {
   e.preventDefault();
   const v = $('#code').value.trim().toUpperCase(), msg = $('#code-msg');
-  if (validCode(v)) { draft.k = v; msg.textContent = ''; changed(); $('#send').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (validCode(v)) { draft.k = v; msg.textContent = ''; note = NOTE.ok(); changed(); $('#send').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (!isGumroadKey(v)) { msg.textContent = T('通行碼格式不對：Gumroad 的是四段英數字（XXXXXXXX-XXXXXXXX-…），轉帳拿到的是 CARD-XXXX-XX。', 'That format doesn’t look right: Gumroad codes have four parts (XXXXXXXX-XXXXXXXX-…), bank-transfer codes look like CARD-XXXX-XX.'); return; }
   const btn = $('#code-go'); btn.disabled = true; msg.textContent = T('確認中…', 'Checking…');
   const r = await gumroad(v, false); btn.disabled = false;
-  if (!r.ok) { msg.textContent = r.why; return; }
-  keyOk = v; draft.k = v; msg.textContent = r.offline ? '' : T(`可以用了！這組還剩 ${r.left} 張。`, `Unlocked! ${r.left} cards left on this code.`);
+  // 張數用完了，但眼前這張卡之前算過：讓他再拿一次連結（改了內容再產生，一樣會被擋下來）
+  const again = !r.ok && r.used && isDone(fingerprint());
+  if (!r.ok && !again) { msg.textContent = r.why; return; }
+  keyOk = v; draft.k = v; msg.textContent = r.ok && !r.offline ? T(`可以用了！這組還剩 ${r.left} 張。`, `Unlocked! ${r.left} cards left on this code.`) : '';
+  note = again ? NOTE.again() : r.offline ? NOTE.ok() : NOTE.left(r.left);
   changed(); $('#send').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 if (draft.k) { $('#code').value = draft.k; if (isGumroadKey(draft.k) && !tpl(draft.t).free) $('#unlock').requestSubmit(); }
@@ -278,7 +310,7 @@ $('#order').addEventListener('input', () => { $('#o-msg').textContent = ''; });
 $('#order').addEventListener('submit', async (e) => {
   e.preventDefault(); if (sending) return;
   const msg = $('#o-msg'), email = $('#o-email').value.trim();
-  if (!okEmail(email)) { msg.textContent = T('Email 好像不太對，我們要寄賀卡碼給你。', 'That email doesn’t look right. We need it to send your code.'); $('#o-email').focus(); return; }
+  if (!okEmail(email)) { msg.textContent = T('信箱好像不太對，我們要寄賀卡碼給你。', 'That email doesn’t look right. We need it to send your code.'); $('#o-email').focus(); return; }
   if (!$('#o-agree').checked) { msg.textContent = T('請先勾選同意事項。', 'Please tick the agreement first.'); return; }
   const id = orderId(); sending = true; const btn = $('#o-send'); btn.disabled = true; btn.textContent = T('送出中…', 'Sending…');
   const plan = '電子賀卡 30 張 NT$150（轉帳）';
@@ -290,9 +322,9 @@ $('#order').addEventListener('submit', async (e) => {
     const p = el('p', '', T('我們會寄付款方式到 ', 'We’ll email payment details to ')); p.appendChild(el('b', '', email)); p.append(T('，確認收款後寄賀卡碼。現在不用付款，草稿會留在這台裝置上。', ' and send your code once paid. No payment now; your draft stays on this device.')); box.appendChild(p);
     box.appendChild(el('p', 'hint', T('沒收到信的話，看一下垃圾信件匣，或寫信到 sasastudio.tw@gmail.com 並附上訂單編號。', 'No email? Check your spam folder, or write to sasastudio.tw@gmail.com with your order number.')));
   } catch {
-    msg.textContent = T('網路有點問題，改用 email 寄出（內容已幫你填好）。', 'Network trouble. Sending by email instead (already filled in).');
+    msg.textContent = T('網路有點問題，改用寫信寄出（內容已幫你填好）。', 'Network trouble. Sending by email instead (already filled in).');
     btn.disabled = false; btn.textContent = T('送出，現在不用付款', 'Send (no payment now)'); sending = false;
-    const body = [`訂單編號：${id}`, `方案：${plan}`, `版型：${tpl(draft.t).name}`, `Email：${email}`].join('\n');
+    const body = [`訂單編號：${id}`, `方案：${plan}`, `版型：${tpl(draft.t).name}`, `信箱：${email}`].join('\n');
     location.href = `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(`【電子賀卡 ${id}】`)}&body=${encodeURIComponent(body)}`;
   }
 });
@@ -302,7 +334,7 @@ $('#ask').addEventListener('input', () => { $('#a-msg').textContent = ''; });
 $('#ask').addEventListener('submit', async (e) => {
   e.preventDefault(); if (asking) return;
   const msg = $('#a-msg'), email = $('#a-email').value.trim();
-  if (!okEmail(email)) { msg.textContent = T('Email 好像不太對，我們要回信報價給你。', 'That email doesn’t look right. We need it to send a quote.'); $('#a-email').focus(); return; }
+  if (!okEmail(email)) { msg.textContent = T('信箱好像不太對，我們要回信報價給你。', 'That email doesn’t look right. We need it to send a quote.'); $('#a-email').focus(); return; }
   const id = orderId(); asking = true; const btn = $('#a-send'); btn.disabled = true; btn.textContent = T('送出中…', 'Sending…');
   const o = { src: 'studio', plan: '客製電子賀卡 NT$1,290 起', name: $('#a-name').value, email, shop: $('#a-occ').value, store: `預算 ${$('#a-budget').value}`,
     note: `日期：${$('#a-date').value || '未定'}\n${$('#a-idea').value}` };
@@ -312,9 +344,9 @@ $('#ask').addEventListener('submit', async (e) => {
     const box = $('#ask'); box.textContent = '';
     box.append(el('h3', '', T(`收到了！詢問編號 ${id}`, `Got it! Inquiry ${id}`)), el('p', '', T('我們會在 1 個工作天內回信報價。', 'We’ll reply with a quote within 1 business day.')), el('p', 'hint', T('沒收到信的話，看一下垃圾信件匣，或寫信到 sasastudio.tw@gmail.com。', 'No email? Check your spam folder, or write to sasastudio.tw@gmail.com.')));
   } catch {
-    msg.textContent = T('網路有點問題，改用 email 寄出（內容已幫你填好）。', 'Network trouble. Sending by email instead (already filled in).');
+    msg.textContent = T('網路有點問題，改用寫信寄出（內容已幫你填好）。', 'Network trouble. Sending by email instead (already filled in).');
     btn.disabled = false; btn.textContent = T('送出詢問（免費）', 'Send inquiry (free)'); asking = false;
-    location.href = `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(`【客製電子賀卡 ${id}】${o.shop}`)}&body=${encodeURIComponent([`稱呼：${o.name}`, `Email：${email}`, `場合：${o.shop}`, o.store, o.note].join('\n'))}`;
+    location.href = `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(`【客製電子賀卡 ${id}】${o.shop}`)}&body=${encodeURIComponent([`稱呼：${o.name}`, `信箱：${email}`, `場合：${o.shop}`, o.store, o.note].join('\n'))}`;
   }
 });
 

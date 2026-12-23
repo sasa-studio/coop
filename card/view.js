@@ -1,7 +1,7 @@
 // 看卡頁：讀網址 # 後面的卡片內容，依版型播放互動，最後打開成信紙。
 // 卡片內容是陌生人可以改的網址，所有文字一律用 textContent 放進畫面，不用 innerHTML。
-import { decode, occ, tpl, isPaidOk, openTime, pages, isGumroadKey, GUMROAD, L, T, isEn } from './lib.js?v=20261223a';
-import { motif } from './art.js?v=20261223a';
+import { decode, occ, tpl, isPaidOk, openTime, pages, isGumroadKey, GUMROAD, L, T, isEn } from './lib.js?v=20261223b';
+import { motif } from './art.js?v=20261223b';
 
 const $ = (s) => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -98,7 +98,7 @@ function secretBox(d, o) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); if (busy || !pw.value) return;
     busy = true; go.disabled = true; msg.textContent = T('解鎖中…', 'Unlocking…');
-    const { unseal } = await import('./secret.js?v=20261223a');
+    const { unseal } = await import('./secret.js?v=20261223b');
     // 每猜錯一次多等一下，手動亂猜會越來越慢
     if (tries) await wait(Math.min(4000, 400 * 2 ** (tries - 1)));
     const text = await unseal(d.sx, pw.value);

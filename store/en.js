@@ -65,6 +65,8 @@ SasaI18n.add({
   '天氣台、淡定回覆、吃貨日常…共 12 組，在 LINE 貼圖小舖。': 'Weather, chill replies, foodie days… 12 sets on the LINE Sticker Shop.',
   '2027 沙沙天氣手帳': '2027 Sasa Weather Planner',
   '十二個月月曆，每月一位朋友講天氣。A4 電子檔，可以印。': 'A 12-month calendar with a different friend talking weather each month. Printable A4 PDF.',
+  '2027 沙沙天氣手帳・完整版': '2027 Sasa Weather Planner: Full Edition',
+  '85 頁：月曆、月計畫、53 週週計畫、連假請假攻略（請 2 天放 11 天）。A4 橫式，可印可平板手寫。': '85 pages: calendars, monthly plans, 53 weekly spreads and a long-weekend leave guide (take 2 days off, get 11 in a row). Landscape A4, for printing or writing on a tablet.',
   '沙沙實況素材包': 'Sasa Stream Pack',
   '沙沙實況素材包畫面': 'Sasa Stream Pack screen',
   '實況主用的暫離、開台、下播動畫，含透明背景版，OBS 直接疊。第 2 輯有呼嚕、棉棉、呱滴。': 'BRB, Starting Soon and Ending animations for streamers, with transparent versions for OBS. Vol.2 stars Hulu, Mianmian and Guadi.',

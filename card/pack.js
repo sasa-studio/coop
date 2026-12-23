@@ -1,8 +1,8 @@
 // 下載版網頁檔：把看卡頁（HTML＋CSS＋JS＋貼紙圖）和卡片內容、照片包成「一個」HTML 檔。
 // 全部在瀏覽器裡組，照片和內容都不會上傳。打開檔案不需要我們的網站（字型連得到網路時會更好看）。
-import { STICKERS } from './lib.js?v=20261223a';
+import { STICKERS } from './lib.js?v=20261223b';
 
-const V = '20261223a';   // 跟 view.js、maker.js 裡 import 的 ?v= 一起改
+const V = '20261223b';   // 跟 view.js、maker.js 裡 import 的 ?v= 一起改
 const MODS = ['lib', 'art', 'secret', 'view']; // 依相依順序
 
 // 把一個 ES module 包成 IIFE：import 換成從前面模組取值，export 收成回傳物件

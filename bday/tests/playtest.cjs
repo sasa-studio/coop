@@ -28,7 +28,15 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
   for (const vp of [{ name: 'phone', width: 390, height: 844, isMobile: true, hasTouch: true }, { name: 'small', width: 360, height: 640, isMobile: true, hasTouch: true }, { name: 'desk', width: 1280, height: 800 }]) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
     const calls = [];
-    await ctx.route('https://api.gumroad.com/**', (r) => { const f = new URLSearchParams(r.request().postData() || ''); calls.push(f.get('increment_uses_count') + ':' + f.get('license_key').slice(0, 4)); if (f.get('license_key').startsWith('0FF1')) return r.abort(); return r.fulfill({ json: { success: f.get('license_key').startsWith('A1B2'), uses: 1, purchase: { quantity: 1 } } }); });
+    // 假的收款平台會記次數：計次（increment）一次就加一，跟真的一樣。A1B2 是買 3 份的（共 9 次），E0E0 只剩最後 1 次
+    const used = { A1B2: 1, E0E0: 2 };
+    await ctx.route('https://api.gumroad.com/**', (r) => {
+      const f = new URLSearchParams(r.request().postData() || ''); const h = f.get('license_key').slice(0, 4); calls.push(f.get('increment_uses_count') + ':' + h);
+      if (h === '0FF1') return r.abort();
+      if (!(h in used)) return r.fulfill({ json: { success: false } });
+      if (f.get('increment_uses_count') === 'true') used[h]++;
+      return r.fulfill({ json: { success: true, uses: used[h], purchase: { quantity: h === 'A1B2' ? 3 : 1 } } });
+    });
     const errs = []; ctx.on('page', (p) => { p.on('pageerror', (e) => errs.push(e.message)); });
     let page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));
     await page.goto(BASE + 'view.html?mute'); ok((await play(page, `${vp.name}_demo`)) === 'end', `${vp.name} 範例整套到紀念卡`);
@@ -64,10 +72,33 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
     const ld = decode(new URL(link).hash.slice(3));
     ok(!('k' in ld) && stampOk(ld) && !/A1B2C3D4/i.test(JSON.stringify(ld)), `${vp.name} 連結裡沒有通行碼，只有完整版標記`);
     const inc = () => calls.filter((c) => c === 'true:A1B2').length; const n1 = inc();
+    // 2026-12-23 實際付款測試抓到：產生之後底下還寫著舊的次數
+    ok(/還能再產生 7 次/.test(await page.textContent('#keymsg')), `${vp.name} 產生後剩餘次數跟著更新`);
     await page.click('#make-link'); await page.waitForTimeout(600);
-    ok(inc() === n1, `${vp.name} 同一份內容重按不會再扣次數`);
-    await page.fill('[name=m]', '生日快樂！'); await page.click('#make-link'); await page.waitForTimeout(900);
+    ok(inc() === n1 && /不扣次數/.test(await page.textContent('#keymsg')), `${vp.name} 同一份內容重按不會再扣次數`);
+    // 2026-12-23 實際付款測試抓到：重新整理頁面（手機切去 LINE 再回來常會這樣）後，同一份內容再產生會多扣一次
+    await page.reload(); await page.waitForTimeout(400);
+    ok(await page.locator('#result').isHidden(), `${vp.name} 重新整理後連結那一塊先收著`);
+    await page.click('#make-link'); await page.waitForTimeout(600);
+    ok(inc() === n1 && await page.inputValue('#link') === link, `${vp.name} 重新整理後同一份內容再產生不會多扣，連結也一樣`);
+    await page.fill('[name=m]', '生日快樂！');
+    ok(await page.locator('#result').isHidden(), `${vp.name} 改了內容，舊連結那一塊就收起來`);
+    await page.click('#make-link'); await page.waitForTimeout(900);
     ok(inc() === n1 + 1, `${vp.name} 內容改了才扣下一次`);
+    // 一組的最後一次用掉之後：原本那份還拿得到連結，改了內容才會被擋下來
+    await page.fill('#key', 'E0E0AAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD'); await page.dispatchEvent('#key', 'change'); await page.waitForTimeout(300);
+    ok(/還能產生 1 次/.test(await page.textContent('#keymsg')), `${vp.name} 剩最後一次時照實說`);
+    await page.fill('[name=m]', '最後一次'); await page.click('#make-link'); await page.waitForTimeout(900);
+    const lastLink = await page.inputValue('#link');
+    ok(used.E0E0 === 3 && /最後 1 次/.test(await page.textContent('#keymsg')) && /view\.html#d=/.test(lastLink), `${vp.name} 最後一次產生成功，並說明次數用完`);
+    await page.reload(); await page.waitForTimeout(400);
+    await page.dispatchEvent('#key', 'change'); await page.waitForTimeout(300);
+    ok(/之前產生過/.test(await page.textContent('#keymsg')), `${vp.name} 次數用完後，提示原本那份還拿得到連結`);
+    await page.click('#make-link'); await page.waitForTimeout(600);
+    ok(used.E0E0 === 3 && await page.inputValue('#link') === lastLink && !(await page.locator('#result').isHidden()), `${vp.name} 次數用完後，原本那份還拿得到同一個連結`);
+    await page.fill('[name=m]', '想多改第 4 次'); await page.click('#make-link'); await page.waitForTimeout(900);
+    ok(/用完/.test(await page.textContent('#keymsg')) && await page.locator('#result').isHidden(), `${vp.name} 次數用完後改了內容就擋下來`);
+    await page.fill('#key', KEY); await page.dispatchEvent('#key', 'change'); await page.waitForTimeout(300);
     await page.fill('[name=m]', '生日快樂');
     await page.fill('#key', '0FF1AAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD'); await page.dispatchEvent('#key', 'change'); await page.waitForTimeout(400);
     ok(/連不上/.test(await page.textContent('#keymsg')), `${vp.name} 沒確認過的碼遇到網路不通不放行`);
