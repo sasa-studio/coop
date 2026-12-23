@@ -1,4 +1,4 @@
-// 《颱風假》瀏覽器試玩檢查（Playwright）：跑單一輪、闖紅燈會被追、車流 3 分鐘不卡死、標題畫面、手機版面
+// 《颱風假》瀏覽器試玩檢查（Playwright）：畫面負擔、輪子貼地、樹都有畫、跑單一輪、闖紅燈會被追、車流 3 分鐘不卡死、標題畫面、手機版面、大字報與提示不互壓
 // 用法：在 coop 根目錄 python3 -m http.server 8765，然後 node typhoon/tests/playtest.cjs
 // 自訂角色：URL='http://127.0.0.1:8765/typhoon/?play&fixed&vrm=你的.vrm' node typhoon/tests/playtest.cjs
 const { chromium } = require('playwright');
@@ -20,10 +20,57 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   });
   await p.goto(URL); await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
   let fail = 0; const check = (name, ok, info) => { console.log(ok ? '✓' : '✗', name, info ?? ''); if (!ok) fail++; };
+  // 叫出最長的大字報（九個字）和三則長提示，看它們跟訂單卡、小地圖等有沒有互相壓到、有沒有超出畫面；同一句連發兩次只留一則
+  const bannerClash = async (t) => {
+    const r = await t.evaluate(async () => {
+      const g = __game; g.G.paused = true; document.getElementById('toasts').innerHTML = '';
+      g.banner('氣象署發布海上陸上颱風警報', '把沙包留給最後一家', 6);
+      g.toast('手機推播　颱風警報：下午三點起全市停班停課，外送照常嗎？', 'push', 6); g.toast('跟著頭上的黃箭頭和地圖上的橘點去取餐', 'info', 6);
+      g.toast('送達　+$100　小費 $20', 'good', 6); g.toast('送達　+$100　小費 $20', 'good', 6);
+      await new Promise((res) => setTimeout(res, 900));
+      const rect = (el) => { const q = el.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
+      const fixed = [['訂單卡', '#job'], ['錢', '.money'], ['天氣', '#wx'], ['小地圖', '#minimap'], ['地址', '#where'], ['暫停', '#btn-pause']].map(([n, q]) => [n, rect(document.querySelector(q)), 0]);
+      const moving = [['大字', '#banner-big'], ['大字上面的小字', '#banner-small']].map(([n, q]) => [n, rect(document.querySelector(q)), 1]);
+      const texts = [...document.getElementById('toasts').children].map((c) => c.textContent);
+      [...document.getElementById('toasts').children].forEach((c, i) => moving.push(['提示' + (i + 1), rect(c), 2]));
+      const all = fixed.concat(moving), bad = [];
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const [na, a, ka] = all[i], [nb, c, kb] = all[j];
+        if (!(ka || kb) || (ka === 1 && kb === 1)) continue;   // 只看大字報、提示跟別人；大字報的兩行本來就貼在一起
+        if (Math.min(a.r, c.r) - Math.max(a.l, c.l) > 1 && Math.min(a.b, c.b) - Math.max(a.t, c.t) > 1) bad.push(na + ' 壓到 ' + nb);
+      }
+      for (const [n, a, k] of all) if (k && (a.l < 0 || a.r > innerWidth || a.t < 0 || a.b > innerHeight)) bad.push(n + ' 超出畫面');
+      const cap = innerHeight < 520 || innerWidth < 480 ? 1 : 2;
+      if (texts.length > cap) bad.push('大字報在的時候提示留了 ' + texts.length + ' 則');
+      if (!texts.some((x) => x.startsWith('送達')) || texts.filter((x) => x.startsWith('送達')).length !== 1) bad.push('送達那則應該剛好一則');
+      g.G.paused = false;
+      return bad;
+    });
+    return [r.length === 0, r.join('、')];
+  };
   // 0. 手機負擔：一格畫面的三角形與繪圖次數有上限（2026-12-23 換新騎士、路人時一度多了四成，壓回來後立這條）
   await p.waitForTimeout(1200);
   const load = await p.evaluate(() => new Promise((res) => { let n = 0; window.__dc = 0; window.__tri = 0; const f = () => { if (++n >= 20) res({ 繪圖次數: Math.round(window.__dc / 20), 三角形: Math.round(window.__tri / 20) }); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
   check('一格畫面不超過 50 萬個三角形、400 次繪圖（手機跑得動）', load.三角形 < 500000 && load.繪圖次數 < 400, JSON.stringify(load));
+  // 0b. 輪子貼地：馬路高度 0、人行道 0.16、碼頭 0.5（以前所有車一律畫在 0.16，在馬路上等於浮在半空）
+  const gnd = await p.evaluate(() => {
+    const g = __game, pl = g.player, city = g.city, m = pl.root.matrix.clone(), out = {};
+    out.路上 = +pl.root.position.y.toFixed(3);
+    g.traffic.carMesh.getMatrixAt(0, m); out.汽車 = m.elements[13]; g.traffic.scootMesh.getMatrixAt(0, m); out.機車 = m.elements[13];
+    const at = (x, z) => { pl.reset(x, z, 0); pl.sync(g.G.t, { wind: 0, night: 0, rain: 0 }); return +pl.root.position.y.toFixed(3); };
+    const s = { x: pl.x, z: pl.z, h: pl.h };
+    out.人行道 = at(86, city.P(2) + city.R / 2 + 1.6); out.碼頭 = at(150, city.shoreZ - 1); out.回到路上 = at(s.x, s.z); pl.reset(s.x, s.z, s.h);
+    return out;
+  });
+  check('輪子貼地：馬路 0、人行道 0.16、碼頭 0.5，路上的車也是 0', gnd.路上 === 0 && gnd.汽車 === 0 && gnd.機車 === 0 && gnd.人行道 === 0.16 && gnd.碼頭 === 0.5 && gnd.回到路上 === 0, JSON.stringify(gnd));
+  // 0c. 會擋路的樹都有畫出來（以前資料裡有 139 棵樹、會撞到，畫面上卻一棵都沒有）
+  const tr = await p.evaluate(() => {
+    const g = __game, cols = g.city.colliders.filter((c) => c.tag === 'tree'), m = g.player.root.matrix.clone(), drawn = [];
+    for (const grp of g.trees.groups) for (let k = 0; k < grp.mesh.count; k++) { grp.mesh.getMatrixAt(k, m); drawn.push([m.elements[12], m.elements[14]]); }
+    const missing = cols.filter((c) => !drawn.some(([x, z]) => Math.abs(x - (c.x0 + c.x1) / 2) < 0.3 && Math.abs(z - (c.z0 + c.z1) / 2) < 0.3)).length;
+    return { 擋路的樹: cols.length, 畫出來的樹: drawn.length, 沒畫到: missing };
+  });
+  check('會擋路的樹每一棵都有畫出來', tr.擋路的樹 > 100 && tr.沒畫到 === 0 && tr.畫出來的樹 === tr.擋路的樹, JSON.stringify(tr));
   // 1. 跑單：取貨→送達→拿到錢與星星
   await p.evaluate(() => { __game.G.jobCooldown = 0; });
   await p.waitForFunction(() => __game.G.job, null, { timeout: 20000 });
@@ -122,13 +169,14 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.waitForFunction(() => !__game.G.job, null, { timeout: 30000 }).catch(() => {});
   const fin = await p.evaluate(() => ({ done: !__game.G.job, paid: __game.G.money - __game.G.money0 }));
   check('颱風前夜扶住招牌：停穩一陣子才完成', hold.task === '幫阿寬收雞排招牌' && mid && fin.done && fin.paid > 0, JSON.stringify({ ...hold, mid, ...fin }));
-  // 8. 標題畫面：三種螢幕都看得到騎士的臉，而且沒有被字蓋住；放到下雨再按出發，會回到晴朗早晨的順向車道
+  // 8. 標題畫面：每種螢幕都看得到整個騎士，沒有被字蓋住；放到下雨再按出發，會回到晴朗早晨的順向車道。
+  //    手機瀏覽器扣掉網址列以後比螢幕矮很多（直拿 390×664、橫拿 844×340 才是實際大小），所以矮的也要量
   const BASE = URL.split('?')[0];
-  for (const [name, w, h] of [['電腦', 1280, 720], ['手機橫拿', 844, 390], ['手機直拿', 390, 844]]) {
+  for (const [name, w, h] of [['電腦', 1280, 720], ['手機橫拿', 844, 390], ['手機直拿', 390, 844], ['手機橫拿扣掉網址列', 844, 340], ['小手機橫拿', 568, 320], ['手機直拿扣掉網址列', 390, 664], ['小手機直拿', 360, 640]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: name !== '電腦', isMobile: name !== '電腦' });
     const t = await ctx.newPage(); t.on('pageerror', (e) => errs.push(name + '：' + e.message));
     await t.goto(BASE + '?fixed'); await t.waitForFunction(() => window.__game && !document.getElementById('scr-title').classList.contains('hidden'), null, { timeout: 60000 });
-    await t.waitForTimeout(400);
+    await t.waitForTimeout(600);
     const face = await t.evaluate(() => {
       const g = __game, at = (obj) => { const v = obj.position.clone().set(0, 0, 0); obj.localToWorld(v); v.project(g.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; };
       const out = {};
@@ -136,11 +184,32 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
         const [x, y] = at(obj), el = document.elementFromPoint(x, y);
         out[k] = { x: Math.round(x), y: Math.round(y), 在畫面內: x > 16 && x < innerWidth - 16 && y > 16 && y < innerHeight - 16, 被字蓋住: !!(el && el.closest('.title')) };
       }
-      const r = document.querySelector('.title').getBoundingClientRect();
-      out.字 = { 在畫面內: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 出發鈕: !!document.getElementById('btn-start').offsetParent };
+      // 標題那一欄（每一行的外框合起來，歪歪的標題字也算）
+      const rows = [...document.querySelector('.title').children].filter((c) => c.getClientRects().length).map((c) => c.getBoundingClientRect());
+      const r = { left: Math.min(...rows.map((q) => q.left)), top: Math.min(...rows.map((q) => q.top)), right: Math.max(...rows.map((q) => q.right)), bottom: Math.max(...rows.map((q) => q.bottom)) };
+      out.字 = { 在畫面內: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 出發鈕: !!document.getElementById('btn-start').offsetParent, 範圍: [r.left, r.top, r.right, r.bottom].map(Math.round) };
+      // 騎士連車在畫面上的範圍：看得到的模型頂點全部投影
+      const v = g.camera.position.clone(), shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+      let l = 1e9, rr = -1e9, tp = 1e9, bt = -1e9;
+      g.player.root.updateMatrixWorld(true); g.camera.updateMatrixWorld();
+      g.player.root.traverse((o) => {
+        const pos = o.isMesh && shown(o) && o.geometry.attributes.position; if (!pos) return;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(g.camera);
+          const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+          l = Math.min(l, x); rr = Math.max(rr, x); tp = Math.min(tp, y); bt = Math.max(bt, y);
+        }
+      });
+      const ox = Math.min(rr, r.right) - Math.max(l, r.left), oy = Math.min(bt, r.bottom) - Math.max(tp, r.top);
+      out.騎士 = { 範圍: [l, tp, rr, bt].map(Math.round), 整個在畫面內: l >= 0 && tp >= 0 && rr <= innerWidth && bt <= innerHeight, 被字蓋到: ox > 2 && oy > 2 ? [Math.round(ox), Math.round(oy)] : 0, 佔畫面高: +((bt - tp) / innerHeight).toFixed(2) };
+      // 騎士這一側的路緣：後面 10 公尺、前面 6.5 公尺內不能有行道樹或路燈（樹會擋在標題字後面、路燈會貼在鏡頭前）
+      const pl = g.player, city = g.city, kerb = pl.z + 0.7;
+      out.擋鏡頭的樹或路燈 = [...city.props.trees, ...city.props.lamps].filter((q) => Math.abs(q.z - (kerb + 0.9)) < 0.5 && q.x > pl.x - 10 && q.x < pl.x + 6.5).length;
+      out.輪子貼地 = Math.abs(pl.root.position.y) < 0.001;
       return out;
     });
-    check(`標題畫面（${name}）：看得到騎士的臉，字都在畫面裡`, face.臉.在畫面內 && !face.臉.被字蓋住 && face.車.在畫面內 && face.字.在畫面內 && face.字.出發鈕, JSON.stringify(face));
+    check(`標題畫面（${name}）：整個騎士都看得到、沒被字蓋住，字都在畫面裡，沒有樹或路燈擋鏡頭`, face.臉.在畫面內 && !face.臉.被字蓋住 && face.車.在畫面內 && face.騎士.整個在畫面內 && !face.騎士.被字蓋到 && face.騎士.佔畫面高 > 0.22 &&
+      face.字.在畫面內 && face.字.出發鈕 && face.擋鏡頭的樹或路燈 === 0 && face.輪子貼地, JSON.stringify(face));
     if (name === '電腦') {
       await t.evaluate(() => { const g = __game; g.G.paused = true; for (let i = 0; i < 60 * 30; i++) g.step(1 / 30); g.G.paused = false; });
       const wet = await t.evaluate(() => __game.player.coatS.value > 0.5);
@@ -168,7 +237,8 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
       return bad.concat(out);
     });
     check(`手機版面（${name}）：介面互相不壓到、都在畫面內`, lay.length === 0, lay.join('、'));
-    // 一口氣來四則提示：最多留兩則，而且「送達」那則一定在
+    // 一口氣來四則提示：最多留兩則，而且「送達」那則一定在（先等開場的大字報收掉：大字報在的時候會少留一則）
+    await t.waitForFunction(() => document.getElementById('banner').classList.contains('hidden'), null, { timeout: 10000 }); await t.waitForTimeout(500);
     const ts = await t.evaluate(async () => {
       const g = __game; document.getElementById('toasts').innerHTML = '';
       g.toast('店家｜慢慢騎', 'say', 3); g.toast('送達　+$100', 'good', 3); g.toast('手機推播　今天有雨', 'push', 3); g.toast('玩法提示', 'info', 3);
@@ -176,6 +246,18 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
       return [...document.getElementById('toasts').children].map((c) => c.textContent);
     });
     check(`手機提示（${name}）：最多疊兩則，送達結果不會被擠掉`, ts.length === 2 && ts.some((x) => x.startsWith('送達')), JSON.stringify(ts));
+    check(`大字報與提示（${name}）：長字也不壓到訂單卡、小地圖，彼此不重疊`, ...(await bannerClash(t)));
+    await ctx.close();
+  }
+  // 10. 電腦的矮視窗（筆電）：大字報、兩則提示、訂單卡互相不壓到
+  for (const [name, w, h] of [['電腦', 1280, 720], ['筆電矮視窗', 1366, 650]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: h } });
+    const t = await ctx.newPage(); t.on('pageerror', (e) => errs.push(name + '：' + e.message));
+    await t.goto(BASE + '?play&fixed'); await t.waitForFunction(() => window.__game && __game.G.state === 'play', null, { timeout: 60000 });
+    await t.evaluate(() => { __game.G.jobCooldown = 0; });
+    await t.waitForFunction(() => __game.G.job, null, { timeout: 20000 });
+    await t.waitForFunction(() => document.getElementById('banner').classList.contains('hidden'), null, { timeout: 10000 }); await t.waitForTimeout(500);
+    check(`大字報與提示（${name}）：長字也不壓到訂單卡、小地圖，彼此不重疊`, ...(await bannerClash(t)));
     await ctx.close();
   }
   if (URL.includes('vrm=')) check('自訂角色（.vrm）有坐上機車', await p.evaluate(() => !!(__game.vrm && __game.player.custom && __game.player.custom.parent)));
