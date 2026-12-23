@@ -2,6 +2,7 @@
 // 用法：在 coop 根目錄開 python3 -m http.server 8765，然後
 //   node typhoon/tests/riders.cjs            六種人各騎 3 局、每局 10 分鐘（遊戲時間），印對照表
 //   node typhoon/tests/riders.cjs 新手 5 600  只跑新手、5 局、每局 600 秒
+//   node typhoon/tests/riders.cjs 逃跑 4      量警察追人：被追就逃的鍵盤玩家（手機逃跑＝沒有催到底的觸控玩家）
 // 不畫畫面、直接往前算（__game.step），一局大約幾秒。數字會隨種子浮動，要看趨勢不要看單局。
 const { chromium } = require('playwright');
 const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
@@ -14,6 +15,12 @@ const PERSONAS = {
   硬核: { cruise: 21, corner: 8.5, obey: true, react: 0.1, lane: 4.2, boost: true, patient: false },
   搗蛋: { cruise: 15, corner: 8, obey: false, react: 0.2, lane: -4.6, boost: true, patient: false, honk: true },
   收集控: { cruise: 12, corner: 6, obey: true, react: 0.3, lane: 4.6, boost: false, patient: true, collect: true },
+};
+// 另外量「警察追人公不公平」用的兩種人（要指名才跑）：不等紅燈，被追就丟下訂單、往離警車最遠的路口逃。
+// 逃跑＝鍵盤玩家（可以按 Shift 催到底）；手機逃跑＝觸控玩家（沒有催到底的按鈕）
+const EXTRA = {
+  逃跑: { cruise: 21, corner: 9, obey: false, react: 0.15, lane: 3.2, boost: true, patient: false, flee: true },
+  手機逃跑: { cruise: 17, corner: 8, obey: false, react: 0.25, lane: 3.6, boost: false, patient: false, flee: true },
 };
 
 // 這個函式整段丟進瀏覽器裡跑
@@ -51,7 +58,7 @@ async function ride(cfg) {
   };
 
   let cur = null, prevJob = null, prevStage = null, prevDelivered = G.delivered, prevOff = G.offenses, prevChase = false, prevMoney = G.money;
-  let slow = 0, backT = 0, backSteer = 0, avoidT = 0, steerAcc = 0;
+  let slow = 0, backT = 0, backSteer = 0, avoidT = 0, steerAcc = 0, fleeTgt = null, fleeT = 0;
   const queue = [];                                   // 反應延遲：決定要晚幾格才生效
   const delay = Math.round(P.react / DT);
   const cats0 = g.extras.catCount, fort0 = g.save.fortunes;
@@ -67,6 +74,20 @@ async function ride(cfg) {
       else if (!cat && g.save.fortunes === fort0 && c.special.burner && (!j || j.stage === 'pickup')) { tgt = { x: c.special.burner.x, z: c.special.burner.z + 2.6 }; tgtKind = 'burner'; }
     }
     const fx = Math.sin(pl.h), fz = Math.cos(pl.h), sp = pl.speed;
+    if (P.flee && G.chase) {                          // 被追：先不管單，往離警車最遠、又不用回頭的路口騎，到了再換下一個
+      fleeT -= DT;
+      if (!fleeTgt || fleeT <= 0 || Math.hypot(fleeTgt.x - pl.x, fleeTgt.z - pl.z) < 22) {
+        const cx = G.chase.x, cz = G.chase.z, dC = Math.hypot(cx - pl.x, cz - pl.z) || 1; let bs = -1e9;
+        for (const it of c.inters) {
+          const dM = Math.hypot(it.x - pl.x, it.z - pl.z); if (dM < 40) continue;
+          const toward = ((it.x - pl.x) * (cx - pl.x) + (it.z - pl.z) * (cz - pl.z)) / (dM * dC), ahead = ((it.x - pl.x) * fx + (it.z - pl.z) * fz) / dM;
+          const sc = Math.hypot(it.x - cx, it.z - cz) - dM * 0.3 - toward * 80 + ahead * 40;
+          if (sc > bs) { bs = sc; fleeTgt = it; }
+        }
+        fleeT = 6;
+      }
+      tgt = fleeTgt; tgtKind = 'flee';
+    } else fleeTgt = null;
     let aim = null, vDes = 0, err = 0;
     if (tgt) {
       const dT = Math.hypot(tgt.x - pl.x, tgt.z - pl.z);
@@ -174,6 +195,7 @@ async function ride(cfg) {
 }
 
 (async () => {
+  Object.assign(PERSONAS, process.argv[2] && EXTRA[process.argv[2]] ? { [process.argv[2]]: EXTRA[process.argv[2]] } : {});
   const only = process.argv[2] && PERSONAS[process.argv[2]] ? process.argv[2] : null;
   const runs = +(process.argv[3] || 3), seconds = +(process.argv[4] || 600);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -196,7 +218,7 @@ async function ride(cfg) {
       個性: name, 送達每局: +(sum((m) => m.delivered) / runs).toFixed(1), 準時: jobs.length ? Math.round(jobs.filter((j) => j.onTime).length / jobs.length * 100) + '%' : '-',
       平均星: +avg(jobs.map((j) => j.stars)).toFixed(2), 剩餘時間比: +avg(jobs.map((j) => j.margin)).toFixed(2), 取貨秒: +avg(jobs.map((j) => j.pickT || 0)).toFixed(1),
       收入每局: Math.round(sum((m) => m.money) / runs), 撞牆: +(sum((m) => m.wallHits) / runs).toFixed(1), 撞車: +(sum((m) => m.carHits) / runs).toFixed(1),
-      闖紅燈: +(sum((m) => m.redRuns) / runs).toFixed(1), 被追: +(sum((m) => m.chases) / runs).toFixed(1), 被開單: +(sum((m) => m.caught) / runs).toFixed(1), 罰款: Math.round(sum((m) => m.fines) / runs),
+      闖紅燈: +(sum((m) => m.redRuns) / runs).toFixed(1), 被追: +(sum((m) => m.chases) / runs).toFixed(1), 被開單: +(sum((m) => m.caught) / runs).toFixed(1), 甩掉: +(sum((m) => m.escaped) / runs).toFixed(1), 罰款: Math.round(sum((m) => m.fines) / runs),
       等紅燈秒: Math.round(sum((m) => m.redWait) / runs), 逆向比: Math.round(sum((m) => m.wrongWay) / Math.max(1, sum((m) => m.moving)) * 100) + '%', 卡住: +(sum((m) => m.stuck) / runs).toFixed(1),
       貓: +(sum((m) => m.cats) / runs).toFixed(1), 求籤: +(sum((m) => m.fortunes) / runs).toFixed(1),
     });
