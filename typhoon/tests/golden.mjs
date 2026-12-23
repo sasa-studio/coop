@@ -2,7 +2,7 @@
 // 用法：node typhoon/tests/golden.mjs > golden.json，放到 sasa-game 的 Assets/Typhoon/Tests/EditMode/golden.json
 import { readFileSync } from 'node:fs';
 import { buildCity, ColliderGrid, addressOf, inArcade } from '../js/citydata.js';
-import { lightState, weatherAt, makeJob, settle, enteredOnRed, navRoute } from '../js/sim.js';
+import { lightState, weatherAt, makeJob, settle, enteredOnRed, navRoute, fineFor, startSpot, catSpots } from '../js/sim.js';
 import { rng } from '../js/util.js';
 
 const T = JSON.parse(readFileSync(new URL('../data/tuning.json', import.meta.url)));
@@ -55,4 +55,8 @@ for (let k = 0; k < 30; k++) {
   const a = [rr.range(0, city.size), rr.range(0, city.size)], b = [rr.range(0, city.size), rr.range(0, city.size)];
   out.nav.push([...a, ...b, navRoute(city, a[0], a[1], b[0], b[1]).map((p) => [r6(p.x), r6(p.z)])]);
 }
+// 2026-12-23 新增：開局位置（改到順向車道）、罰單金額（第一次只勸導）
+const st = startSpot(city); out.start = [r6(st.x), r6(st.z), r6(st.h)];
+out.fines = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => fineFor(k, T.police));
+out.cats = catSpots(city, grid).map((c) => [r6(c.x), r6(c.z), c.y]);   // 八隻貓的位置（都摸得到）
 console.log(JSON.stringify(out));

@@ -30,8 +30,8 @@
     "scooters": 34,
     "carSpeed": 9,
     "scooterSpeed": 10,
-    "green": 12,
-    "yellow": 3,
+    "green": 8,
+    "yellow": 2,
     "pedestrians": 70
   },
   "weather": {
@@ -120,6 +120,7 @@
     "speed": 17.5,
     "escapeBonus": 0,
     "fineStep": 0.5,
-    "fineMax": 3
+    "fineMax": 3,
+    "warnFirst": 1
   }
 }

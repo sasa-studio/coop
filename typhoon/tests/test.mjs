@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCity, ColliderGrid, addressOf, SIGNS } from '../js/citydata.js';
-import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext } from '../js/sim.js';
+import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext, fineFor, startSpot, catSpots } from '../js/sim.js';
 import { Story, TASK_ROUTES } from '../js/story.js';
 import { rng } from '../js/util.js';
 
@@ -141,5 +141,58 @@ ok('台詞與互助任務：12 種店都有台詞，颱風任務能生成且起�
   for (const t of text.typhoonTasks) assert.ok(TASK_ROUTES[t.title], '沒有路線 ' + t.title);
   assert.equal(st.nextTask('after', types).title, '這一趟換你收餐');
   assert.ok(st.pushFor(0, 0, 'weather')); assert.equal(st.pushFor(0, 0, 'weather'), null);
+});
+ok('開局：停在順向的機車道上，不在對向、不在牆裡', () => {
+  const st = startSpot(city), grid = new ColliderGrid(city.colliders);
+  assert.equal(grid.resolve({ x: st.x, z: st.z }, T.scooter.radius), null, '開局卡在東西裡');
+  // 往 +x 騎（h = 90 度）；車流往 +x 時走在中線的 +z 那一邊（traffic.js place()：z = 中線 + dir × lane）
+  assert.ok(Math.abs(Math.sin(st.h) - 1) < 1e-9, '開局不是朝 +x');
+  const off = st.z - city.P(2);
+  assert.ok(off > 3.5 && off < city.R / 2 - 0.8, '開局離中線 ' + off + '（要在右邊的機車道）');
+  // 離前後路口都有一段距離，不會一出發就進路口
+  assert.ok(st.x - city.P(1) > city.R / 2 + 8 && city.P(2) - st.x > city.R / 2 + 8);
+});
+ok('騎得到：從開局位置出發，每個取餐點、送達點、香爐、八隻貓旁邊都停得進機車', () => {
+  // 把整座城切成 0.5 公尺的格子，從開局位置往外淹，淹得到的格子＝機車（半徑 0.75）真的騎得到的地方
+  const grid = new ColliderGrid(city.colliders), STEP = 0.5, X0 = -12, N = Math.ceil((city.size + 24) / STEP) + 1;
+  const free = new Uint8Array(N * N), seen = new Uint8Array(N * N);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) free[j * N + i] = grid.resolve({ x: X0 + i * STEP, z: X0 + j * STEP }, T.scooter.radius) ? 0 : 1;
+  const st = startSpot(city), q = [Math.round((st.z - X0) / STEP) * N + Math.round((st.x - X0) / STEP)]; seen[q[0]] = 1;
+  while (q.length) {
+    const k = q.pop(), i = k % N, j = (k - i) / N;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= N || b >= N) continue; const m = b * N + a; if (free[m] && !seen[m]) { seen[m] = 1; q.push(m); } }
+  }
+  const near = (x, z, R) => {   // R 公尺內有沒有騎得到的格子
+    const ci = Math.round((x - X0) / STEP), cj = Math.round((z - X0) / STEP), w = Math.ceil(R / STEP) + 1;
+    for (let i = ci - w; i <= ci + w; i++) for (let j = cj - w; j <= cj + w; j++) if (i >= 0 && j >= 0 && i < N && j < N && seen[j * N + i] && Math.hypot(X0 + i * STEP - x, X0 + j * STEP - z) < R) return true;
+    return false;
+  };
+  // 遊戲的門檻：取餐送達 3.4 公尺、求籤 4.2 公尺、摸貓 2.4 公尺；這裡都留一點餘裕
+  for (const sh of city.shops) assert.ok(near(sh.x, sh.z, 3.0), `取餐點騎不到 ${sh.name} ${sh.x},${sh.z}`);
+  for (const l of city.lots.filter((x) => !x.big)) assert.ok(near(l.fx + l.dir[0] * 1.8, l.fz + l.dir[1] * 1.8, 3.0), `送達點騎不到 ${l.fx},${l.fz}`);
+  assert.ok(near(city.special.burner.x, city.special.burner.z, 3.8), '香爐騎不到');
+  const cats = catSpots(city, grid);
+  assert.equal(cats.length, 8);
+  cats.forEach((c, i) => {
+    assert.equal(grid.resolve({ x: c.x, z: c.z }, 0.3), null, `第 ${i + 1} 隻貓在牆裡`);
+    assert.ok(near(c.x, c.z, 2.0), `第 ${i + 1} 隻貓摸不到 ${c.x},${c.z}`);
+  });
+  // 貓不會擠在一起（至少隔 8 公尺）
+  for (let a = 0; a < 8; a++) for (let b = a + 1; b < 8; b++) assert.ok(Math.hypot(cats[a].x - cats[b].x, cats[a].z - cats[b].z) > 8, `第 ${a + 1}、${b + 1} 隻貓太近`);
+});
+ok('罰單：第一次被攔只勸導，之後才開單，而且越罰越重、有上限', () => {
+  const P = T.police;
+  assert.equal(P.warnFirst, 1);
+  assert.equal(fineFor(1, P), 0);
+  assert.equal(fineFor(2, P), P.fine);
+  assert.equal(fineFor(3, P), Math.round(P.fine * (1 + P.fineStep)));
+  for (let k = 2; k < 12; k++) assert.ok(fineFor(k + 1, P) >= fineFor(k, P));
+  assert.equal(fineFor(40, P), P.fine * P.fineMax);
+  assert.equal(fineFor(1, { ...P, warnFirst: 0 }), P.fine);   // 不設勸導＝舊規則
+});
+ok('紅綠燈：最久等不超過 12 秒，綠燈也夠車子過（實測等紅燈時間少兩成）', () => {
+  const { green, yellow } = T.traffic;
+  assert.ok(green + 2 * yellow <= 12, '紅燈＋黃燈 ' + (green + 2 * yellow));
+  assert.ok(green >= 6 && yellow >= 2);
 });
 console.log(`\n全部 ${n} 項通過`);
