@@ -76,25 +76,62 @@ export class World {
     this.fitCamera();
   }
 
-  // 鏡頭：斜 50 度往下看；距離用二分搜尋，讓整個廚房（含檯面高度）剛好放進畫面，上方留給點餐單
+  // 鏡頭：斜斜往下看整間廚房，角度固定。距離用二分搜尋找「放得進去的最近距離」，
+  // 位置不動視角、只平移畫面（view offset）：上方留給點餐單，其餘空的地方用滿；
+  // 廚房任何一格都不能被 HUD 蓋住（手機的觸控鈕、暫停鈕、單人換人提示：main.js 用 hudRects 給矩形）。
+  // 12/22：原本鏡頭永遠對準畫面正中央，上面讓給點餐單以後下面空一大塊，手機橫拿角色只剩 37～39px。
   fitCamera() {
-    const W = this.W, H = this.H;
-    const pitch = 0.72, cx = W / 2, cz = H / 2 + 0.2;
-    const cam = this.camera.clone();
-    const pts = [];
-    for (const x of [-0.2, W + 0.2]) for (const z of [-0.3, H + 0.2]) for (const y of [0, 1.3]) pts.push(new THREE.Vector3(x, y, z));
-    const fits = (d) => {
-      cam.position.set(cx, Math.sin(pitch) * d, cz + Math.cos(pitch) * d); cam.lookAt(cx, 0.3, cz); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-      // 上方留給點餐單（12/11 稽查 P1-05：原 0.45／0.52 留太多，廚房被縮太小）
-      // 手機橫拿（矮於 500px）：點餐單是扁卡約 66px 高（含上邊距），依像素換算，免得卡片蓋到後排名牌
-      const ih = innerHeight, short = this.camera.aspect >= 1 && ih <= 500;
-      const top = this.camera.aspect < 1 ? 0.5 : short ? Math.min(0.64, 1 - 2 * 78 / ih) : 0.64;
-      return pts.every((p) => { const v = p.clone().project(cam); return Math.abs(v.x) < 0.97 && v.y < top && v.y > -0.97; });
+    const W = this.W, H = this.H, iw = innerWidth, ih = innerHeight;
+    const pitch = 0.72, cx = W / 2, cz = H / 2 + 0.05;
+    const cam = this.camera.clone(); cam.clearViewOffset();
+    // 要整個放進畫面的範圍：廚房四個角，含檯面與後排名牌的高度
+    const hull = [];
+    for (const x of [-0.2, W + 0.2]) for (const z of [-0.3, H + 0.2]) for (const y of [0, 1.3]) hull.push(new THREE.Vector3(x, y, z));
+    // 不能被按鈕蓋到的點：每一格的四個角（地板與檯面兩個高度）
+    const keep = [];
+    for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) keep.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 0.92, z));
+    // 上方留給點餐單（12/11 稽查 P1-05：原 0.45／0.52 留太多，廚房被縮太小）
+    // 手機橫拿（矮於 500px）：點餐單是扁卡約 66px 高（含上邊距），依像素換算，免得卡片蓋到後排名牌
+    const short = this.camera.aspect >= 1 && ih <= 500;
+    const top = this.camera.aspect < 1 ? 0.5 : short ? Math.min(0.64, 1 - 2 * 78 / ih) : 0.64;
+    const yTop = (1 - top) / 2 * ih, mx = iw * 0.015, my = ih * 0.015, PAD = 6;
+    // 按鈕的矩形先往外擴一點（留邊），存成 [左, 上, 右, 下]
+    const rects = (this.hudRects ? this.hudRects() : []).filter((r) => r.bottom > yTop && r.width > 2).map((r) => [r.left - PAD, r.top - PAD, r.right + PAD, r.bottom + PAD]);
+    const v = new THREE.Vector3();
+    const px = (p) => { v.copy(p).project(cam); return [(v.x + 1) / 2 * iw, (1 - v.y) / 2 * ih]; };
+    const P = new Float32Array(keep.length * 2); // keep 每個點在畫面上的位置（x, y 交錯）；每個距離重算一次
+    const clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+    // 這個距離放不放得進去；放得進去就回傳畫面要平移多少（最接近「左右置中、上下在可用範圍正中間」的位置）
+    const place = (d) => {
+      cam.position.set(cx, Math.sin(pitch) * d, cz + Math.cos(pitch) * d); cam.lookAt(cx, 0.3, cz); cam.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of hull) { const [x, y] = px(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const sxA = mx - x0, sxB = iw - mx - x1, syA = yTop - y0, syB = ih - my - y1;
+      if (sxA > sxB || syA > syB) return null;
+      const wantX = clamp(0, sxA, sxB), wantY = (syA + syB) / 2;
+      if (!rects.length) return { sx: wantX, sy: wantY };
+      for (let i = 0; i < keep.length; i++) { const [x, y] = px(keep[i]); P[i * 2] = x; P[i * 2 + 1] = y; }
+      // 先看按鈕有沒有碰到廚房的外框，有碰到才逐點比（大部分位置按鈕都在廚房外面，不用比）
+      const hit = (sx, sy) => {
+        for (const [l, t, r, b] of rects) {
+          if (x1 + sx <= l || x0 + sx >= r || y1 + sy <= t || y0 + sy >= b) continue;
+          for (let i = 0; i < P.length; i += 2) { const x = P[i] + sx, y = P[i + 1] + sy; if (x > l && x < r && y > t && y < b) return true; }
+        }
+        return false;
+      };
+      // 候選位置由近到遠試，第一個沒被蓋到的就是它
+      const N = 10, cands = [[wantX, wantY]];
+      for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) cands.push([sxA + (sxB - sxA) * i / N, syA + (syB - syA) * j / N]);
+      const far = ([sx, sy]) => (sx - wantX) ** 2 + (sy - wantY) ** 2;
+      cands.sort((a, b) => far(a) - far(b));
+      for (const [sx, sy] of cands) if (!hit(sx, sy)) return { sx, sy };
+      return null;
     };
-    let lo = 4, hi = 80;
-    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
-    // 稍微偏下，讓上方點餐單不擋到後排
-    this.camBase = { d: hi, pitch, cx, cz: cz - 0.15 };
+    let lo = 4, hi = 120, at = place(hi); // 120：手機直拿、17 格寬的關卡要退到 90 以上才放得進去（原本上限 80，左右各被切掉一點）
+    if (!at) { rects.length = 0; at = place(hi) || { sx: 0, sy: 0 }; } // 按鈕把畫面佔滿、怎麼放都會被蓋到：當作沒有按鈕，照舊置中
+    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2, r = place(m); if (r) { hi = m; at = r; } else lo = m; }
+    this.camBase = { d: hi, pitch, cx, cz };
+    this.camera.setViewOffset(iw, ih, -at.sx, -at.sy, iw, ih);
     // 霧跟著鏡頭距離走（直式手機鏡頭很遠，不能被霧吃掉）
     if (this.scene.fog) { this.scene.fog.near = hi * 1.4; this.scene.fog.far = hi * 2.6; }
   }

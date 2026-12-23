@@ -199,7 +199,7 @@ $('#order').addEventListener('submit', async (e) => {
   e.preventDefault(); if (sending) return;
   const msg = $('#o-msg'), email = $('#o-email').value.trim(), title = $('#o-title').value.trim() || $('#g-title').value.trim();
   const count = Math.max(2, Math.min(PAID_MAX, parseInt($('#o-count').value, 10) || 0));
-  if (!okEmail(email)) { msg.textContent = 'Email 好像不太對，我們要寄解鎖碼給你。'; $('#o-email').focus(); return; }
+  if (!okEmail(email)) { msg.textContent = '信箱好像不太對，我們要寄解鎖碼給你。'; $('#o-email').focus(); return; }
   if (!$('#o-agree').checked) { msg.textContent = '請先勾選同意事項。'; return; }
   const id = orderId(), note = $('#o-note').value.trim();
   sending = true; const btn = $('#o-send'); btn.disabled = true; btn.textContent = '送出中…';
@@ -211,7 +211,7 @@ $('#order').addEventListener('submit', async (e) => {
   } catch {
     msg.textContent = '網路有點問題，改用 email 寄出（內容已幫你填好）。';
     btn.disabled = false; btn.textContent = '送出，現在不用付款'; sending = false;
-    const body = [`訂單編號：${id}`, '方案：交換禮物池 NT$99', `活動：${title}`, `人數：${count}`, `Email：${email}`, `備註：${note || '（無）'}`].join('\n');
+    const body = [`訂單編號：${id}`, '方案：交換禮物池 NT$99', `活動：${title}`, `人數：${count}`, `信箱：${email}`, `備註：${note || '（無）'}`].join('\n');
     location.href = `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(`【交換禮物池 ${id}】${title}`)}&body=${encodeURIComponent(body)}`;
   }
 });
@@ -219,4 +219,4 @@ $('#o-title').value = st.title;
 
 // 開頁：接著上次的進度
 show(st.step === 'draw' && st.drawn >= st.count ? 'done' : st.step);
-window.__gift = { derange, validCode, checksum, get st() { return st; } };
+window.__gift = { derange, get st() { return st; } };   // 給自動試玩看狀態用。解鎖碼怎麼算不放在這裡

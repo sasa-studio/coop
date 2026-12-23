@@ -1,4 +1,3 @@
-/* 只給「上線前就開過、還拿著舊版頁面」的人用（主機會讓舊版 index.html 再活一小時）。
-   新版頁面直接連 ../quiz.css，夜景底色寫在 index.html 裡；這個檔之後可以刪。 */
-@import "../quiz.css?v=20261222b";
+/* 新版頁面直接連 ../quiz.css，夜景底色寫在 index.html 裡。這個檔只剩舊版頁面相容測試（quiz_suite.cjs 第 5 段）在用，所以留著。 */
+@import "../quiz.css";
 html,body{background:#2d3140}

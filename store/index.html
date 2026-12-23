@@ -61,7 +61,7 @@ header nav a { text-decoration: none; color: var(--soft); }
 .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .count { margin-left: auto; align-self: center; font-size: 13px; color: var(--soft); }
 
-.grid { max-width: 1200px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
+.grid { max-width: 1200px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; gap: 28px 20px; }
 .item { display: grid; gap: 10px; text-decoration: none; align-content: start; }
 .item.wide { grid-column: span 2; }
 .item.in { animation: rise .6s var(--out) both; }
@@ -146,7 +146,7 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
   <a class="item wide" data-c="gift" href="../card/">
     <div class="pic"><div class="cards3"><div data-thumb="scratch:love"></div><div data-thumb="capsule:newyear"></div><div data-thumb="fold:thanks"></div></div><i class="badge new">新品</i></div>
     <div class="meta"><b>會動的電子賀卡</b><span>免費／30 張 NT$150</span></div>
-    <p>生日、聖誕、告白、道歉、謝謝。六種版型，寫好就是一個連結。</p>
+    <p>生日、聖誕、告白、道歉、謝謝。十種版型，其中兩種免費，寫好就是一個連結。</p>
   </a>
   <a class="item" data-c="made" href="../card/#custom">
     <div class="pic"><div class="cards3"><div data-thumb="stars:love"></div><div data-thumb="letter:any"></div><div data-thumb="candle:bday"></div></div></div>
@@ -198,15 +198,20 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
     <div class="meta"><b>2027 沙沙天氣手帳</b><span>免費</span></div>
     <p>十二個月月曆，每月一位朋友講天氣。A4 電子檔，可以印。</p>
   </a>
+  <a class="item" data-c="sasa" href="https://sasastudio.gumroad.com/l/planner-2027" target="_blank" rel="noopener">
+    <div class="pic"><div class="center"><img src="../mini/art/sasa_wow2.webp" alt="沙沙" loading="lazy"></div><i class="badge new">新品</i></div>
+    <div class="meta"><b>2027 沙沙天氣手帳・完整版</b><span>NT$199</span></div>
+    <p>85 頁：月曆、月計畫、53 週週計畫、連假請假攻略（請 2 天放 11 天）。A4 橫式，可印可平板手寫。</p>
+  </a>
   <a class="item" data-c="sasa" href="../stream/">
     <div class="pic"><img src="art/stream.webp" alt="沙沙實況素材包畫面" loading="lazy"><i class="badge new">新品</i></div>
     <div class="meta"><b>沙沙實況素材包</b><span>NT$150 起</span></div>
     <p>實況主用的暫離、開台、下播動畫，含透明背景版，OBS 直接疊。第 2 輯有呼嚕、棉棉、呱滴。</p>
   </a>
-  <a class="item" data-c="sasa" href="../desk/">
-    <div class="pic"><img src="art/desk.webp" alt="沙沙陪你專注畫面" loading="lazy"></div>
+  <a class="item wide" data-c="sasa" href="../desk/">
+    <div class="pic"><img src="art/desk_wide.webp" alt="沙沙站在電腦桌面角落的計時器上揮手" loading="lazy" style="object-position:50% 50%"></div>
     <div class="meta"><b>沙沙陪你專注</b><span>免費網頁版</span></div>
-    <p>番茄鐘桌寵，專心就有金沙，解鎖 9 位朋友。Steam 版製作中。</p>
+    <p>番茄鐘桌寵：沙沙站在螢幕角落陪你專心，會揮手、打瞌睡，可以摸、可以拎。專心就有金沙，解鎖 9 位朋友。電腦版製作中。</p>
   </a>
   <a class="item wide" data-c="play" href="../mini/tug/">
     <div class="pic"><img src="art/tug.webp" alt="沙沙世紀大拔河" loading="lazy"><i class="badge">免費</i></div>
@@ -217,6 +222,11 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
     <div class="pic"><img src="art/laundry.webp" alt="收衣服檢定" loading="lazy"><i class="badge">免費</i></div>
     <div class="meta"><b>午後雷陣雨收衣服檢定</b><span>免費</span></div>
     <p>一分鐘小檢定，玩完拿一張成績單。</p>
+  </a>
+  <a class="item" data-c="play" href="../mini/raincoat/">
+    <div class="pic"><img src="art/raincoat.webp" alt="紅燈 60 秒穿雨衣檢定" loading="lazy"><i class="badge">免費</i></div>
+    <div class="meta"><b>紅燈 60 秒穿雨衣檢定</b><span>免費</span></div>
+    <p>騎到一半下雨，剛好紅燈。綠燈亮之前穿得好嗎？</p>
   </a>
   <a class="item" data-c="play" href="../">
     <div class="pic"><img src="art/coop.webp" alt="沙沙與呼嚕" loading="lazy"><i class="badge">免費</i></div>
@@ -263,9 +273,9 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
 <section class="how" id="how">
   <h2>怎麼買</h2>
   <ol class="steps">
-    <li><b>先免費用</b><span>每樣付費商品都有免費版，先試到滿意再說。</span></li>
-    <li><b>留信箱下單</b><span>現在不用付款。我們寄付款方式給你，通常當天回覆。</span></li>
-    <li><b>收到碼或成品</b><span>確認收款後寄解鎖碼或成品。寄出前都可以全額取消。</span></li>
+    <li><b>先免費試</b><span>每樣付費的東西都有免費版或試看，先試到滿意再說。</span></li>
+    <li><b>刷卡，馬上拿到</b><span>電子賀卡、生日氣象台、實況素材包可以直接刷卡。付款由國際收款平台處理，付款頁是英文，金額會換成美元顯示（NT$150 大約 4.5 美元），填信用卡就好；付完畫面上和信箱立刻收到通行碼或下載連結。</span></li>
+    <li><b>轉帳或訂做，先留信箱</b><span>小店公告包、交換禮物抽籤和所有訂做的案子：留信箱下單，當下不用付款。我們通常當天回信，收到款就寄出；寄出前都可以全額取消。</span></li>
   </ol>
 </section>
 
@@ -299,7 +309,7 @@ document.querySelectorAll('.filters button').forEach((b) => b.addEventListener('
 const h = location.hash.slice(1);
 show(['gift', 'shop', 'made', 'sasa', 'play'].includes(h) ? h : 'all');
 </script>
-<script src="en.js?v=20261222a"></script>
+<script src="en.js?v=20261223a"></script>
 <script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
 </body>
 </html>

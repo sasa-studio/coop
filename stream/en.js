@@ -16,8 +16,17 @@ SasaI18n.add({
     'Three animations for BRB, Starting Soon and Ending, each an 8-second seamless loop. Every one comes as a full-screen version, a no-text version, and a transparent version you can drop right over your gameplay.',
   '三款一起，買一次永久使用': 'All three, buy once, use forever',
   '用信用卡購買': 'Buy with card',
-  '付款由國際收款平台處理，付款頁是英文：填信用卡就好，台灣發的卡都能刷。付完頁面和信箱都會給你下載連結。':
-    'Checkout via Gumroad. Your download link appears right after payment and is emailed to you too.',
+  '付款由國際收款平台處理，付款頁是英文，金額會換成美元顯示（NT$150 大約 4.5 美元）。填信用卡就好，台灣發的卡都能刷。付完頁面和信箱都會給你下載連結。':
+    'Checkout via Gumroad, priced in US dollars (NT$150 is about US$4.50). Your download link appears right after payment and is emailed to you too.',
+  '兩輯六款一起 NT$250': 'Both volumes, all six: NT$250',
+  '第 2 輯': 'Vol.2',
+  '是呼嚕、棉棉和呱滴，兩輯一起買省 NT$50。': ' stars Hulu, Mianmian and Guadi. Buy both volumes and save NT$50.',
+  '付款頁怎麼是英文、金額是美元？': 'Why is the price shown in US dollars at checkout?',
+  '我們用國際收款平台收信用卡，付款頁只有英文，金額會從新台幣換成美元顯示，實際扣款以付款頁上的數字為準。填信箱和信用卡資料、按付款就完成了。因為是海外刷卡，發卡銀行可能會另外收大約 1.5% 的手續費（NT$150 大約 2 元）。':
+    'Cards are processed by Gumroad, which converts our NT$ price to US dollars at checkout. The amount on the checkout page is what you pay. Your card issuer may add its own foreign transaction fee.',
+  '可以退費嗎？': 'Can I get a refund?',
+  '素材檔是數位內容，付款後馬上就能下載，所以不適用七天鑑賞期。下載不了或檔案打不開，寫信給我們，我們會幫你處理到好。':
+    'The files are digital goods delivered right after payment, so they are not returnable. If a download fails or a file won’t open, email us and we’ll sort it out.',
   '三款內容': 'What’s inside',
   '暫離：沙沙去洗沙了！': 'BRB: Sasa’s off for a sand bath!',
   '絨鼠真的會用沙子洗澡。沙沙鑽進沙盆打滾、甩沙，再探頭跟觀眾揮手。': 'Chinchillas really do bathe in sand. Sasa rolls around in the sand tub, shakes it off, then pops up to wave at chat.',

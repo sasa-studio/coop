@@ -32,6 +32,8 @@ const BGS = {
   night: ['#4d5c96', '#2d3a6a'], rain: ['#cfdbe4', '#8fa6b8'], pink: ['#ffe1e8', '#f7a8b8'],
 };
 const ACCENTS = ['#ffd66b', '#f7a8b8', '#9ad8b4', '#8ec5e8', '#d9a066'];
+// 給客人看的顏色名字（畫面上不顯示色碼）
+const ACCENT_NAMES = { '#ffd66b': '奶油黃', '#f7a8b8': '櫻花粉', '#9ad8b4': '薄荷綠', '#8ec5e8': '天空藍', '#d9a066': '焦糖棕' };
 
 const $ = (s) => document.querySelector(s);
 const state = { kind: 'bakery', accent: ACCENTS[0], style: 'sasa' };
@@ -42,11 +44,13 @@ const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload =
 // Gemini 畫的背景圖：依主題對應場景（店內櫃台／雨天門口／夜晚打烊／店休門口），
 // 先找 bg/<場景>_<店型>.webp，再找 bg/<場景>.webp，都沒有就用程式畫的簡潔背景
 const SCENE = { rain: 'rain', typhoon: 'rain', closed: 'night', dayoff: 'dayoff' };
+// bg/ 裡現有的圖。只去抓清單上有的，不然每換一次店型就會白抓好幾張不存在的圖（新增背景圖時要一起加進來）
+const BG_FILES = new Set(['dayoff', 'night', 'rain', 'shop_bakery', 'shop_cafe', 'shop_dessert']);
 const bgCache = {};
 async function getBg(theme) {
   const scene = SCENE[theme.key] || 'shop';
   const k = `${scene}_${state.kind}`;
-  if (!(k in bgCache)) bgCache[k] = (await loadImg(`bg/${k}.webp`)) || (await loadImg(`bg/${scene}.webp`));
+  if (!(k in bgCache)) { const name = [k, scene].find((n) => BG_FILES.has(n)); bgCache[k] = name ? await loadImg(`bg/${name}.webp`) : null; }
   return bgCache[k];
 }
 
@@ -222,7 +226,7 @@ async function init() {
   await Promise.all([...new Set(THEMES.map((t) => t.face))].map(async (f) => { faces[f] = await loadImg(`art/sasa_${f}.webp`); }));
   const sw = $('#swatches');
   ACCENTS.forEach((col, i) => {
-    const b = document.createElement('button'); b.style.background = col; b.setAttribute('aria-label', `主色 ${i + 1}`);
+    const b = document.createElement('button'); b.style.background = col; b.setAttribute('aria-label', `主色：${ACCENT_NAMES[col]}`); b.title = ACCENT_NAMES[col];
     if (i === 0) b.classList.add('on');
     b.addEventListener('click', () => { state.accent = col; [...sw.children].forEach((x) => x.classList.toggle('on', x === b)); renderAll(); });
     sw.appendChild(b);
@@ -245,7 +249,7 @@ function buildOrderMail(o) {
   const subject = `【公告包訂單 ${o.id}】${o.plan}｜${o.shop}`;
   const body = [
     `訂單編號：${o.id}`, `方案：${o.plan}`, `店名：${o.shop}`, `小字：${o.sub || '（無）'}`,
-    `店型：${o.store}`, `風格：${o.style}`, `主色：${o.accent}`, `回覆 Email：${o.email}`, `想說的話：${o.note || '（無）'}`,
+    `店型：${o.store}`, `風格：${o.style}`, `主色：${ACCENT_NAMES[o.accent] || ''}（${o.accent}）`, `回覆信箱：${o.email}`, `想說的話：${o.note || '（無）'}`,
     '已勾選：了解客製數位內容寄出後不適用七天解除權，寄出前可全額取消。',
   ].join('\n');
   return `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -266,7 +270,7 @@ function syncOrder() {
   if (!edited.has('o-sub')) $('#o-sub').value = $('#shop-sub').value.trim();
   if (!edited.has('o-kind')) $('#o-kind').value = KIND_NAMES[state.kind] || '麵包店';
   if (!edited.has('o-style')) $('#o-style').value = STYLE_NAMES[state.style];
-  $('#o-accent').style.background = state.accent; $('#o-accent-txt').textContent = state.accent;
+  $('#o-accent').style.background = state.accent; $('#o-accent-txt').textContent = ACCENT_NAMES[state.accent] || '';
 }
 const orderForm = $('#order');
 if (orderForm) {
@@ -283,7 +287,7 @@ if (orderForm) {
     e.preventDefault(); if (sending) return;
     const msg = $('#o-msg'); const shop = $('#o-shop').value.trim(); const email = $('#o-email').value.trim();
     if (!shop) { msg.textContent = '店名還沒填喔。'; $('#o-shop').focus(); return; }
-    if (!okEmail(email)) { msg.textContent = 'Email 好像不太對，我們要用它回覆你。'; $('#o-email').focus(); return; }
+    if (!okEmail(email)) { msg.textContent = '信箱好像不太對，我們要用它回覆你。'; $('#o-email').focus(); return; }
     if (!$('#o-agree').checked) { msg.textContent = '請先勾選同意事項。'; return; }
     const o = { id: orderId(), plan: $('#o-plan').value, shop, sub: $('#o-sub').value.trim(), store: $('#o-kind').value, style: $('#o-style').value,
       accent: state.accent, email, note: $('#o-note').value.trim() };

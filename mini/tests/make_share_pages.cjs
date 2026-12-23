@@ -31,33 +31,36 @@ async function stageRaincoat(page, round, set) {
   return page.screenshot({ type: 'png' });
 }
 
+// 把收衣服玩到第 round 個下午（0 起算，前面的下午放著讓它自己結束）、點掉 taps 件、等到這一回合的第 wait 秒拍一張
+// （make_og.cjs 拍作品首頁的預覽圖也用這個）。
+async function stageLaundry(page, round, wait, taps) {
+  await page.goto(`${BASE}/mini/laundry/`);
+  await page.waitForTimeout(500);
+  await page.click('#btn-start');
+  for (let r = 0; r <= round; r++) {
+    await page.waitForSelector('#scr-round:not([hidden])');
+    await page.click('#btn-go');
+    if (r < round) await page.waitForFunction((n) => window.__laundry.results.length > n, r, { timeout: 30000 });
+  }
+  // 點掉幾件，畫面上才有衣服在飛、籃子裡有東西
+  for (let k = 0; k < taps; k++) {
+    const t = await page.evaluate(() => {
+      const G = window.__laundry;
+      const it = G.items.filter((i) => i.state === 'hang' && !i.neighbor && i.t !== 'sheet')[0];
+      return it ? { x: it.x, y: it.y + it.h * 0.55 } : null;
+    });
+    if (t) await page.mouse.click(t.x, t.y);
+    await page.waitForTimeout(170);
+  }
+  await page.waitForFunction((w) => window.__laundry.t >= w, wait, { timeout: 30000 });
+  return page.screenshot({ type: 'png' });
+}
+
 // 各作品怎麼拍左邊那張遊戲畫面：回傳 { good, bad } 兩張 PNG（前兩個等第用 good、其他用 bad），
 // 另外可以給 top（畫面往上切掉多少，預設 76，剛好切掉收衣服上面那排數字）和 bg（圖還沒蓋到的底色）。
 const SHOOT = {
   async laundry(page) {
-    const snap = async (round, wait, taps) => {
-      await page.goto(`${BASE}/mini/laundry/`);
-      await page.waitForTimeout(500);
-      await page.click('#btn-start');
-      for (let r = 0; r <= round; r++) {
-        await page.waitForSelector('#scr-round:not([hidden])');
-        await page.click('#btn-go');
-        if (r < round) await page.waitForFunction((n) => window.__laundry.results.length > n, r, { timeout: 30000 });
-      }
-      // 點掉幾件，畫面上才有衣服在飛、籃子裡有東西
-      for (let k = 0; k < taps; k++) {
-        const t = await page.evaluate(() => {
-          const G = window.__laundry;
-          const it = G.items.filter((i) => i.state === 'hang' && !i.neighbor && i.t !== 'sheet')[0];
-          return it ? { x: it.x, y: it.y + it.h * 0.55 } : null;
-        });
-        if (t) await page.mouse.click(t.x, t.y);
-        await page.waitForTimeout(170);
-      }
-      await page.waitForFunction((w) => window.__laundry.t >= w, wait, { timeout: 30000 });
-      return page.screenshot({ type: 'png' });
-    };
-    return { good: await snap(0, 3.4, 4), bad: await snap(2, 8.3, 3) };
+    return { good: await stageLaundry(page, 0, 3.4, 4), bad: await stageLaundry(page, 2, 8.3, 3) };
   },
   // 穿雨衣：直接把遊戲擺到想拍的那一刻（第幾晚、做到第幾步、淋多濕、紅燈剩幾秒）
   async raincoat(page) {
@@ -155,7 +158,7 @@ a{display:block;margin-top:18px;padding:13px 16px;border:3px solid #3b2a20;borde
 `;
 }
 
-module.exports = { stageRaincoat };
+module.exports = { stageRaincoat, stageLaundry };
 
 // 直接執行才產生分享頁（被 make_og.cjs 拿去用的時候不跑）
 if (require.main === module) (async () => {

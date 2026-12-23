@@ -1,9 +1,9 @@
 // 賀卡製作頁：選版型、場合，寫字，右邊即時預覽，最後產生連結（付費版型要賀卡碼）。
 // 草稿只存在這台裝置的 localStorage；訂單只送張數與 email，不送卡片內容。
-import { SECRET_MAX, PW_MIN } from './secret.js?v=20261222c';
-import { L, T, isEn } from './lib.js?v=20261222c';
-import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20261222c';
-import { thumb } from './art.js?v=20261222c';
+import { SECRET_MAX, PW_MIN } from './secret.js?v=20261223a';
+import { L, T, isEn } from './lib.js?v=20261223a';
+import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20261223a';
+import { thumb } from './art.js?v=20261223a';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'sasa-card-draft-v1';
@@ -152,7 +152,7 @@ function renderPhotos() {
 $('#ph-file').addEventListener('change', async (e) => {
   const files = [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, MAX_PHOTOS - photos.length);
   e.target.value = ''; $('#ph-msg').textContent = files.length ? T('處理中…', 'Processing…') : '';
-  const { shrinkPhoto } = await import('./pack.js?v=20261222c');
+  const { shrinkPhoto } = await import('./pack.js?v=20261223a');
   for (const f of files) { try { photos.push(await shrinkPhoto(f)); } catch { $('#ph-msg').textContent = T(`有一張讀不了（${f.name}），換一張試試。`, `Couldn’t read ${f.name}. Try another photo.`); } }
   if ($('#ph-msg').textContent === T('處理中…', 'Processing…')) $('#ph-msg').textContent = '';
   renderPhotos(); changed();
@@ -164,7 +164,7 @@ $('#dl').addEventListener('click', async () => {
   const b = $('#dl'), msg = $('#dl-msg'); if (!lastD) return;
   b.disabled = true; msg.textContent = T('打包中…', 'Packing…');
   try {
-    const { buildHtml } = await import('./pack.js?v=20261222c');
+    const { buildHtml } = await import('./pack.js?v=20261223a');
     const html = await buildHtml({ d: lastD, sticker: draft.st, photos, lang: isEn() ? 'en' : 'zh' });
     const who = (draft.to || T('你', 'you')).replace(/[\\/:*?"<>|\s]/g, '');
     const name = T(`給${who}的卡片.html`, `card-for-${who}.html`);
@@ -187,7 +187,7 @@ function payload(d) {
 async function linkFor() {
   let d = draft;
   if (hasSecret()) {
-    const { seal } = await import('./secret.js?v=20261222c');
+    const { seal } = await import('./secret.js?v=20261223a');
     d = { ...draft, sx: await seal(secret.text, secret.pw) };
   }
   lastD = encode(payload(d));
