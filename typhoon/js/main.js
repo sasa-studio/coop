@@ -104,8 +104,8 @@ const G = {
   intro: !Q.has('phase'), route: null,
   arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
-G.t0 = G.t;   // 出發時的時間（標題畫面放著看，天氣照樣會走；按出發再回到這裡）
-window.__game = { G, T, player, city, traffic, peds, extras, save, step };   // step：自動測試用（不畫畫面、直接往前算）
+G.tStart = G.t;   // 出發時的時間（標題畫面放著看，天氣照樣會走；按出發再回到這裡）
+window.__game = { G, T, player, city, traffic, peds, extras, save, step, camera, toast };   // step：自動測試用（不畫畫面、直接往前算）
 
 // ---- 輸入 ----
 const keys = new Set(), touch = { x: 0, y: 0, gas: false, brake: false };
@@ -558,7 +558,7 @@ function startGame() {
   G.state = 'play'; document.body.classList.add('playing');
   $('scr-title').classList.add('hidden'); $('hud').classList.remove('hidden');
   // 標題畫面放著看的時間不算進天氣：按出發一律從頭開始（不然看久一點，一出發就下雨、甚至直接颱風）
-  G.t = G.t0;
+  G.t = G.tStart;
   player.reset(start.x, start.z, start.h);
   camera.clearViewOffset(); camera.fov = 58; camera.updateProjectionMatrix();
   camera.position.set(player.x - Math.sin(player.h) * 9, 5, player.z - Math.cos(player.h) * 9); G.camYaw = player.h;
