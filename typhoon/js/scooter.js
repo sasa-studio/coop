@@ -10,6 +10,7 @@ const part = (geo, color, { outline = 1, rim = 0.6 } = {}) => {
   if (outline) addOutline(m, outline); return m;
 };
 const rbox = (w, h, d, r = 0.08) => new RoundedBoxGeometry(w, h, d, 3, r);
+const rbox2 = (w, h, d, r = 0.08) => new RoundedBoxGeometry(w, h, d, 2, r);   // 小零件（手腳、衣角）：圓角少切一段，面數少一半
 
 // 機車模型（車頭朝 +z）。opts.body 車色、opts.box 是否有外送箱
 export function buildScooterModel(opts = {}) {
@@ -41,7 +42,7 @@ export function buildScooterModel(opts = {}) {
     g.add(stalk, mir);
   }
   // 車尾：車牌、兩顆方向燈；車頭兩顆方向燈
-  const plate = part(rbox(0.24, 0.13, 0.025, 0.01), '#fdfbf4', { outline: 0.5, rim: 0 }); plate.position.set(0, 0.65, -0.89); plate.rotation.x = 0.1;
+  const plate = part(rbox2(0.24, 0.13, 0.025, 0.01), '#fdfbf4', { outline: 0.5, rim: 0 }); plate.position.set(0, 0.65, -0.89); plate.rotation.x = 0.1;
   const sigG = new THREE.SphereGeometry(0.045, 10, 8), sigM = new THREE.MeshBasicMaterial({ color: '#ffa630' });
   for (const [x, y, z] of [[-0.2, 0.84, -0.87], [0.2, 0.84, -0.87], [-0.21, 1.06, 0.66], [0.21, 1.06, 0.66]]) { const sg = new THREE.Mesh(sigG, sigM); sg.position.set(x, y, z); sg.scale.set(1, 0.8, 0.6); g.add(sg); }
   g.add(plate);
@@ -49,8 +50,8 @@ export function buildScooterModel(opts = {}) {
   if (opts.box) {
     const boxG = new THREE.Group(); boxG.position.set(0, 1.02, -0.78);
     const bx = part(rbox(0.62, 0.56, 0.56, 0.08), '#fff3dc'); bx.position.y = 0.28;
-    const stripe = part(rbox(0.64, 0.12, 0.58, 0.04), '#f08a3c', { outline: 0 }); stripe.position.y = 0.34;
-    const lid = part(rbox(0.635, 0.022, 0.575, 0.01), '#e6d3ae', { outline: 0, rim: 0 }); lid.position.y = 0.49;
+    const stripe = part(rbox2(0.64, 0.12, 0.58, 0.04), '#f08a3c', { outline: 0 }); stripe.position.y = 0.34;
+    const lid = part(rbox2(0.635, 0.022, 0.575, 0.01), '#e6d3ae', { outline: 0, rim: 0 }); lid.position.y = 0.49;
     const logo = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), new THREE.MeshToonMaterial({ map: badgeTexture(), transparent: true })); logo.position.set(0, 0.29, -0.292); logo.rotation.y = Math.PI;
     boxG.add(bx, stripe, lid, logo); g.add(boxG); g.userData.box = boxG;
   }
@@ -80,15 +81,15 @@ export function buildRider(opts = {}) {
   // ---- 身體 ----
   const body = new THREE.Group();
   for (const sx of [-1, 1]) {
-    const thigh = part(rbox(0.17, 0.17, 0.46, 0.07), pants); thigh.position.set(sx * 0.15, 1.05, 0.0); thigh.rotation.x = 0.1;
-    const shin = part(rbox(0.15, 0.44, 0.15, 0.06), pants); shin.position.set(sx * 0.16, 0.8, 0.25); shin.rotation.x = -0.18;
-    const foot = part(rbox(0.15, 0.1, 0.27, 0.045), '#fffaf0', { outline: 0.8 }); foot.position.set(sx * 0.16, 0.55, 0.33);
-    const arm = part(rbox(0.15, 0.15, 0.62, 0.065), jacket); arm.position.set(sx * 0.3, 1.49, 0.18); arm.rotation.x = 0.09;
+    const thigh = part(rbox2(0.17, 0.17, 0.46, 0.07), pants); thigh.position.set(sx * 0.15, 1.05, 0.0); thigh.rotation.x = 0.1;
+    const shin = part(rbox2(0.15, 0.44, 0.15, 0.06), pants); shin.position.set(sx * 0.16, 0.8, 0.25); shin.rotation.x = -0.18;
+    const foot = part(rbox2(0.15, 0.1, 0.27, 0.045), '#fffaf0', { outline: 0.8 }); foot.position.set(sx * 0.16, 0.55, 0.33);
+    const arm = part(rbox2(0.15, 0.15, 0.62, 0.065), jacket); arm.position.set(sx * 0.3, 1.49, 0.18); arm.rotation.x = 0.09;
     const hand = part(new THREE.SphereGeometry(0.09, 12, 10), cream, { outline: 0.8 }); hand.position.set(sx * 0.3, 1.46, 0.52); hand.scale.set(1, 0.9, 1.1);
     body.add(thigh, shin, foot, arm, hand);
   }
   const torso = part(rbox(0.5, 0.56, 0.34, 0.14), jacket); torso.position.set(0, 1.34, -0.2); torso.rotation.x = 0.16;
-  const hem = part(rbox(0.515, 0.09, 0.355, 0.04), cream, { outline: 0 }); hem.position.y = -0.2; torso.add(hem);
+  const hem = part(rbox2(0.515, 0.09, 0.355, 0.04), cream, { outline: 0 }); hem.position.y = -0.2; torso.add(hem);
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 10), toon(skin)); neck.position.set(0, 1.68, -0.16);
   body.add(torso, neck);
   // ---- 頭 ----
@@ -105,7 +106,7 @@ export function buildRider(opts = {}) {
   const bandG = new THREE.SphereGeometry(HR + 0.005, 4, 14, Math.PI / 2 - 0.17, 0.34, 0, TH), bandM = toon('#f08a3c', {}, 0.3);
   const bandF = new THREE.Mesh(bandG, bandM), bandB = new THREE.Mesh(bandG, bandM); bandB.rotation.y = Math.PI;
   helmetG.add(dome, rim, bandF, bandB);
-  const peak = part(rbox(0.36, 0.035, 0.17, 0.015), '#f08a3c', { outline: 0.7 }); peak.position.set(0, 0.085, 0.325); peak.rotation.x = 0.22;
+  const peak = part(rbox2(0.36, 0.035, 0.17, 0.015), '#f08a3c', { outline: 0.7 }); peak.position.set(0, 0.085, 0.325); peak.rotation.x = 0.22;
   // 臉：兩顆眼睛（會眨）、腮紅、微笑
   const eyes = new THREE.Group();
   const eyeG = new THREE.SphereGeometry(0.042, 12, 10), eyeM = new THREE.MeshBasicMaterial({ color: '#2a2222' }), hlG = new THREE.SphereGeometry(0.014, 6, 5), hlM = new THREE.MeshBasicMaterial({ color: '#ffffff' });
@@ -129,10 +130,10 @@ export function buildRider(opts = {}) {
   const collar = part(new THREE.TorusGeometry(0.17, 0.065, 8, 16), yel, { outline: 0.8 }); collar.position.set(0, 0.33, 0.03); collar.rotation.x = Math.PI / 2 + 0.2;
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.47, 0.44, 16, 1, true), toon(yel, { side: THREE.DoubleSide }, 0.4)); skirt.position.set(0, -0.4, 0.1); skirt.castShadow = true; addOutline(skirt, 0.8);
   rain.add(rb, collar, skirt);
-  const flapG = rbox(0.26, 0.022, 0.5, 0.01); flapG.translate(0, 0, -0.25);   // 軸在前緣，往後甩
+  const flapG = rbox2(0.26, 0.022, 0.5, 0.01); flapG.translate(0, 0, -0.25);   // 軸在前緣，往後甩
   const flaps = [];
   for (const sx of [-1, 1]) {
-    const sl = part(rbox(0.19, 0.19, 0.5, 0.08), yel); sl.position.set(sx * 0.3, 0.155, 0.32); sl.rotation.x = 0.09;
+    const sl = part(rbox2(0.19, 0.19, 0.5, 0.08), yel); sl.position.set(sx * 0.3, 0.155, 0.32); sl.rotation.x = 0.09;
     const fl = part(flapG, yel, { outline: 0.8 }); fl.position.set(sx * 0.33, -0.2, -0.1); fl.rotation.set(-1.25, sx * 0.3, 0); fl.userData.sx = sx;
     rain.add(sl, fl); flaps.push(fl);
   }
@@ -155,6 +156,12 @@ export class Scooter {
     this.tilt = new THREE.Group(); this.root.add(this.tilt);   // 傾斜與壓扁都在這層
     this.model = buildScooterModel({ box: true }); this.tilt.add(this.model);
     this.rider = buildRider(); this.tilt.add(this.rider);
+    // 小零件（手、腳、帽簷、後照鏡、車牌…）不用投影子：影子小到看不出來，少畫二十幾次
+    for (const root of [this.model, this.rider]) root.traverse((o) => {
+      if (!o.isMesh || !o.castShadow) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) < 0.2) o.castShadow = false;
+    });
     // 頭燈（真的光，晚上照路）
     this.headlight = new THREE.SpotLight('#fff1c9', 0, 26, 0.55, 0.5, 1.2);
     this.headlight.position.set(0, 1.3, 0.8); this.headlight.target.position.set(0, 0, 9);
@@ -173,7 +180,7 @@ export class Scooter {
     if (this.custom) this.tilt.remove(this.custom);
     this.custom = group; this.vrm = vrm || null;
     const u = this.rider.userData;
-    u.body.visible = u.head.visible = u.rain.visible = !group; u.coat.visible = !!group;
+    u.body.visible = u.head.visible = !group;   // 雨衣要畫哪一件在 sync 裡決定
     if (group) this.tilt.add(group);
   }
   reset(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = 0; this.vz = 0; this.yawRate = 0; this.speed = 0; this.heavy = false; }
@@ -262,6 +269,7 @@ export class Scooter {
     this.tilt.position.y = Math.sin(t * 34) * 0.0035 * still;
     const u = this.rider.userData;
     const c = Math.max(0.001, this.coatS.value); u.coat.scale.setScalar(c); u.rain.scale.setScalar(c);
+    u.rain.visible = !this.custom && c > 0.02; u.coat.visible = !!this.custom && c > 0.02;   // 沒穿雨衣就不畫（縮到看不見還是會送去畫、算影子）
     // 雨衣被風吹：往後、往風的方向擺
     const flap = Math.sin(t * 14) * 0.06 * (0.3 + env.wind) + Math.min(0.5, sp * 0.02);
     u.cape.rotation.x = -flap - 0.1; u.cape.rotation.z = Math.sin(t * 9) * 0.05 * env.wind;

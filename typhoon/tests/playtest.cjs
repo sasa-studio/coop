@@ -7,8 +7,23 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  // 數每一格送去畫的次數與三角形（手機負擔）：包住 WebGL 的畫圖函式
+  await p.addInitScript(() => {
+    window.__dc = 0; window.__tri = 0;
+    for (const P of [window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, window.WebGLRenderingContext && WebGLRenderingContext.prototype]) {
+      if (!P) continue;
+      for (const fn of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+        const o = P[fn]; if (!o) continue;
+        P[fn] = function (...a) { window.__dc++; window.__tri += (fn.startsWith('drawElements') ? a[1] : a[2]) / 3 * (fn.endsWith('Instanced') ? a[a.length - 1] : 1); return o.apply(this, a); };
+      }
+    }
+  });
   await p.goto(URL); await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
   let fail = 0; const check = (name, ok, info) => { console.log(ok ? '✓' : '✗', name, info ?? ''); if (!ok) fail++; };
+  // 0. 手機負擔：一格畫面的三角形與繪圖次數有上限（2026-12-23 換新騎士、路人時一度多了四成，壓回來後立這條）
+  await p.waitForTimeout(1200);
+  const load = await p.evaluate(() => new Promise((res) => { let n = 0; window.__dc = 0; window.__tri = 0; const f = () => { if (++n >= 20) res({ 繪圖次數: Math.round(window.__dc / 20), 三角形: Math.round(window.__tri / 20) }); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+  check('一格畫面不超過 50 萬個三角形、400 次繪圖（手機跑得動）', load.三角形 < 500000 && load.繪圖次數 < 400, JSON.stringify(load));
   // 1. 跑單：取貨→送達→拿到錢與星星
   await p.evaluate(() => { __game.G.jobCooldown = 0; });
   await p.waitForFunction(() => __game.G.job, null, { timeout: 20000 });
