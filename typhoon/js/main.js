@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
 import { buildCity, ColliderGrid, addressOf, inArcade, SIGNS } from './citydata.js';
 import { buildCityMesh } from './citymesh.js';
-import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext } from './sim.js';
+import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext, fineFor, startSpot } from './sim.js';
 import { Story } from './story.js';
 import { Scooter } from './scooter.js';
 import { Traffic, Pedestrians, buildPolice } from './traffic.js';
@@ -58,11 +58,11 @@ const peds = new Pedestrians(scene, city, T.traffic.pedestrians);
 const police = buildPolice(); police.visible = false; scene.add(police);
 const sfx = new Sfx();
 const save = loadSave();
-const extras = new Extras(scene, city, save);
+const extras = new Extras(scene, city, save, grid);
 loadBar(0.85, '看一下天氣預報…'); await frame();
 
-// 出發點：舊城區的路上
-const start = { x: city.P(1) + 22, z: city.P(2) - 4.6, h: Math.PI / 2 };
+// 出發點：舊城區的路上，靠右的機車道（之前放在中線另一邊，一開局就逆向）
+const start = startSpot(city);
 player.reset(start.x, start.z, start.h);
 
 // ---- 目標標記：光柱＋跳動的圖示＋地上的圈 ----
@@ -104,7 +104,7 @@ const G = {
   intro: !Q.has('phase'), route: null,
   arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
-window.__game = { G, T, player, city, traffic, extras, save };
+window.__game = { G, T, player, city, traffic, extras, save, step };   // step：自動測試用（不畫畫面、直接往前算）
 
 // ---- 輸入 ----
 const keys = new Set(), touch = { x: 0, y: 0, gas: false, brake: false };
@@ -138,7 +138,7 @@ function readInput() {
   if (document.body.classList.contains('touchmode')) {
     if (Math.abs(touch.x) > 0.08) steer = -touch.x;
     if (touch.gas || touch.y < -0.35) throttle = 1;
-    if (touch.brake || touch.y > 0.5) brake = 1;
+    if (touch.brake || (touch.y > 0.5 && !touch.gas)) brake = 1;
     boost = boost || touch.y < -0.85;
   }
   return { throttle, brake, steer, boost };
@@ -214,6 +214,7 @@ function setPause(p) {
   if (p) sfx.ctx && sfx.ctx.suspend(); else sfx.ctx && sfx.ctx.resume();
 }
 $('btn-pause').addEventListener('click', () => setPause(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused) setPause(true); });
 $('btn-resume').addEventListener('click', () => setPause(false));
 $('btn-skip').addEventListener('click', () => { setPause(false); skipWeather(); });
 $('btn-mute').addEventListener('click', (e) => { sfx.setMute(sfx.on); e.target.textContent = '聲音：' + (sfx.on ? '開' : '關'); });
@@ -333,9 +334,10 @@ function updateChase(dt, t) {
   $('chase-bar').style.width = Math.round(clamp(c.caught / T.police.catchTime, 0, 1) * 100) + '%';
   if (c.caught >= T.police.catchTime) {
     G.offenses++;
-    const fine = Math.round(T.police.fine * Math.min(T.police.fineMax, 1 + T.police.fineStep * (G.offenses - 1)));
-    addMoney(-fine); sfx.bad();
-    banner(G.offenses > 1 ? `第 ${G.offenses} 次違規，罰得更重` : '違規被攔下', `罰款 $${fine}`, 2.4);
+    const fine = fineFor(G.offenses, T.police), paid = G.offenses - (T.police.warnFirst || 0);
+    sfx.bad();
+    if (fine > 0) { addMoney(-fine); banner(paid > 1 ? `第 ${paid} 張罰單，罰得更重` : '違規被攔下', `罰款 $${fine}`, 2.4); }
+    else { banner('違規被攔下', '這次先勸導', 2.6); toast(`下次再被攔到就開單，罰 $${fineFor(G.offenses + 1, T.police)}`, 'bad', 3.6); }
     endChase();
   } else if (d > T.police.escapeDist || c.time > T.police.chaseMax) {
     toast('甩掉警察了…下次乖乖等紅燈', 'info', 3);
@@ -483,7 +485,9 @@ function step(dt) {
     // 介面數字
     $('speed').textContent = Math.round(Math.abs(player.speed) * 3.6);
     moneyShown = damp(moneyShown, G.money, 6, dt); moneySpring.step(dt);
-    $('money').textContent = Math.round(moneyShown); $('money').style.transform = `scale(${moneySpring.value.toFixed(3)})`;
+    const cash = Math.round(moneyShown);
+    $('money').textContent = Math.abs(cash); $('money').style.transform = `scale(${moneySpring.value.toFixed(3)})`;
+    $('money').parentElement.classList.toggle('debt', cash < 0);
     const avg = G.ratings.length ? G.ratings.reduce((a, b) => a + b, 0) / G.ratings.length : 0;
     $('rating').textContent = G.ratings.length ? `評價 ${avg.toFixed(1)} ★　·　送了 ${G.delivered} 單` : '還沒有評價';
     $('where').textContent = addressOf(city, player.x, player.z);

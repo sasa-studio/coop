@@ -21,7 +21,8 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   // 2. 車流：模擬 3 分鐘
   const r2 = await p.evaluate(() => {
     const tr = __game.traffic, start = tr.all.map((v) => [v.x, v.z]), stuck = tr.all.map(() => 0), mx = tr.all.map(() => 0);
-    let t = 0; const lf = (it) => { const C = 30, k = (((t + it.offset) % C) + C) % C; return { x: k < 12 ? 'g' : k < 15 ? 'y' : 'r', z: k < 15 ? 'r' : k < 27 ? 'g' : 'y' }; };
+    const gr = __game.T.traffic.green, ye = __game.T.traffic.yellow, C = 2 * (gr + ye);   // 跟 sim.lightState 同一套秒數
+    let t = 0; const lf = (it) => { const k = (((t + it.offset) % C) + C) % C; return { x: k < gr ? 'g' : k < gr + ye ? 'y' : 'r', z: k < gr + ye ? 'r' : k < 2 * gr + ye ? 'g' : 'y' }; };
     for (let f = 0; f < 5400; f++) { t += 1 / 30; tr.update(1 / 30, t, lf, { x: -999, z: -999 }, { rain: 0, wind: 0 }); tr.all.forEach((v, i) => { stuck[i] = v.v < 0.2 ? stuck[i] + 1 / 30 : 0; mx[i] = Math.max(mx[i], stuck[i]); }); }
     return { moved: tr.all.filter((v, i) => Math.hypot(v.x - start[i][0], v.z - start[i][1]) > 30).length, n: tr.all.length, maxStuck: Math.max(...mx) };
   });
@@ -29,7 +30,8 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   // 3. 闖紅燈被追
   await p.evaluate(() => {
     const g = __game, it = g.city.inters.find((q) => q.i === 2 && q.j === 2);
-    for (let k = 0; k < 60; k += 0.25) { const C = 30, kk = (((g.G.t + k + it.offset) % C) + C) % C; if (kk >= 16 && kk < 26) { g.G.t += k; break; } }
+    const gr = g.T.traffic.green, ye = g.T.traffic.yellow, C = 2 * (gr + ye);
+    for (let k = 0; k < 60; k += 0.25) { const kk = (((g.G.t + k + it.offset) % C) + C) % C; if (kk >= gr + ye + 1 && kk < C - 4) { g.G.t += k; break; } }
     g.T.police.noticeChance = 1; g.G.chase = null; g.player.reset(it.x - 13, it.z + 4.5, Math.PI / 2); g.player.vx = 12;
   });
   await p.keyboard.down('KeyW');

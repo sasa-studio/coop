@@ -48,6 +48,7 @@ kbd { font: 900 14px var(--font); background: #fff; border: 2px solid var(--line
 .money { background: var(--paper); border: 4px solid var(--line); border-radius: 16px; padding: 4px 16px 4px 10px; box-shadow: 0 5px 0 var(--line); display: flex; align-items: baseline; gap: 4px; }
 .money .cur { font-size: 22px; color: var(--orange); font-weight: 900; }
 .money b { font-size: 32px; font-variant-numeric: tabular-nums; display: inline-block; }
+.money.debt { background: #ffe4df; } .money.debt .cur::before { content: '−'; color: var(--red); margin-right: 1px; } .money.debt .cur { color: var(--red); }
 .rating { font-size: 15px; background: rgba(255,250,240,.9); border: 3px solid var(--line); border-radius: 99px; padding: 2px 12px; }
 .job { width: 260px; background: var(--paper); border: 4px solid var(--line); border-radius: 18px; box-shadow: 0 5px 0 var(--line); overflow: hidden; }
 .job-head { display: flex; justify-content: space-between; align-items: center; background: var(--orange); color: #fff; padding: 5px 12px; font-size: 16px; font-weight: 900; text-shadow: 0 2px 0 rgba(0,0,0,.2); }

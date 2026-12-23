@@ -1,6 +1,7 @@
 // 遊戲規則（純函式）：紅綠燈、天氣時間軸、外送單、闖紅燈判定。node 測試可以直接跑。
 import { Ease } from './ease.js';
 import { addressOf, SIGNS } from './citydata.js';
+import { rng } from './util.js';
 
 // 紅綠燈：x＝東西向車流、z＝南北向。回傳 'g' | 'y' | 'r'
 export function lightState(inter, t, tr) {
@@ -65,6 +66,43 @@ export function settle(job, timeLeft, J) {
   const pay = onTime ? job.pay : Math.round(job.pay * 0.5);
   const tip = onTime ? Math.round(job.pay * (0.1 + 0.4 * speedK) * intact * job.mult) : 0;
   return { pay, tip, stars, intact, onTime };
+}
+
+// 開局位置：舊城區中山路上、靠右的機車道。台灣靠右行駛：往 +x 騎時右手邊是 +z（跟 traffic.js 的車流同一邊）
+export function startSpot(city) { return { x: city.P(1) + 22, z: city.P(2) + 4.6, h: Math.PI / 2 }; }
+
+// 八隻貓待的地方：廟埕、夜市、公園、四個騎樓、港邊。回傳 [{ x, z, y }]（y＝貓腳下的高度）
+// 每個點都檢查過「貓不在牆裡、旁邊停得進機車」，不合格就往旁邊找最近的好位置
+// （之前夜市那隻在樓房裡、港邊那隻在海堤的碰撞框裡，看得到卻怎麼停都摸不到）
+export function catSpots(city, grid) {
+  const r = rng(city.cfg.seed + 11), spots = [];
+  const T = city.special.temple; if (T) spots.push({ x: T.x + 6, z: T.z + 8 });
+  const M = city.special.market; if (M) spots.push({ x: M.x1 - 6, z: M.z0 + 10 });    // 攤車東邊的空地
+  const P = city.special.park; if (P) spots.push({ x: P.x + 8, z: P.z + 6.5 });
+  const arc = city.lots.filter((l) => l.arcadeRect);
+  while (spots.length < 7) { const a = r.pick(arc).arcadeRect; spots.push({ x: (a.x0 + a.x1) / 2, z: (a.z0 + a.z1) / 2 }); }
+  spots.push({ x: city.size * 0.62, z: city.shoreZ - 1.4, y: 0.5 });                   // 坐在海堤邊上（海堤高 0.5）
+  const good = (x, z) => {
+    if (grid.resolve({ x, z }, 0.45)) return false;
+    let free = 0;
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; if (!grid.resolve({ x: x + Math.sin(a) * 1.6, z: z + Math.cos(a) * 1.6 }, 0.75)) free++; }
+    return free >= 6;
+  };
+  return spots.map((s) => {
+    if (good(s.x, s.z)) return { x: s.x, z: s.z, y: s.y ?? 0.17 };
+    for (let d = 0.5; d <= 12; d += 0.5) for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8, x = s.x + Math.sin(a) * d, z = s.z + Math.cos(a) * d;
+      if (good(x, z)) return { x, z, y: s.y ?? 0.17 };
+    }
+    return { x: s.x, z: s.z, y: s.y ?? 0.17 };
+  });
+}
+
+// 被警察攔下第 n 次要罰多少：前 warnFirst 次只勸導（0 元），之後每次加重，最多 fineMax 倍
+export function fineFor(n, P) {
+  const paid = n - (P.warnFirst || 0);
+  if (paid <= 0) return 0;
+  return Math.round(P.fine * Math.min(P.fineMax, 1 + P.fineStep * (paid - 1)));
 }
 
 // 闖紅燈：這一幀從路口外進入路口框，而且那個方向是紅燈

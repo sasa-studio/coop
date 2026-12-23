@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { toon, addOutline } from './toon.js';
 import { Spring, Ease } from './ease.js';
 import { rng, angleDiff } from './util.js';
+import { catSpots } from './sim.js';
 
 const SAVE_KEY = 'typhoon-save-v1';
 export function loadSave() {
@@ -62,20 +63,13 @@ function heartTexture() {
 }
 
 export class Extras {
-  constructor(scene, city, save) {
+  constructor(scene, city, save, grid) {
     this.city = city; this.save = save;
-    const r = rng(city.cfg.seed + 11);
-    // 貓的位置：廟埕、夜市、公園、幾個騎樓下、港口
-    const spots = [];
-    const T = city.special.temple; if (T) spots.push([T.x + 6, T.z + 8, 0]);
-    const M = city.special.market; if (M) spots.push([M.x0 + 6, M.z0 + 10, 1]);
-    const P = city.special.park; if (P) spots.push([P.x + 8, P.z + 6.5, 2]);
-    const arc = city.lots.filter((l) => l.arcadeRect);
-    while (spots.length < 7) { const l = r.pick(arc); const a = l.arcadeRect; spots.push([(a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2, 0]); }
-    spots.push([city.size * 0.62, city.shoreZ + 2, 0]);
-    this.cats = spots.map((s, i) => {
-      const m = buildCat(CAT_LOOKS[i]); m.position.set(s[0], 0.17, s[1]); m.rotation.y = r() * Math.PI * 2; scene.add(m);
-      return { i, m, x: s[0], z: s[1], look: CAT_LOOKS[i], got: save.cats.includes(i), ph: r() * 6, pop: new Spring(1, 300, 10) };
+    const r = rng(city.cfg.seed + 12);
+    // 貓的位置：廟埕、夜市、公園、幾個騎樓下、港口（sim.catSpots 會確認每一隻都摸得到）
+    this.cats = catSpots(city, grid).map((s, i) => {
+      const m = buildCat(CAT_LOOKS[i]); m.position.set(s.x, s.y, s.z); m.rotation.y = r() * Math.PI * 2; scene.add(m);
+      return { i, m, x: s.x, z: s.z, look: CAT_LOOKS[i], got: save.cats.includes(i), ph: r() * 6, pop: new Spring(1, 300, 10) };
     });
     this.heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture(), transparent: true, depthTest: false }));
     this.heart.scale.set(0.9, 0.9, 1); this.heart.visible = false; this.heart.renderOrder = 11; scene.add(this.heart);
@@ -102,13 +96,13 @@ export class Extras {
       if (d < 2.4 && sp < 3.5 && !c.got) {
         c.got = true; this.save.cats.push(c.i); writeSave(this.save);
         c.pop.value = 1.35; c.pop.kick(3);
-        this.heart.visible = true; this.heart.position.set(c.x, 1.4, c.z); this.heartT = 1.4;
+        this.heart.visible = true; this.heart.position.set(c.x, 1.4, c.z); this.heartT = 1.4; this.heartY = c.m.position.y + 1.03;
         ev = { cat: c };
       }
     }
     if (this.heartT > 0) {
       this.heartT -= dt; const k = 1 - this.heartT / 1.4;
-      this.heart.position.y = 1.2 + Ease.outCubic(k) * 1.2; this.heart.material.opacity = 1 - Ease.inCubic(k);
+      this.heart.position.y = (this.heartY ?? 1.2) + Ease.outCubic(k) * 1.2; this.heart.material.opacity = 1 - Ease.inCubic(k);
       if (this.heartT <= 0) this.heart.visible = false;
     }
     // 廟口求籤：在香爐前停下來
