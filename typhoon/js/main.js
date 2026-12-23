@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
 import { buildCity, ColliderGrid, addressOf, inArcade, SIGNS } from './citydata.js';
-import { buildCityMesh } from './citymesh.js';
+import { buildCityMesh, groundY } from './citymesh.js';
+import { Trees } from './trees.js';
 import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext, fineFor, startSpot } from './sim.js';
 import { Story } from './story.js';
 import { Scooter } from './scooter.js';
@@ -50,9 +51,11 @@ const signTypes = new Set(city.lots.filter((l) => l.sign >= 0).map((l) => SIGNS[
 const grid = new ColliderGrid(city.colliders);
 loadBar(0.3, '正在蓋樓…'); await frame();
 const cm = buildCityMesh(city, scene);
+const trees = new Trees(scene, city);
 loadBar(0.6, '機車發動中…'); await frame();
 const wfx = new WeatherFx(scene, renderer, city);
 const player = new Scooter(scene, T.scooter);
+player.ground = (x, z) => groundY(city, x, z);   // 輪子貼地：馬路、人行道、碼頭高度不同
 const traffic = new Traffic(scene, city, T.traffic);
 const peds = new Pedestrians(scene, city, T.traffic.pedestrians);
 const police = buildPolice(); police.visible = false; scene.add(police);
@@ -105,7 +108,7 @@ const G = {
   arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
 G.tStart = G.t;   // 出發時的時間（標題畫面放著看，天氣照樣會走；按出發再回到這裡）
-window.__game = { G, T, player, city, traffic, peds, extras, save, step, camera, toast };   // step：自動測試用（不畫畫面、直接往前算）
+window.__game = { G, T, player, city, traffic, peds, extras, save, step, camera, toast, banner, trees };   // step：自動測試用（不畫畫面、直接往前算）
 
 // ---- 輸入 ----
 const keys = new Set(), touch = { x: 0, y: 0, gas: false, brake: false };
@@ -163,16 +166,28 @@ if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touc
 for (const b of document.querySelectorAll('.btn')) pressBounce(b);
 
 // ---- 介面 ----
+// 直拿的手機上，提示泡泡排在左上那一欄（錢、訂單卡）下面：把那一欄的底邊記成 CSS 變數，
+// 訂單卡出現、字換行變高，泡泡都會跟著往下，不會壓到卡片
+{
+  const tl = document.querySelector('.hud-tl');
+  const mark = () => document.documentElement.style.setProperty('--tl-bottom', Math.round(tl.getBoundingClientRect().bottom) + 'px');
+  if (tl && window.ResizeObserver) new ResizeObserver(mark).observe(tl);
+  addEventListener('resize', mark);
+}
 // 提示泡泡。重要程度：送達結果、罰單（good／bad）＞玩法提示（info）＞店家與客人的閒聊（say）＞手機推播（push）
 const TOAST_RANK = { push: 0, say: 1, info: 2, good: 3, bad: 3 };
+let bannerUntil = 0;
+// 最多疊幾則：小畫面（手機橫拿很矮、直拿很窄）兩則，三則會把前面的路跟紅綠燈整個蓋住；
+// 大字報（天氣變了、罰單、求籤）正在畫面上時再少一則，泡泡才不會疊到大字上
+const toastCap = () => (innerHeight < 520 || innerWidth < 480 ? 2 : 3) - (performance.now() < bannerUntil ? 1 : 0);
+const worstToast = (box) => { let worst = box.firstChild; for (const c of box.children) if (+c.dataset.rank < +worst.dataset.rank) worst = c; return worst; };
 function toast(text, cls = 'info', dur = 2.6, tries = 0) {
   const box = $('toasts'), rank = TOAST_RANK[cls] ?? 2;
-  // 小畫面（手機橫拿很矮、直拿很窄）最多疊兩則：三則會把前面的路跟紅綠燈整個蓋住
-  const cap = innerHeight < 520 || innerWidth < 480 ? 2 : 3;
-  if (box.children.length >= cap) {
+  // 同一句話已經在畫面上就換掉舊的，不要疊好幾則一樣的（颱風天連續被東西打到會洗版）
+  for (const c of [...box.children]) if (c.textContent === text) c.remove();
+  if (box.children.length >= toastCap()) {
     // 滿了就讓位給重要的：送達結果、罰單馬上出來；比較不重要的等一下再說（等三次還沒位子才擠掉最舊的）
-    let worst = box.firstChild;
-    for (const c of box.children) if (+c.dataset.rank < +worst.dataset.rank) worst = c;
+    const worst = worstToast(box);
     if (rank < 3 && rank <= +worst.dataset.rank && tries < 3) { setTimeout(() => toast(text, cls, dur, tries + 1), 1300); return; }
     worst.remove();
   }
@@ -184,6 +199,9 @@ function toast(text, cls = 'info', dur = 2.6, tries = 0) {
 let bannerTimer = 0;
 function banner(small, big, dur = 3.2) {
   const el = $('banner'); $('banner-small').textContent = small; $('banner-big').textContent = big; el.classList.remove('hidden');
+  el.style.setProperty('--n', Math.max(4, [...big].length));   // 字多就縮小一點（style.css 的 .banner b）
+  bannerUntil = performance.now() + dur * 1000 + 350;
+  for (const box = $('toasts'); box.children.length > toastCap();) worstToast(box).remove();   // 讓位給大字
   tween(0.6, Ease.outElastic, (k) => { el.style.transform = `translate(-50%, -50%) scale(${0.3 + 0.7 * k}) rotate(${(1 - k) * -6}deg)`; el.style.opacity = Math.min(1, k * 3); });
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => tween(0.35, Ease.inBack, (k) => { el.style.transform = `translate(-50%, -50%) scale(${1 - 0.6 * k})`; el.style.opacity = 1 - k; }).then(() => el.classList.add('hidden')), dur * 1000);
@@ -339,7 +357,7 @@ function updateChase(dt, t) {
   c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt;
   const p = { x: c.x, z: c.z }; const hit = grid.resolve(p, 1.3); c.x = p.x; c.z = p.z;
   if (hit && Math.hypot(c.x - ox, c.z - oz) < c.v * dt * 0.4) { c.stuck += dt; c.h += 1.6 * dt; } else c.stuck = Math.max(0, c.stuck - dt);
-  police.position.set(c.x, 0.16, c.z); police.rotation.y = c.h;
+  police.position.set(c.x, damp(police.position.y, groundY(city, c.x, c.z), 14, dt), c.z); police.rotation.y = c.h;
   const blink = Math.sin(t * 18) > 0;
   police.userData.red.material.color.set(blink ? '#ff3b30' : '#4a1210'); police.userData.blue.material.color.set(blink ? '#10204a' : '#2f7bff');
   if (d < 3.0) c.caught += dt; else c.caught = Math.max(0, c.caught - dt * 0.5);
@@ -412,33 +430,36 @@ function updateCamera(dt, impact) {
   if (G.state === 'title') { titleCamera(); return; }
   const sp = Math.abs(player.speed);
   if (player.speed > -1) G.camYaw += angleDiff(G.camYaw, player.h) * (1 - Math.exp(-4.2 * dt));
-  const dist = 7.2 + sp * 0.2, h = 3.3 + sp * 0.06;
+  const dist = 7.2 + sp * 0.2, h = 3.14 + sp * 0.06;
   const tx = player.x - Math.sin(G.camYaw) * dist, tz = player.z - Math.cos(G.camYaw) * dist;
   camPos.set(damp(camera.position.x, tx, 9, dt), damp(camera.position.y, h, 6, dt), damp(camera.position.z, tz, 9, dt));
-  // 鏡頭不要鑽進樓裡：往玩家方向拉近
-  const p = { x: camPos.x, z: camPos.z }; if (grid.resolve(p, 0.6)) { camPos.x = damp(camPos.x, p.x, 20, dt); camPos.z = damp(camPos.z, p.z, 20, dt); }
+  // 鏡頭不要鑽進樓裡、樹冠裡：往外推
+  const p = { x: camPos.x, z: camPos.z }, inWall = grid.resolve(p, 0.6), inTree = trees.avoid(p, camPos.y);
+  if (inWall || inTree) { camPos.x = damp(camPos.x, p.x, 20, dt); camPos.z = damp(camPos.z, p.z, 20, dt); }
   if (impact > 2 && G.shakeOn) G.shake.kick(Math.min(8, impact * 0.8));
   G.shake.step(dt);
   const sh = G.shake.value * 0.08;
   camera.position.set(camPos.x + Math.sin(G.t * 53) * sh, camPos.y + Math.cos(G.t * 47) * sh, camPos.z);
-  camLook.set(player.x + Math.sin(player.h) * 4.5, 1.3, player.z + Math.cos(player.h) * 4.5);
+  camLook.set(player.x + Math.sin(player.h) * 4.5, 1.14, player.z + Math.cos(player.h) * 4.5);
   camera.lookAt(camLook);
   G.fov.target = 58 + clamp(sp - 10, 0, 12) * 0.8; G.fov.step(dt);
   camera.fov = G.fov.value; camera.updateProjectionMatrix();
 }
 
-// 標題畫面：騎士停在出發點後面一點的路邊，車頭斜斜朝外（正要騎出去），鏡頭從前方路緣看過去，
+// 標題畫面：騎士停在路邊，車頭斜斜朝外（正要騎出去），鏡頭從前方路緣看過去，
 // 一進來就看到主角長什麼樣子、這是什麼遊戲。橫的畫面騎士在右邊、字在左邊；直的畫面騎士在上半部、字在下面。
 // 鏡頭只待在路緣那一小條：再靠裡面是路燈、行道樹、路人走的地方，再靠外面是機車道。
+// 位置挑在公園斜對面往東的路邊：騎士背後是公園的樹；這一段路緣在騎士後面 10 公尺、前面 6.5 公尺內
+// 沒有行道樹和路燈（有的話，樹會擋在標題字後面、路燈會貼在鏡頭前）。換城市種子要重挑，自動試玩會檢查。
 const TITLE = (() => {
-  const fx = Math.sin(start.h), fz = Math.cos(start.h), rx = -fz, rz = fx;   // 路的方向、真正的右手邊（人行道那一側）
-  return { fx, fz, rx, rz, x: start.x - fx * 5.5 + rx * 1.7, z: start.z - fz * 5.5 + rz * 1.7, h: start.h + 0.5 };
+  const fx = Math.sin(start.h), fz = Math.cos(start.h), rx = -fz, rz = fx;   // 路的方向（往東）、真正的右手邊（人行道那一側）
+  return { fx, fz, rx, rz, x: city.P(4) + city.R / 2 + 9.5, z: city.P(3) + city.R / 2 - 0.7, h: start.h + 0.5 };
 })();
 function titleCamera() {
   const { fx, fz, rx, rz } = TITLE, wide = camera.aspect >= 1.15;
   const along = (wide ? 4.3 : 6.1) + Math.sin(G.t * 0.21) * 0.3, side = 1.05 + Math.sin(G.t * 0.13) * 0.12;   // 慢慢前後晃，不是死的
-  camera.position.set(player.x + fx * along + rx * side, 1.52 + Math.sin(G.t * 0.29) * 0.07, player.z + fz * along + rz * side);
-  camLook.set(player.x, 1.28, player.z); camera.lookAt(camLook);
+  camera.position.set(player.x + fx * along + rx * side, 1.36 + Math.sin(G.t * 0.29) * 0.07, player.z + fz * along + rz * side);
+  camLook.set(player.x, 1.12, player.z); camera.lookAt(camLook);
   const fov = wide ? 38 : 56;
   if (camera.fov !== fov || !camera.view || camera.view.fullWidth !== innerWidth || camera.view.fullHeight !== innerHeight) {
     camera.fov = fov;
@@ -528,7 +549,7 @@ function step(dt) {
       const nx = navNext(G.route, player.x, player.z, 6);
       const a = Math.atan2(nx.x - player.x, nx.z - player.z);
       arrow.visible = Math.hypot(tgt.x - player.x, tgt.z - player.z) > 8;
-      arrow.position.set(player.x + Math.sin(player.h) * 1.6, 2.55 + Math.sin(G.t * 4) * 0.08, player.z + Math.cos(player.h) * 1.6); arrow.rotation.y = a;
+      arrow.position.set(player.x + Math.sin(player.h) * 1.6, player.root.position.y + 2.39 + Math.sin(G.t * 4) * 0.08, player.z + Math.cos(player.h) * 1.6); arrow.rotation.y = a;
     } else { arrow.visible = false; G.route = null; }
   }
   // 天氣介面
@@ -542,6 +563,7 @@ function step(dt) {
   G.scareCd = Math.max(0, G.scareCd - dt);
   if (peds.update(dt, G.t, w, G.state === 'play' ? player : null) && G.scareCd <= 0) { G.scareCd = 8; toast(['路人：騎慢一點啦！', '路人：嚇死我了！', '阿伯：人行道是走路的啦'][Math.floor(Math.random() * 3)], 'bad', 2); }
   cm.updateLights(lightFn);
+  trees.update(G.t, wind, player);
   cm.setNight(w.night, w.wet);
   cm.shutterUniform.value = damp(cm.shutterUniform.value, w.id === 'typhoon' ? 1 : w.id === 'pre' ? 0.55 : 0, 0.6, dt);
   wfx.update(dt, G.t, w, camera, player, wind, () => sfx.thunder());

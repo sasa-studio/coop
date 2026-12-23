@@ -86,9 +86,11 @@ kbd { font: 900 14px var(--font); background: #fff; border: 2px solid var(--line
 .toast { background: var(--paper); border: 4px solid var(--line); border-radius: 16px; padding: 6px 18px; font-size: 18px; box-shadow: 0 5px 0 var(--line); white-space: nowrap; }
 .toast.good { background: #e7f7ee; } .toast.bad { background: #ffe4df; } .toast.info { background: #e6f2fb; }
 .toast.say { background: #fff3d6; font-weight: 700; } .toast.push { background: #f3ecff; font-size: 0.92em; }
-.banner { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; text-align: center; }
+/* 大字報要排在提示泡泡下面：矮的視窗（筆電）用百分比會往上疊到泡泡，所以給一個最小高度。
+   字數多的時候字縮小一點（--n 是字數，main.js 設的），左右才不會壓到訂單卡和小地圖 */
+.banner { position: absolute; left: 50%; top: max(34%, 266px); transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; text-align: center; }
 .banner small { font-size: 20px; background: var(--line); color: #fff; border-radius: 99px; padding: 4px 16px; }
-.banner b { font-size: clamp(44px, 8vw, 84px); color: var(--paper); -webkit-text-stroke: .14em var(--line); paint-order: stroke fill; text-shadow: 0 .07em 0 var(--line); white-space: nowrap; }
+.banner b { font-size: min(clamp(44px, 8vw, 84px), calc((100vw - 610px) / var(--n, 6))); color: var(--paper); -webkit-text-stroke: .14em var(--line); paint-order: stroke fill; text-shadow: 0 .07em 0 var(--line); white-space: nowrap; }
 /* 暫停鈕排在地址下面，跟著小地圖的大小走（以前寫死位置，小地圖一縮就壓到地址） */
 #btn-pause { position: static; width: 46px; height: 46px; margin: 6px 2px 0 0; }
 
@@ -131,7 +133,7 @@ body.touchmode .keys { display: none; }
   .hud-tl #collect, .hud-tl .job { grid-column: 1 / -1; }
   .hud-tl:has(.job:not(.hidden)) #collect { display: none; }
   .toasts { top: 44px; } .toast { font-size: 13px; padding: 4px 12px; border-width: 3px; }
-  .banner b { font-size: 44px; } .banner small { font-size: 14px; }
+  .banner { top: max(34%, 118px); } .banner b { font-size: min(44px, calc((100vw - 410px) / var(--n, 6))); } .banner small { font-size: 14px; max-width: calc(100vw - 424px); box-sizing: border-box; border-radius: 14px; }
   .stick { width: 120px; height: 120px; left: 22px; bottom: 18px; } .stick i { width: 52px; height: 52px; margin: -26px; }
   .tb { width: 68px; height: 68px; font-size: 16px; } .tb.gas { width: 86px; height: 86px; } .tb.small { width: 52px; height: 52px; font-size: 13px; }
   .tbtns { bottom: 16px; right: 14px; }
@@ -159,9 +161,15 @@ body.touchmode .keys { display: none; }
   #minimap { width: 104px; height: 104px; } .money b { font-size: 22px; } .money .cur { font-size: 17px; }
   .hud-tc { left: auto; right: 138px; transform: none; justify-items: end; } .wx { font-size: 14px; padding: 3px 10px 3px 4px; gap: 5px; } .wx i { width: 24px; height: 24px; }
   .job { width: 200px; }
-  .toasts { top: 272px; } .toast { white-space: normal; text-align: center; max-width: 92vw; font-size: 14px; padding: 4px 12px; border-width: 3px; }
+  .banner { top: calc(var(--tl-bottom, 262px) + 112px); } .banner b { font-size: min(44px, calc(92vw / var(--n, 6))); } .banner small { font-size: 14px; }
+  .toasts { top: calc(var(--tl-bottom, 262px) + 10px); } .toast { white-space: normal; text-align: center; max-width: 92vw; font-size: 14px; padding: 4px 12px; border-width: 3px; }
 }
 .toasts { width: max-content; max-width: 96vw; }
+/* 手機橫拿（很矮但不窄）：提示排在訂單卡和小地圖中間那一段，太長就換行，不壓到兩邊 */
+@media (max-height: 520px) and (min-width: 481px) {
+  .toasts { left: 208px; right: 118px; width: auto; max-width: none; transform: none; }
+  .toast { white-space: normal; text-align: center; }
+}
 body.touchmode .vrm-row .btn.small { font-size: 12px; padding: 5px 12px; border-width: 2px; box-shadow: 0 0 0 2px #fff, 0 3px 0 2px var(--line); opacity: .92; }
 /* 用我自己的角色（.vrm） */
 .vrm-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-top: 6px; }

@@ -24,9 +24,10 @@
 ## 颱風假 Typhoon Day Off: Harbor Run（typhoon/，原創開放世界城市試玩雛型）
 網址 https://sasa-studio.github.io/coop/typhoon/ 。虛構台灣港都「浪港市」騎機車跑外送，天氣從晴天、午後雷陣雨一路變到颱風天（鐵捲門拉下、招牌被吹飛、警察抓闖紅燈）。不是沙沙品牌，正本就放這裡（不從 sasa-game 同步）。three.js 與 RoundedBoxGeometry 借用 `bakery/vendor/`。
 - 數值：`typhoon/data/tuning.json`（改超過 2 倍要在 PR 列出）。
-- 測試：`node typhoon/tests/test.mjs`（規則 18 項）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node typhoon/tests/playtest.cjs`（瀏覽器試玩 22 項：跑單、車流、警察、三種螢幕的標題與手機版面、手機負擔上限，約 5 分鐘）。
+- 測試：`node typhoon/tests/test.mjs`（規則 18 項）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node typhoon/tests/playtest.cjs`（瀏覽器試玩 30 項：跑單、車流、警察、輪子貼地、樹都有畫、三種螢幕的標題與手機版面、大字報與提示不互壓、手機負擔上限，約 6 分鐘）。
 - 量手感：`node typhoon/tests/riders.cjs`（新手、手機休閒、急躁、硬核、搗蛋、收集控六種人照導航真的騎 10 分鐘，印送達數、星數、等紅燈秒數、罰款；後面加 `逃跑` 或 `手機逃跑` 量警察追人）。改紅綠燈、罰單、接單數值，前後各跑一次對照。
 - 看模型：`typhoon/tests/rider-pose.html`（騎士四個角度，`?rain`、`?night`）。
+- 地面高度：馬路 0、街區（人行道、公園）0.16、碼頭 0.5，一律問 `js/citymesh.js` 的 `groundY()`；車、人、樹不要自己寫死高度。行道樹在 `js/trees.js`（位置來自城市資料，會被風吹）。城市資料裡門口停的機車（`props.parked` 七百多台）還沒畫：位置在人行道正中間會跟路人重疊，要先決定擺法。
 - 改到規則檔（`js/sim.js`、`js/citydata.js`、`js/util.js`、`data/tuning.json`）要跑 `node typhoon/tests/golden.mjs > golden.json`，交給 Unity 版（sasa-game `Assets/Typhoon` 的 C# 規則要逐項對得上）。
 - 網址參數：`?play` 直接開始、`?phase=typhoon` 從某段天氣開始、`?fixed` 固定時間步（自動測試用）。
 

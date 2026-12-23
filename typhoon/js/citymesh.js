@@ -51,6 +51,15 @@ export class GeoBuf {
   }
 }
 const C = (hex) => new THREE.Color(hex);
+
+// 這一點的地面有多高：柏油路是 0，街區（人行道、公園、廟埕、市場）高一個路緣，港邊碼頭更高。
+// 車輪要貼著這個高度畫。以前所有車子一律畫在路緣的高度，在馬路上等於浮在半空中 16 公分。
+export const CURB = 0.16, WHARF = 0.5;
+export function groundY(city, x, z) {
+  if (z > city.shoreZ - 4) return WHARF;
+  for (const b of city.blocks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return CURB;
+  return 0;
+}
 const M4 = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(sx, sy, sz));
 
 function withOutline(mesh, scale = 1) {
@@ -335,7 +344,8 @@ export function buildCityMesh(city, scene) {
   mk(stallSigns, stallMat, { cast: false });
 
   // 紅綠燈燈泡：每個燈箱三顆，每幀換色
-  const bulbGeo = new THREE.SphereGeometry(0.15, 10, 8);
+  // 燈泡只有十幾公分、全城四百多顆：面數用少的（原本每顆 140 個三角形，全部加起來比整座城的樓還多）
+  const bulbGeo = new THREE.SphereGeometry(0.15, 8, 5);
   const bulbs = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial({ color: '#ffffff' }), heads.length * 3);
   heads.forEach((hd, k) => {
     for (let b = 0; b < 3; b++) {
@@ -348,7 +358,7 @@ export function buildCityMesh(city, scene) {
   const COLS = { r: [C('#ff4b3e'), C('#3a1c1a')], y: [C('#ffc23a'), C('#3a321a')], g: [C('#3ee07a'), C('#1a3a24')] };
 
   // 路燈與燈籠的燈泡（晚上亮）
-  const lampGeo = new THREE.SphereGeometry(0.28, 12, 8);
+  const lampGeo = new THREE.SphereGeometry(0.28, 8, 6);
   const lampMat = new THREE.MeshBasicMaterial({ color: '#8a8a7a' });
   const lampBulbs = new THREE.InstancedMesh(lampGeo, lampMat, Math.max(1, city.props.lamps.length));
   city.props.lamps.forEach((l, k) => lampBulbs.setMatrixAt(k, M4(l.x, 6.0, l.z + (l.rot ? -1.3 : 1.3), 0, 1, 0.6, 1)));

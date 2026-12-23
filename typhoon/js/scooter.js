@@ -149,6 +149,8 @@ export function buildRider(opts = {}) {
   return g;
 }
 
+const WHEEL_F = 0.68, WHEEL_R = 0.62;   // 前後輪離車身原點的距離（跟 buildScooterModel 的輪子位置一致）
+
 export class Scooter {
   constructor(scene, tuning) {
     this.T = tuning;
@@ -166,6 +168,9 @@ export class Scooter {
     this.headlight = new THREE.SpotLight('#fff1c9', 0, 26, 0.55, 0.5, 1.2);
     this.headlight.position.set(0, 1.3, 0.8); this.headlight.target.position.set(0, 0, 9);
     this.tilt.add(this.headlight, this.headlight.target);
+    // 前後輪各自貼地（main.js 會給 ground(x, z)）：上下路緣時車頭先抬、車尾後到，落地彈一下
+    this.ground = null;
+    this.gF = new Spring(0, 620, 30); this.gR = new Spring(0, 620, 30);
     this.reset(0, 0, 0);
     this.lean = new Spring(0, 160, 15);
     this.pitch = new Spring(0, 220, 14);
@@ -183,7 +188,17 @@ export class Scooter {
     u.body.visible = u.head.visible = !group;   // 雨衣要畫哪一件在 sync 裡決定
     if (group) this.tilt.add(group);
   }
-  reset(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = 0; this.vz = 0; this.yawRate = 0; this.speed = 0; this.heavy = false; }
+  reset(x, z, h) {
+    this.x = x; this.z = z; this.h = h; this.vx = 0; this.vz = 0; this.yawRate = 0; this.speed = 0; this.heavy = false;
+    const [yf, yr] = this.wheelGround();   // 直接站好，不要從別的高度彈過來
+    for (const [sp, y] of [[this.gF, yf], [this.gR, yr]]) { sp.value = sp.target = y; sp.velocity = 0; }
+  }
+  // 前輪、後輪底下的地面高度（輪子在車身原點前 0.68、後 0.62 公尺）
+  wheelGround() {
+    const g = this.ground; if (!g) return [0, 0];
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    return [g(this.x + fx * WHEEL_F, this.z + fz * WHEEL_F), g(this.x - fx * WHEEL_R, this.z - fz * WHEEL_R)];
+  }
   // 撞到東西後倒退速度不超過 reverseMax
   clampReverse() {
     const [fx, fz] = this.fwd, bf = this.vx * fx + this.vz * fz, rm = this.T.reverseMax ?? 3;
@@ -252,16 +267,21 @@ export class Scooter {
     this.tailS.target = clamp(this.speed * 0.045, -0.15, 0.85); this.tailS.step(dt);
     this.boxS.target = -this.pitch.target * 1.4;
     if (impact > 3) { this.tailS.kick(5); this.boxS.kick(-Math.min(6, impact * 0.35)); }
+    // 輪子貼地：壓上或落下路緣的那一下，保溫箱和馬尾跟著晃
+    const [yf, yr] = this.wheelGround();
+    if (yf !== this.gF.target || yr !== this.gR.target) { const k = Math.min(1, Math.abs(this.speed) / 6); this.boxS.kick(-2.2 * k); this.tailS.kick(2.5 * k); }
+    this.gF.target = yf; this.gR.target = yr; this.gF.step(dt); this.gR.step(dt);
     this.boxS.step(dt);
   }
   // 標題畫面：車停著，只有彈簧在動（下雨一樣會穿上雨衣）
   idle(dt, env) { this.springs(dt, { throttle: 0, brake: 0 }, env); }
 
   sync(t, env) {
-    this.root.position.set(this.x, 0.16, this.z);
+    const yF = this.gF.value, yR = this.gR.value, base = WHEEL_F + WHEEL_R;
+    this.root.position.set(this.x, yR + (yF - yR) * (WHEEL_R / base), this.z);
     this.root.rotation.y = this.h;
     this.tilt.rotation.z = this.lean.value;   // 機車往彎內傾（左轉 yawRate>0 → 往左倒）
-    this.tilt.rotation.x = this.pitch.value;
+    this.tilt.rotation.x = this.pitch.value - Math.atan2(yF - yR, base);   // 前輪比較高＝車頭抬起來
     const s = this.squash.value; this.tilt.scale.set(1 / Math.sqrt(Math.max(0.5, s)), s, 1 / Math.sqrt(Math.max(0.5, s)));
     for (const w of this.model.userData.wheels) w.rotation.x = this.wheelSpin;
     // 停著的時候引擎怠速，整台車細細地抖；騎起來就不抖

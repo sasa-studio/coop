@@ -186,10 +186,11 @@ export class Traffic {
 
   render() {
     const m = this.m;
-    this.cars.forEach((v, k) => { this.e.set(0, v.h, 0); this.q.setFromEuler(this.e); m.compose(this.v.set(v.x, 0.16, v.z), this.q, this.one); this.carMesh.setMatrixAt(k, m); });
+    // 車子只走馬路，輪子貼著柏油（高度 0）；人行道才是 0.16
+    this.cars.forEach((v, k) => { this.e.set(0, v.h, 0); this.q.setFromEuler(this.e); m.compose(this.v.set(v.x, 0, v.z), this.q, this.one); this.carMesh.setMatrixAt(k, m); });
     this.scoots.forEach((v, k) => {
       const lean = v.turn ? 0.18 * Math.sign(this.turnSign(v)) : 0;
-      this.e.set(0, v.h, lean, 'YXZ'); this.q.setFromEuler(this.e); m.compose(this.v.set(v.x, 0.16, v.z), this.q, this.one);
+      this.e.set(0, v.h, lean, 'YXZ'); this.q.setFromEuler(this.e); m.compose(this.v.set(v.x, 0, v.z), this.q, this.one);
       this.scootMesh.setMatrixAt(k, m); this.riderMesh.setMatrixAt(k, m);
     });
     for (const im of [this.carMesh, this.scootMesh, this.riderMesh]) im.instanceMatrix.needsUpdate = true;
