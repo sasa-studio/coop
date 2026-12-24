@@ -3120,7 +3120,7 @@ function clientFrame(dt) {
   for (const e of R.enemies) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; if (e.ai === 'spiral') e.ang += dt * 5; if (Math.abs(e.tx - e.x) > 1) e.face = e.tx > e.x ? 1 : -1; }
   for (const e of [R.mid, R.boss]) if (e) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
   for (let i = R.fx.length - 1; i >= 0; i--) { const f = R.fx[i]; f.t += dt; if (f.k === 'beam' && f.sweep) f.ang += f.sweep * dt; if (f.t >= f.life + 0.05) R.fx.splice(i, 1); }
-  if (R.dome) { const o = R.dome; o.t = Math.min(o.life, o.t + dt); o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; }
+  if (R.dome) { const o = R.dome, q = 1 - Math.exp(-12 * dt); o.t = Math.min(o.life, o.t + dt); o.x += (o.tx - o.x) * q; o.y += (o.ty - o.y) * q; } // 指數緩出：先快後慢，跟畫面張數無關
   R.time += dt; updateParts(dt);
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 30); if (G.flash > 0) G.flash -= dt; if (G.hurtFlash > 0) G.hurtFlash -= dt;
   if (R.p.hp < (R.lastHp || 0) - 0.5) { G.hurtFlash = 0.25; addShake(4); Snd.play('hurt'); } R.lastHp = R.p.hp;
