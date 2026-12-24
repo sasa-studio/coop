@@ -2195,13 +2195,14 @@ function drawGame(c, dtReal) {
   for (const h of run.hazards) drawHazard(c, h);
   // 經驗晶石
   for (const g of run.gems) { if (Math.abs(g.x - camx) > hw || Math.abs(g.y - camy) > hh) continue; const s = gemSprite(g.v >= 10 ? 2 : g.v >= 3 ? 1 : 0); const b = Math.sin(t * 4 + g.t) * 2; c.drawImage(s.cv, g.x - s.half, g.y - s.half + b, s.half * 2, s.half * 2); }
-  for (const o of run.pickups) drawPickup(c, o, t);
+  for (const o of run.pickups) if (o.k !== 'heal') drawPickup(c, o, t);
   // 敵人
   const shadow = 'rgba(30,20,35,.22)';
   c.fillStyle = shadow;
   for (const e of run.enemies) { if (e.boss || Math.abs(e.x - camx) > hw + 60 || Math.abs(e.y - camy) > hh + 60) continue; c.beginPath(); c.ellipse(e.x, e.y + e.r * 0.85, e.r * 0.8, e.r * 0.3, 0, 0, TAU); c.fill(); }
   for (const e of run.enemies) { if (e.boss || Math.abs(e.x - camx) > hw + 60 || Math.abs(e.y - camy) > hh + 60) continue; drawEnemy(c, e, t); }
   // 玩家
+  for (const o of run.pickups) if (o.k === 'heal') drawPickup(c, o, t); // 回血道具畫在精靈上面，被圍住也找得到
   for (const P of run.players) if (!P.gone && P !== p) drawPlayer(c, P, t);
   // 自己腳下一圈暖光：一眼找到自己
   if (!p.gone) { const gr = c.createRadialGradient(p.x, p.y + p.r * 0.6, 4, p.x, p.y + p.r * 0.6, p.r * 3.2); gr.addColorStop(0, 'rgba(255,236,170,.38)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = gr; c.beginPath(); c.ellipse(p.x, p.y + p.r * 0.6, p.r * 3.2, p.r * 1.6, 0, 0, TAU); c.fill(); }
@@ -2273,7 +2274,8 @@ function drawHazard(c, h) {
 function drawPickup(c, o, t) {
   const b = Math.sin(t * 3 + o.x) * 3;
   if (o.k === 'heal') { // 回血道具：粉紅光圈＋綠色加號，跟其他道具一眼分得出來
-    const q = 1 + 0.1 * Math.sin(t * 4); c.globalAlpha = 0.75; c.drawImage(tintGlow('#F4A7A3'), o.x - 38 * q, o.y - 38 * q, 76 * q, 76 * q); c.globalAlpha = 1;
+    const q = 1 + 0.1 * Math.sin(t * 4); c.drawImage(tintGlow('#FFD9D4'), o.x - 46 * q, o.y - 46 * q, 92 * q, 92 * q);
+    c.fillStyle = 'rgba(255,241,238,.5)'; c.strokeStyle = PLUM; c.lineWidth = 2.5; c.beginPath(); c.arc(o.x, o.y + 2, 23, 0, TAU); c.fill(); c.stroke();
     if (!artDraw(c, 'pickup_heal', o.x, o.y + b, 40)) { c.save(); c.translate(o.x, o.y + b); drawMushroom(c, 13, 2.4, '#F4A7A3'); c.restore(); }
     c.save(); c.translate(o.x + 17, o.y + b - 15); c.beginPath(); c.arc(0, 0, 9, 0, TAU); fillStroke(c, '#5DBB63', 2.5); c.fillStyle = '#fff'; c.fillRect(-5, -1.6, 10, 3.2); c.fillRect(-1.6, -5, 3.2, 10); c.restore(); return;
   }
