@@ -246,11 +246,12 @@ const CFG = {
   midBossTime: 300,            // 猴老大出現時間
   maxWeapons: 6, maxPassives: 6,
   // 線上合作：每多一位玩家的倍率、救援、同步頻率
-  coop: { maxPlayers: 4, hpPerPlayer: 0.35, bossHpPerPlayer: 0.6, spawnPerPlayer: 0.4, reviveTime: 3, chooseTime: 15, chooseIframes: 1.2, snapHz: 12, inputHz: 20, hostTimeout: 5000, clientTimeout: 8000 },
+  coop: { maxPlayers: 4, hpPerPlayer: 0.35, bossHpPerPlayer: 0.6, spawnPerPlayer: 0.4, reviveTime: 2, reviveR: 80, reviveHp: 0.5, revivePush: 170, chooseTime: 15, chooseIframes: 1.2, snapHz: 12, inputHz: 20, hostTimeout: 5000, clientTimeout: 8000 },
   player: { baseSpeed: 150, radius: 14, iframes: 0.55, dashSpeed: 560, dashTime: 0.17, dashCd: 2.2, dashIframes: 0.28, magnet: 105, pickupR: 20 },
   xpNeed(l) { return Math.floor(5 + (l - 1) * 5 + Math.pow(Math.max(0, l - 10), 2) * 1.3); },
   scaling: { hpPerMin: 0.35, hpQuad: 0.065, dmgPerMin: 0.1, spdPerMin: 0.025 },
-  drops: { heal: 0.005, magnet: 0.0018, bomb: 0.0012, acorn: 0.035, eliteAcorn: 8, healAmt: 25 },
+  drops: { heal: 0.005, magnet: 0.0018, bomb: 0.0012, acorn: 0.035, eliteAcorn: 8, healAmt: 25,
+    soup: { below: 0.7, low: 0.35, every: 12, everyLow: 7, first: 4, near: 420, dist: [110, 170] } }, // 有人受傷時附近會冒出微光菇：below 以下才冒、low 以下冒得更快（秒）
   gemCap: 420,
   acornBonus: { perMinute: 3, midBoss: 30, boss: 60, victory: 80 },
   // ---------- 角色 ----------
@@ -401,7 +402,7 @@ const CFG = {
     coast: { name: '東北角海岸', sub: '颱風前夕的大浪', instrument: '潮位計', hpMul: 1.8, dmgMul: 1.3, unlockCost: 450,
       mod: '大浪：一排浪花警示後打上岸，會推人也會沖走怪物；水系武器 +25%；嘎嘎變強、米米變慢', bg: '#3E6A78', bg2: '#4A7A88', tide: true, elemBuff: { water: 0.25 }, extraMix: { cloud: 2, hail: 1, slime: 1 } },
     // 限時活動（2026-12-24～12-31）：約 4 分鐘一局的短局。不在 stageOrder 裡，活動期間自動開放、不用解鎖，結束後入口自己消失
-    xmas: { name: '平安夜大決戰', sub: '超級月亮下的雪夜街頭', instrument: '平安夜的月亮', event: true, hpMul: 1.0, dmgMul: 1.0, unlockCost: 0,
+    xmas: { name: '平安夜大決戰', sub: '超級月亮下的雪夜街頭', instrument: '平安夜的月亮', event: true, hpMul: 1.0, dmgMul: 0.85, unlockCost: 0,
       mod: '4 分鐘短局：打倒天氣妖怪集月光，集滿就張開「放晴結界」', bg: '#5E6C97', bg2: '#66759F', healMul: 1.4, extraMix: {},
       pace: 2.2,               // 難度時間倍率：3 分鐘打到大王，強度約等於平常場景的 6 分半
       xpMul: 1.25,             // 短局升級要快
@@ -1527,7 +1528,7 @@ function hurtPlayer(dmg, P) {
     } else if (run.players.length > 1) {
       p.hp = 0; p.down = true; p.rev = 0; p.dashT = 0; p.choosing = false;
       if (!alivePlayers().length) { endRun(false); }
-      else banner(nameOf(p) + ' 倒下了！', '隊友靠近並停留 3 秒就能救起來');
+      else banner(nameOf(p) + ' 倒下了！', '隊友站到他身上 ' + CFG.coop.reviveTime + ' 秒就能復活');
     } else { p.hp = 0; endRun(false); }
   }
   return true;
@@ -1541,8 +1542,24 @@ function dropGem(x, y, v) {
   const g = take('gem'); g.x = x + rand(-4, 4); g.y = y + rand(-4, 4); g.v = v; g.mag = false; g.sp = 0; g.t = Math.random() * 6; G2.push(g);
 }
 function addPickup(kind, x, y, v) { run.pickups.push({ k: kind, x, y, v: v || 1, t: 0, mag: false, sp: 0, vx: rand(-60, 60), vy: rand(-60, 60) }); }
+// 受傷時附近冒出微光菇：挑精靈最少的方向，要走過去才吃得到；附近還有沒吃的就不再冒
+function updateSoup(dt, PL) {
+  const S = CFG.drops.soup; let P = null, low = S.below;
+  for (const Q of PL) { const f = Q.hp / Q.stats.maxHp; if (f < low) { low = f; P = Q; } }
+  if (run.soupT === undefined) run.soupT = S.first; if (!P || run.won) return;
+  run.soupT -= dt * (low < S.low ? S.every / S.everyLow : 1) * (1 + (PL.length - 1) * 0.35); if (run.soupT > 0) return;
+  if (run.pickups.some(o => o.k === 'heal' && (o.x - P.x) ** 2 + (o.y - P.y) ** 2 < S.near * S.near)) return;
+  let bx = 0, by = 0, bn = 1e9; const a0 = rand(0, TAU), v = viewHalf();
+  for (let i = 0; i < 8; i++) {
+    const a = a0 + i * TAU / 8, d = rand(S.dist[0], S.dist[1]), x = P.x + clamp(Math.cos(a) * d, 50 - v.hw, v.hw - 50), y = P.y + clamp(Math.sin(a) * d, 150 / G.Z - v.hh, v.hh - 60 / G.Z), n = query(x, y, 70, tmpArr).length;
+    if (n < bn) { bn = n; bx = x; by = y; }
+  }
+  run.soupT = S.every; addPickup('heal', bx, by, 1); const o = run.pickups[run.pickups.length - 1]; o.vx = o.vy = 0;
+  run.fx.push({ k: 'ring', x: bx, y: by, t: 0, life: 0.5, r: 46, col: '#F4A7A3', thick: 6 });
+  if (!run.soupHint) { run.soupHint = true; toast('微光菇冒出來了！走過去吃掉就能回血'); }
+}
 function updatePickups(dt) {
-  const PL = alivePlayers(); if (!PL.length) return;
+  const PL = alivePlayers(); if (!PL.length) return; updateSoup(dt, PL);
   const Gm = run.gems, one = PL.length === 1;
   for (let i = Gm.length - 1; i >= 0; i--) {
     const g = Gm[i]; let P = PL[0], bd = (P.x - g.x) ** 2 + (P.y - g.y) ** 2;
@@ -1562,6 +1579,7 @@ function updatePickups(dt) {
     const dx = P.x - o.x, dy = P.y - o.y, d = Math.hypot(dx, dy), mr = P.stats.magnet;
     if (o.k === 'acorn' && d < mr * 0.8) o.mag = true;
     if (o.mag) { o.sp = Math.min(800, o.sp + 1200 * dt); o.x += dx / (d || 1) * o.sp * dt; o.y += dy / (d || 1) * o.sp * dt; }
+    if (o.k === 'heal' && P.hp >= P.stats.maxHp - 1) continue; // 滿血先不吃，留著等一下或給隊友
     if (d < CFG.player.pickupR + P.r + 4) { bindP(P); collectPickup(o); PK.splice(i, 1); }
     else if (o.k === 'acorn' && o.t > 60 && d > 1500) PK.splice(i, 1);
   }
@@ -1941,9 +1959,11 @@ function updatePlayer(dt) {
   if (p.remote) { const I = p.input; ix = clamp(+I.x || 0, -1, 1); iy = clamp(+I.y || 0, -1, 1); if (I.ds !== p.lastDs) { p.lastDs = I.ds; tryDash(); } if ((I.sk || 0) !== p.lastSk) { p.lastSk = I.sk || 0; if (!p.down) castDome(p); } }
   else { const L = localMove(); ix = L.x; iy = L.y; }
   if (p.down) {
-    let near = false; for (const Q of run.players) if (Q !== p && !Q.down && !Q.gone && (Q.x - p.x) ** 2 + (Q.y - p.y) ** 2 < 80 * 80) near = true;
+    let near = false; for (const Q of run.players) if (Q !== p && !Q.down && !Q.gone && (Q.x - p.x) ** 2 + (Q.y - p.y) ** 2 < CFG.coop.reviveR ** 2) near = true;
     p.rev = near ? p.rev + dt : Math.max(0, p.rev - dt * 0.5); p.moving = false;
-    if (p.rev >= CFG.coop.reviveTime) { p.down = false; p.hp = s.maxHp * 0.4; p.iframe = 2; p.rev = 0; banner(nameOf(p) + ' 被救起來了！', '大家一起撐下去'); Snd.play('heal'); }
+    if (p.rev >= CFG.coop.reviveTime) { p.down = false; p.hp = s.maxHp * CFG.coop.reviveHp; p.iframe = 2; p.rev = 0; banner(nameOf(p) + ' 復活了！', '大家一起撐下去'); Snd.play('heal');
+      const R = CFG.coop.revivePush; for (const e of query(p.x, p.y, R, tmpArr)) { const a = Math.atan2(e.y - p.y, e.x - p.x); hurtEnemy(e, 10, 'trait', 420, Math.cos(a), Math.sin(a)); } // 站起來時推開圍著的精靈，才不會馬上又倒
+      run.fx.push({ k: 'ring', x: p.x, y: p.y, t: 0, life: 0.5, r: R, col: '#8EE08E', thick: 12 }); }
     return;
   }
   if (p.choosing) { ix = 0; iy = 0; }
@@ -2211,7 +2231,7 @@ function drawGame(c, dtReal) {
   drawOffscreenArrows(c, camx, camy);
   if (G.hurtFlash > 0) { c.fillStyle = `rgba(217,83,79,${G.hurtFlash * 0.8})`; vignette(c, '217,83,79', G.hurtFlash * 1.6); }
   const hpf = p.hp / p.stats.maxHp; if (hpf < 0.3 && !run.ended && !p.down) vignette(c, '217,83,79', (0.3 - hpf) * 1.4 * (0.7 + 0.3 * Math.sin(t * 6)));
-  if (p.down && !run.ended) { c.fillStyle = 'rgba(40,26,44,.35)'; c.fillRect(0, 0, G.W, G.H); hudText(c, '你倒下了！等待隊友救援…', G.W / 2, G.H * 0.62, 20, '#F8CFCB', 'center'); }
+  if (p.down && !run.ended) { c.fillStyle = 'rgba(40,26,44,.35)'; c.fillRect(0, 0, G.W, G.H); hudText(c, '你倒下了！隊友站到你身上 ' + CFG.coop.reviveTime + ' 秒就能復活', G.W / 2, G.H * 0.68, G.W < 600 ? 16 : 20, '#F8CFCB', 'center'); }
   if (G.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, G.flash)})`; c.fillRect(0, 0, G.W, G.H); }
   drawHUD(c);
   if (run.cut) drawCut(c, run.cut);
@@ -2252,11 +2272,15 @@ function drawHazard(c, h) {
 }
 function drawPickup(c, o, t) {
   const b = Math.sin(t * 3 + o.x) * 3;
+  if (o.k === 'heal') { // 回血道具：粉紅光圈＋綠色加號，跟其他道具一眼分得出來
+    const q = 1 + 0.1 * Math.sin(t * 4); c.globalAlpha = 0.75; c.drawImage(tintGlow('#F4A7A3'), o.x - 38 * q, o.y - 38 * q, 76 * q, 76 * q); c.globalAlpha = 1;
+    if (!artDraw(c, 'pickup_heal', o.x, o.y + b, 40)) { c.save(); c.translate(o.x, o.y + b); drawMushroom(c, 13, 2.4, '#F4A7A3'); c.restore(); }
+    c.save(); c.translate(o.x + 17, o.y + b - 15); c.beginPath(); c.arc(0, 0, 9, 0, TAU); fillStroke(c, '#5DBB63', 2.5); c.fillStyle = '#fff'; c.fillRect(-5, -1.6, 10, 3.2); c.fillRect(-1.6, -5, 3.2, 10); c.restore(); return;
+  }
   if (ART.imgs['pickup_' + o.k]) { artDraw(c, 'pickup_' + o.k, o.x, o.y + b, o.k === 'chest' ? 44 : o.k === 'acorn' ? 18 : 30); return; }
   c.save(); c.translate(o.x, o.y + b);
   switch (o.k) {
     case 'acorn': c.rotate(Math.sin(t * 2 + o.y) * 0.3); drawAcorn(c, 7, 1.6); break;
-    case 'heal': c.globalAlpha = 0.5; c.drawImage(tintGlow('#F4A7A3'), -22, -22, 44, 44); c.globalAlpha = 1; drawMushroom(c, 10, 2, '#F4A7A3'); break;
     case 'magnet': { // 風鈴
       c.drawImage(tintGlow('#BFD6F2'), -22, -22, 44, 44); c.strokeStyle = PLUM; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -16); c.lineTo(0, -10); c.stroke();
       c.beginPath(); c.moveTo(-9, 4); c.quadraticCurveTo(-9, -10, 0, -10); c.quadraticCurveTo(9, -10, 9, 4); c.closePath(); fillStroke(c, '#BFD6F2', 2);
@@ -2387,6 +2411,15 @@ function drawCut(c, q) {
   hudText(c, '放晴結界', tx, -fs * 0.18, fs, '#FFF1BE', 'center'); hudText(c, '烏雲通通散開！', tx, fs * 0.68, Math.max(15, fs * 0.36), '#fff', 'center');
   c.restore();
 }
+// 倒下的隊友：腳下一圈救援範圍，站進去綠圈會跑滿
+function drawDownMark(c, p, t) {
+  const f = Math.min(1, p.rev / CFG.coop.reviveTime), R = CFG.coop.reviveR, me = p === run.p, q = 0.5 + 0.5 * Math.sin(t * 5);
+  c.fillStyle = `rgba(142,224,142,${f > 0 ? 0.3 : 0.12 + 0.12 * q})`; c.beginPath(); c.arc(p.x, p.y, R, 0, TAU); c.fill();
+  c.strokeStyle = PLUM; c.lineWidth = 8; c.stroke(); c.strokeStyle = f > 0 ? 'rgba(255,255,255,.55)' : `rgba(142,224,142,${0.6 + 0.4 * q})`; c.lineWidth = 4; c.stroke();
+  if (f > 0) { c.strokeStyle = '#8EE08E'; c.lineWidth = 8; c.beginPath(); c.arc(p.x, p.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * f); c.stroke(); }
+  const tx = f > 0 ? '復活中 ' + Math.round(f * 100) + '%' : me ? '等隊友站過來' : '站到這裡救他！';
+  c.font = `bold 17px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 4; c.strokeStyle = PLUM; c.strokeText(tx, p.x, p.y + p.r + 24); c.fillStyle = f > 0 ? '#C9F5C0' : '#FFE9A8'; c.fillText(tx, p.x, p.y + p.r + 24);
+}
 function drawPlayer(c, p, t) {
   const r = p.r, jump = p.jump > 0 ? Math.sin((0.45 - p.jump) / 0.45 * Math.PI) * 26 : 0;
   c.fillStyle = 'rgba(30,20,35,.28)'; c.beginPath(); c.ellipse(p.x, p.y + r * 1.0, r * 0.95 * (1 - jump / 80), r * 0.32, 0, 0, TAU); c.fill();
@@ -2403,7 +2436,7 @@ function drawPlayer(c, p, t) {
   if (run.players.length > 1) {
     let nm = p === run.p ? '你' : nameOf(p); if (nm.length > 8) nm = nm.slice(0, 7) + '…'; c.font = `bold 13px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = PLUM; c.strokeText(nm, p.x, p.y - r - 18); c.fillStyle = p === run.p ? '#FFE9A8' : '#fff'; c.fillText(nm, p.x, p.y - r - 18);
     if (p.choosing) { c.font = `bold 11px ${FONT}`; c.strokeText('選擇升級中…', p.x, p.y - r - 32); c.fillStyle = '#BFD6F2'; c.fillText('選擇升級中…', p.x, p.y - r - 32); }
-    if (p.down) { const f2 = Math.min(1, p.rev / CFG.coop.reviveTime); c.strokeStyle = 'rgba(75,58,78,.6)'; c.lineWidth = 6; c.beginPath(); c.arc(p.x, p.y, 80, 0, TAU); c.setLineDash([6, 8]); c.stroke(); c.setLineDash([]); c.strokeStyle = '#8EE08E'; c.lineWidth = 6; c.beginPath(); c.arc(p.x, p.y, r + 12, -Math.PI / 2, -Math.PI / 2 + TAU * f2); c.stroke(); c.font = `bold 13px ${FONT}`; c.lineWidth = 3; c.strokeStyle = PLUM; c.strokeText('靠近救援！', p.x, p.y + r + 22); c.fillStyle = '#F8CFCB'; c.fillText('靠近救援！', p.x, p.y + r + 22); return; }
+    if (p.down) { drawDownMark(c, p, t); return; }
   }
   const w = 40, hp = Math.max(0, p.hp / p.stats.maxHp);
   c.fillStyle = PLUM; rrect(c, p.x - w / 2 - 2, p.y + r + 9, w + 4, 8, 4); c.fill();
@@ -2500,11 +2533,13 @@ function drawWeather(c, dt) {
 }
 function drawOffscreenArrows(c, camx, camy) {
   const list = []; if (run.mid && !run.mid.dead) list.push([run.mid, '#C98B4E']); if (run.boss && !run.boss.dead) list.push([run.boss, '#7FB0C4']);
-  for (const o of run.pickups) if (o.k === 'chest') list.push([o, '#F2D16B']);
-  for (const [o, col] of list) {
+  for (const o of run.pickups) if (o.k === 'chest') list.push([o, '#F2D16B']); else if (o.k === 'heal' && run.p.hp < run.p.stats.maxHp * CFG.drops.soup.below && Math.hypot(o.x - run.p.x, o.y - run.p.y) < 900) list.push([o, '#F4A7A3']);
+  for (const P of run.players) if (P.down && !P.gone && P !== run.p) list.push([P, '#8EE08E', '救 ' + nameOf(P)]); // 倒下的隊友在畫面外：綠箭頭帶路
+  for (const [o, col, tag] of list) {
     const sx = G.W / 2 + (o.x - camx) * G.Z, sy = G.H / 2 + (o.y - camy) * G.Z; if (sx > 0 && sx < G.W && sy > 0 && sy < G.H) continue;
     const a = Math.atan2(sy - G.H / 2, sx - G.W / 2), m = 34; const x = clamp(sx, m, G.W - m), y = clamp(sy, m + 70, G.H - m);
     c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(14, 0); c.lineTo(-8, -10); c.lineTo(-8, 10); c.closePath(); fillStroke(c, col, 3); c.restore();
+    if (tag) hudText(c, tag, clamp(x - Math.cos(a) * 46, 60, G.W - 60), y - Math.sin(a) * 30, 15, '#C9F5C0', 'center');
   }
 }
 function hudText(c, s, x, y, size, col, align) {
@@ -2905,7 +2940,7 @@ const Net = {
     save.lastStage = co.stage; writeSave();
     newRun(UI.sel.char, co.stage, { members, localUid: this.uid });
     hideScreen(); hideModal(); G.state = 'play'; showPlayButtons(); toastsEl.innerHTML = '';
-    banner(CFG.stages[co.stage].name + '（合作 ' + members.length + ' 人）', '倒下的隊友靠近 3 秒可以救起來');
+    banner(CFG.stages[co.stage].name + '（合作 ' + members.length + ' 人）', '隊友倒下時，站到他身上 ' + CFG.coop.reviveTime + ' 秒就能復活');
     this.broadcastLobby();
   },
   // ---------- 房主：接收輸入、廣播快照 ----------
@@ -3022,7 +3057,7 @@ function makeClientRun(d, co) {
     emap: new Map(), fxSeen: new Set(), evSeen: 0, pn: 1, netEv: [],
   };
   G.state = 'play'; G.cam.x = 0; G.cam.y = 0; hideScreen(); showPlayButtons(); toastsEl.innerHTML = '';
-  banner(CFG.stages[st].name + '（合作）', '倒下的隊友靠近 3 秒可以救起來');
+  banner(CFG.stages[st].name + '（合作）', '隊友倒下時，站到他身上 ' + CFG.coop.reviveTime + ' 秒就能復活');
 }
 function parseWeapons(str, old) {
   const out = []; if (typeof str !== 'string') return out;
@@ -3461,7 +3496,7 @@ function goHelp() {
   ・打倒<b>菁英</b>（金色光暈）會掉寶箱；<b>小獼猴</b>會偷地上的橡實，追上去搶回來！<br>
   ・5:00 出現<b>猴老大・阿皮</b>，9:00 出現<b>颱風之眼</b>，打倒它就能取回氣象儀器。<br>
   ・<b>橡實</b>帶回家可以買永久升級、解鎖新隊員與新場景。<br>
-  ・地上的特殊道具：微光菇（回血）、風鈴（吸收全部晶石）、晴天娃娃（清除畫面敵人）。</div>
+  ・地上的特殊道具：微光菇（回血，受傷時附近會冒出來，地上有綠色加號）、風鈴（吸收全部晶石）、晴天娃娃（清除畫面敵人）。</div>
   <div class="row" style="margin-top:12px"><button class="btn" data-act="title">知道了</button></div></div>`, 'dim');
 }
 // ---------- 遊戲流程 ----------
@@ -3682,7 +3717,7 @@ function botThink() {
   for (const b of run.eprojs) { const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < 110) { const w = (110 - d) / 110 * 1.5; fx += dx / d * w; fy += dy / d * w; danger += w; } }
   for (const h of run.hazards) { const dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy) || 1; if (d < h.r + 30) { fx += dx / d * 3; fy += dy / d * 3; danger += 2; } }
   // 收集
-  let tg = null, bd = 1e12; const want = run.pickups.filter(o => o.k !== 'acorn' || true);
+  let tg = null, bd = 1e12; const want = run.pickups.filter(o => o.k !== 'heal' || p.hp < p.stats.maxHp * 0.95);
   for (const o of want) { const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2; const w = o.k === 'chest' || o.k === 'heal' ? d * 0.2 : d; if (w < bd) { bd = w; tg = o; } }
   for (let i = 0; i < run.gems.length; i += 2) { const g = run.gems[i]; const d = (g.x - p.x) ** 2 + (g.y - p.y) ** 2; if (d < bd) { bd = d; tg = g; } }
   if (tg) { const dx = tg.x - p.x, dy = tg.y - p.y, d = Math.hypot(dx, dy) || 1; const w = danger > 1.2 ? 0.25 : 0.9; fx += dx / d * w; fy += dy / d * w; }
