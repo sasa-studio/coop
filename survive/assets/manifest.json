@@ -82,6 +82,12 @@
   "tile_coast": {
    "file": "tile_coast.webp",
    "size": 768
+  },
+  "boss_frost": "boss_frost.webp",
+  "hat_xmas": "hat_xmas.webp",
+  "tile_xmas": {
+   "file": "tile_xmas.webp",
+   "size": 768
   }
  }
 }

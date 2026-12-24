@@ -36,6 +36,14 @@ button{font-family:var(--font);color:var(--plum);cursor:pointer}
 #btnPause{top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:none}
 #btnDash{position:absolute;right:calc(22px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:86px;height:86px;border-radius:50%;border:4px solid var(--plum);background:rgba(191,214,242,.88);font-size:19px;font-weight:700;display:none;z-index:5;box-shadow:0 4px 0 var(--plum)}
 #btnDash.cd{background:rgba(200,200,210,.55);color:rgba(75,58,78,.6)}
+/* 限時活動：放晴結界鈕（放在衝刺鈕左邊，外圈是月光集了多少） */
+#btnDome{--p:0;position:absolute;right:calc(124px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;border:4px solid var(--plum);padding:0;font-size:15px;line-height:1.15;font-weight:700;display:none;z-index:5;box-shadow:0 4px 0 var(--plum);color:#D8DEF2;background:radial-gradient(circle,#4A5788 0 57%,transparent 58%),conic-gradient(#FFE58A calc(var(--p)*1%),#2F3860 0)}
+#btnDome.ready{color:var(--plum);background:radial-gradient(circle,#FFF3BE 0 57%,transparent 58%),conic-gradient(#FFD34D 100%,#2F3860 0);animation:domeReady .9s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes domeReady{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.btn.xmas{background:linear-gradient(#33437E,#222C5C);color:#FFF1BF;text-shadow:0 2px 0 rgba(20,16,40,.6)}
+.scene{width:100%;display:block;border-radius:16px;border:3px solid var(--plum)}
+.wxline{background:#E7EEFB;border:3px solid var(--plum);border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.5;display:flex;gap:10px;align-items:center;margin:10px 0}
+.wxline canvas{flex:none}
 #joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:3px solid rgba(255,248,238,.55);background:rgba(255,248,238,.12);display:none;pointer-events:none;z-index:4}
 #joyKnob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,248,238,.75);border:3px solid var(--plum)}
 .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:10;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
@@ -157,6 +165,8 @@ table.res td:last-child{text-align:right;font-weight:700}
  .stickyBar{bottom:-12px;padding:8px 0 2px}
  .stickyBar.stack{flex-direction:row;align-items:center}
  .stickyBar.stack .btn{flex:1 1 0}
+ #screen[data-scr="event"] .evt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 14px;align-items:center}
+ #screen[data-scr="event"] .evt h2{margin-top:0}
  .stickyBar .btn.big{min-height:48px;font-size:20px;padding:8px 24px}
  .toggle{min-height:48px;padding:4px 6px 4px 12px;font-size:16px}
  .lvtitle{font-size:24px}
@@ -201,6 +211,7 @@ table.res td:last-child{text-align:right;font-weight:700}
 <canvas id="cv"></canvas>
 <button id="btnPause" class="iconbtn" aria-label="暫停">❚❚</button>
 <button id="btnDash" aria-label="衝刺">衝刺</button>
+<button id="btnDome" aria-label="放晴結界">放晴<br>結界</button>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="banner"><div class="in"><span id="bannerT"></span><span class="sub" id="bannerS"></span></div></div>
 <div id="toasts"></div>
@@ -352,6 +363,7 @@ const CFG = {
     thief: { name: '小獼猴', hp: 40, spd: 150, dmg: 4, r: 14, xp: 3, mass: 1, ai: 'thief', color: '#9A8878' },
     monkey: { name: '猴老大・阿皮', hp: 1900, spd: 95, dmg: 14, r: 34, xp: 60, mass: 30, ai: 'monkey', color: '#9A8878', boss: true },
     eye: { name: '颱風之眼', hp: 16000, spd: 45, dmg: 18, r: 64, xp: 0, mass: 999, ai: 'eye', color: '#6FA3B8', boss: true },
+    frost: { name: '寒流大王', hp: 7000, spd: 52, dmg: 15, r: 54, xp: 0, mass: 999, ai: 'eye', color: '#A9CBE8', boss: true },
   },
   elite: { hpMul: 9, r: 1.6, dmgMul: 1.5, spdMul: 1.05, xp: 12 },
   // 波次（依時間切換）
@@ -388,7 +400,43 @@ const CFG = {
     // 第 4 關：颱風前夕的海岸。大浪＝一整排浪花警示，打上岸會推人、也會把怪物沖走
     coast: { name: '東北角海岸', sub: '颱風前夕的大浪', instrument: '潮位計', hpMul: 1.8, dmgMul: 1.3, unlockCost: 450,
       mod: '大浪：一排浪花警示後打上岸，會推人也會沖走怪物；水系武器 +25%；嘎嘎變強、米米變慢', bg: '#3E6A78', bg2: '#4A7A88', tide: true, elemBuff: { water: 0.25 }, extraMix: { cloud: 2, hail: 1, slime: 1 } },
+    // 限時活動（2026-12-24～12-31）：約 4 分鐘一局的短局。不在 stageOrder 裡，活動期間自動開放、不用解鎖，結束後入口自己消失
+    xmas: { name: '平安夜大決戰', sub: '超級月亮下的雪夜街頭', instrument: '平安夜的月亮', event: true, hpMul: 1.0, dmgMul: 1.0, unlockCost: 0,
+      mod: '4 分鐘短局：打倒天氣妖怪集月光，集滿就張開「放晴結界」', bg: '#5E6C97', bg2: '#66759F', healMul: 1.4, extraMix: {},
+      pace: 2.2,               // 難度時間倍率：3 分鐘打到大王，強度約等於平常場景的 6 分半
+      xpMul: 1.25,             // 短局升級要快
+      boss: 'frost', bossTime: 180, monkeyHp: 0.55,
+      waves: [
+        { t: 0, iv: 0.6, batch: 3, max: 70, mix: { slime: 4, heat: 1 } },
+        { t: 20, iv: 0.5, batch: 4, max: 110, mix: { slime: 3, heat: 2, hail: 1 } },
+        { t: 45, iv: 0.45, batch: 4, max: 150, mix: { slime: 2, heat: 2, swirl: 2, cloud: 1 } },
+        { t: 80, iv: 0.42, batch: 5, max: 200, mix: { slime: 2, cloud: 3, heat: 2, hail: 1 } },
+        { t: 125, iv: 0.38, batch: 5, max: 240, mix: { hail: 4, slime: 2, cloud: 1, heat: 1 } },
+        { t: 180, iv: 0.6, batch: 4, max: 130, mix: { hail: 3, slime: 2, heat: 1 } },
+      ],
+      events: [
+        { t: 9, type: 'talk', who: 'gaga', text: '嘎！打倒天氣妖怪會掉月光，集滿就能張開結界！' },
+        { t: 28, type: 'elite' }, { t: 42, type: 'wx', kind: 'wind' }, { t: 58, type: 'swarm', kind: 'swirl', n: 20 },
+        { t: 66, type: 'elite' }, { t: 80, type: 'wx', kind: 'storm' }, { t: 92, type: 'midboss' },
+        { t: 112, type: 'ring', kind: 'slime', n: 30 }, { t: 125, type: 'wx', kind: 'cold' }, { t: 134, type: 'elite' },
+        { t: 148, type: 'ring', kind: 'hail', n: 24 }, { t: 160, type: 'elite' }, { t: 171, type: 'talk', who: 'hulu', text: '好冷……連我都醒了。前面有很大的東西過來了。' },
+        { t: 180, type: 'boss' },
+      ],
+      // 天氣特報：依序換天氣，場地跟著變（who 是播報的角色）
+      wx: {
+        wind: { flags: { wind: true }, title: '強風特報', sub: '陣風會把你吹走，記得站穩', text: '嘎！強風特報，帽子請抓緊！' },
+        storm: { flags: { storm: true, rain: true }, title: '大雷雨特報', sub: '避開地上的落雷圈，雷也會打到妖怪', text: '嘎！大雷雨特報，黃圈圈不要站！' },
+        cold: { flags: { icefall: true }, title: '低溫特報', sub: '天上會掉冰塊，看到圈圈就閃開', text: '嘎！低溫特報，天上掉冰塊了！' },
+      },
+      // 月光與放晴結界
+      dome: { need: 60, needMore: 40, elite: 8, r: 300, life: 4.2, tick: 0.3, dmg: 16, bossPct: 0.006, clashPct: 0.14, clashStun: 4, autoAfter: 12 },
+      bliz: { slow: 0.78, shield: 0.35 }, // 寒流大王的暴風雪：走路變慢、王幾乎打不動，要用放晴結界破
+      win: { sasa: '月亮出來了。今晚可以安心散步了。' }, lose: { sasa: '嗚，好冷。先回去泡個沙浴，等等再來。' } },
   },
+  // 活動期間（台灣時間）。每天的天氣小播報寫在 wx，沒寫到的日子用 wxDefault
+  event: { id: 'xmas', from: '2026-12-24T00:00:00+08:00', to: '2027-01-01T00:00:00+08:00', until: '12/31', url: 'https://sasa-games.web.app/survive/xmas/',
+    wx: { '2026-12-24': '今天的播報：日本新宿的雨早上停，入夜放晴，深夜只有 8～9 度。今晚的滿月是今年最大的超級月亮，看月亮記得多穿一件。' },
+    wxDefault: '夜裡比白天冷很多，出門看月亮記得多穿一件。' },
   stageOrder: ['forest', 'trail', 'roof', 'coast'],
   // ---------- 永久升級 ----------
   meta: [
@@ -420,10 +468,18 @@ const CFG = {
     { id: 'shop10', name: '勤奮練習', desc: '購買 10 次永久升級' },
     { id: 'nohit', name: '毫髮無傷', desc: '連續 60 秒沒有受傷（開局 1 分鐘後）' },
     { id: 'thief5', name: '保護橡實', desc: '單局擊敗 5 隻小獼猴' },
+    { id: 'xmas', name: '平安夜守護者', desc: '在平安夜大決戰打退寒流大王（12/31 前的限時活動），聖誕帽可以一直戴' },
   ],
 };
 // 對話
 const LINES = {
+  xmas: [
+    ['gaga', '嘎！緊急播報！寒流大王帶著天氣妖怪，要把平安夜的超級月亮整顆凍起來！'],
+    ['hulu', '前線打得好激烈……誰要去支援？'],
+    ['sasa', '我去支援。順便報個天氣。'],
+    ['gaga', '你一隻絨鼠，打得贏嗎？'],
+    ['sasa', '會贏喔。（……出發前先泡個沙浴）'],
+  ],
   intro: [
     ['sasa', '早安……咦？氣象站的儀器怎麼全都不見了？'],
     ['gaga', '嘎——！大新聞！大新聞！奇怪的天氣凝結成「天氣精靈」，把溫度計、雨量計和風速計都搬走啦！'],
@@ -777,6 +833,7 @@ function paintPortrait(cv, id, opts) {
   const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
   if (id === 'acornc') id = ART.imgs.pickup_acorn ? 'pickup_acorn' : 'acorn';
   if (id === 'pickup_acorn') { artDraw(c, id, w / 2, h / 2, Math.min(w, h)); return; }
+  if (/^(boss|hat)_/.test(id)) { artDraw(c, id, w / 2, h / 2, Math.min(w, h)); return; }
   if (ART.imgs['portrait_' + id]) { artDraw(c, 'portrait_' + id, w / 2, h / 2, Math.min(w, h)); return; }
   c.save(); c.translate(w / 2, CHAR_DRAW[id] ? h * 0.58 : h / 2); const s = Math.min(w, h);
   const scaleFor = { sasa: 0.28, mimi: 0.3, guadi: 0.27, shaishai: 0.24, shishi: 0.26, hulu: 0.27, gaga: 0.25, monkey: 0.27 };
@@ -800,7 +857,7 @@ const ART_SLOTS = [].concat(
   ['ebullet_bolt', 'ebullet_acorn', 'ebullet_wind', 'ebullet_hail'],
   Object.keys(CFG.weapons).map(id => 'icon_' + id), Object.keys(CFG.passives).map(id => 'icon_' + id),
   ['pickup_gem1', 'pickup_gem2', 'pickup_gem3', 'pickup_acorn', 'pickup_heal', 'pickup_magnet', 'pickup_bomb', 'pickup_chest'],
-  CFG.stageOrder.map(id => 'tile_' + id));
+  CFG.stageOrder.concat(['xmas']).map(id => 'tile_' + id), ['boss_frost', 'hat_xmas']);
 const ART_OPTIONAL = ART_CHARS.map(id => ['char_' + id + '_run1', 'char_' + id + '_run2']).flat();
 const ART = { imgs: {}, meta: {}, ver: 0, timer: 0, tried: new Set() };
 function artValidSlot(s) { return ART_SLOTS.includes(s) || ART_OPTIONAL.includes(s); }
@@ -842,6 +899,13 @@ function artDraw(c, slot, cx, cy, box) {
   c.drawImage(im, cx - w * an[0], cy - h * an[1], w, h);
   return true;
 }
+// 聖誕帽：位置是帽緣中央在角色圖裡的比例（x、y）、帽子寬度佔圖寬的比例、傾斜角度
+const HAT_AT = { sasa: [0.42, 0.17, 0.5, -0.06], mimi: [0.47, 0.17, 0.52, -0.1], guadi: [0.5, 0.12, 0.42, 0], shaishai: [0.42, 0.1, 0.56, 0.05], shishi: [0.42, 0.14, 0.56, 0], hulu: [0.5, 0.13, 0.5, 0], gaga: [0.44, 0.12, 0.44, 0.08], monkey: [0.5, 0.2, 0.62, 0] };
+function drawHat(c, slot, id, cx, cy, box) {
+  const im = ART.imgs[slot], at = HAT_AT[id], hat = ART.imgs.hat_xmas; if (!im || !at || !hat) return;
+  const k = box * ((ART.meta[slot] || {}).scale || 1) / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k, hw = w * at[2] * 1.25;
+  c.save(); c.translate(cx - w / 2 + w * at[0], cy - h / 2 + h * at[1]); c.rotate(at[3]); c.drawImage(hat, -hw * 0.5, -hw * 0.8, hw, hw); c.restore();
+}
 // 角色：包一層，若有圖片就畫圖片（跑步影格可選）
 for (const id of Object.keys(CHAR_DRAW)) {
   const f = CHAR_DRAW[id], slot = id === 'monkey' ? 'enemy_thief' : 'char_' + id;
@@ -859,7 +923,7 @@ for (const id of Object.keys(CHAR_DRAW)) {
       else { sy = 1 + Math.sin(t * 3) * 0.025; sx = 1 / Math.sqrt(sy); }
       if (a && a.pushup) { const q = Math.abs(Math.sin(t * 10)) * 0.12; sy *= 1 - q; sx *= 1 + q * 0.6; }
       if (a && a.shout) { const q = 0.08 * Math.abs(Math.sin(t * 30)); sx *= 1 + q; sy *= 1 + q; }
-      c.save(); c.translate(0, foot + dy); c.scale(sx, sy); artDraw(c, s, 0, -r * 1.35, r * 2.7); c.restore(); return;
+      c.save(); c.translate(0, foot + dy); c.scale(sx, sy); artDraw(c, s, 0, -r * 1.35, r * 2.7); if (id !== 'monkey' && hatOn()) drawHat(c, s, id, 0, -r * 1.35, r * 2.7); c.restore(); return;
     }
     f(c, r, a);
   };
@@ -877,7 +941,7 @@ function artTile(c, stage, cx, cy) {
 const SAVE_KEY = 'weatherGuardAction_v1';
 function defaultSave() {
   return { acorns: 0, totalAcorns: 0, chars: { sasa: true }, meta: {}, best: {}, bestKills: {}, bestLevel: {}, clears: {}, stages: { forest: true }, ach: {},
-    settings: { sound: true, music: true, shake: true, dmgNum: true }, seenIntro: false, runs: 0, shopBuys: 0, lastChar: 'sasa', lastStage: 'forest', totalKills: 0 };
+    settings: { sound: true, music: true, shake: true, dmgNum: true, hat: true }, seenIntro: false, runs: 0, shopBuys: 0, lastChar: 'sasa', lastStage: 'forest', totalKills: 0 };
 }
 let save = defaultSave(), storageOK = true;
 function loadSave() {
@@ -899,6 +963,15 @@ function loadSave() {
 }
 function writeSave(keepAt) { if (!keepAt) save.at = Date.now(); try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { storageOK = false; } }
 function metaLv(id) { return save.meta[id] || 0; }
+// ---------- 限時活動 ----------
+function eventOn() { const E = CFG.event, n = Date.now(); return n >= Date.parse(E.from) && n < Date.parse(E.to); }
+function stageList() { return eventOn() ? [CFG.event.id].concat(CFG.stageOrder) : CFG.stageOrder; }
+function stageOpen(id) { const s = CFG.stages[id]; return !!s && (s.event ? eventOn() : !!save.stages[id]); }
+function eventWx() { const d = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); return CFG.event.wx[d] || CFG.event.wxDefault; }
+function hatOn() { return save.settings.hat !== false && (eventOn() || !!save.ach.xmas); }
+// 每局自己一份場景設定：活動的天氣特報會改開關，不能動到 CFG
+function stageCopy(id) { return Object.assign({}, CFG.stages[id]); }
+function setWx(kind) { const W = run.st.wx; run.wx = kind; for (const k in W) for (const f in W[k].flags) run.st[f] = false; if (W[kind]) Object.assign(run.st, W[kind].flags); }
 // =====================================================================
 // 音效（WebAudio 合成，首次輸入後啟動）
 // =====================================================================
@@ -958,6 +1031,8 @@ const Snd = {
         case 'ebullet': this.tone(300, 0.08, 'square', 0.03, 0.7); break;
         case 'warn': this.tone(880, 0.12, 'square', 0.05); this.tone(880, 0.12, 'square', 0.05, 1, 0.2); break;
         case 'steal': this.tone(1300, 0.06, 'square', 0.04, 0.6); break;
+        case 'dome': [392, 587, 784, 1175, 1568].forEach((f, i) => this.tone(f, 0.55, 'sine', 0.11, 1, i * 0.05)); this.noise(0.6, 0.08, 1800, 0, 'bandpass'); break;
+        case 'clash': this.noise(0.7, 0.2, 900); this.tone(70, 0.6, 'sine', 0.3, 0.5); [1568, 2093, 2637].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.07, 1, 0.12 + i * 0.06)); break;
       }
     } catch (e) { }
   },
@@ -1012,6 +1087,7 @@ window.addEventListener('keydown', e => {
   keys[k] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k) && G.state === 'play') e.preventDefault();
   if (k === 'Space' && G.state === 'play') tryDash();
+  if (k === 'KeyE' && !e.repeat && G.state === 'play') tryDome();
   if ((k === 'Escape' || k === 'KeyP') && !e.repeat) { if (UI.coopPause) resumeGame(); else if (G.state === 'play') pauseGame(); else if (G.state === 'paused') resumeGame(); }
   if (G.state === 'levelup' && /^Digit[1-3]$/.test(k)) chooseCard(+k.slice(5) - 1);
   else if (G.state === 'play' && UI.coopCards != null && /^Digit[1-3]$/.test(k)) coopPickCard(+k.slice(5) - 1);
@@ -1041,12 +1117,16 @@ cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', e
 document.addEventListener('pointerdown', firstInput, { capture: true });
 const btnDash = document.getElementById('btnDash'), btnPause = document.getElementById('btnPause');
 btnDash.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); firstInput(); tryDash(); });
+// 舊的 index.html 不會有這顆（單檔遊戲其實不會發生，照教訓二還是先防）
+const btnDome = document.getElementById('btnDome');
+if (btnDome) btnDome.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); firstInput(); tryDome(); });
 btnPause.addEventListener('click', e => { e.stopPropagation(); Snd.play('click'); if (G.state === 'play') pauseGame(); });
 function showPlayButtons() {
   const inRun = G.state === 'play';
   btnPause.style.display = inRun ? 'flex' : 'none';
   const nc = document.getElementById('netChip'); if (nc) nc.style.display = (G.state === 'menu' || G.state === 'results') ? 'block' : 'none';
   btnDash.style.display = inRun && (G.touch || G.W < 700) ? 'block' : 'none';
+  if (btnDome) btnDome.style.display = inRun && run && run.st.dome ? 'block' : 'none';
   if (!inRun) endJoy();
   syncToasts();
 }
@@ -1127,12 +1207,12 @@ function nameOf(P) { return Net.nameOf(P.uid, P.char); }
 function makePlayer(charId, uid, idx, n) {
   const ch = CFG.chars[charId];
   return { x: (idx - (n - 1) / 2) * 60, y: 0, r: ch.r, hp: 1, face: 1, iframe: 0, dashT: 0, dashCd: 0, dx: 1, dy: 0, still: 0, jump: 0, moving: false, anim: 0, sleep: false, pushT: 0, shoutT: 0, trailT: 0, blinkT: 2,
-    uid, idx, remote: false, down: false, gone: false, rev: 0, input: { x: 0, y: 0, ds: 0, pk: null }, lastDs: 0, lastIn: performance.now(), choosing: false, cards: null, cardSeq: 0, chooseT: 0, meta: null,
+    uid, idx, remote: false, down: false, gone: false, rev: 0, input: { x: 0, y: 0, ds: 0, pk: null }, lastDs: 0, lastSk: 0, lastIn: performance.now(), choosing: false, cards: null, cardSeq: 0, chooseT: 0, meta: null,
     char: charId, ch, weapons: [], passives: {}, trait: 1, xp: 0, lvl: 1, stats: null, pending: 0, rerolls: 0, revives: 0, traitCd: 3, buffT: 0, buffAmt: 0, noHitT: 0, acornFrac: 0, gemPitch: 0, gemPitchT: 0, evolved: 0, dashes: 0, chestQ: [] };
 }
 // coop: { members: [{uid, char, meta}], localUid }
 function newRun(charId, stageId, coop) {
-  const st = CFG.stages[stageId];
+  const st = stageCopy(stageId);
   // 回收舊物件
   if (run && !run.client) { for (const e of run.enemies) POOL.e.push(e); for (const g of run.gems) POOL.gem.push(g); }
   run = {
@@ -1140,6 +1220,7 @@ function newRun(charId, stageId, coop) {
     waveI: 0, spawnAcc: 0, evI: 0, boss: null, mid: null, thiefKills: 0, wind: { x: 0, y: 0, t: 0, next: 9, ang: 0 }, stormNext: 7, lightning: 0,
     damageTaken: 0, ended: false, won: false, midDefeated: false, bossDefeated: false, newAch: [], endT: 0, spores: [],
     players: [], cur: null, local: null, p: null, coop: !!coop, isHost: true, client: false, netEv: [], evId: 0, fxId: 0, pn: 1,
+    moon: 0, domes: 0, dome: null, bliz: null, cut: null, wx: '', iceNext: 3,
   };
   const members = coop ? coop.members : [{ uid: Net.uid || 'local', char: charId, meta: null }];
   members.forEach((m, i) => {
@@ -1393,6 +1474,7 @@ function hurtEnemy(e, dmg, src, kb, kx, ky) {
   if (e.dead) return;
   let crit = false; if (run.stats.crit > 0 && Math.random() < run.stats.crit) { dmg *= 2; crit = true; }
   if (e.hidden) return;
+  if (run.bliz && e === run.boss && src !== 'dome') dmg *= run.st.bliz.shield;
   e.hp -= dmg; e.flash = 0.09; run.dmgBy[src] = (run.dmgBy[src] || 0) + dmg;
   if (kb && !e.boss) { const k = kb / (e.mass || 1); e.kx += (kx || 0) * k; e.ky += (ky || 0) * k; }
   if (save.settings.dmgNum) addText(e.x + rand(-6, 6), e.y - e.r, Math.round(dmg), crit ? '#FFD34D' : '#fff', crit);
@@ -1405,6 +1487,7 @@ function killEnemy(e) {
   for (let i = 0; i < 7; i++) spawnPart(e.x, e.y, rand(-120, 120), rand(-120, 120), rand(0.25, 0.45), rand(3, 6), def.color);
   Snd.play('kill');
   if (e.swarmFade) return;
+  if (run.st.dome) addMoon(e.elite ? run.st.dome.elite : 1, e);
   let xp = e.elite ? CFG.elite.xp : def.xp; dropGem(e.x, e.y, xp);
   const d = CFG.drops, s = run.stats;
   if (e.type === 'thief') {
@@ -1423,7 +1506,7 @@ function hurtPlayer(dmg, P) {
   if (P && P !== run.cur) bindP(P);
   const p = run.p;
   if (G.god || p.iframe > 0 || p.dashT > 0 || run.ended || p.down || p.gone || p.choosing) return false;
-  dmg = Math.max(1, dmg * run.st.dmgMul * (1 + run.time / 60 * CFG.scaling.dmgPerMin) - run.stats.armor);
+  dmg = Math.max(1, dmg * run.st.dmgMul * (1 + paceMin() * CFG.scaling.dmgPerMin) - run.stats.armor);
   p.hp -= dmg; p.iframe = CFG.player.iframes; run.noHitT = 0; if (!p.remote) run.damageTaken += dmg; p.sleep = false; p.still = 0;
   addText(p.x, p.y - 24, Math.round(dmg), '#FF6B6B', true);
   if (!p.remote) { addShake(5); Snd.play('hurt'); G.hurtFlash = 0.25; }
@@ -1498,7 +1581,7 @@ function collectPickup(o) {
   }
 }
 function gainXp(v) {
-  run.xp += v * run.stats.xpMul;
+  run.xp += v * run.stats.xpMul * (run.st.xpMul || 1);
   run.gemPitchT = 0.5; run.gemPitch = Math.min(12, run.gemPitch + 1); if (!run.p.remote) Snd.play('gem', run.gemPitch);
   let need = CFG.xpNeed(run.lvl);
   while (run.xp >= need) { run.xp -= need; run.lvl++; run.pending++; need = CFG.xpNeed(run.lvl); }
@@ -1508,14 +1591,15 @@ function gainXp(v) {
 // 敵人
 // =====================================================================
 function coopMul(k) { const n = run.players ? run.players.filter(P => !P.gone).length : 1; return 1 + k * Math.max(0, n - 1); }
-function scaleHp() { const m = run.time / 60, S = CFG.scaling; return (1 + m * S.hpPerMin + m * m * S.hpQuad) * run.st.hpMul * coopMul(CFG.coop.hpPerPlayer); }
+function paceMin() { return run.time / 60 * (run.st.pace || 1); } // 難度用的分鐘數（活動短局走得比較快）
+function scaleHp() { const m = paceMin(), S = CFG.scaling; return (1 + m * S.hpPerMin + m * m * S.hpQuad) * run.st.hpMul * coopMul(CFG.coop.hpPerPlayer); }
 function spawnEnemy(type, x, y, elite) {
   const def = CFG.enemies[type], e = take('e');
   e.type = type; e.id = ++uid; e.dead = false; e.hidden = false; e.elite = !!elite; e.boss = !!def.boss; e.ai = def.ai;
   const hm = def.boss ? Math.sqrt(run.st.hpMul) * coopMul(CFG.coop.bossHpPerPlayer) : scaleHp();
   e.maxHp = e.hp = def.hp * hm * (elite ? CFG.elite.hpMul : 1);
   e.r = def.r * (elite ? CFG.elite.r : 1); e.mass = def.mass * (elite ? 4 : 1);
-  e.spd = def.spd * (1 + run.time / 60 * CFG.scaling.spdPerMin) * (elite ? CFG.elite.spdMul : 1) * rand(0.92, 1.08);
+  e.spd = def.spd * (1 + paceMin() * CFG.scaling.spdPerMin) * (elite ? CFG.elite.spdMul : 1) * rand(0.92, 1.08);
   e.dmg = def.dmg * (elite ? CFG.elite.dmgMul : 1);
   e.born = run.time; e.fx = 1; e.x = x; e.y = y; e.vx = 0; e.vy = 0; e.kx = 0; e.ky = 0; e.flash = 0; e.slowT = 0; e.slow = 0; e.stunT = 0; e.state = 0; e.st = rand(0, 1); e.cd = rand(1, def.shootCd || 2);
   e.htLeaf = 0; e.htBoom = 0; e.htWind = 0; e.carry = 0; e.cxp = 0; e.face = 1; e.ph = rand(0, TAU); e.life = 0; e.swarm = false; e.swarmFade = false; e.z = 0; e.tx = 0; e.ty = 0; e.sub = 0; e.subT = 0; e.phase2 = false; e.ang = 0;
@@ -1532,7 +1616,7 @@ function spawnPos(margin) {
 }
 function curMix(wave) { const m = Object.assign({}, wave.mix), ex = run.st.extraMix || {}; for (const k in ex) if (m[k] || run.time > 200) m[k] = (m[k] || 0) + ex[k]; if (run.time < 300) delete m.fog; return m; }
 function updateSpawning(dt) {
-  const W = CFG.waves; while (run.waveI < W.length - 1 && W[run.waveI + 1].t <= run.time) run.waveI++;
+  const W = run.st.waves || CFG.waves; while (run.waveI < W.length - 1 && W[run.waveI + 1].t <= run.time) run.waveI++;
   const w = W[run.waveI]; const mix = curMix(w);
   run.spawnAcc += dt;
   const bossOn = (run.boss && !run.boss.dead) || (run.mid && !run.mid.dead);
@@ -1542,10 +1626,10 @@ function updateSpawning(dt) {
     for (let i = 0; i < batch && alive < max; i++, alive++) { const s = spawnPos(); spawnEnemy(wpick(mix), s.x, s.y); }
   }
   // 事件
-  const E = CFG.events;
+  const E = run.st.events || CFG.events;
   while (run.evI < E.length && E[run.evI].t <= run.time) { doEvent(E[run.evI], mix); run.evI++; }
   // 頭目被擊敗後，持續每 45 秒一隻菁英
-  if (run.bossDefeated === false && run.time > CFG.bossTime + 60 && Math.floor(run.time) % 45 === 0 && Math.floor(run.time) !== run.lastLateElite) { run.lastLateElite = Math.floor(run.time); const s = spawnPos(); spawnEnemy(wpick(mix), s.x, s.y, true); }
+  if (run.bossDefeated === false && run.time > (run.st.bossTime || CFG.bossTime) + 60 && Math.floor(run.time) % 45 === 0 && Math.floor(run.time) !== run.lastLateElite) { run.lastLateElite = Math.floor(run.time); const s = spawnPos(); spawnEnemy(wpick(mix), s.x, s.y, true); }
 }
 function doEvent(ev, mix) {
   const p = randAlive(), v = viewHalf();
@@ -1562,8 +1646,15 @@ function doEvent(ev, mix) {
       const R = Math.max(v.hw, v.hh) * 0.95; for (let i = 0; i < ev.n; i++) { const a = i / ev.n * TAU; spawnEnemy(ev.kind, p.x + Math.cos(a) * R, p.y + Math.sin(a) * R); }
       banner('被包圍了！', '找縫隙衝出去'); Snd.play('warn'); break;
     }
-    case 'midboss': { const s = spawnPos(80); run.mid = spawnEnemy('monkey', s.x, s.y); run.mid.state = 'chase'; run.mid.st = 2; banner('猴老大・阿皮 出現！', '牠會搶走地上的橡實'); Snd.play('boss'); talk(LINES.midboss[0], LINES.midboss[1]); break; }
-    case 'boss': { const s = spawnPos(120); run.boss = spawnEnemy('eye', s.x, s.y); run.boss.state = 'drift'; run.boss.st = 3; banner('颱風之眼 來襲！', '打倒它就能取回' + run.st.instrument); Snd.play('boss'); talk(LINES.boss[0], LINES.boss[1]); for (const e of run.enemies) if (e.swarm) e.life = Math.min(e.life, 1); break; }
+    case 'midboss': { const s = spawnPos(80); run.mid = spawnEnemy('monkey', s.x, s.y); run.mid.state = 'chase'; run.mid.st = 2; Snd.play('boss');
+      if (run.st.event) { run.mid.hp = run.mid.maxHp = run.mid.maxHp * run.st.monkeyHp; banner('阿皮假扮聖誕老公公！', '他的袋子裡全是大家的禮物'); talk('monkey', '呵呵呵～我是聖誕老公公，禮物都是我的！'); }
+      else { banner('猴老大・阿皮 出現！', '牠會搶走地上的橡實'); talk(LINES.midboss[0], LINES.midboss[1]); }
+      break; }
+    case 'wx': { const x = run.st.wx[ev.kind]; setWx(ev.kind); banner(x.title, x.sub); Snd.play('warn'); talk('gaga', x.text); break; }
+    case 'boss': { const s = spawnPos(120); run.boss = spawnEnemy(run.st.boss || 'eye', s.x, s.y); run.boss.state = 'drift'; run.boss.st = 3; Snd.play('boss');
+      if (run.boss.type === 'frost') { setWx('snow'); banner('寒流大王 來襲！', '守住' + run.st.instrument); talk('sasa', '你就是寒流大王？今晚的月亮不能給你。'); }
+      else { banner('颱風之眼 來襲！', '打倒它就能取回' + run.st.instrument); talk(LINES.boss[0], LINES.boss[1]); }
+      for (const e of run.enemies) if (e.swarm) e.life = Math.min(e.life, 1); break; }
   }
 }
 function updateEnemies(dt) {
@@ -1689,16 +1780,16 @@ function updateMonkey(e, dt, d, nx, ny) {
 }
 function updateEye(e, dt, d, nx, ny) {
   const p = run.tgt || run.p; e.st -= dt; e.ang += dt * (e.phase2 ? 2.6 : 1.6);
-  if (!e.phase2 && e.hp < e.maxHp * 0.5) { e.phase2 = true; banner('颱風之眼增強了！', '風更強，攻擊更猛烈'); Snd.play('boss'); }
+  if (!e.phase2 && e.hp < e.maxHp * 0.5) { e.phase2 = true; if (e.type === 'frost') startBliz(); else { banner('颱風之眼增強了！', '風更強，攻擊更猛烈'); Snd.play('boss'); } }
   const want = 230; const sp = e.spd * (e.phase2 ? 1.3 : 1);
   e.vx = d > want ? nx * sp : -nx * sp * 0.3; e.vy = d > want ? ny * sp : -ny * sp * 0.3;
   // 吸力
-  if (d < 700 && p.dashT <= 0) { const f = (e.phase2 ? 58 : 38) * dt; p.x -= nx * f; p.y -= ny * f; }
+  if (e.type === 'eye' && d < 700 && p.dashT <= 0) { const f = (e.phase2 ? 58 : 38) * dt; p.x -= nx * f; p.y -= ny * f; }
   switch (e.state) {
     case 'drift': if (e.st <= 0) { const o = e.phase2 ? ['spiral', 'ring', 'hail', 'summon', 'spiral', 'hail'] : ['spiral', 'ring', 'hail', 'summon']; e.state = o[(Math.random() * o.length) | 0]; e.sub = 0; e.subT = 0; e.st = 0; } break;
     case 'spiral': {
       e.subT -= dt; e.sub += dt;
-      if (e.subT <= 0) { e.subT = e.phase2 ? 0.1 : 0.13; const arms = e.phase2 ? 4 : 3; for (let i = 0; i < arms; i++) addEBullet(e.x, e.y, e.ang * 1.3 + i * TAU / arms, 150, 10, 'wind', 8); Snd.play('ebullet'); }
+      if (e.subT <= 0) { e.subT = e.phase2 ? 0.1 : 0.13; const arms = e.phase2 ? 4 : 3; for (let i = 0; i < arms; i++) addEBullet(e.x, e.y, e.ang * 1.3 + i * TAU / arms, 150, 10, e.type === 'frost' ? 'hailB' : 'wind', 8); Snd.play('ebullet'); }
       if (e.sub > 3.2) { e.state = 'drift'; e.st = 1.4; } break;
     }
     case 'ring': {
@@ -1710,20 +1801,20 @@ function updateEye(e, dt, d, nx, ny) {
       const n = e.phase2 ? 9 : 6; for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = i === 0 ? 0 : rand(40, 220); run.hazards.push({ k: 'hail', x: p.x + Math.cos(a) * r + p.dx * 40, y: p.y + Math.sin(a) * r + p.dy * 40, r: 46, t: -i * 0.08, delay: 1.1, dmg: 16, vis: true }); }
       Snd.play('warn'); e.state = 'drift'; e.st = 2.0; break;
     }
-    case 'summon': { for (let i = 0; i < (e.phase2 ? 8 : 6); i++) { const a = i / 6 * TAU; spawnEnemy('swirl', e.x + Math.cos(a) * 90, e.y + Math.sin(a) * 90); } e.state = 'drift'; e.st = 1.8; break; }
+    case 'summon': { for (let i = 0; i < (e.phase2 ? 8 : 6); i++) { const a = i / 6 * TAU; spawnEnemy(e.type === 'frost' ? 'hail' : 'swirl', e.x + Math.cos(a) * 90, e.y + Math.sin(a) * 90); } e.state = 'drift'; e.st = 1.8; break; }
   }
 }
 function onMidBossDown(e) {
-  run.midDefeated = true; banner('擊敗猴老大！', '取回被偷的橡實'); Snd.play('chest'); unlockAch('monkey');
+  run.midDefeated = true; banner(run.st.event ? '假聖誕老公公逃走了！' : '擊敗猴老大！', run.st.event ? '禮物通通搶回來了' : '取回被偷的橡實'); Snd.play('chest'); unlockAch('monkey');
   addPickup('chest', e.x, e.y, 3); for (let i = 0; i < 25; i++) addPickup('acorn', e.x + rand(-60, 60), e.y + rand(-60, 60), 1);
   for (let i = 0; i < 8; i++) dropGem(e.x + rand(-40, 40), e.y + rand(-40, 40), 8);
   for (const o of run.enemies) if (o.type === 'thief') { o.carry = 0; o.cxp = 0; }
-  run.acornsBonus = (run.acornsBonus || 0) + CFG.acornBonus.midBoss; talk('monkey', '哇啊！對不起啦～橡實還給你們！');
+  run.acornsBonus = (run.acornsBonus || 0) + CFG.acornBonus.midBoss; talk('monkey', run.st.event ? '哇啊！對不起啦～禮物還給你們！' : '哇啊！對不起啦～橡實還給你們！');
   addShake(10); for (let i = 0; i < 30; i++) spawnPart(e.x, e.y, rand(-250, 250), rand(-250, 250), 0.6, 6, i % 2 ? '#C98B4E' : '#F2D16B');
 }
 function onBossDown(e) {
-  run.bossDefeated = true; unlockAch('eye'); G.slowmo = 1.5; G.flash = 0.8; addShake(14); Snd.play('win');
-  banner('颱風之眼 消散了！', '取回了' + run.st.instrument + '！');
+  const frost = e.type === 'frost'; run.bliz = null; run.bossDefeated = true; unlockAch(frost ? 'xmas' : 'eye'); G.slowmo = 1.5; G.flash = 0.8; addShake(14); Snd.play('win');
+  if (frost) banner('寒流大王 退散了！', '平安夜的月亮守住了'); else banner('颱風之眼 消散了！', '取回了' + run.st.instrument + '！');
   for (let i = 0; i < 60; i++) spawnPart(e.x, e.y, rand(-350, 350), rand(-350, 350), rand(0.5, 1.2), rand(5, 9), ['#7FB0C4', '#fff', '#F2D16B'][i % 3]);
   for (const o of run.enemies) if (!o.dead && o !== e) { o.dead = true; o.swarmFade = true; spawnPart(o.x, o.y, 0, -40, 0.4, 5, '#fff'); }
   run.eprojs.length = 0; run.hazards.length = 0;
@@ -1800,10 +1891,54 @@ function tryDash() {
   run.dashes++; if (!p.remote) Snd.play('dash');
   for (let i = 0; i < 8; i++) spawnPart(p.x, p.y, -ix * rand(60, 160) + rand(-40, 40), -iy * rand(60, 160) + rand(-40, 40), 0.35, 5, run.char === 'sasa' ? '#E8D3A8' : '#fff');
 }
+// ---------- 限時活動：月光與放晴結界 ----------
+function moonNeed() { const D = run.st.dome; return D.need + D.needMore * run.domes; }
+function addMoon(v, e) {
+  if (run.dome) return; // 結界開著的時候不集，免得一直接著開
+  const was = run.moon >= 1; run.moon = Math.min(1, run.moon + v / moonNeed());
+  if (e && Math.random() < 0.5) spawnPart(e.x, e.y, rand(-30, 30), -160, 0.5, 5, '#FFE58A');
+  if (!was && run.moon >= 1) { Snd.play('pick'); if (!run.domes) toast(G.touch ? '月光集滿了！按「放晴結界」' : '月光集滿了！按 E 張開放晴結界'); }
+}
+function tryDome() {
+  if (G.state !== 'play' || !run || run.ended || !run.st.dome || run.moon < 1 || run.dome) return;
+  if (run.client) { const p = run.p; if (p && !p.down && !p.choosing) Net.domeSeq++; return; }
+  castDome(run.local);
+}
+function castDome(P) {
+  const D = run.st.dome; if (!D || run.moon < 1 || run.dome || run.won || P.down || P.choosing) return;
+  run.moon = 0; run.domes++; P.iframe = Math.max(P.iframe, 1.4);
+  run.dome = { x: P.x, y: P.y, r: D.r, t: 0, life: D.life, tk: 0, own: P }; run.cut = { t: 0, char: P.char };
+  Snd.play('dome'); addShake(6);
+  if (run.bliz) { // 結界對決：放晴贏過暴風雪
+    run.bliz = null; const b = run.boss; G.flash = 0.7; addShake(14); Snd.play('clash'); banner('暴風雪被吹散了！', '寒流大王站不穩，趁現在');
+    if (b && !b.dead) { b.stunT = D.clashStun; hurtEnemy(b, b.maxHp * D.clashPct, 'dome', 0); for (let i = 0; i < 36; i++) { const a = i / 36 * TAU; spawnPart(b.x, b.y, Math.cos(a) * rand(200, 420), Math.sin(a) * rand(200, 420), 0.8, 7, i % 2 ? '#E8F6FC' : '#8FD3F2'); } }
+  }
+}
+function startBliz() {
+  run.bliz = { t: 0, told: false }; run.moon = 1; run.eprojs.length = 0; Snd.play('boss'); addShake(10);
+  banner('寒流大王張開了暴風雪！', '用放晴結界對決，不然打不動他'); talk('gaga', '嘎！月光集滿了，快張開放晴結界！');
+}
+function updateDome(dt) {
+  const d = run.dome, D = run.st.dome;
+  if (run.bliz) { run.bliz.t += dt; if (run.bliz.t > D.autoAfter) { const P = alivePlayers()[0]; if (P) { run.moon = 1; castDome(P); } } }
+  if (run.st.icefall) {
+    run.iceNext -= dt;
+    if (run.iceNext <= 0) { run.iceNext = rand(2.6, 4); const p = randAlive(); for (let i = 0; i < 4; i++) { const a = rand(0, TAU), r = i ? rand(50, 210) : 0; run.hazards.push({ k: 'hail', x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 44, t: -i * 0.12, delay: 1.2, dmg: 9, vis: true }); } }
+  }
+  if (!d) return;
+  d.t += dt; if (!d.own.gone) { d.x = d.own.x; d.y = d.own.y; }
+  d.tk -= dt;
+  if (d.tk <= 0 && d.t > 0.15) {
+    d.tk = D.tick; const R = d.r * Math.min(1, d.t / 0.45), dmg = D.dmg * scaleHp();
+    for (const e of query(d.x, d.y, R, tmpArr)) { hurtEnemy(e, e.boss ? e.maxHp * D.bossPct : dmg, 'dome', 0); if (!e.boss) e.stunT = Math.max(e.stunT, 0.5); }
+    for (const B of [run.eprojs, run.hazards]) for (let i = B.length - 1; i >= 0; i--) if ((B[i].x - d.x) ** 2 + (B[i].y - d.y) ** 2 < R * R) { if (B === run.eprojs) spawnPart(B[i].x, B[i].y, 0, -60, 0.4, 5, '#FFF3BE'); swapRemove(B, i); }
+  }
+  if (d.t >= d.life) { run.fx.push({ k: 'ring', x: d.x, y: d.y, t: 0, life: 0.5, r: d.r * 1.15, col: '#FFE58A', thick: 9 }); run.dome = null; }
+}
 function updatePlayer(dt) {
   const p = run.p, s = run.stats;
   let ix = 0, iy = 0;
-  if (p.remote) { const I = p.input; ix = clamp(+I.x || 0, -1, 1); iy = clamp(+I.y || 0, -1, 1); if (I.ds !== p.lastDs) { p.lastDs = I.ds; tryDash(); } }
+  if (p.remote) { const I = p.input; ix = clamp(+I.x || 0, -1, 1); iy = clamp(+I.y || 0, -1, 1); if (I.ds !== p.lastDs) { p.lastDs = I.ds; tryDash(); } if ((I.sk || 0) !== p.lastSk) { p.lastSk = I.sk || 0; if (!p.down) castDome(p); } }
   else { const L = localMove(); ix = L.x; iy = L.y; }
   if (p.down) {
     let near = false; for (const Q of run.players) if (Q !== p && !Q.down && !Q.gone && (Q.x - p.x) ** 2 + (Q.y - p.y) ** 2 < 80 * 80) near = true;
@@ -1815,7 +1950,7 @@ function updatePlayer(dt) {
   let m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; m = 1; }
   p.moving = m > 0.05;
   if (p.moving) { p.dx = ix / m; p.dy = iy / m; if (Math.abs(ix) > 0.1) p.face = ix > 0 ? 1 : -1; p.still = 0; p.sleep = false; } else p.still += dt;
-  let spd = CFG.player.baseSpeed * s.speed;
+  let spd = CFG.player.baseSpeed * s.speed * (run.bliz ? run.st.bliz.slow : 1);
   if (p.dashT > 0) {
     p.dashT -= dt; p.x += p.ddx * CFG.player.dashSpeed * dt; p.y += p.ddy * CFG.player.dashSpeed * dt;
     if (run.char === 'shishi' && run.trait > 0) { p.trailT -= dt; if (p.trailT <= 0) { p.trailT = 0.035; const tr = CFG.traits.glide.lv[run.trait - 1]; run.zones.push({ k: 'wind', x: p.x, y: p.y, r: 30 * s.area, life: 1.0, max: 1.0, tick: 0.25, tt: 0, dmg: tr.dmg * s.might, slow: 0, src: 'trait', born: 0 }); } }
@@ -1876,6 +2011,7 @@ function updateWeather(dt) {
 function update(dt) {
   if (!run || run.ended || run.client) return;
   if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.35; }
+  if (run.cut && !run.coop) dt *= 0.12; // 張開結界的特寫：單人時世界幾乎停住
   run.time += dt;
   hashBuild();
   for (const P of run.players) {
@@ -1885,7 +2021,7 @@ function update(dt) {
     if (!P.down) updateWeapons(dt);
   }
   bindP(run.local);
-  updateWeather(dt);
+  updateWeather(dt); if (run.st.dome) updateDome(dt);
   updateProjs(dt); bindP(run.local);
   if (!run.won) updateSpawning(dt);
   updateEnemies(dt);
@@ -1922,6 +2058,15 @@ function getChunk(stage, cx, cy) {
   const rnd = mulberry((cx * 73856093) ^ (cy * 19349663) ^ (stage.length * 83492791));
   const st = CFG.stages[stage], glows = [];
   c.fillStyle = st.bg; c.fillRect(0, 0, CHUNK, CHUNK);
+  if (stage === 'xmas') { // 雪夜街道：地面圖上再放幾串彩色燈泡（位置固定、每塊不同），燈泡會微微發亮
+    artTile(c, stage, cx, cy) || [0, 1, 2, 3, 4].forEach(() => ell(c, 40 + rnd() * 176, 40 + rnd() * 176, 20 + rnd() * 20, 10 + rnd() * 12, 0, st.bg2));
+    if (rnd() < 0.42) {
+      const y = 50 + rnd() * 150, x0 = 24, x1 = 232, s1 = rnd() * 70 - 35, s2 = rnd() * 70 - 35, at = t => { const u = 1 - t; return [x0 * u * u * u + 3 * 90 * u * u * t + 3 * 166 * u * t * t + x1 * t * t * t, y * u * u * u + 3 * (y + s1) * u * u * t + 3 * (y + s2) * u * t * t + y * t * t * t]; };
+      c.strokeStyle = '#37406A'; c.lineWidth = 2.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y); c.bezierCurveTo(90, y + s1, 166, y + s2, x1, y); c.stroke();
+      for (let i = 0; i < 6; i++) { const [bx, by] = at((i + 0.5) / 6), col = ['#F28B82', '#FFE08A', '#8FD6B4', '#8FC4F2'][(i + Math.abs(cx + cy)) % 4]; ell(c, bx, by + 5, 4, 5.5, 0, col, 1.8); c.fillStyle = PLUM; c.fillRect(bx - 2, by - 2, 4, 3); glows.push({ x: cx * CHUNK + bx, y: cy * CHUNK + by + 5, col, r: 20, ph: i * 1.7 + cx }); }
+    }
+    ch = { cv: cvs, glows, res }; chunkCache.set(key, ch); return ch;
+  }
   if (artTile(c, stage, cx, cy)) { ch = { cv: cvs, glows, res }; chunkCache.set(key, ch); return ch; }
   const R = (a, b) => a + rnd() * (b - a);
   if (stage === 'roof') {
@@ -2007,7 +2152,7 @@ function gemSprite(tier) {
 // =====================================================================
 // 主要繪製
 // =====================================================================
-let rainDrops = null, spores = null;
+let rainDrops = null, spores = null, flakes = null;
 function render(dtReal) {
   const c = ctx; c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
   if (run && G.state !== 'menu') drawGame(c, dtReal); else drawMenuBG(c, dtReal);
@@ -2021,6 +2166,7 @@ function drawGame(c, dtReal) {
   const camx = G.cam.x + sx, camy = G.cam.y + sy, hw = G.W / 2 / Z + 20, hh = G.H / 2 / Z + 20;
   setWorld(c, camx, camy);
   drawBG(c, run.stage, camx, camy, hw, hh, t);
+  if (run.dome) drawDome(c, run.dome, t);
   // 區域
   for (const z of run.zones) drawZone(c, z, t);
   // 沙浴煙雲
@@ -2042,7 +2188,7 @@ function drawGame(c, dtReal) {
   if (!p.gone) drawPlayer(c, p, t);
   // 頭目
   if (run.mid && !run.mid.dead) drawMonkeyBoss(c, run.mid, t);
-  if (run.boss && !run.boss.dead) drawEye(c, run.boss, t);
+  if (run.boss && !run.boss.dead) (run.boss.type === 'frost' ? drawFrost : drawEye)(c, run.boss, t);
   // 葉刃
   for (const P of run.players) { if (P.gone || P.down) continue; for (const w of P.weapons) if (w.id === 'leaf' && (w.act > 0 || w.evo)) drawLeaves(c, w, t, P); }
   // 投射物
@@ -2068,6 +2214,7 @@ function drawGame(c, dtReal) {
   if (p.down && !run.ended) { c.fillStyle = 'rgba(40,26,44,.35)'; c.fillRect(0, 0, G.W, G.H); hudText(c, '你倒下了！等待隊友救援…', G.W / 2, G.H * 0.62, 20, '#F8CFCB', 'center'); }
   if (G.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, G.flash)})`; c.fillRect(0, 0, G.W, G.H); }
   drawHUD(c);
+  if (run.cut) drawCut(c, run.cut);
 }
 const FONT = '"Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 function vignette(c, rgb, a) {
@@ -2159,7 +2306,7 @@ function drawEnemy(c, e, t) {
 function drawMonkeyBoss(c, e, t) {
   c.fillStyle = 'rgba(30,20,35,.3)'; c.beginPath(); c.ellipse(e.x, e.y + e.r * 0.9, e.r * 0.9 * (1 - e.z / 300), e.r * 0.32, 0, 0, TAU); c.fill();
   c.save(); c.translate(e.x, e.y - e.z); c.scale(e.face, 1);
-  if (artDraw(c, 'boss_monkey', 0, 0, e.r * 2.7)) { c.restore(); if (e.flash > 0) { c.globalAlpha = 0.4; circ(c, e.x, e.y - e.z, e.r, '#fff'); c.globalAlpha = 1; } return; }
+  if (artDraw(c, 'boss_monkey', 0, 0, e.r * 2.7)) { if (run.st.event) drawHat(c, 'boss_monkey', 'monkey', 0, 0, e.r * 2.7); c.restore(); if (e.flash > 0) { c.globalAlpha = 0.4; circ(c, e.x, e.y - e.z, e.r, '#fff'); c.globalAlpha = 1; } return; }
   drawMonkey(c, e.r, { t, moving: true, sack: true });
   // 皇冠（老大）
   c.beginPath(); c.moveTo(-e.r * 0.45, -e.r * 0.85); c.lineTo(-e.r * 0.5, -e.r * 1.25); c.lineTo(-e.r * 0.2, -e.r * 1.05); c.lineTo(0, -e.r * 1.35); c.lineTo(e.r * 0.2, -e.r * 1.05); c.lineTo(e.r * 0.5, -e.r * 1.25); c.lineTo(e.r * 0.45, -e.r * 0.85); c.closePath(); fillStroke(c, '#F2D16B', 2.5);
@@ -2186,6 +2333,58 @@ function drawEye(c, e, t) {
   circ(c, Math.cos(a) * r * 0.14, Math.sin(a) * r * 0.1, r * 0.22, e.phase2 ? '#D9534F' : '#2E5A7A', 2); circ(c, Math.cos(a) * r * 0.14, Math.sin(a) * r * 0.1, r * 0.1, '#2E2433'); circ(c, Math.cos(a) * r * 0.14 + r * 0.06, Math.sin(a) * r * 0.1 - r * 0.07, r * 0.05, '#fff');
   c.strokeStyle = PLUM; c.lineWidth = 5; c.beginPath(); c.moveTo(-r * 0.55, -r * 0.5); c.lineTo(-r * 0.15, -r * 0.38); c.moveTo(r * 0.55, -r * 0.5); c.lineTo(r * 0.15, -r * 0.38); c.stroke();
   if (e.flash > 0) { c.globalAlpha = 0.35; circ(c, 0, 0, r * 0.75, '#fff'); c.globalAlpha = 1; }
+  c.restore();
+}
+// 寒流大王：左右搖著走、呼吸；被破結界暈住時整個往下塌、發抖
+function drawFrost(c, e, t) {
+  const r = e.r, stun = e.stunT > 0, step = Math.sin(t * 4), br = 1 + Math.sin(t * 2.6) * 0.025;
+  c.fillStyle = 'rgba(30,20,50,.32)'; c.beginPath(); c.ellipse(e.x, e.y + r * 1.12, r * 1.05, r * 0.3, 0, 0, TAU); c.fill();
+  c.globalAlpha = 0.55; c.drawImage(tintGlow(e.phase2 ? '#8F9BFF' : '#BFE6F7'), e.x - r * 2.4, e.y - r * 2.4, r * 4.8, r * 4.8); c.globalAlpha = 1;
+  c.save(); c.translate(e.x + (stun ? Math.sin(t * 40) * 2 : 0), e.y + r * 1.15 - (stun ? 0 : Math.abs(step) * r * 0.06)); c.rotate(stun ? 0 : step * 0.045); c.scale(stun ? 1.08 : 1 / Math.sqrt(br), stun ? 0.9 : br);
+  if (!artDraw(c, 'boss_frost', 0, -r * 1.25, r * 2.9)) { circ(c, 0, -r, r, '#D5E8F6', 4); ell(c, 0, -r * 1.05, r * 0.62, r * 0.5, 0, '#7FA6D8', 3); c.save(); c.translate(0, -r); angryEyes(c, r * 0.8); c.restore(); }
+  c.restore();
+  if (e.flash > 0) { c.globalAlpha = 0.3; circ(c, e.x, e.y, r * 0.95, '#fff'); c.globalAlpha = 1; }
+  if (stun) { c.fillStyle = '#FFE36B'; for (let i = 0; i < 4; i++) { const a = t * 4 + i * TAU / 4; c.beginPath(); c.arc(e.x + Math.cos(a) * r * 0.9, e.y - r * 1.35 + Math.sin(a) * r * 0.22, 5, 0, TAU); c.fill(); } }
+}
+// 滿月：奶油色、幾個淡淡的坑、外面一圈光
+function drawMoon(c, x, y, r) {
+  const g = c.createRadialGradient(x, y, r * 0.8, x, y, r * 2.1); g.addColorStop(0, 'rgba(255,240,180,.5)'); g.addColorStop(1, 'rgba(255,240,180,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2.1, 0, TAU); c.fill();
+  circ(c, x, y, r, '#FFF1BE'); c.save(); pathCirc(c, x, y, r); c.clip(); circ(c, x + r * 0.28, y + r * 0.26, r * 1.02, '#FFE59A'); circ(c, x - r * 0.12, y - r * 0.12, r * 0.98, '#FFF1BE');
+  for (const q of [[-0.35, -0.25, 0.2], [0.3, 0.05, 0.26], [-0.12, 0.45, 0.15], [0.12, -0.52, 0.11], [-0.6, 0.22, 0.1]]) { ell(c, x + q[0] * r, y + q[1] * r, q[2] * r, q[2] * r * 0.9, 0, '#F4DC96'); ell(c, x + q[0] * r + r * 0.02, y + q[1] * r + r * 0.03, q[2] * r * 0.82, q[2] * r * 0.72, 0, '#F9E5A8'); }
+  c.restore();
+}
+// 放晴結界：腳下展開一片放晴的夜空，中間是滿月，外圈轉著天氣圖示
+const DOME_ICONS = ['sunbeam', 'puddle', 'thunder', 'frost', 'mist', 'leaf', 'raincoat', 'fluff'];
+function drawDome(c, d, t) {
+  const open = Ease.outBack(d.t / 0.5), out = clamp01((d.life - d.t) / 0.4), R = Math.max(1, d.r * open * (0.86 + 0.14 * Ease.inOutCubic(out)));
+  c.save(); c.globalAlpha = Ease.inOutCubic(out);
+  c.save(); pathCirc(c, d.x, d.y, R); c.clip();
+  const g = c.createRadialGradient(d.x, d.y, R * 0.1, d.x, d.y, R); g.addColorStop(0, '#5B7FD0'); g.addColorStop(0.55, '#33498F'); g.addColorStop(1, '#1B2558'); c.fillStyle = g; c.fillRect(d.x - R, d.y - R, R * 2, R * 2);
+  drawMoon(c, d.x, d.y - R * 0.1, R * 0.36);
+  for (let i = 0; i < 46; i++) { const a = i * 2.39996 + t * 0.06, q = Math.sqrt((i + 0.5) / 46) * R * 0.95; if (q < R * 0.4) continue; const tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 1.9), s = 1.6 + tw * 2.2, x = d.x + Math.cos(a) * q, y = d.y + Math.sin(a) * q; c.fillStyle = i % 5 ? '#fff' : '#FFE58A'; c.beginPath(); c.moveTo(x, y - s * 1.9); c.quadraticCurveTo(x, y, x + s * 1.9, y); c.quadraticCurveTo(x, y, x, y + s * 1.9); c.quadraticCurveTo(x, y, x - s * 1.9, y); c.quadraticCurveTo(x, y, x, y - s * 1.9); c.fill(); }
+  c.restore();
+  c.strokeStyle = PLUM; c.lineWidth = 11; pathCirc(c, d.x, d.y, R); c.stroke(); c.strokeStyle = '#FFE58A'; c.lineWidth = 6; c.stroke();
+  c.strokeStyle = 'rgba(255,241,190,.55)'; c.lineWidth = 2.5; pathCirc(c, d.x, d.y, R * 0.88); c.stroke();
+  const n = DOME_ICONS.length; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.5, x = d.x + Math.cos(a) * R, y = d.y + Math.sin(a) * R, s = 17 * Math.min(1.1, open); circ(c, x, y, s, '#FFF8EE', 3); c.drawImage(iconCanvas(DOME_ICONS[i], 40), x - s * 0.82, y - s * 0.82, s * 1.64, s * 1.64); }
+  c.restore();
+}
+// 張開結界的特寫：一條斜的夜空帶子滑進來，角色大頭加字
+const CUT_T = 1.15;
+function drawCut(c, q) {
+  const W = G.W, H = G.H, k = q.t / CUT_T, inn = Ease.outBack(q.t / 0.32), out = Ease.inOutCubic((k - 0.76) / 0.24), bh = clamp(H * 0.34, 120, 230), sl = bh * 0.16;
+  c.save(); c.globalAlpha = 1 - out; c.fillStyle = 'rgba(20,16,44,.45)'; c.fillRect(0, 0, W, H);
+  c.translate(0, H * 0.45); const h2 = bh / 2 * Math.max(0.02, inn) * (1 - out);
+  c.beginPath(); c.moveTo(0, -h2 + sl); c.lineTo(W, -h2 - sl); c.lineTo(W, h2 - sl); c.lineTo(0, h2 + sl); c.closePath();
+  const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#22306B'); g.addColorStop(0.6, '#4767BC'); g.addColorStop(1, '#22306B'); c.fillStyle = g; c.fill(); c.lineWidth = 7; c.strokeStyle = PLUM; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#FFE58A'; c.stroke();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineCap = 'round'; for (let i = 0; i < 18; i++) { const x = W * 1.3 - ((i * 0.377 + q.t * (1.6 + (i % 4) * 0.35)) % 1) * W * 1.6, y = -bh / 2 + ((i * 0.618) % 1) * bh; c.lineWidth = 1.5 + i % 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 70 + (i % 5) * 24, y - 8); c.stroke(); }
+  const ch = Math.min(bh * 1.25, W * 0.42), px = W * 0.5 - Math.min(W * 0.28, 260), cx = px - (1 - inn) * W * 0.5;
+  drawMoon(c, cx, 0, ch * 0.42); c.restore();
+  // 角色只裁下緣，頭和帽子可以衝出帶子上緣
+  c.save(); c.beginPath(); c.moveTo(0, -H); c.lineTo(W, -H); c.lineTo(W, h2 - sl); c.lineTo(0, h2 + sl); c.closePath(); c.clip(); const slot = 'char_' + q.char, ph = ch * 1.15; if (artDraw(c, slot, cx, bh * 0.1, ph)) { if (hatOn()) drawHat(c, slot, q.char, cx, bh * 0.1, ph); } else { c.save(); c.translate(cx, bh * 0.1); CHAR_DRAW[q.char](c, ch * 0.3, { t: 0.3 }); c.restore(); }
+  c.restore();
+  const tx = W * 0.5 + Math.min(W * 0.13, 110) + (1 - inn) * W * 0.5, fs = clamp(W * 0.1, 32, 66);
+  hudText(c, '放晴結界', tx, -fs * 0.18, fs, '#FFF1BE', 'center'); hudText(c, '烏雲通通散開！', tx, fs * 0.68, Math.max(15, fs * 0.36), '#fff', 'center');
   c.restore();
 }
 function drawPlayer(c, p, t) {
@@ -2281,6 +2480,13 @@ function drawWeather(c, dt) {
     for (const d of rainDrops) { d.y += dt * 1.4 * d.s; d.x -= dt * 0.15 * d.s; if (d.y > 1) { d.y -= 1; d.x = Math.random(); } if (d.x < 0) d.x += 1; const x = d.x * W, y = d.y * H; c.moveTo(x, y); c.lineTo(x - 4, y + 14 * d.s); }
     c.stroke();
   }
+  if (st.dome) { // 平安夜：一直飄雪；暴風雪時雪變橫的、四周變暗
+    if (!flakes) { flakes = []; for (let i = 0; i < 90; i++) flakes.push({ x: Math.random(), y: Math.random(), s: rand(0.4, 1.2), ph: rand(0, 6) }); }
+    const bz = run.bliz ? 1 : 0; if (bz) vignette(c, '24,28,78', 0.8);
+    c.fillStyle = '#fff'; c.strokeStyle = 'rgba(235,246,255,.75)'; c.lineCap = 'round';
+    for (let i = 0; i < (bz ? 90 : 55); i++) { const s = flakes[i]; s.y += dt * (bz ? 0.35 : 0.075) * s.s; s.x -= dt * (bz ? 1.1 : 0.01) * s.s; if (s.y > 1.02) { s.y -= 1.04; s.x = Math.random(); } if (s.x < -0.05) s.x += 1.1; const x = (s.x + Math.sin(T * 0.8 + s.ph) * 0.012) * W, y = s.y * H, r = 1.3 + s.s * 2.1; c.globalAlpha = 0.45 + 0.4 * s.s / 1.2; if (bz) { c.lineWidth = r; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 26 * s.s, y - 9 * s.s); c.stroke(); } else { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); } }
+    c.globalAlpha = 1;
+  }
   if (st.fog) {
     const R1 = 150 * G.Z, R2 = Math.max(360 * G.Z, Math.min(W, H) * 0.55); const px = W / 2 + (run.p.x - G.cam.x) * G.Z, py = H / 2 + (run.p.y - G.cam.y) * G.Z;
     const g = c.createRadialGradient(px, py, R1, px, py, R2); g.addColorStop(0, 'rgba(225,232,238,0)'); g.addColorStop(1, 'rgba(225,232,238,.78)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -2337,13 +2543,13 @@ function drawHUD(c) {
     if (b.hp < b._lastHp) b._popV -= 6; b._lastHp = b.hp;
     [b._pop, b._popV] = springStep(b._pop, b._popV, 0, hdt, 320, 14);
     if (b._trail > frac) { c.fillStyle = '#FFF4E0'; rrect(c, bx, by, bw * b._trail, 14, 7); c.fill(); }
-    c.fillStyle = b.type === 'eye' ? (b.phase2 ? '#B48AD9' : '#7FB0C4') : '#E0A863'; if (b.hp > 0) { rrect(c, bx, by, bw * frac, 14, 7); c.fill(); }
+    c.fillStyle = b.type === 'eye' ? (b.phase2 ? '#B48AD9' : '#7FB0C4') : b.type === 'frost' ? (run.bliz ? '#8C93D9' : '#8FCDEE') : '#E0A863'; if (b.hp > 0) { rrect(c, bx, by, bw * frac, 14, 7); c.fill(); }
     // 頭像徽章：出場時用 outBack 彈出
     const slot = ART.imgs['portrait_' + b.type] ? 'portrait_' + b.type : 'boss_' + b.type, born = Ease.outBack((now - b._hudBorn) / 420), R = 26 * born * (1 + b._pop * 0.35), cx = bx - 6, cy = by + 7;
     if (R > 1) {
       c.save(); c.translate(cx, cy); c.scale(1 - b._pop * 0.15, 1 + b._pop * 0.15);
       c.fillStyle = PLUM; c.beginPath(); c.arc(0, 0, R + 3, 0, TAU); c.fill();
-      c.fillStyle = b.type === 'eye' ? '#DDEFF6' : '#FBE7C8'; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+      c.fillStyle = b.type !== 'monkey' ? '#DDEFF6' : '#FBE7C8'; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
       c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip();
       if (!(ART.imgs[slot] && artDraw(c, slot, 0, R * 0.15, R * 2.3))) { if (b.type === 'monkey') CHAR_DRAW.monkey(c, R * 0.55, { t: 0.3 }); else drawEnemyShape(c, b.type, R * 0.7, 0); }
       c.restore();
@@ -2351,9 +2557,10 @@ function drawHUD(c) {
     hudText(c, def.name, W / 2, by + 30, 16, '#FFE9A8', 'center');
   }
   // 桌機提示
-  if (!G.touch && run.time < 12) hudText(c, 'WASD／方向鍵移動　空白鍵衝刺　Esc 暫停', W / 2, G.H - 24, 15, '#fff', 'center');
+  if (!G.touch && run.time < 12) hudText(c, 'WASD／方向鍵移動　空白鍵衝刺　' + (run.st.dome ? 'E 放晴結界　' : '') + 'Esc 暫停', W / 2, G.H - 24, 15, '#fff', 'center');
   // 觸控衝刺按鈕狀態
   const cdOn = p.dashCd > 0; if (btnDash._cd !== cdOn) { btnDash._cd = cdOn; btnDash.classList.toggle('cd', cdOn); }
+  if (btnDome && run.st.dome) { const v = Math.floor(run.moon * 100); if (btnDome._v !== v) { btnDome._v = v; btnDome.style.setProperty('--p', v); btnDome.classList.toggle('ready', v >= 100); } }
 }
 function drawSlot(c, id, x, y, sz, lv, evo) {
   c.fillStyle = evo ? '#FFE3A1' : 'rgba(255,248,238,.92)'; rrect(c, x, y, sz, sz, 7); c.fill(); c.strokeStyle = PLUM; c.lineWidth = 2; c.stroke();
@@ -2535,14 +2742,14 @@ function cleanEntry(v) {
 }
 const Net = {
   status: 'off', uid: localUid(), name: cleanName(lsGet(LS.name) || ''), names: {},
-  lb: {}, lbBest: {}, co: null, dashSeq: 0, lastInput: 0, lastSnapSent: 0, uiTimer: 0,
+  lb: {}, lbBest: {}, co: null, dashSeq: 0, domeSeq: 0, lastInput: 0, lastSnapSent: 0, uiTimer: 0,
   // ---------- 啟動 ----------
   async init() {
-    try { const b = JSON.parse(lsGet(LS.best) || '{}'); for (const st of CFG.stageOrder) { const o = b && cleanEntry(b[st]); if (o) this.lbBest[st] = o; } } catch (e) { }
+    try { const b = JSON.parse(lsGet(LS.best) || '{}'); for (const st of stageList()) { const o = b && cleanEntry(b[st]); if (o) this.lbBest[st] = o; } } catch (e) { }
     this.setStatus('wait');
     const ok = await Cloud.init();
     this.setStatus(ok ? 'on' : 'off');
-    if (ok) { this.flushPending(); for (const st of CFG.stageOrder) this.loadLb(st); }
+    if (ok) { this.flushPending(); for (const st of stageList()) this.loadLb(st); }
     // 邀請連結 #room=房號：直接進房（頁面已經開著、只貼上新連結時也要能進）
     const fromHash = () => {
       const m = /[#&]room=([A-Za-z0-9]{4})/.exec(location.hash); if (!m) return false;
@@ -2705,7 +2912,7 @@ const Net = {
   onInput(d) {
     if (!d || typeof d !== 'object' || !run || run.client || !run.coop) return;
     const u = strv(d.u, 32); const P = run.players.find(P => P.uid === u && P.remote); if (!P) return;
-    P.input = { x: clamp(numv(d.x), -1, 1), y: clamp(numv(d.y), -1, 1), ds: Math.floor(numv(d.ds)), pk: Array.isArray(d.pk) && d.pk.length === 2 ? [Math.floor(numv(d.pk[0])), clamp(Math.floor(numv(d.pk[1])), 0, 2)] : null };
+    P.input = { x: clamp(numv(d.x), -1, 1), y: clamp(numv(d.y), -1, 1), ds: Math.floor(numv(d.ds)), sk: Math.floor(numv(d.sk)), pk: Array.isArray(d.pk) && d.pk.length === 2 ? [Math.floor(numv(d.pk[0])), clamp(Math.floor(numv(d.pk[1])), 0, 2)] : null };
     P.lastIn = performance.now();
     if (P.gone && !run.ended) { P.gone = false; P.down = false; P.hp = Math.max(1, P.stats.maxHp * 0.3); P.iframe = 2; banner(nameOf(P) + ' 回來了！', ''); }
     if (this.co && this.co.members[u]) this.co.members[u].last = Date.now();
@@ -2750,7 +2957,7 @@ const Net = {
     if (now - co.lastSnap > CFG.coop.hostTimeout) { banner('房主離線了', '本局結束，已撿到的橡實會帶回去'); run.hostLeft = true; endRun(false); this.leaveRoom(true); return; }
     if (now - this.lastInput >= 1000 / CFG.coop.inputHz) {
       this.lastInput = now; const L = localMove(); const m = Math.hypot(L.x, L.y); const x = m > 1 ? L.x / m : L.x, y = m > 1 ? L.y / m : L.y;
-      try { co.sub.emit('input', { u: this.uid, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, ds: this.dashSeq, pk: co.pick || null }); } catch (e) { }
+      try { co.sub.emit('input', { u: this.uid, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, ds: this.dashSeq, sk: this.domeSeq, pk: co.pick || null }); } catch (e) { }
     }
   },
   frame(dt) {
@@ -2801,6 +3008,7 @@ function buildSnap() {
     pr: flat(run.projs, PKINDS, 160), eb2: flat(run.eprojs, BKINDS, 220), gm, pk: flat(run.pickups, UKINDS, 80),
     zn: flat(run.zones, ZKINDS, 60, (out, z) => out.push(R(z.r), R(Math.max(0, z.life) / (z.max || 1) * 100))),
     hz: flat(run.hazards, HKINDS, 40, (out, h) => out.push(R(h.r), R(clamp(h.t / h.delay, -1, 1) * 100))),
+    xm: run.st.dome ? [R(run.moon * 100), run.dome ? [R(run.dome.x), R(run.dome.y), R(run.dome.t * 100), CFG.charOrder.indexOf(run.dome.own.char)] : 0, run.bliz ? 1 : 0, run.wx] : undefined,
     fx, ev: run.netEv.slice(-10), wd: run.st.wind ? [Math.round(run.wind.t * 10) / 10, Math.round(run.wind.ang * 100) / 100] : null,
   };
 }
@@ -2808,7 +3016,7 @@ function buildSnap() {
 function makeClientRun(d, co) {
   const st = CFG.stages[d.st] ? d.st : 'forest';
   run = {
-    client: true, coop: true, isHost: false, netId: co.id, stage: st, st: CFG.stages[st], time: 0, kills: 0, acorns: 0, dmgBy: {}, enemies: [], projs: [], eprojs: [], gems: [], pickups: [], zones: [], hazards: [], fx: [], texts: [], parts: [],
+    client: true, coop: true, isHost: false, netId: co.id, stage: st, st: stageCopy(st), moon: 0, dome: null, bliz: null, cut: null, wx: '', time: 0, kills: 0, acorns: 0, dmgBy: {}, enemies: [], projs: [], eprojs: [], gems: [], pickups: [], zones: [], hazards: [], fx: [], texts: [], parts: [],
     boss: null, mid: null, players: [], p: null, local: null, cur: null, wind: { x: 0, y: 0, t: 0, ang: 0 }, ended: false, won: false, midDefeated: false, bossDefeated: false, newAch: [], damageTaken: 0,
     char: co.char, ch: CFG.chars[co.char], weapons: [], passives: {}, trait: 1, lvl: 1, xp: 0, stats: { maxHp: 100, area: 1, amount: 0, dashCd: 2 }, rerolls: 0, revives: 0, pending: 0, chestQ: [],
     emap: new Map(), fxSeen: new Set(), evSeen: 0, pn: 1, netEv: [],
@@ -2828,6 +3036,10 @@ function parseWeapons(str, old) {
 function parsePassives(str) { const o = {}; if (typeof str !== 'string') return o; for (const tok of str.split(',').slice(0, 8)) { const m = /^([a-z]+)(\d)$/.exec(tok); if (m && CFG.passives[m[1]]) o[m[1]] = clamp(+m[2], 1, CFG.passives[m[1]].max); } return o; }
 function applySnap(d) {
   const R = run; R.time = numv(d.t, R.time); R.kills = Math.floor(numv(d.k)); R.acorns = Math.floor(numv(d.ac)); R.midDefeated = !!d.md; R.bossDefeated = !!d.bd;
+  if (R.st.dome && Array.isArray(d.xm)) {
+    const m = d.xm, D = R.st.dome; R.moon = clamp(numv(m[0]), 0, 100) / 100; R.bliz = m[2] ? R.bliz || { t: 0 } : null; const w = strv(m[3], 8); if (w !== R.wx) setWx(w);
+    if (Array.isArray(m[1])) { const q = m[1], T0 = clamp(numv(q[2]) / 100, 0, D.life); if (!R.dome || R.dome.t > T0 + 1) { R.dome = { x: numv(q[0]), y: numv(q[1]), r: D.r, t: T0, life: D.life }; R.cut = { t: 0, char: CFG.charOrder[clamp(Math.floor(numv(q[3])), 0, CFG.charOrder.length - 1)] }; Snd.play('dome'); } R.dome.tx = numv(q[0]); R.dome.ty = numv(q[1]); } else R.dome = null;
+  }
   // 玩家
   const seen = new Set();
   for (const o of d.pl.slice(0, CFG.coop.maxPlayers)) {
@@ -2865,9 +3077,9 @@ function applySnap(d) {
   const boss = (a, type, key) => {
     if (!Array.isArray(a)) { R[key] = null; return; }
     let e = R[key]; if (!e || e.type !== type) { e = R[key] = { type, x: numv(a[0]), y: numv(a[1]), r: CFG.enemies[type].r, boss: true, face: 1, z: 0, ang: 0 }; }
-    e.tx = numv(a[0]); e.ty = numv(a[1]); e.hp = numv(a[2]); e.maxHp = Math.max(1, numv(a[3], 1)); if (type === 'eye') e.ang = numv(a[4]); else e.z = numv(a[4]); e.face = a[5] === -1 ? -1 : 1; e.phase2 = !!a[6]; e.flash = a[7] ? 0.08 : 0; e.dead = false;
+    e.tx = numv(a[0]); e.ty = numv(a[1]); e.hp = numv(a[2]); e.maxHp = Math.max(1, numv(a[3], 1)); if (key === 'boss') e.ang = numv(a[4]); else e.z = numv(a[4]); e.face = a[5] === -1 ? -1 : 1; e.phase2 = !!a[6]; e.flash = a[7] ? 0.08 : 0; e.dead = false;
   };
-  boss(d.mb, 'monkey', 'mid'); boss(d.eb, 'eye', 'boss');
+  boss(d.mb, 'monkey', 'mid'); boss(d.eb, R.st.boss || 'eye', 'boss');
   const unflat = (arr, kinds, stride, max, fn) => { const out = []; if (!Array.isArray(arr)) return out; for (let i = 0; i + stride - 1 < arr.length && out.length < max; i += stride) { const k = kinds[Math.floor(numv(arr[i]))]; if (!k) continue; const o = { k, x: numv(arr[i + 1]), y: numv(arr[i + 2]) }; if (fn) fn(o, arr, i); out.push(o); } return out; };
   R.projs = unflat(d.pr, PKINDS, 3, 200, o => { o.r = o.k === 'boom' ? 14 : o.k === 'shard' ? 5 : 8; o.rot = Math.random() * 6; });
   R.eprojs = unflat(d.eb2, BKINDS, 3, 260, o => { o.r = o.k === 'acorn' ? 8 : o.k === 'wind' ? 8 : o.k === 'hailB' ? 9 : 7; o.rot = 0; });
@@ -2908,6 +3120,7 @@ function clientFrame(dt) {
   for (const e of R.enemies) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; if (e.ai === 'spiral') e.ang += dt * 5; if (Math.abs(e.tx - e.x) > 1) e.face = e.tx > e.x ? 1 : -1; }
   for (const e of [R.mid, R.boss]) if (e) { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
   for (let i = R.fx.length - 1; i >= 0; i--) { const f = R.fx[i]; f.t += dt; if (f.k === 'beam' && f.sweep) f.ang += f.sweep * dt; if (f.t >= f.life + 0.05) R.fx.splice(i, 1); }
+  if (R.dome) { const o = R.dome; o.t = Math.min(o.life, o.t + dt); o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; }
   R.time += dt; updateParts(dt);
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 30); if (G.flash > 0) G.flash -= dt; if (G.hurtFlash > 0) G.hurtFlash -= dt;
   if (R.p.hp < (R.lastHp || 0) - 0.5) { G.hurtFlash = 0.25; addShake(4); Snd.play('hurt'); } R.lastHp = R.p.hp;
@@ -2988,7 +3201,7 @@ function goRoom() {
   const myChar = co.host ? UI.sel.char : co.char;
   const chars = CFG.charOrder.filter(id => save.chars[id]).map(id => `<button class="btn ${id === myChar ? 'green' : 'gray'}" data-act="coopChar" data-arg="${id}" style="min-height:52px;padding:4px 8px">${portrait(id, 36)}</button>`).join('');
   const allReady = members.length > 0 && members.every(m => m[2]);
-  const stages = co.host ? CFG.stageOrder.filter(id => save.stages[id]).map(id => `<button class="btn ${id === stage ? 'green' : 'gray'}" data-act="coopStage" data-arg="${id}" style="min-height:44px;font-size:16px">${CFG.stages[id].name}</button>`).join('') : `<b>${CFG.stages[stage].name}</b>`;
+  const stages = co.host ? stageList().filter(stageOpen).map(id => `<button class="btn ${id === stage ? 'green' : 'gray'}" data-act="coopStage" data-arg="${id}" style="min-height:44px;font-size:16px">${CFG.stages[id].name}</button>`).join('') : `<b>${CFG.stages[stage].name}</b>`;
   const share = co.host ? `<div class="bubble" style="max-width:none;align-items:center">${portrait('sasa', 44)}<div style="flex:1">把房號告訴朋友：<b style="font-size:30px;letter-spacing:.25em;margin-left:6px">${esc(co.id)}</b><div class="muted">朋友打開同一個網址 →「線上合作」→ 輸入房號。</div></div><button class="btn blue" data-act="copyInvite" style="min-height:44px;font-size:16px">複製邀請連結</button></div>` : '';
   show(screenEl, `<div class="panel" style="max-width:620px"><h2>合作房間 <span class="muted">${esc(co.id)}</span></h2>${share}
     <h3>場景</h3><div class="row" style="justify-content:flex-start">${stages}</div>
@@ -3004,7 +3217,7 @@ function goRoom() {
 function goLeaderboard(stage) {
   stage = CFG.stages[stage] ? stage : (UI.lbStage || 'forest'); UI.lbStage = stage;
   Net.loadLb(stage);
-  const tabs = CFG.stageOrder.map(id => `<button class="btn ${id === stage ? 'green' : 'gray'}" data-act="lbStage" data-arg="${id}" style="min-height:44px;font-size:16px">${CFG.stages[id].name}</button>`).join('');
+  const tabs = stageList().map(id => `<button class="btn ${id === stage ? 'green' : 'gray'}" data-act="lbStage" data-arg="${id}" style="min-height:44px;font-size:16px">${CFG.stages[id].name}</button>`).join('');
   const mine = Net.lbBest[stage];
   const myLine = '你的最佳紀錄：' + (mine ? fmtTime(mine.t) + '・' + mine.k + ' 擊敗' + (mine.c ? '・通關' : '') : (save.best[stage] ? fmtTime(save.best[stage]) + '・' + (save.bestKills[stage] || 0) + ' 擊敗' : '還沒有'));
   const L = Net.lb[stage];
@@ -3035,17 +3248,36 @@ const UI = { sel: { char: 'sasa', stage: 'forest' }, dlgBlocking: false, dlgQ: n
 function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function hydrate(root) {
   root.querySelectorAll('canvas[data-draw]').forEach(cv => paintPortrait(cv, cv.dataset.draw));
+  root.querySelectorAll('canvas[data-scene]').forEach(cv => paintScene(cv));
   root.querySelectorAll('canvas[data-stage]').forEach(cv => paintStage(cv, cv.dataset.stage));
 }
 function portrait(id, s) { return `<canvas data-draw="${id}" data-s="${s}"></canvas>`; }
 function acornSvg(s) { return `<canvas data-draw="acornc" data-s="${s || 22}"></canvas>`; }
+// 活動主視覺：超級月亮、城市剪影、沙沙對上寒流大王（活動頁、分享圖、連結預覽圖共用）
+function drawScene(c, w, h) {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1C2558'); g.addColorStop(0.6, '#3F57A6'); g.addColorStop(1, '#7F92D0'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const u = h / 100, rnd = mulberry(1224); for (let i = 0; i < 40; i++) { c.globalAlpha = 0.4 + rnd() * 0.6; circ(c, rnd() * w, rnd() * h * 0.6, (0.3 + rnd() * 0.5) * u, '#fff'); } c.globalAlpha = 1;
+  drawMoon(c, w * 0.5, h * 0.4, 27 * u);
+  for (let L = 0; L < 2; L++) { let x = -4 * u; while (x < w) { const bw = (9 + rnd() * 9) * u, bh = (L ? 14 + rnd() * 18 : 24 + rnd() * 22) * u, mid = Math.abs(x + bw / 2 - w / 2) < 30 * u ? 0.55 : 1, y = h * 0.8 - bh * mid; c.fillStyle = L ? '#28336B' : '#35458A'; c.fillRect(x, y, bw + 0.5, h); c.fillStyle = L ? '#FFE08A' : '#8FA3E0'; for (let a = y + 3 * u; a < h * 0.78; a += 4.2 * u) for (let b = x + 2 * u; b < x + bw - 2.5 * u; b += 3.4 * u) if (rnd() < (L ? 0.38 : 0.2)) c.fillRect(b, a, 1.4 * u, 1.9 * u); x += bw + (L ? rnd() * 3 * u : 0); } }
+  c.fillStyle = '#C9D6F2'; c.beginPath(); c.moveTo(0, h * 0.8); c.quadraticCurveTo(w * 0.25, h * 0.74, w * 0.5, h * 0.8); c.quadraticCurveTo(w * 0.78, h * 0.86, w, h * 0.77); c.lineTo(w, h); c.lineTo(0, h); c.fill(); c.fillStyle = '#EEF4FF'; c.beginPath(); c.moveTo(0, h * 0.88); c.quadraticCurveTo(w * 0.3, h * 0.82, w * 0.6, h * 0.89); c.quadraticCurveTo(w * 0.8, h * 0.93, w, h * 0.87); c.lineTo(w, h); c.lineTo(0, h); c.fill();
+  const off = Math.min(w * 0.3, 78 * u), bx = w * 0.5 + off, sx = w * 0.5 - off;
+  c.fillStyle = 'rgba(60,80,140,.3)'; c.beginPath(); c.ellipse(bx, h * 0.93, 27 * u, 4 * u, 0, 0, TAU); c.ellipse(sx, h * 0.93, 17 * u, 3.4 * u, 0, 0, TAU); c.fill();
+  artDraw(c, 'boss_frost', bx, h * 0.58, 76 * u);
+  const art = ART.imgs.char_sasa; if (art) { artDraw(c, 'char_sasa', sx, h * 0.685, 52 * u); drawHat(c, 'char_sasa', 'sasa', sx, h * 0.685, 52 * u); }
+  c.fillStyle = '#fff'; for (let i = 0; i < 34; i++) { c.globalAlpha = 0.6 + rnd() * 0.4; c.beginPath(); c.arc(rnd() * w, rnd() * h, (0.45 + rnd() * 0.75) * u, 0, TAU); c.fill(); } c.globalAlpha = 1;
+}
+function paintScene(cv) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = +cv.dataset.w || 520, h = +cv.dataset.h || 200;
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.aspectRatio = w + '/' + h; const c = cv.getContext('2d'); c.scale(dpr, dpr); drawScene(c, w, h);
+}
 function paintStage(cv, stage) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), w = +cv.dataset.w || 240, h = +cv.dataset.h || 100;
+  if (stage === 'xmas') { cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; paintScene(cv); return; }
   cv.width = w * dpr; cv.height = h * dpr; cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; cv.style.aspectRatio = w + '/' + h; cv.style.height = 'auto';
   const c = cv.getContext('2d'); c.scale(dpr, dpr);
   const ch = getChunk(stage, 3, 5), ch2 = getChunk(stage, 4, 5);
   c.drawImage(ch.cv, 0, 0, 256, 256 * 1, 0, -40, 256 * 0.95, 256 * 0.95); c.drawImage(ch2.cv, 0, 0, 256, 256, 243, -40, 243, 243);
-  const types = { forest: ['slime', 'heat'], trail: ['fog', 'slime'], roof: ['swirl', 'hail'], coast: ['cloud', 'slime'] }[stage] || ['slime', 'heat'];
+  const types = { forest: ['slime', 'heat'], trail: ['fog', 'slime'], roof: ['swirl', 'hail'], coast: ['cloud', 'slime'], xmas: ['cloud', 'hail'] }[stage] || ['slime', 'heat'];
   types.forEach((tp, i) => { const s = getSprite(tp); c.drawImage(s.cv, w * (0.62 + i * 0.2) - s.half, h * 0.5 - s.half, s.half * 2, s.half * 2); });
   if (stage === 'trail') { const g = c.createRadialGradient(w * 0.3, h * 0.55, 20, w * 0.3, h * 0.55, w * 0.6); g.addColorStop(0, 'rgba(225,232,238,0)'); g.addColorStop(1, 'rgba(225,232,238,.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
   if (stage === 'coast') { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.lineCap = 'round'; for (let i = 0; i < 3; i++) { const y = h * (0.25 + i * 0.28); c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(w * 0.3, y - 8, w * 0.6, y + 8, w, y - 2); c.stroke(); } }
@@ -3108,6 +3340,7 @@ function goTitle() {
   <div style="width:100%">
     <div class="bubble">${portrait(l[0], 52)}<div><b>${esc(NAMES[l[0]])}</b>：${esc(l[1])}</div></div>
     <div class="menuBtns">
+      ${eventOn() ? `<button class="btn big xmas wide" data-act="event">限時活動：平安夜大決戰</button>` : ''}
       <button class="btn big green wide" data-act="prep">出發巡邏！</button>
       <button class="btn blue" data-act="online">線上合作</button>
       <button class="btn" data-act="lb">排行榜</button>
@@ -3121,9 +3354,43 @@ function goTitle() {
   </div>`, 'title');
   screenEl.dataset.scr = 'title';
 }
+// ---------- 限時活動頁：點連結進來第一眼看到的就是這頁，一顆按鈕直接開打 ----------
+function goEvent() {
+  if (!eventOn()) { goTitle(); toast('這個活動結束了，其他場景照常巡邏', true); return; }
+  G.state = 'menu'; showPlayButtons(); UI.sel.stage = CFG.event.id; if (!save.chars[UI.sel.char]) UI.sel.char = 'sasa';
+  const id = CFG.event.id, best = save.best[id], me = CFG.chars[UI.sel.char].name;
+  show(screenEl, `<div class="panel" style="max-width:640px"><div class="evt"><div>
+      <canvas class="scene" data-scene="xmas" data-w="560" data-h="230"></canvas></div><div>
+      <h2 style="margin-top:10px">平安夜大決戰</h2>
+      <div style="font-size:16px;line-height:1.6;text-align:center">寒流大王要把超級月亮凍起來，沙沙去支援！<br>一局 4 分鐘，打倒天氣妖怪集月光，<br>集滿就張開<b>放晴結界</b>。</div>
+      <div class="wxline">${portrait('gaga', 40)}<div>${esc(eventWx())}</div></div></div></div>
+      <div class="hint">限時到 ${CFG.event.until}・不用登入${best ? '・你的最佳 ' + fmtTime(best) + (save.clears[id] ? '（已守住月亮）' : '') : ''}</div>
+      <div class="stickyBar"><button class="btn gray" data-act="title">主選單</button><button class="btn blue" data-act="online">找朋友一起</button><button class="btn big green" data-act="eventGo">${me}出戰！</button></div></div>`, 'dim');
+  screenEl.dataset.scr = 'event';
+}
+// ---------- 分享戰績：手機開分享選單（附戰績圖），電腦複製文字和連結 ----------
+function shareCanvas() {
+  const w = 1080, h = 1080, cvs = document.createElement('canvas'); cvs.width = w; cvs.height = h; const c = cvs.getContext('2d'); drawScene(c, w, 620);
+  c.fillStyle = '#FFF8EE'; c.fillRect(0, 600, w, 480); c.fillStyle = PLUM; c.fillRect(0, 600, w, 10);
+  hudText(c, '平安夜大決戰', w / 2, 92, 92, '#FFF1BE', 'center');
+  const t = (s, y, size, col) => { c.font = `bold ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col || PLUM; c.fillText(s, w / 2, y); };
+  t(run.won ? '打退寒流大王，月亮守住了！' : '撐了 ' + fmtTime(run.time) + '，下次一定守住', 705, 62, run.won ? '#C2453F' : PLUM); t(run.ch.name + '　' + fmtTime(run.time) + '　Lv ' + run.lvl + '　擊敗 ' + run.kills + ' 隻', 810, 48); t('換你來守護平安夜（免費、不用登入）', 920, 42, '#4F6FB5'); t('sasa-games.web.app/survive/xmas', 1000, 40, '#4F6FB5');
+  return cvs;
+}
+async function shareRun() {
+  const text = (run.won ? `我用${run.ch.name}在平安夜打退了寒流大王，月亮守住了！` : `我用${run.ch.name}在平安夜撐了 ${fmtTime(run.time)}，`) + `擊敗 ${run.kills} 隻天氣妖怪。換你來：${CFG.event.url}`;
+  const copy = () => { const ok = () => toast('已複製戰績和連結，貼出去就好', true); try { navigator.clipboard.writeText(text).then(ok, () => toast(CFG.event.url, true)); } catch (e) { toast(CFG.event.url, true); } };
+  if (!G.touch || !navigator.share) { copy(); return; }
+  try {
+    // 先同步轉成檔案再叫分享：中間等太久，iPhone 會當成不是使用者按的
+    const bin = atob(shareCanvas().toDataURL('image/jpeg', 0.9).split(',')[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const files = [new File([u8], 'sasa-xmas.jpg', { type: 'image/jpeg' })];
+    await navigator.share(navigator.canShare && navigator.canShare({ files }) ? { text, files } : { text });
+  } catch (e) { if (!e || e.name !== 'AbortError') copy(); }
+}
 // ---------- 準備出發 ----------
 function goPrep() {
-  if (!save.chars[UI.sel.char]) UI.sel.char = 'sasa'; if (!save.stages[UI.sel.stage]) UI.sel.stage = 'forest';
+  if (!save.chars[UI.sel.char]) UI.sel.char = 'sasa'; if (!stageOpen(UI.sel.stage)) UI.sel.stage = 'forest';
   const chars = CFG.charOrder.map(id => {
     const c = CFG.chars[id], own = !!save.chars[id], sel = UI.sel.char === id, wd = CFG.weapons[c.weapon];
     return `<div class="tile ${sel ? 'sel' : ''} ${own ? '' : 'locked'}" data-act="selChar" data-arg="${id}" style="--tint:${c.tint}">
@@ -3133,14 +3400,14 @@ function goPrep() {
     </div>`;
   }).join('');
   const sc = CFG.chars[UI.sel.char];
-  const stages = CFG.stageOrder.map((id, i) => {
-    const s = CFG.stages[id], own = !!save.stages[id], sel = UI.sel.stage === id, best = save.best[id], wb = worldBest(id);
+  const stages = stageList().map(id => {
+    const s = CFG.stages[id], own = stageOpen(id), i = CFG.stageOrder.indexOf(id), sel = UI.sel.stage === id, best = save.best[id], wb = worldBest(id);
     return `<div class="stageTile ${sel ? 'sel' : ''} ${own ? '' : 'locked'}" data-act="selStage" data-arg="${id}">
       ${own ? '' : `<span class="lock">未解鎖</span>`}
       <canvas data-stage="${id}" data-w="260" data-h="96"></canvas>
-      <div class="nm">${i + 1}. ${s.name} <span class="muted">${s.sub}</span>${save.clears[id] ? ' <span style="color:#3a8a3a">✓ 已通關</span>' : ''}</div>
+      <div class="nm">${s.event ? '限時・' : i + 1 + '. '}${s.name} <span class="muted">${s.sub}</span>${save.clears[id] ? ' <span style="color:#3a8a3a">✓ 已通關</span>' : ''}</div>
       <div class="ds" style="font-size:14px">${s.mod}</div>
-      <div class="muted">敵人強度 ×${s.hpMul}　目標：取回${s.instrument}　${best ? '最佳 ' + fmtTime(best) : ''}${wb ? '　線上最佳 ' + fmtTime(wb.t) + (wb.c ? ' ★' : '') : ''}</div>
+      <div class="muted">敵人強度 ×${s.hpMul}　目標：${s.event ? '守住' : '取回'}${s.instrument}　${best ? '最佳 ' + fmtTime(best) : ''}${wb ? '　線上最佳 ' + fmtTime(wb.t) + (wb.c ? ' ★' : '') : ''}</div>
       ${own ? '' : `<div class="row" style="justify-content:flex-start"><span class="muted">通關前一關，或</span><button class="btn" data-act="unlockStage" data-arg="${id}" ${save.acorns >= s.unlockCost ? '' : 'disabled'} style="min-height:44px;padding:6px 12px;font-size:16px">${acornSvg(18)} ${s.unlockCost} 解鎖</button></div>`}
     </div>`;
   }).join('');
@@ -3168,7 +3435,7 @@ function goShop() {
 }
 function goAch() {
   const list = CFG.achievements.map(a => `<div class="ach ${save.ach[a.id] ? '' : 'off'}"><div class="medal">★</div><div><b>${a.name}</b><div class="muted">${a.desc}</div></div></div>`).join('');
-  const rec = CFG.stageOrder.map(id => `<tr><td>${CFG.stages[id].name}</td><td>${save.best[id] ? fmtTime(save.best[id]) + '・' + (save.bestKills[id] || 0) + ' 擊敗・Lv ' + (save.bestLevel[id] || 0) : '—'}${save.clears[id] ? ' ✓' : ''}</td></tr>`).join('');
+  const rec = stageList().map(id => `<tr><td>${CFG.stages[id].name}</td><td>${save.best[id] ? fmtTime(save.best[id]) + '・' + (save.bestKills[id] || 0) + ' 擊敗・Lv ' + (save.bestLevel[id] || 0) : '—'}${save.clears[id] ? ' ✓' : ''}</td></tr>`).join('');
   const n = Object.keys(save.ach).length;
   show(screenEl, `<div class="panel"><div class="row" style="justify-content:space-between"><button class="btn gray" data-act="title" style="min-height:44px">← 返回</button><span class="acornTag">★ ${n}/${CFG.achievements.length}</span></div>
     <h2 style="margin-top:8px">最佳紀錄</h2><table class="res">${rec}<tr><td>巡邏次數</td><td>${save.runs}</td></tr><tr><td>累積橡實</td><td>${save.totalAcorns}</td></tr><tr><td>累積擊敗</td><td>${save.totalKills}</td></tr></table>
@@ -3176,7 +3443,7 @@ function goAch() {
 }
 function settingsHtml() {
   const t = (k, label) => `<div class="toggle"><span>${label}</span><button class="btn ${save.settings[k] ? 'green' : 'gray'}" data-act="toggle" data-arg="${k}" style="min-width:84px">${save.settings[k] ? '開' : '關'}</button></div>`;
-  return t('sound', '音效') + t('music', '背景音樂') + t('shake', '畫面震動') + t('dmgNum', '傷害數字');
+  return t('sound', '音效') + t('music', '背景音樂') + t('shake', '畫面震動') + t('dmgNum', '傷害數字') + (eventOn() || save.ach.xmas ? t('hat', '聖誕帽') : '');
 }
 function goSettings() {
   show(screenEl, `<div class="panel" style="max-width:480px"><h2>設定</h2><div class="col">${settingsHtml()}
@@ -3202,8 +3469,8 @@ function startRun(charId, stageId) {
   charId = charId || UI.sel.char; stageId = stageId || UI.sel.stage;
   save.lastChar = charId; save.lastStage = stageId; writeSave();
   newRun(charId, stageId); hideScreen(); hideModal(); G.state = 'play'; showPlayButtons(); toastsEl.innerHTML = '';
-  banner(CFG.stages[stageId].name, CFG.stages[stageId].mod);
-  setTimeout(() => { if (run && G.state === 'play' && run.time < 5) talk(charId, ['守護隊，出發！', '儀器一定要找回來！', '大家跟緊喔！'][(Math.random() * 3) | 0]); }, 1200);
+  banner(CFG.stages[stageId].name, CFG.stages[stageId].event ? '打倒天氣妖怪，集滿月光張開放晴結界' : CFG.stages[stageId].mod);
+  setTimeout(() => { if (run && G.state === 'play' && run.time < 5) talk(charId, run.st.event ? '我來支援了。今晚的月亮交給我。' : ['守護隊，出發！', '儀器一定要找回來！', '大家跟緊喔！'][(Math.random() * 3) | 0]); }, 1200);
 }
 function pauseGame() {
   if (G.state !== 'play') return;
@@ -3322,7 +3589,7 @@ function endRun(victory) {
   if (run.kills > (save.bestKills[st] || 0)) { save.bestKills[st] = run.kills; rec.push('最多擊敗'); }
   if (run.lvl > (save.bestLevel[st] || 0)) save.bestLevel[st] = run.lvl;
   run.records = rec;
-  if (victory) { save.clears[st] = true; const i = CFG.stageOrder.indexOf(st); if (i + 1 < CFG.stageOrder.length && !save.stages[CFG.stageOrder[i + 1]]) { save.stages[CFG.stageOrder[i + 1]] = true; run.unlockedStage = CFG.stageOrder[i + 1]; } }
+  if (victory) { save.clears[st] = true; const i = CFG.stageOrder.indexOf(st); if (i >= 0 && i + 1 < CFG.stageOrder.length && !save.stages[CFG.stageOrder[i + 1]]) { save.stages[CFG.stageOrder[i + 1]] = true; run.unlockedStage = CFG.stageOrder[i + 1]; } }
   writeSave();
   run.lbNew = Net.submitScore(st, run.time, run.kills, !!victory, run.char, run.lvl, !!run.coop);
   unlockAch('first'); if (save.totalAcorns >= 1000) unlockAch('acorn1000');
@@ -3333,14 +3600,15 @@ function endRun(victory) {
 }
 function showResults() {
   if (G.state !== 'results' || !run) return;
-  const v = run.won, l = (v ? LINES.win : LINES.lose).find(x => x[0] === run.char) || (v ? LINES.win : LINES.lose)[0], r = run.reward;
+  const v = run.won; let l = (v ? LINES.win : LINES.lose).find(x => x[0] === run.char) || (v ? LINES.win : LINES.lose)[0], r = run.reward, ev = !!run.st.event, evl = ev && (v ? run.st.win : run.st.lose)[run.char];
+  if (evl) l = [run.char, evl];
   const dmg = Object.keys(run.dmgBy).filter(k => run.dmgBy[k] > 0).sort((a, b) => run.dmgBy[b] - run.dmgBy[a]).map(k => {
-    const nm = CFG.weapons[k] ? (getW(k) && getW(k).evo ? CFG.weapons[k].evoName : CFG.weapons[k].name) : k === 'trait' ? run.ch.traitName : k === 'wave' ? '大浪' : '落雷';
+    const nm = CFG.weapons[k] ? (getW(k) && getW(k).evo ? CFG.weapons[k].evoName : CFG.weapons[k].name) : k === 'trait' ? run.ch.traitName : k === 'wave' ? '大浪' : k === 'dome' ? '放晴結界' : '落雷';
     return `<tr><td>${CFG.weapons[k] ? portrait(k, 22) : ''} ${nm}</td><td>${Math.round(run.dmgBy[k]).toLocaleString()}</td></tr>`;
   }).join('');
   const ach = run.newAch.map(id => CFG.achievements.find(a => a.id === id).name).join('、');
   show(screenEl, `<div class="panel" style="max-width:640px">
-    <h2>${v ? '任務成功！取回了' + run.st.instrument : '撤退回氣象站…'}</h2>
+    <h2>${ev ? (v ? '月亮守住了！' : '寒流太強了，先撤退…') : v ? '任務成功！取回了' + run.st.instrument : '撤退回氣象站…'}</h2>
     <div class="bubble" style="max-width:none">${portrait(run.char, 56)}<div><b>${esc(NAMES[l[0]])}</b>：${esc(l[1])}</div></div>
     <table class="res">
       <tr><td>場景</td><td>${run.st.name}</td></tr>
@@ -3348,16 +3616,17 @@ function showResults() {
       <tr><td>等級</td><td>Lv ${run.lvl}</td></tr>
       <tr><td>擊敗天氣精靈</td><td>${run.kills}${run.records.indexOf('最多擊敗') >= 0 ? ' <span style="color:#D9534F">新紀錄！</span>' : ''}</td></tr>
       <tr><td>猴老大・阿皮</td><td>${run.midDefeated ? '已擊敗' : '—'}</td></tr>
-      <tr><td>颱風之眼</td><td>${run.bossDefeated ? '已擊敗' : '—'}</td></tr>
+      <tr><td>${CFG.enemies[run.st.boss || 'eye'].name}</td><td>${run.bossDefeated ? '已擊敗' : '—'}</td></tr>
     </table>
     <h3>橡實</h3>
-    <table class="res"><tr><td>巡邏中撿到</td><td>${r.got}</td></tr><tr><td>時間獎勵</td><td>+${r.timeB}</td></tr>${r.midB ? `<tr><td>擊敗阿皮</td><td>+${r.midB}</td></tr>` : ''}${r.bossB ? `<tr><td>擊敗颱風之眼</td><td>+${r.bossB}</td></tr>` : ''}${r.winB ? `<tr><td>任務成功</td><td>+${r.winB}</td></tr>` : ''}${r.newbieB ? `<tr><td>新手補給（前 3 次巡邏）</td><td>+${r.newbieB}</td></tr>` : ''}<tr><td><b>合計</b></td><td>${acornSvg(18)} ${r.total}（持有 ${save.acorns}）</td></tr></table>
+    <table class="res"><tr><td>巡邏中撿到</td><td>${r.got}</td></tr><tr><td>時間獎勵</td><td>+${r.timeB}</td></tr>${r.midB ? `<tr><td>擊敗阿皮</td><td>+${r.midB}</td></tr>` : ''}${r.bossB ? `<tr><td>擊敗${CFG.enemies[run.st.boss || 'eye'].name}</td><td>+${r.bossB}</td></tr>` : ''}${r.winB ? `<tr><td>任務成功</td><td>+${r.winB}</td></tr>` : ''}${r.newbieB ? `<tr><td>新手補給（前 3 次巡邏）</td><td>+${r.newbieB}</td></tr>` : ''}<tr><td><b>合計</b></td><td>${acornSvg(18)} ${r.total}（持有 ${save.acorns}）</td></tr></table>
     ${dmg ? `<h3>武器傷害</h3><table class="res">${dmg}</table>` : ''}
     ${ach ? `<div class="bubble" style="max-width:none;margin-top:12px;background:#FFE9A8">★ 新成就：${esc(ach)}</div>` : ''}
     ${run.hostLeft ? `<div class="bubble" style="max-width:none;margin-top:8px">房主離開了，這局提早結束。</div>` : ''}
     ${Net.online() ? `<div class="hint">${run.lbNew ? '已更新你的線上排行榜紀錄！' : '線上排行榜：沒有超過你的最佳紀錄'}</div>` : ''}
     ${run.unlockedStage ? `<div class="bubble" style="max-width:none;margin-top:8px;background:#BDE5B4">新場景開放：${CFG.stages[run.unlockedStage].name}</div>` : ''}
-    <div class="stickyBar"><button class="btn gray" data-act="title">主選單</button>${run.coop ? `<button class="btn blue" data-act="lb">排行榜</button><button class="btn green" data-act="online">線上大廳</button>` : `<button class="btn blue" data-act="prep">換隊員／場景</button><button class="btn green" data-act="again">再出發！</button>`}</div>
+    ${ev ? `<a class="wxline" style="color:inherit;text-decoration:none;touch-action:manipulation" href="https://store.line.me/stickershop/author/6827043/zh-Hant" target="_blank" rel="noopener">${portrait('sasa', 40)}<div><b>沙沙的 LINE 貼圖</b><br>報天氣、裝淡定都有，去逛逛</div></a>` : ''}
+    <div class="stickyBar"><button class="btn gray" data-act="title">主選單</button>${ev ? '<button class="btn pink" data-act="share">分享戰績</button>' : ''}${run.coop ? `<button class="btn blue" data-act="lb">排行榜</button><button class="btn green" data-act="online">線上大廳</button>` : `<button class="btn blue" data-act="prep">換隊員／場景</button><button class="btn green" data-act="again">再出發！</button>`}</div>
   </div>`, 'dim');
   syncToasts(); // 成就提示比結算卡片早出來，卡片排好後把它移到下排按鈕上面
 }
@@ -3368,6 +3637,9 @@ screenEl.addEventListener('click', e => {
   switch (a) {
     case 'title': if (Net.co && !(run && run.coop && !run.ended)) Net.leaveRoom(true); headGo(goTitle); break;
     case 'online': goLobby(); break;
+    case 'event': headGo(goEvent); break;
+    case 'eventGo': if (!eventOn()) goEvent(); else if (!save.seenXmas) { save.seenXmas = true; writeSave(); hideScreen(); playDialog(LINES.xmas, () => headGo(() => startRun(UI.sel.char, CFG.event.id))); } else headGo(() => startRun(UI.sel.char, CFG.event.id)); break;
+    case 'share': shareRun(); break;
     case 'lb': goLeaderboard(UI.lbStage || UI.sel.stage); break;
     case 'lbStage': goLeaderboard(arg); break;
     case 'createRoom': Net.createRoom(); break;
@@ -3377,17 +3649,17 @@ screenEl.addEventListener('click', e => {
     case 'leaveRoom': Net.leaveRoom(); break;
     case 'ready': if (Net.co && !Net.co.host) { Net.co.ready = !Net.co.ready; Net.sendHello(); goRoom(); } break;
     case 'coopChar': if (Net.co && save.chars[arg]) { if (Net.co.host) { UI.sel.char = arg; Net.co.members[Net.uid].char = arg; Net.co.ver++; Net.broadcastLobby(); } else { Net.co.char = arg; UI.sel.char = arg; Net.sendHello(); } goRoom(); } break;
-    case 'coopStage': if (Net.co && Net.co.host && save.stages[arg]) { Net.co.stage = arg; UI.sel.stage = arg; Net.co.ver++; Net.broadcastLobby(); goRoom(); } break;
+    case 'coopStage': if (Net.co && Net.co.host && stageOpen(arg)) { Net.co.stage = arg; UI.sel.stage = arg; Net.co.ver++; Net.broadcastLobby(); goRoom(); } break;
     case 'startCoop': Net.startCoop(); break;
     case 'ccard': coopPickCard(+arg); break;
     case 'prep': if (!save.seenIntro) { save.seenIntro = true; writeSave(); hideScreen(); playDialog(LINES.intro, goPrep); } else headGo(goPrep); break;
     case 'story': hideScreen(); playDialog(LINES.intro, goTitle); break;
     case 'shop': goShop(); break; case 'ach': goAch(); break; case 'settings': goSettings(); break; case 'help': goHelp(); break;
     case 'selChar': UI.sel.char = arg; goPrep(); break;
-    case 'selStage': if (save.stages[arg]) { UI.sel.stage = arg; goPrep(); } break;
+    case 'selStage': if (stageOpen(arg)) { UI.sel.stage = arg; goPrep(); } break;
     case 'unlockChar': { const c = CFG.chars[arg]; if (!save.chars[arg] && save.acorns >= c.cost) { save.acorns -= c.cost; save.chars[arg] = true; UI.sel.char = arg; writeSave(); Snd.play('chest'); toast(c.name + ' 加入守護隊！', true); if (CFG.charOrder.every(id => save.chars[id])) unlockAch('allchars'); } goPrep(); break; }
     case 'unlockStage': { const s = CFG.stages[arg]; if (!save.stages[arg] && save.acorns >= s.unlockCost) { save.acorns -= s.unlockCost; save.stages[arg] = true; UI.sel.stage = arg; writeSave(); Snd.play('chest'); toast(s.name + ' 開放了！', true); } goPrep(); break; }
-    case 'start': if (save.chars[UI.sel.char] && save.stages[UI.sel.stage]) headGo(() => startRun()); break;
+    case 'start': if (save.chars[UI.sel.char] && stageOpen(UI.sel.stage)) headGo(() => startRun()); break;
     case 'buy': { const m = CFG.meta.find(x => x.id === arg), lv = metaLv(arg); if (m && lv < m.max && save.acorns >= m.cost[lv]) { save.acorns -= m.cost[lv]; save.meta[arg] = lv + 1; save.shopBuys++; writeSave(); Snd.play('pick'); if (save.shopBuys >= 10) unlockAch('shop10'); } goShop(); break; }
     case 'toggle': save.settings[arg] = !save.settings[arg]; writeSave(); if (arg === 'shake' && !save.settings.shake) G.shake = 0; b.className = 'btn ' + (save.settings[arg] ? 'green' : 'gray'); b.textContent = save.settings[arg] ? '開' : '關'; break;
     case 'reset': confirmBox('確定要清除所有進度（橡實、角色、升級、成就）嗎？', '清除', () => { save = defaultSave(); writeSave(); UI.sel = { char: 'sasa', stage: 'forest' }; goTitle(); toast('存檔已清除', true); }); break;
@@ -3396,7 +3668,7 @@ screenEl.addEventListener('click', e => {
     case 'card': chooseCard(+arg); break;
     case 'reroll': if (run.rerolls > 0) { run.rerolls--; G.cards = rollCards(3); renderLevelUp(); } break;
     case 'chestOk': hideScreen(); G.state = 'play'; G.acc = 0; showPlayButtons(); break;
-    case 'again': { const ch = run.char, st = run.stage; headGo(() => startRun(ch, st)); break; }
+    case 'again': { const ch = run.char, st = run.stage; if (!stageOpen(st)) { headGo(goTitle); break; } headGo(() => startRun(ch, st)); break; }
   }
 });
 // =====================================================================
@@ -3418,6 +3690,7 @@ function botThink() {
   G.botA = (G.botA || 0) + 0.01; fx += Math.cos(G.botA) * 0.25; fy += Math.sin(G.botA) * 0.25;
   const m = Math.hypot(fx, fy) || 1; G.botIn = { x: fx / m, y: fy / m };
   if (danger > 2.2 && p.dashCd <= 0) { p.dx = fx / m; p.dy = fy / m; tryDash(); }
+  if (run.st.dome && run.moon >= 1 && (danger > 1.5 || run.bliz || run.boss)) tryDome();
 }
 // =====================================================================
 // 主迴圈與初始化
@@ -3434,6 +3707,7 @@ if (bgTicker) bgTicker.onmessage = () => { const t = performance.now(); if (Net.
 function step(ts) {
   let dt = (ts - lastTs) / 1000; lastTs = ts; if (!(dt > 0)) dt = 1 / 60; dt = Math.min(dt, 0.1);
   const t0 = performance.now();
+  if (run && run.cut && G.state !== 'paused') { run.cut.t += dt; if (run.cut.t >= CUT_T) run.cut = null; } // 特寫走真實時間，不受慢動作影響
   try { Net.frame(dt); } catch (err) { console.warn('net', err); }
   if (G.state === 'play' && run && run.client) { G.acc = 0; }
   else if (G.state === 'play') {
@@ -3453,7 +3727,8 @@ window.__game = {
   start: (c, s) => { UI.sel.char = c || 'sasa'; UI.sel.stage = s || 'forest'; startRun(c, s); }, title: goTitle, prep: goPrep, shop: goShop, ach: goAch, settings: goSettings,
   pause: pauseGame, resume: resumeGame,
   giveWeapon(id, lv) { let w = getW(id); if (!w) w = addWeapon(id); w.lvl = lv || 5; }, givePassive(id, lv) { run.passives[id] = lv || CFG.passives[id].max; recalc(); },
-  setTime(t) { run.time = t; while (run.evI < CFG.events.length && CFG.events[run.evI].t < t - 1) run.evI++; },
+  setTime(t) { run.time = t; const E = run.st.events || CFG.events; while (run.evI < E.length && E[run.evI].t < t - 1) run.evI++; },
+  event: goEvent, dome: () => tryDome(), moon(v) { run.moon = v; }, scene: drawScene, shareCanvas,
   spawn(type, n, elite) { for (let i = 0; i < (n || 1); i++) { const s = spawnPos(); spawnEnemy(type, s.x, s.y, elite); } }, killAll() { for (const e of run.enemies) if (!e.dead) hurtEnemy(e, 1e7, 'trait'); },
   addXp(v) { gainXp(v); }, endRun: v => endRun(v), giveAcorns(n) { save.acorns += n; writeSave(); },
   info() { return run ? { dmgTaken: Math.round(run.damageTaken), t: run.time, lvl: run.lvl, hp: run.p.hp, maxHp: run.stats.maxHp, kills: run.kills, enemies: run.enemies.length, acorns: run.acorns, weapons: run.weapons.map(w => w.id + (w.evo ? '*' : w.lvl)), passives: Object.assign({}, run.passives), mid: run.midDefeated ? 'dead' : run.mid ? Math.round(run.mid.hp) : null, boss: run.bossDefeated ? 'dead' : run.boss ? Math.round(run.boss.hp) : null, state: G.state, won: run.won, ended: run.ended } : null; },
@@ -3464,9 +3739,9 @@ window.__game = {
   perf() { const a = G.perf.slice().sort((x, y) => x - y); return { n: a.length, avg: a.reduce((s, x) => s + x, 0) / Math.max(1, a.length), p95: a[Math.floor(a.length * 0.95)] || 0, max: a[a.length - 1] || 0 }; },
 };
 loadSave();
-UI.sel.char = save.chars[save.lastChar] ? save.lastChar : 'sasa'; UI.sel.stage = save.stages[save.lastStage] ? save.lastStage : 'forest';
+UI.sel.char = save.chars[save.lastChar] ? save.lastChar : 'sasa'; UI.sel.stage = stageOpen(save.lastStage) ? save.lastStage : 'forest';
 resize(); window.addEventListener('resize', () => { resize(); showPlayButtons(); });
-goTitle();
+if (/[?&]go=xmas\b/.test(location.search) && eventOn() && !/[#&]room=/.test(location.hash)) goEvent(); else goTitle();
 requestAnimationFrame(frame);
 Net.init();
 artInit();
