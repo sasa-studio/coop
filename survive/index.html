@@ -402,7 +402,7 @@ const CFG = {
     coast: { name: '東北角海岸', sub: '颱風前夕的大浪', instrument: '潮位計', hpMul: 1.8, dmgMul: 1.3, unlockCost: 450,
       mod: '大浪：一排浪花警示後打上岸，會推人也會沖走怪物；水系武器 +25%；嘎嘎變強、米米變慢', bg: '#3E6A78', bg2: '#4A7A88', tide: true, elemBuff: { water: 0.25 }, extraMix: { cloud: 2, hail: 1, slime: 1 } },
     // 限時活動（2026-12-24～12-31）：約 4 分鐘一局的短局。不在 stageOrder 裡，活動期間自動開放、不用解鎖，結束後入口自己消失
-    xmas: { name: '平安夜大決戰', sub: '超級月亮下的雪夜街頭', instrument: '平安夜的月亮', event: true, hpMul: 1.0, dmgMul: 0.85, unlockCost: 0,
+    xmas: { name: '平安夜大決戰', sub: '超級月亮下的雪夜街頭', instrument: '平安夜的月亮', event: true, hpMul: 1.0, dmgMul: 1.0, unlockCost: 0,
       mod: '4 分鐘短局：打倒天氣妖怪集月光，集滿就張開「放晴結界」', bg: '#5E6C97', bg2: '#66759F', healMul: 1.4, extraMix: {},
       pace: 2.2,               // 難度時間倍率：3 分鐘打到大王，強度約等於平常場景的 6 分半
       xpMul: 1.25,             // 短局升級要快
@@ -3460,6 +3460,8 @@ function goPrep() {
   screenEl.dataset.scr = 'prep';
 }
 // ---------- 商店 ----------
+// 買得起的永久升級有幾項（結算時提醒玩家：輸了不是白打，橡實可以換成下一局的實力）
+function canBuyCount() { return CFG.meta.filter(m => metaLv(m.id) < m.max && save.acorns >= m.cost[metaLv(m.id)]).length; }
 function goShop() {
   const rows = CFG.meta.map(m => {
     const lv = metaLv(m.id), max = lv >= m.max, cost = max ? 0 : m.cost[lv];
@@ -3467,7 +3469,7 @@ function goShop() {
       <div class="pips">${Array.from({ length: m.max }, (_, i) => `<span class="pip ${i < lv ? 'on' : ''}"></span>`).join('')}</div>
       ${max ? '<div class="muted">已滿級</div>' : `<button class="btn" data-act="buy" data-arg="${m.id}" ${save.acorns >= cost ? '' : 'disabled'} style="min-height:44px;font-size:16px">${acornSvg(18)} ${cost}</button>`}</div>`;
   }).join('');
-  show(screenEl, `<div class="panel"><div class="row" style="justify-content:space-between"><button class="btn gray" data-act="title" style="min-height:44px">← 返回</button><span class="acornTag">${acornSvg(20)} ${save.acorns}</span></div>
+  show(screenEl, `<div class="panel"><div class="row" style="justify-content:space-between"><button class="btn gray" data-act="title" style="min-height:44px">← 返回</button><span class="acornTag">${acornSvg(20)} ${save.acorns}</span>${run && run.ended && !run.coop ? '<button class="btn green" data-act="again" style="min-height:44px">再出發！</button>' : ''}</div>
     <h2 style="margin-top:8px">永久升級</h2><div class="hint" style="margin:-4px 0 10px">用巡邏時撿到的橡實，讓守護隊永遠變強。</div><div class="grid">${rows}</div></div>`, 'dim');
 }
 function goAch() {
@@ -3657,6 +3659,7 @@ function showResults() {
     </table>
     <h3>橡實</h3>
     <table class="res"><tr><td>巡邏中撿到</td><td>${r.got}</td></tr><tr><td>時間獎勵</td><td>+${r.timeB}</td></tr>${r.midB ? `<tr><td>擊敗阿皮</td><td>+${r.midB}</td></tr>` : ''}${r.bossB ? `<tr><td>擊敗${CFG.enemies[run.st.boss || 'eye'].name}</td><td>+${r.bossB}</td></tr>` : ''}${r.winB ? `<tr><td>任務成功</td><td>+${r.winB}</td></tr>` : ''}${r.newbieB ? `<tr><td>新手補給（前 3 次巡邏）</td><td>+${r.newbieB}</td></tr>` : ''}<tr><td><b>合計</b></td><td>${acornSvg(18)} ${r.total}（持有 ${save.acorns}）</td></tr></table>
+    ${canBuyCount() ? `<button class="wxline" data-act="shop" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#FFE9A8;touch-action:manipulation">${acornSvg(34)}<div><b>${v ? '橡實可以換成實力' : '下一局會更強'}</b><br>你有 ${save.acorns} 顆橡實，買得起 ${canBuyCount()} 項永久升級，點這裡去買</div></button>` : ''}
     ${dmg ? `<h3>武器傷害</h3><table class="res">${dmg}</table>` : ''}
     ${ach ? `<div class="bubble" style="max-width:none;margin-top:12px;background:#FFE9A8">★ 新成就：${esc(ach)}</div>` : ''}
     ${run.hostLeft ? `<div class="bubble" style="max-width:none;margin-top:8px">房主離開了，這局提早結束。</div>` : ''}
