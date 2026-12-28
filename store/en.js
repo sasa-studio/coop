@@ -43,6 +43,7 @@ SasaI18n.add({
   'AI 圖轉成印刷檔的前後對照': 'An AI image before and after conversion for print',
   '印得出來：AI 圖轉印刷檔': 'Print-ready: AI images to print files',
   '檢查免費': 'Free check',
+  '檢查免費．NT$199／10 張': 'Free check · NT$199 for 10 images',
   'AI 畫的名片、LOGO、傳單，先看哪裡不能印，再補出血、轉 CMYK、描成向量。': 'Business cards, logos and flyers made with AI: see what won’t print, then add bleed, convert to CMYK and trace to vector. (Page in Chinese)',
   '小店營業公告包': 'Shop notice pack',
   '小店營業公告包畫面': 'Shop notice pack screen',

@@ -2,7 +2,7 @@
 import { SIZES } from './engine.js?v=1';
 import { zip, crc32 } from './zip.js?v=1';
 // Gumroad 商品：付款後自動發通行碼（license key），這裡向 Gumroad 查碼。product_id 是公開識別碼，不是金鑰
-export const SHOP = { live: false, url: 'https://sasastudio.gumroad.com/l/print-ready', id: '__PRODUCT_ID__', per: 10 };
+export const SHOP = { live: true, url: 'https://sasastudio.gumroad.com/l/print-ready', id: 'f4o72bTCk94EZw5LbpwT2Q==', per: 10 };
 const LS = 'yindechulai';
 const $ = (s) => document.querySelector(s);
 const S = { img: null, name: '', hash: '', size: null, view: 'page', rep: null, out: null, seq: 0 };
