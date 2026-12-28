@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { toon, outlineMaterial } from './toon.js';
 import { SIGNS } from './citydata.js';
 import * as TX from './textures.js';
+import { lotStyle, shopKind } from './streetstyle.js';
 import { rng } from './util.js';
 
 // ---- 幾何累積器：頂點、法線、UV、頂點色 ----
@@ -62,6 +63,22 @@ export function groundY(city, x, z) {
 }
 const M4 = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(sx, sy, sz));
 
+// 依三角形的位置分到 cell 公尺見方的格子裡；一格一個 GeoBuf
+function splitByCell(buf, cell) {
+  const out = new Map();
+  for (let t = 0; t < buf.i.length; t += 3) {
+    const v = [buf.i[t], buf.i[t + 1], buf.i[t + 2]], mid = (a) => (buf.p[v[0] * 3 + a] + buf.p[v[1] * 3 + a] + buf.p[v[2] * 3 + a]) / 3;
+    const key = Math.floor(mid(0) / cell) + ',' + Math.floor(mid(2) / cell);
+    if (!out.has(key)) out.set(key, { b: new GeoBuf(), map: new Map() });
+    const { b, map } = out.get(key);
+    for (const q of v) {
+      if (!map.has(q)) { map.set(q, b.count); b.p.push(...buf.p.slice(q * 3, q * 3 + 3)); b.n.push(...buf.n.slice(q * 3, q * 3 + 3)); b.c.push(...buf.c.slice(q * 3, q * 3 + 3)); b.uv.push(...buf.uv.slice(q * 2, q * 2 + 2)); }
+      b.i.push(map.get(q));
+    }
+  }
+  return [...out.values()].map((o) => o.b);
+}
+
 function withOutline(mesh, scale = 1) {
   const o = new THREE.Mesh(mesh.geometry, outlineMaterial(scale));
   o.raycast = () => {}; o.frustumCulled = mesh.frustumCulled; mesh.add(o); return mesh;
@@ -92,7 +109,11 @@ export function buildCityMesh(city, scene) {
     // 路緣石
     solid.box(b.x0 - 0.05, 0, b.z0 - 0.05, b.x1 + 0.05, 0.12, b.z0 + 0.25, curb, null, '-y');
     solid.box(b.x0 - 0.05, 0, b.z1 - 0.25, b.x1 + 0.05, 0.12, b.z1 + 0.05, curb, null, '-y');
-    if (b.type !== 'park' && b.type !== 'temple' && b.type !== 'market') {
+    if (target === solid) {
+      // 公園、廟埕、市場的外圈也鋪紅磚道，跟整條街接起來（鋪在同一個高度上，只差半公分）
+      const w = b.type === 'park' ? 1.5 : city.SW, u = (x0, z0, x1, z1) => walk.quad([x0, 0.165, z1], [x1, 0.165, z1], [x1, 0.165, z0], [x0, 0.165, z0], [0, 1, 0], [[x0 / 2, z1 / 2], [x1 / 2, z1 / 2], [x1 / 2, z0 / 2], [x0 / 2, z0 / 2]], white);
+      u(b.x0, b.z0, b.x1, b.z0 + w); u(b.x0, b.z1 - w, b.x1, b.z1); u(b.x0, b.z0 + w, b.x0 + w, b.z1 - w); u(b.x1 - w, b.z0 + w, b.x1, b.z1 - w);
+    } else {
       // 人行道內側的地（街區後院）用灰色蓋起來
       solid.box(b.x0 + city.SW + 0.5, 0.16, b.z0 + city.SW + 0.5, b.x1 - city.SW - 0.5, 0.2, b.z1 - city.SW - 0.5, C('#b9b2a6'), null, '-y');
     }
@@ -132,10 +153,28 @@ export function buildCityMesh(city, scene) {
     box(it.x - h - 5.1, it.z + 2.6, it.x - h - 2.9, it.z + 4.9);
   }
 
+  // 路面的生活痕跡：補過的柏油、人孔蓋、路邊水溝蓋（只是畫在地上的，不會絆到車）
+  const hole = new THREE.CircleGeometry(0.42, 14); hole.rotateX(-Math.PI / 2);
+  const rim = new THREE.RingGeometry(0.42, 0.5, 14); rim.rotateX(-Math.PI / 2);
+  for (let i = 0; i <= G; i++) for (let j = 0; j < G; j++) for (const ax of [0, 1]) {
+    const a = P(j) + R / 2 + 4, b = P(j + 1) - R / 2 - 4, q = (s, o) => (ax ? [P(i) + o, s] : [s, P(i) + o]);
+    for (let k = 0; k < 2; k++) {
+      const s = r.range(a, b - 5), o = r.pick([-5.4, -2.4, 1.3, 4.2]), len = r.range(1.6, 4.6), wd = r.range(0.9, 1.5), [x0, z0] = q(s, o), [x1, z1] = q(s + len, o + wd);
+      flat(x0, z0, x1, z1, C(r.pick(['#736c6b', '#777070', '#706868'])), 0.012);
+    }
+    const [hx, hz] = q(r.range(a, b), r.pick([-1.9, 1.9]));
+    marks.geo(hole, M4(hx, 0.03, hz), C('#5b5350')); marks.geo(rim, M4(hx, 0.032, hz), C('#3f3836'));
+    for (const e of [-1, 1]) for (let s = a + 3; s < b; s += 11) {
+      const c0 = e * (R / 2 - 0.62), [x0, z0] = q(s, c0 - 0.24), [x1, z1] = q(s + 0.95, c0 + 0.24); flat(x0, z0, x1, z1, C('#4a4342'), 0.02);
+      for (let k = 0; k < 4; k++) { const [u0, v0] = q(s + 0.1 + k * 0.22, c0 - 0.18), [u1, v1] = q(s + 0.2 + k * 0.22, c0 + 0.18); flat(u0, v0, u1, v1, C('#8b8078'), 0.024); }
+    }
+  }
+
   // ---- 樓 ----
   const fh = 3.2;
-  for (const l of city.lots) {
-    const wall = C(l.wall);
+  for (let li = 0; li < city.lots.length; li++) {
+    const l = city.lots[li];
+    const wall = C(l.big ? l.wall : lotStyle(city, li).wall);   // 顏色跟立體零件同一套，遠近切換才看不出來
     const rect = l.rect, inX = -l.dir[0], inZ = -l.dir[1];
     const H = l.floors * l.fh;
     const uOff = r() < 0.5 ? 0 : 0.5;
@@ -161,12 +200,12 @@ export function buildCityMesh(city, scene) {
     // 一樓：騎樓退縮或貼齊
     const ad = l.ad;
     const g0 = { x0: rect.x0 + (l.dir[0] < 0 ? ad : 0), x1: rect.x1 - (l.dir[0] > 0 ? ad : 0), z0: rect.z0 + (l.dir[1] < 0 ? ad : 0), z1: rect.z1 - (l.dir[1] > 0 ? ad : 0) };
-    const gWall = wall.clone().multiplyScalar(0.86);
+    const gWall = wall.clone().multiplyScalar(0.8);
     solid.box(g0.x0, 0.16, g0.z0, g0.x1, fh, g0.z1, gWall, null, '-y');
     // 店面＋鐵捲門：貼在一樓正面
     const fx = l.fx + inX * ad - l.dir[0] * -0.02, fz = l.fz + inZ * ad - l.dir[1] * -0.02;
     const sw = l.w - 1.0;
-    addFrontQuad(shops, l, fx, fz, sw, 0.16, 2.7, white, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    addFrontQuad(shops, l, fx, fz, sw, 0.16, 2.7, white, TX.shopUV(shopKind(city, li)));
     addFrontQuad(shut, l, fx + l.dir[0] * 0.03, fz + l.dir[1] * 0.03, sw, 0.16, 2.7, white, [[0, 0], [sw / 2, 0], [sw / 2, 1], [0, 1]]);
     // 店面上方的橫樑
     if (ad > 0) {
@@ -271,11 +310,11 @@ export function buildCityMesh(city, scene) {
   for (let k = 0; k < 40; k++) {
     const side = k % 2 ? -1 : 1, x = side < 0 ? -R / 2 - 6 - r.range(0, 40) : size + R / 2 + 6 + r.range(0, 40), z = r.range(-20, size + 10);
     const w = r.range(6, 12), d = r.range(6, 12), h = r.range(8, 24);
-    facade.box(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, C(r.pick(['#efe4d0', '#d9d6cf', '#e8d2c4'])), (f, ww, hh) => f === '+y' || f === '-y' ? [[0.012, 0.5], [0.012, 0.5], [0.012, 0.5], [0.012, 0.5]] : [[0, 0], [ww / 6, 0], [ww / 6, hh / 3.2], [0, hh / 3.2]]);
+    facade.box(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, C(r.pick(['#efd2a6', '#e3ab7c', '#f3e3c6'])), (f, ww, hh) => f === '+y' || f === '-y' ? [[0.012, 0.5], [0.012, 0.5], [0.012, 0.5], [0.012, 0.5]] : [[0, 0], [ww / 6, 0], [ww / 6, hh / 3.2], [0, hh / 3.2]]);
   }
   for (let k = 0; k < 18; k++) {
     const x = -20 + k * 19, z = -R / 2 - 6 - r.range(0, 10), w = r.range(8, 14), h = r.range(6, 14);
-    facade.box(x - w / 2, 0, z - 5, x + w / 2, h, z + 5, C(r.pick(['#efe4d0', '#d9d6cf', '#cfdccd'])), (f, ww, hh) => f === '+y' || f === '-y' ? [[0.012, 0.5], [0.012, 0.5], [0.012, 0.5], [0.012, 0.5]] : [[0, 0], [ww / 6, 0], [ww / 6, hh / 3.2], [0, hh / 3.2]]);
+    facade.box(x - w / 2, 0, z - 5, x + w / 2, h, z + 5, C(r.pick(['#efd2a6', '#e6b98f', '#d98f63'])), (f, ww, hh) => f === '+y' || f === '-y' ? [[0.012, 0.5], [0.012, 0.5], [0.012, 0.5], [0.012, 0.5]] : [[0, 0], [ww / 6, 0], [ww / 6, hh / 3.2], [0, hh / 3.2]]);
   }
 
   // ---- 紅綠燈桿＋路燈桿（燈泡另外做成會變色的 instanced） ----
@@ -334,7 +373,8 @@ export function buildCityMesh(city, scene) {
     root.add(m); return m;
   };
   mk(facade, facadeMat, { outline: 1 });
-  mk(solid, solidMat, { outline: 1 });
+  // 實心零件面數最多（本體、外框、影子要畫三次）：切成一格一格的，鏡頭和影子範圍外的整格不畫
+  for (const part of splitByCell(solid, city.S * 2)) mk(part, solidMat, { outline: 1 });
   mk(thin, solidMat, {});   // 細長的桿子不描邊（遠處會變黑團）
   mk(walk, walkMat, { cast: false });
   mk(marks, markMat, { cast: false });
@@ -345,13 +385,14 @@ export function buildCityMesh(city, scene) {
 
   // 紅綠燈燈泡：每個燈箱三顆，每幀換色
   // 燈泡只有十幾公分、全城四百多顆：面數用少的（原本每顆 140 個三角形，全部加起來比整座城的樓還多）
-  const bulbGeo = new THREE.SphereGeometry(0.15, 8, 5);
+  // 再改成朝外的圓片：燈泡嵌在燈箱裡，只看得到正面，球的背面都是白畫的
+  const bulbGeo = new THREE.CircleGeometry(0.15, 12);
   const bulbs = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial({ color: '#ffffff' }), heads.length * 3);
   heads.forEach((hd, k) => {
     for (let b = 0; b < 3; b++) {
       const off = (b - 1) * 0.42;
       const x = hd.axis === 'x' ? hd.x + hd.face * 0.19 : hd.x + off, z = hd.axis === 'x' ? hd.z + off : hd.z + hd.face * 0.19;
-      bulbs.setMatrixAt(k * 3 + b, M4(x, 4.78, z));
+      bulbs.setMatrixAt(k * 3 + b, M4(x, 4.78, z, hd.axis === 'x' ? hd.face * Math.PI / 2 : hd.face > 0 ? 0 : Math.PI));
     }
   });
   bulbs.instanceMatrix.needsUpdate = true; root.add(bulbs);

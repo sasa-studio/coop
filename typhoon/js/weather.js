@@ -2,49 +2,54 @@
 // 數值（雨量、風、濕度、夜晚）由 sim.weatherAt 算好傳進來。
 import * as THREE from 'three';
 import { toon, addOutline } from './toon.js';
-import { glowTexture } from './textures.js';
+import { glowTexture, puddleTexture } from './textures.js';
 import { rng, noise1, clamp, damp } from './util.js';
 
-// 每個階段的色調（美術用，不影響玩法）
+// 每個階段的色調（美術用，不影響玩法）。
+// 冷暖要分開：太陽偏暖（sun）、天光偏冷（sky，照在背光面和影子裡），暗處才會是紫灰而不是一片灰。
 const LOOK = {
-  morning: { top: '#7fc3ea', bot: '#fff1d6', fog: '#e9f1f2', sun: '#fff1d8', sunI: 2.4, hemi: 1.25, sunEl: 0.95, sunAz: 0.6 },
-  shower:  { top: '#6f7f8e', bot: '#b9c2c6', fog: '#a7b2b8', sun: '#d7dde2', sunI: 0.7, hemi: 1.1, sunEl: 1.0, sunAz: 1.2 },
-  evening: { top: '#5e7cc0', bot: '#ffb27a', fog: '#e6b6a0', sun: '#ffb36b', sunI: 2.0, hemi: 1.0, sunEl: 0.32, sunAz: 2.2 },
-  // 颱風前夜：火燒雲（Gemini 颱風景象參考 #6，天空上藍灰、地平線橘紅）
-  pre:     { top: '#4a5677', bot: '#f29a5e', fog: '#86646c', sun: '#ffa066', sunI: 0.9, hemi: 0.8, sunEl: 0.22, sunAz: 2.6 },
-  typhoon: { top: '#141c28', bot: '#3a4a55', fog: '#2f3d47', sun: '#8a9bb0', sunI: 0.3, hemi: 0.62, sunEl: 0.9, sunAz: 2.8 },
-  after:   { top: '#8ccbf0', bot: '#ffe2c4', fog: '#eef5f2', sun: '#fff4dc', sunI: 2.5, hemi: 1.3, sunEl: 0.7, sunAz: 0.4 },
+  morning: { top: '#76b2d8', bot: '#fbe8cc', fog: '#f3e6d4', sun: '#ffe0ae', sunI: 2.75, sky: '#b4bdee', hemi: 1.9, sunEl: 0.72, sunAz: 0.95, cl: '#fffaf0', cd: '#d3d2e2' },
+  shower:  { top: '#76858f', bot: '#bcc6c8', fog: '#adb9bd', sun: '#dfe2de', sunI: 0.75, sky: '#b3c0d2', hemi: 1.9, sunEl: 1.0, sunAz: 1.2, cl: '#a7b2b8', cd: '#7d8a95' },
+  evening: { top: '#8b8ac2', bot: '#ffc08a', fog: '#efbd9c', sun: '#ffb066', sunI: 2.7, sky: '#a498d8', hemi: 1.75, sunEl: 0.36, sunAz: 2.2, cl: '#ffd0a0', cd: '#d08f95' },
+  // 颱風前夜：火燒雲。目標圖 A 的天空是杏橘到灰紫，不是黑底紅邊
+  pre:     { top: '#5f5a80', bot: '#f0a066', fog: '#a8747a', sun: '#ff9c58', sunI: 1.7, sky: '#8d80c4', hemi: 1.9, sunEl: 0.26, sunAz: 2.6, cl: '#f0a878', cd: '#8a6484' },
+  typhoon: { top: '#2b3948', bot: '#5d6f78', fog: '#465862', sun: '#93a4b8', sunI: 0.4, sky: '#7690b0', hemi: 1.7, sunEl: 0.9, sunAz: 2.8, cl: '#4c5c68', cd: '#303e4b' },
+  after:   { top: '#80c0e6', bot: '#ffe4c6', fog: '#f4ebdc', sun: '#ffe6ba', sunI: 2.8, sky: '#b8c4f0', hemi: 1.95, sunEl: 0.62, sunAz: 0.7, cl: '#ffffff', cd: '#d8d8ea' },
 };
 
 export class WeatherFx {
   constructor(scene, renderer, city) {
     this.scene = scene; this.city = city;
-    // 天空：大球，上下漸層
-    this.skyU = { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, flash: { value: 0 } };
+    // 天空：大球，上下漸層＋兩個顏色的扁平卡通雲（畫在天空裡，一次繪圖。以前是一百多顆白球，每顆畫一次）
+    this.skyU = { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, cl: { value: new THREE.Color() }, cd: { value: new THREE.Color() }, flash: { value: 0 }, amt: { value: 0.4 }, drift: { value: 0 } };
     const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
       uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
-      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 bot; uniform float flash; varying vec3 vP; void main(){ float k = smoothstep(-0.02, 0.32, vP.y); vec3 c = mix(bot, top, k); c = mix(c, vec3(0.92,0.95,1.0), flash); gl_FragColor = vec4(c,1.0); }',
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 top, bot, cl, cd; uniform float flash, amt, drift; varying vec3 vP;
+        float h(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        float fb(vec2 p){ return vn(p)*0.54 + vn(p*2.1+7.0)*0.27 + vn(p*4.3+19.0)*0.13 + vn(p*8.7+3.0)*0.06; }
+        void main(){
+          vec3 d = normalize(vP);
+          vec3 c = mix(bot, top, smoothstep(-0.02, 0.55, d.y));
+          // 雲：把天空當成頭上一片平面，近地平線的雲自然變扁變密
+          vec2 q = d.xz / (max(d.y, 0.0) + 0.16) * vec2(1.15) + vec2(drift, 0.0);
+          float a = fb(q), b = fb(q + vec2(0.05, 0.16)), e = 0.62 - amt * 0.3;
+          float w = max(fwidth(a), 0.004), m = smoothstep(e - w, e + w, a) * smoothstep(0.015, 0.09, d.y);
+          vec3 cc = mix(cl, cd, smoothstep(e + 0.045 - w, e + 0.045 + w, b));
+          c = mix(c, mix(cc, bot, 0.35 * (1.0 - smoothstep(0.03, 0.35, d.y))), m * 0.92);
+          c = mix(c, vec3(0.92,0.95,1.0), flash); gl_FragColor = vec4(c,1.0);
+          #include <colorspace_fragment>
+        }`,
     }));
     sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky); this.sky = sky;
-    // 雲（卡通扁球，颱風天變暗變多）
-    this.clouds = new THREE.Group(); scene.add(this.clouds);
-    const r = rng(42), cg = new THREE.IcosahedronGeometry(1, 2);
-    this.cloudMat = toon('#ffffff', {}, 0.2);
-    for (let k = 0; k < 26; k++) {
-      const c = new THREE.Group();
-      for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(cg, this.cloudMat); m.position.set(j * 9 - 13 + r.range(-2, 2), r.range(-1, 2), r.range(-3, 3)); m.scale.set(r.range(8, 13), r.range(4, 7), r.range(6, 9)); c.add(m); }
-      const a = r() * Math.PI * 2, d = r.range(160, 420);
-      c.position.set(city.size / 2 + Math.cos(a) * d, r.range(70, 120), city.size / 2 + Math.sin(a) * d);
-      c.userData.k = r(); this.clouds.add(c);
-    }
     this.hemi = new THREE.HemisphereLight('#fff', '#b9a48c', 1.2); scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.05;
     const sc = this.sun.shadow.camera; Object.assign(sc, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 220 }); sc.updateProjectionMatrix();
     scene.add(this.sun, this.sun.target);
     scene.fog = new THREE.Fog('#fff', 60, 380);
-    this.tmp = { top: new THREE.Color(), bot: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), a: new THREE.Color(), b: new THREE.Color() };
+    this.tmp = { sky: new THREE.Color(), cl: new THREE.Color(), cd: new THREE.Color(), top: new THREE.Color(), bot: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), a: new THREE.Color(), b: new THREE.Color() };
 
     // 雨：一大把線段，位置在 shader 裡依時間往下掉、繞著鏡頭循環
     const N = 7000, pos = new Float32Array(N * 2 * 3), seed = new Float32Array(N * 2 * 4);
@@ -70,24 +75,28 @@ export class WeatherFx {
           vA = step(seed.x * 7.0 - floor(seed.x * 7.0), uAmount) * (0.25 + 0.4 * seed.z);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ if (vA <= 0.0) discard; gl_FragColor = vec4(uColor, vA); }',
+      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ if (vA <= 0.0) discard; gl_FragColor = vec4(uColor, vA);\n#include <colorspace_fragment>\n }',
     }));
     this.rain.frustumCulled = false; scene.add(this.rain);
 
     // 水窪：路上的深色亮面橢圓，濕的時候才出現
     const pr = rng(city.cfg.seed + 3);
     this.puddles = [];
-    const pmat = new THREE.MeshBasicMaterial({ color: '#9fb6c8', transparent: true, opacity: 0, depthWrite: false, map: glowTexture() });
-    const pgeo = new THREE.CircleGeometry(1, 24);
+    const pmat = new THREE.MeshBasicMaterial({ color: '#9fb6c8', transparent: true, opacity: 0, depthWrite: false, map: puddleTexture() });
+    const pgeo = new THREE.PlaneGeometry(2.3, 2.3); pgeo.rotateX(-Math.PI / 2);
+    const pm = [];
     for (let k = 0; k < 90; k++) {
       const axis = pr() < 0.5, line = pr.int(0, city.G), s = pr.range(10, city.size - 10);
       const off = pr.range(-5.5, 5.5);
       const x = axis ? s : city.P(line) + off, z = axis ? city.P(line) + off : s;
       if (city.inters.some((it) => Math.abs(it.x - x) < city.R / 2 + 3 && Math.abs(it.z - z) < city.R / 2 + 3)) continue;
-      const m = new THREE.Mesh(pgeo, pmat); m.rotation.x = -Math.PI / 2; const rx = pr.range(1.4, 3.2), rz = pr.range(1.0, 2.2);
-      m.scale.set(rx, rz, 1); m.position.set(x, 0.03, z); m.renderOrder = 2; scene.add(m);
+      const rx = pr.range(1.4, 3.2), rz = pr.range(1.0, 2.2);
+      pm.push(new THREE.Matrix4().makeScale(rx, 1, rz).setPosition(x, 0.034, z));
       this.puddles.push({ x, z, rx, rz });
     }
+    // 九十個水窪合成一次繪圖（以前一個一次）
+    const pmesh = new THREE.InstancedMesh(pgeo, pmat, pm.length); pm.forEach((m, k) => pmesh.setMatrixAt(k, m));
+    pmesh.renderOrder = 2; pmesh.frustumCulled = false; scene.add(pmesh); this.puddleMesh = pmesh;
     this.puddleMat = pmat;
 
     // 閃電
@@ -118,21 +127,20 @@ export class WeatherFx {
     const A = L(w.prevId), B = L(w.id), k = w.blend;
     const T = this.tmp;
     const mix = (key, out) => out.set(A[key]).lerp(T.b.set(B[key]), k);
-    mix('top', T.top); mix('bot', T.bot); mix('fog', T.fog); mix('sun', T.sun);
+    mix('top', T.top); mix('bot', T.bot); mix('fog', T.fog); mix('sun', T.sun); mix('sky', T.sky); mix('cl', T.cl); mix('cd', T.cd);
     const num = (key) => A[key] + (B[key] - A[key]) * k;
-    this.skyU.top.value.copy(T.top); this.skyU.bot.value.copy(T.bot);
+    this.skyU.top.value.copy(T.top); this.skyU.bot.value.copy(T.bot); this.skyU.cl.value.copy(T.cl); this.skyU.cd.value.copy(T.cd);
     this.sky.position.copy(cam.position);
     this.scene.fog.color.copy(T.fog);
     this.scene.fog.near = 50 - w.rain * 25; this.scene.fog.far = 360 - w.rain * 200 - w.wind * 40;
-    this.hemi.intensity = num('hemi'); this.hemi.color.copy(T.top).lerp(T.a.set('#ffffff'), 0.55);
-    this.hemi.groundColor.set('#b9a48c').lerp(T.a.set('#334'), w.night * 0.6);
+    this.hemi.intensity = num('hemi'); this.hemi.color.copy(T.sky);
+    this.hemi.groundColor.set('#c9a088').lerp(T.a.set('#4a4058'), w.night * 0.7);
     this.sun.color.copy(T.sun); this.sun.intensity = num('sunI');
     const el = num('sunEl'), az = num('sunAz');
     this.sun.position.set(focus.x + Math.cos(az) * 60 * Math.cos(el), 60 * Math.sin(el) + 20, focus.z + Math.sin(az) * 60 * Math.cos(el));
     this.sun.target.position.set(focus.x, 0, focus.z);
-    // 雲：天氣差時變灰、變低
-    this.cloudMat.color.set('#ffffff').lerp(T.a.set('#5a6470'), clamp(w.rain * 0.7 + w.night * 0.3, 0, 1));
-    this.clouds.children.forEach((c) => { c.position.x += (wind.x * 0.4 + 0.6) * dt; if (c.position.x > this.city.size / 2 + 450) c.position.x -= 900; c.position.y = 100 - w.rain * 30 + c.userData.k * 20; });
+    // 雲：雨越大雲越多，風越大飄越快
+    this.skyU.amt.value = 0.42 + w.rain * 0.45 + w.wind * 0.2; this.skyU.drift.value += dt * (0.004 + this.gust * 0.05);
     // 雨
     this.rainU.uTime.value = t; this.rainU.uCenter.value.set(cam.position.x, 0, cam.position.z);
     this.rainU.uWind.value.set(wind.x, wind.z); this.rainU.uAmount.value = w.rain;
@@ -144,8 +152,9 @@ export class WeatherFx {
     const f = this.flash > 0.7 ? 1 : this.flash * 0.6;
     this.skyU.flash.value = f * 0.8; this.hemi.intensity += f * 1.6;
     // 水窪
-    this.puddleMat.opacity = clamp(w.wet * 0.55, 0, 0.5);
-    this.puddleMat.color.set(w.night > 0.5 ? '#ffd9a0' : '#cfe0ec');
+    // 水窪映著天空：顏色跟著現在的天色走
+    this.puddleMat.opacity = clamp(w.wet * 0.9, 0, 0.8); this.puddleMesh.visible = this.puddleMat.opacity > 0.01;
+    this.puddleMat.color.copy(T.top).lerp(T.bot, 0.55).lerp(T.a.set('#ffffff'), 0.12);
     // 颱風飛行物
     this.updateDebris(dt, w, focus, wind);
   }
@@ -175,5 +184,5 @@ export class WeatherFx {
     }
   }
 
-  inPuddle(x, z) { return this.puddleMat.opacity > 0.25 && this.puddles.some((p) => { const dx = (x - p.x) / p.rx, dz = (z - p.z) / p.rz; return dx * dx + dz * dz < 1; }); }
+  inPuddle(x, z) { return this.puddleMat.opacity > 0.41 && this.puddles.some((p) => { const dx = (x - p.x) / p.rx, dz = (z - p.z) / p.rz; return dx * dx + dz * dz < 1; }); }
 }

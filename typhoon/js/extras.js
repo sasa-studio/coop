@@ -51,7 +51,7 @@ function buildCat(look) {
   const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.5, 8), toon(look.body)); tm.position.y = 0.25; addOutline(tm, 0.7); tail.add(tm); tail.rotation.x = -0.5;
   g.add(body, belly, head, tail);
   g.userData = { head, tail, body };
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  body.castShadow = hd.castShadow = true;   // 眼睛鼻子那麼小，不用各算一次影子
   return g;
 }
 
@@ -84,6 +84,7 @@ export class Extras {
     let ev = null;
     for (const c of this.cats) {
       const u = c.m.userData;
+      c.m.visible = Math.hypot(player.x - c.x, player.z - c.z) < 60;   // 遠到只剩幾個像素就不畫（一隻貓要十幾次繪圖）
       u.tail.rotation.z = Math.sin(t * 2.2 + c.ph) * 0.4;
       u.body.scale.y = 0.8 + Math.sin(t * 2 + c.ph) * 0.02;
       const d = Math.hypot(player.x - c.x, player.z - c.z);
