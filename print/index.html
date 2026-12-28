@@ -143,7 +143,7 @@
   </section>
 </main>
 
-<footer><p>印得出來，由沙漏工作室製作　<a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>　<a href="../privacy/">隱私權政策</a></p><p>範例名片與傳單是虛構店家。各印刷廠規格不同，送印前請以該廠的完稿須知為準。</p></footer>
+<footer><p>自己動手：<a href="guide/">AI 圖被印刷廠退件的五個原因</a>　<a href="logo/">AI 畫的 LOGO 怎麼轉向量檔</a></p><p>印得出來，由沙漏工作室製作　<a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>　<a href="../privacy/">隱私權政策</a></p><p>範例名片與傳單是虛構店家。各印刷廠規格不同，送印前請以該廠的完稿須知為準。</p></footer>
 
 <dialog id="pay" aria-labelledby="payT">
   <form method="dialog"><button class="x" aria-label="關閉">×</button></form>
@@ -161,5 +161,6 @@
 </dialog>
 <dialog id="big" aria-label="放大預覽"><form method="dialog"><button class="x" aria-label="關閉">×</button></form><div class="bigbox" id="bigbox"></div></dialog>
 <script type="module" src="print.js?v=2"></script>
+<script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('print', { try: '#file, [data-sample]', get: '#get', ask: '#a-send' })).catch(() => {});</script>
 </body>
 </html>

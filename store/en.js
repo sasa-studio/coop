@@ -1,9 +1,9 @@
 // 產品總站英文對照（js/i18n.js 切到 EN 時用）。新增作品格子時這裡也要加英文，tests 會抓漏翻。
 SasaI18n.add({
   '沙漏工作室｜電子賀卡、小店公告、貼圖與小遊戲': 'Sasa Studio | E-cards, shop posts, stickers and mini games',
-  '聖誕、跨年快到了：': 'Christmas and New Year are coming: ',
+  'AI 畫的名片、LOGO，印刷廠說不能印？': 'Print shop rejected your AI-made card or logo? ',
   '會動的電子賀卡': 'Animated e-cards',
-  '免費就能寫一張，互動版 NT$150 可做 30 張': ' are free to write, or NT$150 for 30 interactive cards',
+  '免費檢查圖檔': 'Check your image for free',
   '沙漏工作室': 'Sasa Studio',
   '小工具與小禮物': 'Little tools & little gifts',
   '全部作品': 'All products',

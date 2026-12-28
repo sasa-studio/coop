@@ -1,0 +1,15 @@
+/* 印得出來：教學頁（guide/、logo/）。顏色與基本元件沿用 print.css */
+.read{padding-block:clamp(20px,5vw,56px) 56px}
+.read h1{font-size:clamp(2rem,5vw,3.4rem)}
+.read h2{margin-top:clamp(40px,6vw,64px)}
+.read h3{font-size:1.15rem;margin:28px 0 0}
+.read>p,.read>ul,.read>ol{max-width:42em}
+.read .lead{font-size:1.15rem;color:#333a45}
+.read li{margin:.35em 0}
+.read a:not(.go){text-underline-offset:4px}
+.wide{overflow-x:auto}.wide table{min-width:640px}
+.wide thead th:last-child,.wide tbody td:last-child{box-shadow:none}.wide tbody td:last-child{font-weight:400}
+.wide tbody th{font-weight:700}
+.cta{display:grid;grid-template-columns:1fr minmax(220px,300px);gap:16px 32px;align-items:center;margin:36px 0;padding:22px 24px;background:var(--sheet);border-top:4px solid var(--mg)}
+.cta p{margin:0}
+@media (max-width:820px){.cta{grid-template-columns:1fr}}

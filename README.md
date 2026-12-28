@@ -135,4 +135,12 @@
 - 不掛沙沙的獨立品牌。檢查免費；印刷檔 NT$199 處理 10 張，用 Gumroad 通行碼（license key）開通，頁面直接向 Gumroad 查碼與扣次數。商品上架後把 `print/print.js` 的 `SHOP.live` 改 true、填 `SHOP.id`。
 - `engine.js` 排版、抽主色、轉 CMYK、寫 PDF；`trace.js` 自製描圖（次像素邊界＋貝茲擬合）；`worker.js` 背景計算。全部在瀏覽器內做，圖不上傳。
 - `rgb2cmyk33.bin`（33³×CMYK，總墨量已壓在 248%）與 `cmyk2rgb17.bin`（17⁴×RGB，螢幕模擬用）由 colord 的 FOGRA39L_coated.icc 經 LittleCMS 算出。
+- 教學頁 `print/guide/`（退件五原因）、`print/logo/`（LOGO 轉向量）給搜尋引擎帶人進來，樣式在 `print/guide.css`。價格有改，兩頁的數字要一起改。
 - 測試：`node print/tests/playtest.cjs`（桌機＋手機整套流程，Gumroad 用假回應）；單張試做 `node print/tests/run.mjs 圖 輸出資料夾 '{"id":"card"}'`。改 JS／CSS 要一起改 `?v=`。
+
+## 商品頁計數（js/shop_count.js）
+- 跟小檢定同一套匿名計數（`mini/plays/<代號>/<日>`，主控台「資料」看），每支裝置每天每種只記一次，`?staff=1` 開過的裝置不算。
+- `<頁>v` 進站、`<頁>buy` 按了通往 Gumroad 的連結。頁的代號：`print`、`printguide`、`printlogo`、`store`、`shop`、`studio`、`card`、`bday`、`stream`、`gift`。
+- 印得出來另外記 `printtry`（選了圖或按範例）、`printget`（按下載印刷檔）、`printask`（按詢問報價）；總站另外記 `storeprint`（從總站點去印得出來）。
+- 看法：進站很少＝沒人看到，要加宣傳；進站多、試用少＝開頭沒說清楚；試用多、購買少＝價格或信任感的問題。
+- 測試：`node js/tests/shop_count_test.cjs`。

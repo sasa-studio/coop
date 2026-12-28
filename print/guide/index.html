@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 圖被印刷廠退件？五個原因、需要的像素與自己修的方法｜印得出來</title>
+<meta name="description" content="AI 畫的名片、傳單送印被退件，多半是沒出血、RGB、解析度不夠、不是向量或字太靠邊。附各尺寸需要的像素對照表，和自己修的方法。">
+<link rel="canonical" href="https://sasa-games.web.app/print/guide/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="印得出來">
+<meta property="og:title" content="AI 圖被印刷廠退件，問題多半在這五個">
+<meta property="og:description" content="AI 畫的名片、傳單送印被退件，多半是沒出血、RGB、解析度不夠、不是向量或字太靠邊。附各尺寸需要的像素對照表，和自己修的方法。">
+<meta property="og:url" content="https://sasa-games.web.app/print/guide/">
+<meta property="og:image" content="https://sasa-games.web.app/print/art/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../art/icon.svg">
+<link rel="stylesheet" href="../print.css?v=1">
+<link rel="stylesheet" href="../guide.css?v=1">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "AI 圖被印刷廠退件，問題多半在這五個", "description": "AI 畫的名片、傳單送印被退件，多半是沒出血、RGB、解析度不夠、不是向量或字太靠邊。附各尺寸需要的像素對照表，和自己修的方法。", "inLanguage": "zh-Hant-TW", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "mainEntityOfPage": "https://sasa-games.web.app/print/guide/", "image": "https://sasa-games.web.app/print/art/og.jpg", "author": {"@type": "Organization", "name": "沙漏工作室"}, "publisher": {"@type": "Organization", "name": "沙漏工作室"}}</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../"><img src="../art/icon.svg" alt="" width="30" height="30">印得出來</a>
+  <nav><a href="../">免費檢查圖檔</a><a href="../logo/">LOGO 轉向量</a></nav>
+</header>
+<main class="read">
+  <h1>AI 圖被印刷廠退件，<br>問題多半在這五個</h1>
+  <p class="lead">圖在螢幕上好好的，印刷廠卻說不能印。下面先用一張表看圖夠不夠大，再說五個原因各要怎麼修。</p>
+  <h2>先看你的圖夠不夠大</h2>
+  <p>印刷一般以 300 dpi 為準，也就是每 2.54 公分要有 300 個像素。AI 給的圖短邊常見是 1024 像素，印名片夠用，放到 A4 就只剩一百多 dpi，近看會糊。</p>
+  <div class="wide"><table>
+    <thead><tr><th scope="col">品項</th><th scope="col">成品尺寸</th><th scope="col">加出血後</th><th scope="col">300 dpi 需要的像素</th><th scope="col">短邊 1024 像素的圖印出來</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">名片</th><td>90×54 mm</td><td>92×56 mm</td><td>1,087×662</td><td>約 464 dpi</td></tr>
+      <tr><th scope="row">方形貼紙 5 公分</th><td>50×50 mm</td><td>53×53 mm</td><td>626×626</td><td>約 491 dpi</td></tr>
+      <tr><th scope="row">A6 小卡</th><td>105×148 mm</td><td>107×150 mm</td><td>1,264×1,772</td><td>約 243 dpi</td></tr>
+      <tr><th scope="row">A5 傳單</th><td>148×210 mm</td><td>150×212 mm</td><td>1,772×2,504</td><td>約 173 dpi</td></tr>
+      <tr><th scope="row">A4 傳單</th><td>210×297 mm</td><td>212×299 mm</td><td>2,504×3,532</td><td>約 123 dpi</td></tr>
+      <tr><th scope="row">A3 海報</th><td>297×420 mm</td><td>299×422 mm</td><td>3,532×4,985</td><td>約 87 dpi</td></tr>
+    </tbody>
+  </table></div>
+  <p class="fine">出血以每邊 1 mm 計算，貼紙是 1.5 mm。有些印刷廠要 3 mm，以你要送的那家為準。</p>
+  <aside class="cta"><p><b>不想自己算？</b><br>把圖丟進來，會直接告訴你印出來大約幾 dpi。圖不會上傳。</p><a class="go" href="../">選一張圖，免費檢查</a></aside>
+
+  <h2>印刷廠退件的五個原因，和自己修的方法</h2>
+  <h3>1. 沒有出血</h3>
+  <p>紙是印好才裁的，刀子會有些微偏差。底色如果剛好停在邊界，裁歪一點就露白邊，所以圖要比成品大一圈。</p>
+  <p><b>自己修：</b>底色是單一顏色，把畫布加大再補同一個顏色就好。底是花紋或照片，請 AI 把畫面往外延伸，或把整張圖放大一點，讓邊緣被裁掉。</p>
+  <h3>2. 顏色是 RGB</h3>
+  <p>螢幕用光混色，印刷用四種油墨混色。螢光藍、亮紫、亮綠這類顏色，油墨調不出來，印出來會變暗。</p>
+  <p><b>自己修：</b>用 Photoshop、Affinity 或免費的 Krita 轉成 CMYK，轉完先看顏色還能不能接受。最保險的是一開始就避開螢光色。</p>
+  <h3>3. 解析度不夠</h3>
+  <p>照上面的表對一下。只差一點，可以請 AI 重新輸出大一點的圖。差很多的話，用放大工具只會把糊的地方放大，字和 LOGO 改成向量比較有效。</p>
+  <h3>4. 字和 LOGO 不是向量</h3>
+  <p>AI 給的 PNG、JPG 都是一格一格的像素，存成 PDF 也不會變成向量。做法寫在另一篇：<a href="../logo/">AI 畫的 LOGO 怎麼轉成向量檔</a>。</p>
+  <h3>5. 字太靠邊</h3>
+  <p>重要的字和圖，離裁切線至少留 3 mm。AI 很常把字排到邊邊，看起來沒事，裁下去就少一角。</p>
+
+  <h2>還有一個機器查不出來的：錯字</h2>
+  <p>AI 畫的中文字常常多一撇、少一點，或整個字是假的。電話、地址、網址請一個字一個字對過，印下去就不能改了。</p>
+
+  <h2>送印前照著看一遍</h2>
+  <ul>
+    <li>尺寸是成品加出血，不是剛好的成品尺寸</li>
+    <li>色彩模式是 CMYK</li>
+    <li>印出來有 300 dpi，或字和 LOGO 是向量</li>
+    <li>字已經轉外框，或字型有嵌進檔案</li>
+    <li>離裁切線 3 mm 內沒有重要內容</li>
+    <li>電話、地址、中文字都對過</li>
+    <li>看過那家印刷廠的完稿須知</li>
+  </ul>
+  <aside class="cta"><p><b>一次檢查前五項</b><br>免費，不限次數。需要改好的印刷檔（CMYK、含出血的 PDF），NT$199 可以處理 10 張圖。</p><a class="go" href="../">選一張圖，免費檢查</a></aside>
+
+</main>
+<footer><p>印得出來，由沙漏工作室製作　<a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>　<a href="../../privacy/">隱私權政策</a></p><p>各印刷廠規格不同，送印前請以該廠的完稿須知為準。</p></footer>
+<script type="module">import('../../js/shop_count.js?v=1').then((m) => m.track('printguide')).catch(() => {});</script>
+</body>
+</html>
