@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>印得出來｜AI 圖轉印刷檔：名片、LOGO、傳單免費檢查，一鍵補出血、轉 CMYK 向量 PDF</title>
+<meta name="description" content="AI 畫的名片、LOGO、傳單，印刷廠說不能印？免費檢查解析度、出血、CMYK 顏色與裁切安全，再直接輸出印刷用 PDF。圖片只在你的電腦處理，不會上傳。">
+<link rel="canonical" href="https://sasa-games.web.app/print/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="印得出來">
+<meta property="og:title" content="AI 畫的圖，印刷廠不收？">
+<meta property="og:description" content="免費檢查哪裡不能印，再直接輸出有出血、CMYK 的印刷用 PDF。">
+<meta property="og:url" content="https://sasa-games.web.app/print/">
+<meta property="og:image" content="https://sasa-games.web.app/print/art/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="art/icon.svg">
+<link rel="stylesheet" href="print.css?v=1">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><img src="art/icon.svg" alt="" width="30" height="30">印得出來</a>
+  <nav><a href="#how">會幫你處理什麼</a><a href="#price">價格</a><a href="#hand">請工作室代做</a></nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="say">
+      <h1>AI 畫的圖，<br>印刷廠不收？</h1>
+      <p>把圖丟進來，馬上看到哪裡不能印、印出來會變什麼顏色。沒問題了再下載印刷檔。</p>
+    </div>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
+      <b>選一張圖，或拖進來</b>
+      <span>PNG、JPG、WebP。圖只在你的瀏覽器裡處理，不會上傳。</span>
+    </label>
+    <p class="try">手邊沒有圖？<button type="button" data-sample="card">用名片範例試</button><button type="button" data-sample="flyer">用傳單範例試</button></p>
+  </section>
+
+  <section class="desk" id="desk" hidden>
+    <div class="stage">
+      <div class="tabs" role="tablist" aria-label="預覽">
+        <button type="button" role="tab" data-view="page" aria-selected="true">你的圖</button>
+        <button type="button" role="tab" data-view="proof" aria-selected="false">印出來的顏色</button>
+        <button type="button" role="tab" data-view="out" aria-selected="false">印刷檔預覽</button>
+      </div>
+      <div class="sheet" id="sheet"><canvas id="cv"></canvas><i class="trim" id="trim"></i><i class="safe" id="safe"></i><div class="busy" id="busy" role="status" hidden>處理中…</div></div>
+      <p class="legend"><span class="k-trim">裁切線</span><span class="k-safe">安全線（字放在裡面）</span><button type="button" id="zoom" class="link" hidden>放大看細節</button></p>
+    </div>
+
+    <div class="side">
+      <fieldset class="set">
+        <legend>要印什麼</legend>
+        <div class="row">
+          <label>品項<select id="size"></select></label>
+          <label>方向<select id="rot"><option value="0">橫式</option><option value="1">直式</option></select></label>
+        </div>
+        <div class="row" id="custom" hidden>
+          <label>寬（mm）<input id="cw" type="number" min="10" max="1000" step="1" value="100" inputmode="decimal"></label>
+          <label>高（mm）<input id="ch" type="number" min="10" max="1000" step="1" value="100" inputmode="decimal"></label>
+        </div>
+        <div class="row">
+          <label>每邊出血（mm）<input id="bleed" type="number" min="0" max="10" step="0.5" value="1" inputmode="decimal"></label>
+          <label>圖的比例不合時<select id="fit"><option value="cover">填滿，裁掉多的</option><option value="contain">完整保留，補底色</option></select></label>
+        </div>
+        <div class="row">
+          <label>輸出方式<select id="mode"><option value="vector">向量（字、LOGO）</option><option value="photo">照片（含漸層）</option></select></label>
+          <label id="colorsBox">顏色數<select id="colors"><option value="0">自動</option><option value="2">最多 2 色</option><option value="4">最多 4 色</option><option value="8">最多 8 色</option><option value="16">最多 16 色</option><option value="32">最多 32 色</option></select></label>
+        </div>
+      </fieldset>
+
+      <h2 id="verdict">檢查結果</h2>
+      <ul class="checks" id="checks" aria-live="polite"></ul>
+
+      <div class="buy">
+        <button type="button" class="go" id="get">下載印刷檔</button>
+        <p id="getHint">NT$199 可以處理 10 張圖，同一張圖改尺寸重下載不另計。</p>
+        <button type="button" class="link" id="other">換一張圖</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <h2>印刷廠退件的五個原因，這裡一次處理</h2>
+    <div class="pair">
+      <figure><img src="art/zoom_before.webp" width="640" height="420" alt="AI 名片原圖放大：字的邊緣糊成鋸齒" loading="lazy"><figcaption>AI 給的圖，放大之後</figcaption></figure>
+      <figure><img src="art/zoom_after.webp" width="640" height="420" alt="轉成向量後放大：字的邊緣平滑銳利" loading="lazy"><figcaption>轉成向量，放多大都銳利</figcaption></figure>
+    </div>
+    <dl class="fix">
+      <div><dt>沒有出血</dt><dd>裁切會有零點幾公釐的誤差，圖要比成品大一圈。純色底直接延伸，花紋底往外鏡射。</dd></div>
+      <div><dt>顏色是 RGB</dt><dd>螢幕上的螢光藍、亮紫印不出來。轉成 CMYK，並先給你看印出來的樣子。</dd></div>
+      <div><dt>不是向量</dt><dd>LOGO 和字描成曲線，招牌、貼紙、制服都能用同一個檔。</dd></div>
+      <div><dt>墨太厚</dt><dd>總墨量壓在 250% 以內，接近全黑的字改成單色黑，不容易糊、不容易沾背。</dd></div>
+      <div><dt>字太靠邊</dt><dd>畫出裁切線與 3 mm 安全線，超出去會提醒你。</dd></div>
+    </dl>
+  </section>
+
+  <section class="price" id="price">
+    <h2>檢查免費，要檔案再付</h2>
+    <table>
+      <thead><tr><th scope="col"></th><th scope="col">免費</th><th scope="col">印刷檔 NT$199</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">五項檢查、印刷顏色預覽</th><td>不限次數</td><td>不限次數</td></tr>
+        <tr><th scope="row">印刷檔預覽（可放大）</th><td>有</td><td>有</td></tr>
+        <tr><th scope="row">PDF（CMYK、含出血與裁切框）</th><td>—</td><td>10 張圖</td></tr>
+        <tr><th scope="row">SVG 向量檔、去底 SVG</th><td>—</td><td>10 張圖</td></tr>
+        <tr><th scope="row">給印刷廠的規格說明</th><td>—</td><td>有</td></tr>
+      </tbody>
+    </table>
+    <p>在 Gumroad 用信用卡付款，付完馬上拿到通行碼。印刷廠因為檔案規格退件，七天內把退件原因寄給我們，免費修到能印，修不好就退款。</p>
+  </section>
+
+  <section class="hand" id="hand">
+    <div>
+      <h2>圖很複雜，或字是錯的？</h2>
+      <p>AI 常把中文字畫錯，或把照片和字混在一起，這種圖自動轉不漂亮。交給工作室代做：重打文字、重描 LOGO、重排版面，逐張檢查後交件。</p>
+      <ul>
+        <li>單一 LOGO 重描成向量　<b>NT$490 起</b></li>
+        <li>名片、貼紙整理成完稿，含重打文字　<b>NT$690 起</b></li>
+        <li>A4 傳單整理成完稿　<b>NT$990 起</b></li>
+      </ul>
+      <p>先報價，你確認後才付款。做好先給你看，修改兩次以內不加錢。</p>
+    </div>
+    <form id="ask" novalidate>
+      <label>要處理什麼<select id="a-svc"><option>單一 LOGO 重描</option><option>名片或貼紙完稿</option><option>A4 傳單完稿</option><option>其他</option></select></label>
+      <label>你的信箱<input id="a-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
+      <label>尺寸、數量、想改的地方<textarea id="a-note" rows="4" maxlength="560"></textarea></label>
+      <p class="msg" id="a-msg" role="status"></p>
+      <button class="go" type="submit" id="a-send">詢問報價</button>
+      <p class="fine">一個工作天內回信，圖檔在回信時再附就好。</p>
+    </form>
+  </section>
+
+  <section class="faq">
+    <h2>常見問題</h2>
+    <details><summary>印刷廠說要 AI 檔，PDF 可以嗎？</summary><p>這裡說的「AI 檔」是 Adobe Illustrator 的檔案，不是人工智慧。向量模式輸出的 PDF 裡是真正的曲線，Illustrator 可以打開。多數印刷廠也直接收 PDF；下單前還是先看該廠的完稿須知。</p></details>
+    <details><summary>輸出後字還能改嗎？</summary><p>不能用打字的方式改，字已經變成曲線（印刷廠稱為「轉外框」），好處是不會缺字型。要改字請先在原圖改好，或請工作室代做。</p></details>
+    <details><summary>照片會變清楚嗎？</summary><p>不會。照片類的圖只會補出血、轉顏色、放進正確尺寸，原本的解析度不夠就是不夠，檢查結果會直接告訴你印出來大約幾 dpi。</p></details>
+    <details><summary>印出來的顏色會跟預覽一模一樣嗎？</summary><p>會很接近，不會完全相同。預覽是用國際標準的銅版紙印刷特性（FOGRA39）模擬，實際還會受紙張、機器和你的螢幕影響。對顏色很在意，請向印刷廠要打樣。</p></details>
+    <details><summary>我的圖會被看到嗎？</summary><p>不會。檢查、轉檔都在你的瀏覽器裡完成，圖沒有傳出去。只有你請工作室代做、主動寄圖來時，我們才會收到。</p></details>
+    <details><summary>AI 畫的 LOGO 可以商用嗎？</summary><p>要看你用的 AI 工具授權，也要確認沒有跟別人的商標太像。我們只處理檔案格式，沒有替你查商標。請不要拿別人的 LOGO 來轉。</p></details>
+  </section>
+</main>
+
+<footer><p>印得出來，由沙漏工作室製作　<a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>　<a href="../privacy/">隱私權政策</a></p><p>範例名片與傳單是虛構店家。各印刷廠規格不同，送印前請以該廠的完稿須知為準。</p></footer>
+
+<dialog id="pay" aria-labelledby="payT">
+  <form method="dialog"><button class="x" aria-label="關閉">×</button></form>
+  <h2 id="payT">下載印刷檔</h2>
+  <div id="payAsk">
+    <p>你會拿到一個壓縮檔：<span id="payList"></span></p>
+    <a class="go" id="payBuy" target="_blank" rel="noopener">用信用卡購買通行碼 NT$199</a>
+    <p id="paySoon" hidden>線上付款還沒開放。急著要檔案，請先到下方「詢問報價」留信箱，我們直接幫你做。</p>
+    <p class="fine" id="payFine">付款完成後，Gumroad 頁面和信件裡會有一組通行碼，貼回這裡。可以處理 10 張圖。</p>
+    <label>通行碼<input id="key" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"></label>
+    <p class="msg" id="payMsg" role="status"></p>
+    <button type="button" class="go dark" id="useKey">用通行碼下載</button>
+  </div>
+  <div id="payDone" hidden><p>已經開始下載。沒有跳出來的話，<a id="again" download>點這裡再下載一次</a>。</p><p id="left"></p><p class="fine">上傳到印刷廠時用「印刷檔.pdf」，說明文字檔可以一起附上。</p></div>
+</dialog>
+<dialog id="big" aria-label="放大預覽"><form method="dialog"><button class="x" aria-label="關閉">×</button></form><div class="bigbox" id="bigbox"></div></dialog>
+<script type="module" src="print.js?v=1"></script>
+</body>
+</html>
