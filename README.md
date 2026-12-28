@@ -130,3 +130,9 @@
 ## 搜尋與分享預覽（2026-12-21）
 - 每個遊戲頁都有 `og:image`（同資料夾的 `og.jpg`，1200×630 遊戲畫面）、描述與 `canonical`（一律指向 https://sasa-games.web.app/ ），貼到 LINE、臉書、Threads 會出大圖預覽。從 `sasa-game` 同步 index.html 時不要把這些 meta 蓋掉；新遊戲頁照著加，並加進 `sitemap.xml`。
 - `robots.txt`、`sitemap.xml` 在根目錄；`google9b610e8bd6c8e8c8.html` 是 Google Search Console 驗證檔，不能刪。
+
+## 印得出來（print/）：AI 圖轉印刷檔
+- 不掛沙沙的獨立品牌。檢查免費；印刷檔 NT$199 處理 10 張，用 Gumroad 通行碼（license key）開通，頁面直接向 Gumroad 查碼與扣次數。商品上架後把 `print/print.js` 的 `SHOP.live` 改 true、填 `SHOP.id`。
+- `engine.js` 排版、抽主色、轉 CMYK、寫 PDF；`trace.js` 自製描圖（次像素邊界＋貝茲擬合）；`worker.js` 背景計算。全部在瀏覽器內做，圖不上傳。
+- `rgb2cmyk33.bin`（33³×CMYK，總墨量已壓在 248%）與 `cmyk2rgb17.bin`（17⁴×RGB，螢幕模擬用）由 colord 的 FOGRA39L_coated.icc 經 LittleCMS 算出。
+- 測試：`node print/tests/playtest.cjs`（桌機＋手機整套流程，Gumroad 用假回應）；單張試做 `node print/tests/run.mjs 圖 輸出資料夾 '{"id":"card"}'`。改 JS／CSS 要一起改 `?v=`。
