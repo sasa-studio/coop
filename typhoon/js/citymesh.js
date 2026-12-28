@@ -79,6 +79,50 @@ function splitByCell(buf, cell) {
   return [...out.values()].map((o) => o.b);
 }
 
+// 這間店的鐵捲門最多拉到哪裡（1＝全關）。取餐的店留一截透光，其他每三間留一間；連著幾間的高度也不一樣，颱風天的街上才有燈。
+export function shutMax(l, i) { return l.big ? 1 : l.sign >= 0 ? [0.34, 0.5][i % 2] : i % 3 === 1 ? 0.62 : 1; }
+
+// 店面裡面的「房間」：只有一片四邊形，在著色器裡算視線會打到後牆、側牆、天花板還是地板，
+// 所以走過去的時候裡面會跟著錯開，看得出前框、玻璃、室內三層。完全不增加三角形。
+// 頂點顏色的紅色存店面寬度（公尺／20）；貼圖第 10（住家鐵門）、11（半拉鐵捲門）格是平的，不做房間。
+const ROOM_VERT = `attribute vec3 color; varying vec2 vQ; varying float vKind; varying float vWide; varying vec3 vRay;
+void main() {
+  vec2 cell = floor( vec2( uv.x, 1.0 - uv.y ) * 4.0 );
+  vKind = cell.y * 4.0 + cell.x; vWide = color.r * 20.0;
+  vQ = vec2( uv.x - cell.x * 0.25 - 0.001, uv.y - ( 1.0 - ( cell.y + 1.0 ) * 0.25 ) - 0.001 ) / 0.248;
+  vec3 V = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
+  vRay = vec3( V.x * normal.z - V.z * normal.x, V.y, - dot( V, normal ) );`;
+const ROOM_FRAG = `varying vec2 vQ; varying float vKind; varying float vWide; varying vec3 vRay;
+const float ROOM_H = 2.7, ROOM_D = 1.25;
+vec3 roomColor( sampler2D tx, vec2 muv ) {
+  vec2 gx = dFdx( muv ), gy = dFdy( muv );
+  float kind = floor( vKind + 0.5 );
+  if ( kind > 9.5 && kind < 11.5 ) return textureGrad( tx, muv, gx, gy ).rgb;
+  vec2 p = vQ * vec2( vWide, ROOM_H );
+  bool glass = kind > 2.5 && kind != 8.0;
+  // 第一層：門框、玻璃的直框、橫框與踢腳
+  float m = vWide / max( 2.0, floor( vWide / 1.7 + 0.5 ) ), e = min( p.x, vWide - p.x );
+  float mul = abs( fract( p.x / m + 0.5 ) - 0.5 ) * m;
+  if ( e < 0.09 || p.y > ROOM_H - 0.1 || ( glass && ( mul < 0.04 || p.y < 0.3 || abs( p.y - 2.08 ) < 0.035 ) ) ) return vec3( 0.075, 0.032, 0.022 );
+  // 第三層：視線打到房間的哪一面
+  vec3 d = vec3( vRay.xy, max( vRay.z, 0.001 ) );
+  float tb = ROOM_D / d.z;
+  float ts = ( d.x > 0.0 ? vWide - p.x : - p.x ) / ( abs( d.x ) < 0.0001 ? 0.0001 : d.x );
+  float ty = ( d.y > 0.0 ? ROOM_H - p.y : - p.y ) / ( abs( d.y ) < 0.0001 ? 0.0001 : d.y );
+  float t = min( tb, min( ts, ty ) ), z = t * d.z / ROOM_D;
+  vec3 c;
+  if ( t == tb ) {
+    vec2 h = clamp( ( p + d.xy * t ) / vec2( vWide, ROOM_H ), 0.03, 0.97 );
+    c = textureGrad( tx, muv + ( h - vQ ) * 0.248, gx, gy ).rgb * 1.12;
+  } else if ( t == ts ) c = vec3( 0.66, 0.35, 0.15 ) * ( 0.34 + 0.5 * z );
+  else if ( d.y > 0.0 ) c = vec3( 0.62, 0.34, 0.16 ) * ( 0.22 + 0.4 * z );
+  else c = vec3( 0.42, 0.2, 0.1 ) * ( 0.42 + 0.5 * z );
+  // 第二層：玻璃上斜斜的一道反光
+  if ( glass ) { float k = fract( ( p.x + p.y * 0.45 ) / m ); c = mix( c, vec3( 0.62, 0.72, 0.72 ), k > 0.62 && k < 0.78 ? 0.16 : 0.03 ); }
+  return c;
+}
+void main() {`;
+
 function withOutline(mesh, scale = 1) {
   const o = new THREE.Mesh(mesh.geometry, outlineMaterial(scale));
   o.raycast = () => {}; o.frustumCulled = mesh.frustumCulled; mesh.add(o); return mesh;
@@ -125,7 +169,7 @@ export function buildCityMesh(city, scene) {
   }
 
   // ---- 標線：中央雙黃線、車道虛線、斑馬線、停止線、機車待轉區 ----
-  const Y = 0.025, yellow = C('#f2c14e'), lineW = C('#f4f1ea');
+  const Y = 0.025, yellow = C('#dfae4c'), lineW = C('#cdbda2');   // 標線是舊舊的米白，不是純白：斑馬線不能比招牌還搶眼
   const flat = (x0, z0, x1, z1, col, y = Y) => marks.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], col);
   for (let i = 0; i <= G; i++) {
     for (let j = 0; j < G; j++) {
@@ -205,13 +249,13 @@ export function buildCityMesh(city, scene) {
     // 一樓：騎樓退縮或貼齊
     const ad = l.ad;
     const g0 = { x0: rect.x0 + (l.dir[0] < 0 ? ad : 0), x1: rect.x1 - (l.dir[0] > 0 ? ad : 0), z0: rect.z0 + (l.dir[1] < 0 ? ad : 0), z1: rect.z1 - (l.dir[1] > 0 ? ad : 0) };
-    const gWall = wall.clone().multiplyScalar(0.8);
+    const gWall = wall.clone().multiplyScalar(ad > 0 ? 0.62 : 0.8);   // 騎樓裡面的牆比外面暗，前後才分得開
     solid.box(g0.x0, 0.16, g0.z0, g0.x1, fh, g0.z1, gWall, null, '-y');
     // 店面＋鐵捲門：貼在一樓正面
     const fx = l.fx + inX * ad - l.dir[0] * -0.02, fz = l.fz + inZ * ad - l.dir[1] * -0.02;
     const sw = l.w - 1.0;
-    addFrontQuad(shops, l, fx, fz, sw, 0.16, 2.7, white, TX.shopUV(shopKind(city, li)));
-    addFrontQuad(shut, l, fx + l.dir[0] * 0.03, fz + l.dir[1] * 0.03, sw, 0.16, 2.7, white, [[0, 0], [sw / 2, 0], [sw / 2, 1], [0, 1]]);
+    addFrontQuad(shops, l, fx, fz, sw, 0.16, 2.7, new THREE.Color(sw / 20, 0, 0), TX.shopUV(shopKind(city, li)));
+    addFrontQuad(shut, l, fx + l.dir[0] * 0.03, fz + l.dir[1] * 0.03, sw, 0.16, 2.7, new THREE.Color(shutMax(l, li), 0, 0), [[0, 0], [sw / 2, 0], [sw / 2, 1], [0, 1]]);
     // 店面上方的橫樑
     if (ad > 0) {
       for (const side of [-1, 1]) {
@@ -220,7 +264,7 @@ export function buildCityMesh(city, scene) {
       }
       // 騎樓地坪
       const a = l.arcadeRect;
-      walk.box(a.x0, 0.16, a.z0, a.x1, 0.19, a.z1, C('#e9e2d6'), (f) => f === '+y' ? [[a.x0 / 2, a.z1 / 2], [a.x1 / 2, a.z1 / 2], [a.x1 / 2, a.z0 / 2], [a.x0 / 2, a.z0 / 2]] : [[0, 0], [0, 0], [0, 0], [0, 0]], '-y');
+      walk.box(a.x0, 0.16, a.z0, a.x1, 0.19, a.z1, C('#b3a396'), (f) => f === '+y' ? [[a.x0 / 2, a.z1 / 2], [a.x1 / 2, a.z1 / 2], [a.x1 / 2, a.z0 / 2], [a.x0 / 2, a.z0 / 2]] : [[0, 0], [0, 0], [0, 0], [0, 0]], '-y');
     }
     // 雨遮（鐵皮，彩色）
     if (r() < 0.35) {
@@ -356,12 +400,20 @@ export function buildCityMesh(city, scene) {
   const solidMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: asphaltMat.gradientMap });
   const shopTex = TX.shopTexture();
   const shopMat = new THREE.MeshToonMaterial({ map: shopTex, emissiveMap: shopTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.15, gradientMap: asphaltMat.gradientMap });
+  shopMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('void main() {', ROOM_VERT);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', ROOM_FRAG)
+      .replace('#include <map_fragment>', 'vec3 room = roomColor( map, vMapUv ); diffuseColor.rgb *= room;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= room * vec3( 1.12, 0.86, 0.56 );');
+  };
   const shutterUniform = { value: 0 };
   const shutMat = new THREE.MeshToonMaterial({ map: TX.shutterTexture(), gradientMap: asphaltMat.gradientMap, side: THREE.DoubleSide });
   shutMat.onBeforeCompile = (sh) => {
     sh.uniforms.uShutter = shutterUniform;
-    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float vShY;\nvoid main() {').replace('#include <uv_vertex>', '#include <uv_vertex>\nvShY = uv.y;');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uShutter; varying float vShY;\nvoid main() {\n if (vShY < 1.0 - uShutter) discard;');
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 color; varying float vShY; varying float vMax;\nvoid main() {\n vMax = color.r;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvShY = uv.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uShutter; varying float vShY; varying float vMax;\nvoid main() {\n float shEdge = 1.0 - min( uShutter, vMax );\n if (vShY < shEdge) discard;')
+      // 捲門下緣那根橫桿
+      .replace('#include <map_fragment>', '#include <map_fragment>\n if ( vShY < shEdge + 0.035 ) diffuseColor.rgb *= 0.42;');
   };
   const signTex = TX.signTexture();
   const signMat = new THREE.MeshToonMaterial({ map: signTex, emissiveMap: signTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.05, gradientMap: asphaltMat.gradientMap });
