@@ -6,9 +6,10 @@ const rd = (f) => fs.readFileSync(new URL('../data/' + f, import.meta.url), 'utf
 const sets = C.parseSets(rd('sets.txt'));
 const bank = [...['bank-1.txt', 'bank-2.txt', 'bank-3.txt'].flatMap((f) => C.parseBank(rd(f))), ...C.derive(rd('derived.txt'), sets)];
 const problems = [];
+const PACKS = fs.readdirSync(new URL('../packs/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => [f, JSON.parse(fs.readFileSync(new URL('../packs/' + f, import.meta.url), 'utf8'))]);
 // 1 每題：代號不重複、五級都有答案（小題庫例外）、同一個寫法不能出現在兩個答案
 const ids = new Set();
-for (const d of bank) {
+function checkDoor(d, ids, least) {
   if (ids.has(d.id)) problems.push(`${d.id} 代號重複`); ids.add(d.id);
   const seen = new Map();
   for (const it of d.items) for (const n of it.names) {
@@ -17,9 +18,18 @@ for (const d of bank) {
     seen.set(k, it);
   }
   for (const w of d.wrong) for (const n of w.names) if (seen.has(C.norm(n))) problems.push(`${d.id} 又對又錯：${n}`);
-  if (d.items.length < 14) problems.push(`${d.id} 答案太少：${d.items.length}`);
+  if (d.items.length < least) problems.push(`${d.id} 答案太少：${d.items.length}`);
   if (!d.items.some((x) => x.t === 1) || !d.items.some((x) => x.t >= 4)) problems.push(`${d.id} 冷熱不完整`);
   if ([...d.q].length > 22) problems.push(`${d.id} 題目太長`);
+}
+for (const d of bank) checkDoor(d, ids, 14);
+// 題目包：五扇門都找得到，自己出的題目用同一套檢查（客人公司的事答案比較少，放寬到 8 個）
+for (const [f, j] of PACKS) {
+  const own = j.bank ? C.parseBank(j.bank) : [], mine = new Set();
+  for (const d of own) checkDoor(d, mine, 8);
+  if (!/^[a-z0-9-]{1,24}\.json$/.test(f)) problems.push(`${f} 檔名不能當代號`);
+  if (!j.title || new Set(j.doors).size !== 5) problems.push(`${f} 要有名稱和五扇不重複的門`);
+  for (const id of j.doors) if (!mine.has(id) && !ids.has(id)) problems.push(`${f} 沒有題目 ${id}`);
 }
 // 2 行政區數量（全台 368 個鄉鎮市區）
 const N = { 台北市: 12, 新北市: 29, 基隆市: 7, 桃園市: 13, 新竹市: 3, 新竹縣: 13, 苗栗縣: 18, 台中市: 29, 彰化縣: 26, 南投縣: 13, 雲林縣: 20, 嘉義市: 2, 嘉義縣: 18, 台南市: 37, 高雄市: 38, 屏東縣: 33, 宜蘭縣: 12, 花蓮縣: 13, 台東縣: 16, 澎湖縣: 6, 金門縣: 6, 連江縣: 4 };
