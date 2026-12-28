@@ -2393,6 +2393,8 @@ const $ = (s, el) => (el || document).querySelector(s);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 let SPEED = 1;
 const wait = ms => new Promise(r => setTimeout(r, ms * SPEED));
+// 一局裡的等待都用這個：等完發現已經換一局（重新開始／離開），就停在這裡，不讓舊的動畫去改新棋盤或存檔
+const gameWait = async ms => { const run = G.run; await wait(ms); if (run !== G.run) await new Promise(() => {}); };
 function toast(msg, ms) {
   const t = h('div', 'toast', msg);
   document.body.appendChild(t);
@@ -2782,6 +2784,7 @@ function say(text, mood, jump) {
 
 function startLevel(i) {
   G.li = i;
+  G.run = (G.run || 0) + 1;
   G.st = Engine.create(LEVELS[i], (Date.now() ^ (Math.random() * 1e9)) >>> 0);
   G.busy = false; G.over = false; G.sel = null; G.booster = null; G.hint = null; G.skipBonus = false; G.bonusRunning = false; G.extraUsed = 0;
   showScreen('game');
@@ -2998,7 +3001,8 @@ function comboText(txt) {
 function banner(txt, ms) {
   const e = h('div', 'banner', txt);
   $('#gWrap').appendChild(e);
-  return wait(ms || 1000).then(() => e.remove());
+  setTimeout(() => e.remove(), (ms || 1000) * SPEED);
+  return gameWait(ms || 1000);
 }
 
 async function showPhase(ph) {
@@ -3042,12 +3046,12 @@ async function showPhase(ph) {
     say(['哇！嚇我一跳！', '好大的風！', '轟隆隆…好涼！'][Math.floor(Math.random() * 3)], 'shock', true);
   }
   updateHUD();
-  await wait(240);
+  await gameWait(240);
 }
 
 async function settleAnim() {
   let r, moved = false;
-  while ((r = Engine.gravityTick(G.st))) { moved = true; sync({ dur: TICK }); await wait(TICK); }
+  while ((r = Engine.gravityTick(G.st))) { moved = true; sync({ dur: TICK }); await gameWait(TICK); }
   return moved;
 }
 async function resolveLoop() {
@@ -3061,7 +3065,7 @@ async function resolveLoop() {
       sync({});
       say('我的橡實！回來了！', 'happy', true);
       updateHUD();
-      await wait(260);
+      await gameWait(260);
       continue;
     }
     const ph = Engine.matchPhase(G.st);
@@ -3080,14 +3084,14 @@ async function afterTurn() {
   const st = G.st;
   updateHUD();
   if (Engine.won(st)) { await winSequence(); return; }
-  if (st.moves <= 0) { G.over = true; await wait(300); loseDialog(); return; }
+  if (st.moves <= 0) { G.over = true; await gameWait(300); loseDialog(); return; }
   if (st.moves === 5) say('只剩五步…好熱…要融化了…', 'hot');
   if (Engine.findMoves(st).length === 0) {
     await banner('沒有可以交換的了，洗牌！', 900);
     Engine.shuffle(st);
     Sfx.play('shuffle');
     sync({ dur: 320 });
-    await wait(360);
+    await gameWait(360);
     await resolveLoop();
   }
   G.busy = false;
@@ -3158,15 +3162,15 @@ async function attemptSwap(a, b) {
     const ea = G.els.get(ca.t.id), eb = G.els.get(cb.t.id);
     Sfx.play('bad');
     place(ea, b[0], b[1], 130); place(eb, a[0], a[1], 130);
-    await wait(140);
+    await gameWait(140);
     place(ea, a[0], a[1], 130); place(eb, b[0], b[1], 130);
-    await wait(140);
+    await gameWait(140);
     G.busy = false;
     return;
   }
   Sfx.play('swap');
   sync({ dur: 150 });
-  await wait(160);
+  await gameWait(160);
   updateHUD();
   if (res.special) await showPhase(Engine.specialPhase(st, a, b));
   await resolveLoop();
@@ -3183,7 +3187,7 @@ async function onBooster(k) {
     G.busy = true; G.booster = null; setSel(null); clearHint();
     SAVE.boosters.shuffle--; writeSave(); updateBoosters();
     Engine.shuffle(G.st); Sfx.play('shuffle');
-    sync({ dur: 320 }); await wait(360);
+    sync({ dur: 320 }); await gameWait(360);
     say('咻咻咻～重新排好了！', 'happy');
     await resolveLoop(); await afterTurn();
     return;
@@ -3225,7 +3229,7 @@ async function winSequence() {
     while (st.moves > 0 && !G.skipBonus) {
       const cv = Engine.bonusConvert(st);
       updateHUD();
-      if (cv) { sync({}); Sfx.play('special'); await wait(150); await showPhase(Engine.triggerAt(st, cv.r, cv.c)); await resolveLoop(); }
+      if (cv) { sync({}); Sfx.play('special'); await gameWait(150); await showPhase(Engine.triggerAt(st, cv.r, cv.c)); await resolveLoop(); }
     }
     let g = 0, sp;
     while (!G.skipBonus && (sp = Engine.specialsOnBoard(st)).length && g++ < 30) { await showPhase(Engine.triggerAt(st, sp[0][0], sp[0][1])); await resolveLoop(); }
@@ -3233,7 +3237,7 @@ async function winSequence() {
     G.bonusRunning = false;
     updateHUD();
   }
-  await wait(300);
+  await gameWait(300);
   finishWin();
 }
 function finishWin() {
@@ -3310,7 +3314,7 @@ function openPause() {
   card.querySelector('[data-a=snd]').onclick = () => { SAVE.sound = !SAVE.sound; writeSave(); Sfx.init(); Sfx.play('click'); openPause(); };
   card.querySelector('[data-a=resume]').onclick = () => { Sfx.play('click'); closeModal(); };
   card.querySelector('[data-a=restart]').onclick = () => { Sfx.play('click'); closeModal(); startLevel(G.li); };
-  card.querySelector('[data-a=quit]').onclick = () => { Sfx.play('click'); G.over = true; openMap(); };
+  card.querySelector('[data-a=quit]').onclick = () => { Sfx.play('click'); G.over = true; if (!Engine.won(G.st)) G.run++; openMap(); }; // 已經達成目標才離開的，照樣讓它算過關
 }
 
 // ---------- idle hint ----------
