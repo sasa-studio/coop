@@ -60,7 +60,10 @@ const outlineUniforms = {
   uRes: { value: new THREE.Vector2(1280, 720) },
   uWidth: { value: 3.2 },
   uFade: { value: new THREE.Vector2(20, 0.2) },
+  // 描邊也要吃霧：以前沒有，遠處的樓已經淡了，黑框卻還很清楚（GPT 2026-12-28 抓到）
+  uFogC: { value: new THREE.Color('#ffffff') }, uFogD: { value: new THREE.Vector2(1e5, 2e5) },
 };
+export function setOutlineFog(fog) { outlineUniforms.uFogC.value.copy(fog.color); outlineUniforms.uFogD.value.set(fog.near, fog.far); }
 export function setOutlineResolution(w, h, dpr) {
   outlineUniforms.uRes.value.set(w * dpr, h * dpr);
   outlineUniforms.uWidth.value = 3.4 * dpr;
@@ -74,7 +77,7 @@ export function outlineMaterial(scale = 1, color = INK) {
     uniforms: { ...outlineUniforms, uScale: { value: scale }, uColor: { value: color } },
     side: THREE.BackSide,
     vertexShader: /* glsl */`
-      uniform vec2 uRes; uniform float uWidth; uniform float uScale; uniform vec2 uFade;
+      uniform vec2 uRes; uniform float uWidth; uniform float uScale; uniform vec2 uFade; varying float vD;
       void main() {
         vec4 p0 = vec4(position, 1.0); vec3 n0 = normal;
         #ifdef USE_INSTANCING
@@ -88,11 +91,11 @@ export function outlineMaterial(scale = 1, color = INK) {
         if (len > 1e-5) dir /= len;
         float far = clamp(uFade.x / max(clip.w, 0.001), uFade.y, 1.0);
         clip.xy += dir * uWidth * uScale * far * clip.w * 2.0 / uRes;
-        gl_Position = clip;
+        gl_Position = clip; vD = -mv.z;
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uColor;
-      void main() { gl_FragColor = vec4(uColor, 1.0);
+      uniform vec3 uColor, uFogC; uniform vec2 uFogD; varying float vD;
+      void main() { gl_FragColor = vec4(mix(uColor, uFogC, smoothstep(uFogD.x, uFogD.y, vD)), 1.0);
         #include <colorspace_fragment>
       }`,
   });

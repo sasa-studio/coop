@@ -2,19 +2,20 @@
 // 數值（雨量、風、濕度、夜晚）由 sim.weatherAt 算好傳進來。
 import * as THREE from 'three';
 import { toon, addOutline } from './toon.js';
+import { setOutlineFog } from './toon.js';
 import { glowTexture, puddleTexture } from './textures.js';
 import { rng, noise1, clamp, damp } from './util.js';
 
 // 每個階段的色調（美術用，不影響玩法）。
 // 冷暖要分開：太陽偏暖（sun）、天光偏冷（sky，照在背光面和影子裡），暗處才會是紫灰而不是一片灰。
 const LOOK = {
-  morning: { top: '#76b2d8', bot: '#fbe8cc', fog: '#f3e6d4', sun: '#ffe0ae', sunI: 2.75, sky: '#b4bdee', hemi: 1.9, sunEl: 0.72, sunAz: 0.95, cl: '#fffaf0', cd: '#d3d2e2' },
+  morning: { top: '#86b8d2', bot: '#f8dcb4', fog: '#eed6ba', sun: '#ffe0ae', sunI: 2.75, sky: '#b4bdee', hemi: 1.9, sunEl: 0.72, sunAz: 0.95, cl: '#fffaf0', cd: '#d3d2e2' },
   shower:  { top: '#76858f', bot: '#bcc6c8', fog: '#adb9bd', sun: '#dfe2de', sunI: 0.75, sky: '#b3c0d2', hemi: 1.9, sunEl: 1.0, sunAz: 1.2, cl: '#a7b2b8', cd: '#7d8a95' },
   evening: { top: '#8b8ac2', bot: '#ffc08a', fog: '#efbd9c', sun: '#ffb066', sunI: 2.7, sky: '#a498d8', hemi: 1.75, sunEl: 0.36, sunAz: 2.2, cl: '#ffd0a0', cd: '#d08f95' },
   // 颱風前夜：火燒雲。目標圖 A 的天空是杏橘到灰紫，不是黑底紅邊
-  pre:     { top: '#5f5a80', bot: '#f0a066', fog: '#a8747a', sun: '#ff9c58', sunI: 1.7, sky: '#8d80c4', hemi: 1.9, sunEl: 0.26, sunAz: 2.6, cl: '#f0a878', cd: '#8a6484' },
-  typhoon: { top: '#2b3948', bot: '#5d6f78', fog: '#465862', sun: '#93a4b8', sunI: 0.4, sky: '#7690b0', hemi: 1.7, sunEl: 0.9, sunAz: 2.8, cl: '#4c5c68', cd: '#303e4b' },
-  after:   { top: '#80c0e6', bot: '#ffe4c6', fog: '#f4ebdc', sun: '#ffe6ba', sunI: 2.8, sky: '#b8c4f0', hemi: 1.95, sunEl: 0.62, sunAz: 0.7, cl: '#ffffff', cd: '#d8d8ea' },
+  pre:     { top: '#5f5a80', bot: '#f0a066', fog: '#c08080', sun: '#ff9c58', sunI: 1.7, sky: '#8d80c4', hemi: 1.9, sunEl: 0.26, sunAz: 2.6, cl: '#f0a878', cd: '#8a6484' },
+  typhoon: { top: '#2b3948', bot: '#5d6f78', fog: '#51646f', sun: '#93a4b8', sunI: 0.4, sky: '#7690b0', hemi: 1.7, sunEl: 0.9, sunAz: 2.8, cl: '#4c5c68', cd: '#303e4b' },
+  after:   { top: '#8cc2de', bot: '#fbdcb8', fog: '#f0dac2', sun: '#ffe6ba', sunI: 2.8, sky: '#b8c4f0', hemi: 1.95, sunEl: 0.62, sunAz: 0.7, cl: '#ffffff', cd: '#d8d8ea' },
 };
 
 export class WeatherFx {
@@ -132,7 +133,7 @@ export class WeatherFx {
     this.skyU.top.value.copy(T.top); this.skyU.bot.value.copy(T.bot); this.skyU.cl.value.copy(T.cl); this.skyU.cd.value.copy(T.cd);
     this.sky.position.copy(cam.position);
     this.scene.fog.color.copy(T.fog);
-    this.scene.fog.near = 50 - w.rain * 25; this.scene.fog.far = 360 - w.rain * 200 - w.wind * 40;
+    this.scene.fog.near = 34 - w.rain * 14; this.scene.fog.far = 235 - w.rain * 95 - w.wind * 20; setOutlineFog(this.scene.fog);
     this.hemi.intensity = num('hemi'); this.hemi.color.copy(T.sky);
     this.hemi.groundColor.set('#c9a088').lerp(T.a.set('#4a4058'), w.night * 0.7);
     this.sun.color.copy(T.sun); this.sun.intensity = num('sunI');

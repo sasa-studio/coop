@@ -3,14 +3,14 @@
 // 只影響畫面：不增加任何碰撞，規則檔（citydata.js、sim.js）完全沒動；比較突出的零件都在 2.2 公尺以上，地上的小東西都貼著柱子或牆。
 // 效能：一個街區合成一個網格、一次繪圖；離玩家遠的街區整塊不畫，露出底下 citymesh.js 的貼圖外牆（顏色一樣，看不出切換）。
 import * as THREE from 'three';
-import { GeoBuf } from './citymesh.js';
+import { GeoBuf, shutMax } from './citymesh.js';
 import { toon } from './toon.js';
 import { rng } from './util.js';
 import { SIGNS } from './citydata.js';
 import * as TX from './textures.js';
 import { lotStyle } from './streetstyle.js';
 
-const SHOW = 74, CAST = 34, NEAR = 38;   // 公尺：街區邊緣離玩家多遠以內才畫、才有影子、才放沙包和膠帶
+const SHOW = 66, CAST = 34, NEAR = 38;   // 公尺：街區邊緣離玩家多遠以內才畫、才有影子、才放沙包和膠帶
 const C = (h) => new THREE.Color(h);
 
 class KitBuf extends GeoBuf {
@@ -26,13 +26,15 @@ class KitBuf extends GeoBuf {
     this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
   // 方塊：背面貼著牆，看不到就不做
-  bx(s0, y0, o0, s1, y1, o1, col, { glow = 0, skip = '', under = 0.72 } = {}) {
+  bx(s0, y0, o0, s1, y1, o1, col, { glow = 0, skip = '', under = 0.58, sides = 0.82 } = {}) {
+    // 側面、底面先畫暗一點（手工的假陰影）：卡通光影只有三階，光靠它分不出零件的前後
+    const sc = col.clone().multiplyScalar(sides);
     this.face([[s0, y0, o1], [s1, y0, o1], [s1, y1, o1], [s0, y1, o1]], [0, 0, 1], col, null, glow);
     if (!skip.includes('t')) this.face([[s0, y1, o1], [s1, y1, o1], [s1, y1, o0], [s0, y1, o0]], [0, 1, 0], col, null, glow);
     if (!skip.includes('b')) this.face([[s0, y0, o0], [s1, y0, o0], [s1, y0, o1], [s0, y0, o1]], [0, -1, 0], col.clone().multiplyScalar(under), null, glow);
     if (!skip.includes('s')) {
-      this.face([[s1, y0, o1], [s1, y0, o0], [s1, y1, o0], [s1, y1, o1]], [1, 0, 0], col, null, glow);
-      this.face([[s0, y0, o0], [s0, y0, o1], [s0, y1, o1], [s0, y1, o0]], [-1, 0, 0], col, null, glow);
+      this.face([[s1, y0, o1], [s1, y0, o0], [s1, y1, o0], [s1, y1, o1]], [1, 0, 0], sc, null, glow);
+      this.face([[s0, y0, o0], [s0, y0, o1], [s0, y1, o1], [s0, y1, o0]], [-1, 0, 0], sc, null, glow);
     }
   }
   geo2(g, s, y, o, sx, sy, sz, col) {
@@ -77,7 +79,7 @@ function buildUpper(b, l, i, st) {
     const y0 = f * fh + 0.95, y1 = y0 + wh, bal = st.balcony && f === 1;
     for (let k = 0; k < n; k++) {
       const s = -W + 0.35 + pitch * (k + 0.5), lit = r() < 0.55, x0 = s - ww, x1 = s + ww;
-      const top = C(lit ? '#7f99a6' : '#5f7a8c'), bot = C(lit ? '#a9b9b6' : '#8aa0a6');
+      const top = C(lit ? '#5c7583' : '#43596a'), bot = C(lit ? '#a9b9b6' : '#8aa0a6');
       b.face([[x0, y0, 0.05], [x1, y0, 0.05], [x1, y1, 0.05], [x0, y1, 0.05]], [0, 0, 1], [bot, bot, top, top], null, lit ? 1.8 : 1.04);
       if (lit) { const cu = C('#e9d2a8'); b.face([[x0, y0, 0.06], [x0 + ww * 0.42, y0, 0.06], [x0 + ww * 0.3, y1, 0.06], [x0, y1, 0.06]], [0, 0, 1], cu, null, 0.75); }
       for (const [a, c, d, e] of [[x0 - 0.09, y0, x0, y1], [x1, y0, x1 + 0.09, y1], [s - 0.035, y0, s + 0.035, y1]]) b.bx(a, c, E, d, e, 0.14, frame, { skip: 'tb' });
@@ -131,6 +133,17 @@ function buildSide(b, city, l, i, side) {
   [['#f7ecd2', 0.98, 1.5, 0.5, 0.8], ['#d9583f', 1.58, 1.75, 0.46, 0.6], ['#e6b04c', 2.14, 1.5, 0.56, 0.42], ['#7fa6b0', 2.2, 1.98, 0.42, 0.4]].forEach(([c, s, y, w, h]) => b.face([[m + s, y, 0.12], [m + s + w, y, 0.12], [m + s + w, y + h, 0.12], [m + s, y + h, 0.12]], [0, 0, 1], C(c)));
 }
 
+// 停著的機車：車頭朝 +s 或 -s
+const tireGeo = new THREE.CylinderGeometry(1, 1, 1, 9).rotateX(Math.PI / 2);
+function parkedScooter(b, s, o, f, col) {
+  const Y = 0.19, dark = C('#3a3432'), box = (s0, y0, o0, s1, y1, o1, c) => b.bx(s + Math.min(s0 * f, s1 * f), Y + y0, o + o0, s + Math.max(s0 * f, s1 * f), Y + y1, o + o1, c);
+  for (const w of [-0.62, 0.62]) { b.geo2(tireGeo, s + w * f, Y + 0.25, o, 0.25, 0.25, 0.12, dark); b.geo2(fanGeo, s + w * f, Y + 0.25, o + 0.065, 0.12, 0.12, 1, C('#b9b2a6')); }
+  box(-0.86, 0.36, -0.15, -0.12, 0.72, 0.15, col); box(-0.8, 0.72, -0.13, -0.1, 0.82, 0.13, dark);   // 車尾、坐墊
+  box(-0.14, 0.24, -0.16, 0.42, 0.34, 0.16, col); box(0.36, 0.28, -0.18, 0.5, 0.96, 0.18, col);        // 腳踏板、前擋板
+  box(0.5, 0.42, -0.08, 0.84, 0.52, 0.08, col); box(0.36, 0.98, -0.28, 0.42, 1.04, 0.28, dark);        // 前土除、把手
+  box(0.48, 0.78, -0.08, 0.56, 0.94, 0.08, C('#fff1c9')); box(-0.91, 0.52, -0.09, -0.86, 0.64, 0.09, C('#c9483c'));
+}
+
 function buildLot(b, city, l, i) {
   const st = lotStyle(city, i), r = st.r, W = l.w / 2, fh = l.fh, H = l.floors * fh, ad = l.ad;
   const wall = C(st.wall), trim = C(st.trim), dark = C('#4a3830');
@@ -143,6 +156,8 @@ function buildLot(b, city, l, i) {
   }
   b.at(l);
 
+  // 招牌底下的牆有一道陰影
+  b.face([[-W, 2.62, E], [W, 2.62, E], [W, fh - 0.02, E], [-W, fh - 0.02, E]], [0, 0, 1], [shade(wall, 0.6), shade(wall, 0.6), shade(wall, 0.8), shade(wall, 0.8)]);
   // 一樓門楣＋橫式招牌
   const beamO = 0.06;
   b.bx(-W, 2.62, -0.32, W, fh - 0.1, beamO, shade(wall, 0.9), { skip: 'ts' });
@@ -195,6 +210,17 @@ function buildLot(b, city, l, i) {
     for (let row = 0; row < 3; row++) for (let q = 0; q < n + 1 - row; q++) sb.geo2(bagGeo, s0 + (q - (n - row) / 2) * 0.58 + k0.range(-0.03, 0.03), 0.31 + row * 0.23, o + k0.range(-0.04, 0.04), 1, 0.86, 1.15, shade(C(['#c7a877', '#b99767', '#d3b98c'][(q + row + i) % 3]), 1));
   }
 
+  // 門口停的機車：兩根柱子之間順著騎樓停，不佔人行道。取餐的店不停，免得擋在停車點前面
+  const nb = b.near.at(l), kr = rng(i * 77 + 3);
+  if (ad > 0 && l.sign < 0 && l.w > 5 && kr() < 0.72) for (let q = 0, n = l.w > 7 ? 2 : 1; q < n; q++) parkedScooter(nb, (n > 1 ? (q ? 1.15 : -1.15) : 0) + kr.range(-0.15, 0.15), -0.42 + kr.range(-0.08, 0.08), kr() < 0.5 ? 1 : -1, C(kr.pick(['#a9bdb4', '#d8cdb8', '#a65a4a', '#6d8494', '#5a5552', '#c9a25e'])));
+  // A 字立牌：好天氣才擺出來，颱風前夜就收了
+  if (l.sign >= 0 && i % 2) {
+    const d = b.day.at(l), s = (i % 4 === 1 ? 1 : -1) * (W - 0.95), o = 0.18, look = TX.signLook(l.sign), fr = C('#6b4634');
+    for (const k of [1, -1]) d.face([[s - k * 0.29, 0.18, o + k * 0.24], [s + k * 0.29, 0.18, o + k * 0.24], [s + k * 0.27, 1.02, o + k * 0.04], [s - k * 0.27, 1.02, o + k * 0.04]], [0, 0.2, k], fr);
+    d.face([[s - 0.23, 0.3, o + 0.225], [s + 0.23, 0.3, o + 0.225], [s + 0.215, 0.95, o + 0.07], [s - 0.215, 0.95, o + 0.07]], [0, 0.2, 1], C(look[0]));
+    for (let q = 0; q < 3; q++) { const y = 0.46 + q * 0.15, oz = o + 0.235 - (y - 0.3) * 0.24; d.face([[s - 0.15, y, oz], [s + 0.15 - q * 0.05, y, oz], [s + 0.15 - q * 0.05, y + 0.06, oz - 0.012], [s - 0.15, y + 0.06, oz - 0.012]], [0, 0.2, 1], C(look[1])); }
+  }
+
   // 頂樓加蓋的鐵皮屋
   if (r() < 0.26 && l.d > 8) {
     const y = H + 0.62, a = W * 0.72, c = C(r.pick(['#8fa9a0', '#b8604a', '#7f98ad'])), back = -l.d * 0.62;
@@ -216,6 +242,8 @@ function buildGlow(b, city, l, i) {
       b.face([[s, y, o1], [s + h, y, o1], [s + h, y, o0], [s, y, o0]], [0, 1, 0], [c1, z, z, c0]);
     }
   }
+  // 沒全關的店：燈光從門口灑到騎樓地上，越往外越淡
+  if (l.ad > 0 && shutMax(l, i) < 1) { const c = C('#ffb45a').multiplyScalar(0.42); b.face([[-W, 0.2, 0.2], [W, 0.2, 0.2], [W, 0.2, -l.ad + 0.05], [-W, 0.2, -l.ad + 0.05]], [0, 1, 0], [z, z, c, c]); }
 }
 
 // 港口的倉庫：以前是一大片空牆。加上浪板的直條、磚頭牆腳、高窗、色帶和鐵門框
@@ -270,12 +298,12 @@ export class StreetKit {
     });
     const shine = new KitBuf();
     for (const list of by.values()) {
-      const b = new KitBuf(); b.storm = new KitBuf(); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-      for (const [l, i] of list) { if (l.big) buildWarehouse(b, l, i); else { buildLot(b, city, l, i); if (i % 4) buildGlow(shine, city, l, i); } x0 = Math.min(x0, l.fx); x1 = Math.max(x1, l.fx); z0 = Math.min(z0, l.fz); z1 = Math.max(z1, l.fz); }
+      const b = new KitBuf(); b.storm = new KitBuf(); b.day = new KitBuf(); b.near = new KitBuf(); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [l, i] of list) { if (l.big) buildWarehouse(b, l, i); else { buildLot(b, city, l, i); if (shutMax(l, i) < 1 || i % 3 === 0) buildGlow(shine, city, l, i); } x0 = Math.min(x0, l.fx); x1 = Math.max(x1, l.fx); z0 = Math.min(z0, l.fz); z1 = Math.max(z1, l.fz); }
       const mesh = new THREE.Mesh(b.build(), mat); mesh.receiveShadow = true; scene.add(mesh);
-      let storm = null;
-      if (b.storm.count) { storm = new THREE.Mesh(b.storm.build(), mat); storm.receiveShadow = true; storm.visible = false; scene.add(storm); }
-      this.chunks.push({ mesh, storm, x0, x1, z0, z1 });
+      // 只在玩家附近畫的小東西：颱風才有的、好天氣才有的、一直都在的
+      const small = (q) => { if (!q.count) return null; const m = new THREE.Mesh(q.build(), mat); m.receiveShadow = true; m.visible = false; scene.add(m); return m; };
+      this.chunks.push({ mesh, storm: small(b.storm), day: small(b.day), near: small(b.near), x0, x1, z0, z1 });
     }
     this.shineMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     this.shine = new THREE.Mesh(shine.build(), this.shineMat); this.shine.renderOrder = 3; this.shine.visible = false; scene.add(this.shine);
@@ -288,7 +316,7 @@ export class StreetKit {
     for (const c of this.chunks) {
       const d = Math.hypot(Math.max(c.x0 - focus.x, 0, focus.x - c.x1), Math.max(c.z0 - focus.z, 0, focus.z - c.z1));
       c.mesh.visible = d < SHOW; c.mesh.castShadow = d < CAST;
-      if (c.storm) c.storm.visible = storm && d < NEAR;
+      if (c.storm) c.storm.visible = storm && d < NEAR; if (c.day) c.day.visible = !storm && d < NEAR; if (c.near) c.near.visible = d < NEAR;
     }
   }
 }

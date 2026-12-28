@@ -75,7 +75,7 @@ export function kitAtlas() {
     const x = (i % 4) * SW2, y = Math.floor(i / 4) * SH2, [bg, ink, line] = signLook(i);
     g.fillStyle = bg; g.fillRect(x, y, SW2, SH2);
     g.strokeStyle = line; g.lineWidth = 4; rr(g, x + 9, y + 9, SW2 - 18, SH2 - 18, 8); g.stroke();
-    const ch = [...t], fs = Math.min(84, 400 / ch.length), gap = Math.min(fs * 1.22, 430 / ch.length);
+    const ch = [...t], fs = Math.min(72, 380 / ch.length), gap = Math.min(fs * 1.3, 430 / ch.length);
     g.font = `900 ${fs}px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
     ch.forEach((q, k) => g.fillText(q, x + SW2 / 2 + (k - (ch.length - 1) / 2) * gap, y + SH2 / 2 + 4));
     g.fillStyle = line; for (const s of [-1, 1]) { const dx = (ch.length * gap) / 2 + 28; if (dx < 226) { g.beginPath(); g.arc(x + SW2 / 2 + s * dx, y + SH2 / 2, 7, 0, 7); g.fill(); } }
@@ -84,8 +84,9 @@ export function kitAtlas() {
 }
 
 // 目標圖的招牌是米白底、磚紅底兩種，不要螢光色搶戲；每塊的底色、字色、花樣輪流換
-const LOOKS = [['#fbf0d6', '#a63d2b', '#a63d2b'], ['#b5432f', '#fff3d6', '#f3c98a'], ['#f7e6c0', '#3f5a4c', '#3f5a4c'], ['#2f5d62', '#fbf0d6', '#e7c27a'], ['#fbf0d6', '#5b3d30', '#c98a4a'], ['#e6b04c', '#5b2f22', '#fff3d6']];
-function signLook(i) { return LOOKS[(i * 5 + Math.floor(i / 4)) % LOOKS.length]; }
+// 比例照 GPT 2026-12-28 的建議：奶油色一半、磚紅四分之一、墨綠一成五、特殊色一成
+const LOOKS = [['#efd3a4', '#654532', '#8a5a3c'], ['#994d3c', '#e8cda7', '#d9b07c'], ['#efd3a4', '#8a3b2c', '#8a3b2c'], ['#cf9a50', '#5b2f22', '#f0d8ae'], ['#ecd0a6', '#4a5a4a', '#4a5a4a'], ['#f0d8ae', '#654532', '#a8693f'], ['#994d3c', '#f0d8ae', '#e3b98a'], ['#41645a', '#e3cba6', '#c9a86e']];
+export function signLook(i) { return LOOKS[(i * 5 + Math.floor(i / 4)) % LOOKS.length]; }
 
 // 直立招牌圖集：16 欄 × 2 列，每格 128×512
 export const SIGN_COLS = 16;
@@ -98,7 +99,7 @@ export function signTexture() {
     g.fillStyle = bg; g.fillRect(x, y, CW, CH);
     g.strokeStyle = line; g.lineWidth = 6; rr(g, x + 10, y + 10, CW - 20, CH - 20, 10); g.stroke();
     const chars = [...s.t];
-    const fs = Math.min(92, (CH - 60) / chars.length * 0.86);
+    const fs = Math.min(82, (CH - 60) / chars.length * 0.78);
     g.font = `900 ${fs}px "Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const step = (CH - 50) / chars.length;
@@ -116,10 +117,10 @@ export function signUV(i) {
 }
 
 // 店面（一樓內部，晚上會亮）：4×4 格，每格 512×256。以前全城三百多間共用同一個書架。
-// 種類：0 麵店 1 飲料 2 便當自助餐 3 麵包 4 咖啡 5 藥局 6 五金水電 7 理髮洗衣 8 雜貨 9 布莊書店 10 住家鐵門 11 半拉鐵捲門
-export const SHOP_KINDS = 12;
+// 種類：0 麵店 1 飲料 2 便當自助餐 3 麵包 4 咖啡 5 藥局 6 五金水電 7 理髮洗衣 8 雜貨 9 書店文具 10 住家鐵門 11 半拉鐵捲門 12 布莊
+export const SHOP_KINDS = 13;
 const KIND_OF = { 牛肉麵: 0, 魚丸湯: 0, 水煎包: 0, 珍珠奶茶: 1, 豆花: 1, 滷肉飯: 2, 便當: 2, 雞排: 2, 鹽酥雞: 2, 早餐店: 2, 麵包店: 3, 咖啡: 4, 藥局: 5, 診所: 5, 眼鏡行: 5, 五金行: 6, 機車行: 6, 水電行: 6, 理髮: 7, 洗衣店: 7, 金紙香舖: 8, 檳榔: 1, 補習班: 9, 當舖: 11 };
-export function shopKindOf(sign, i) { return sign >= 0 ? KIND_OF[SIGNS[sign].t] : [8, 9, 9, 6, 7, 3, 9, 9, 8, 1, 9, 10][i % PLAIN_SIGNS.length]; }
+export function shopKindOf(sign, i) { return sign >= 0 ? KIND_OF[SIGNS[sign].t] : [8, 9, 9, 6, 7, 3, 9, 9, 8, 1, 12, 10][i % PLAIN_SIGNS.length]; }
 export function shopUV(k) { const u0 = (k % 4) / 4 + 0.001, v1 = 1 - Math.floor(k / 4) / 4 - 0.001; return [[u0, v1 - 0.248], [u0 + 0.248, v1 - 0.248], [u0 + 0.248, v1], [u0, v1]]; }
 export function shopTexture() {
   const [c, g] = canvas(2048, 1024);
@@ -147,10 +148,17 @@ export function shopTexture() {
     () => { room('#ecd9b4', '#d3b184', '#8a6248'); for (let q = 0; q < 3; q++) { R('#7b4a34', 16 + q * 122, 20, 112, 200, 3); for (let y = 0; y < 5; y++) { R('#5b3426', 22 + q * 122, 26 + y * 38, 100, 32); for (let k = 0; k < 9; k++) R(GOODS[(k + y * 2 + q) % 6], 25 + q * 122 + k * 10.6, 30 + y * 38 + (k % 3) * 3, 8.6, 28 - (k % 3) * 3); } } glassDoor(392); lamp(250, 10); },
     () => { R('#d9c7a8', 0, 0, 512, 256); R('#7f3a2c', 60, 30, 180, 226, 3); for (let k = 0; k < 2; k++) for (let y = 0; y < 3; y++) { R('#944a38', 72 + k * 82, 42 + y * 70, 72, 58, 3); } circ('#e6b04c', 150, 146, 7); R('#4f6b5c', 290, 60, 170, 120, 3); R('#d8c48e', 298, 68, 154, 104); for (let k = 0; k < 9; k++) R('#4f6b5c', 300 + k * 18, 60, 4, 120); R('#d9402f', 96, 6, 108, 20, 2); },
     () => { room('#fbe3b6', '#f2c88a', '#c08a60'); shelf(30, 150, 200, 9, 34); person(330, 150, '#3f78a8'); R('#8a5a3c', 380, 170, 110, 70, 4); for (let y = 0; y < 128; y += 11) { R('#a9aeac', 0, y, 512, 11); R('#8a908f', 0, y + 8, 512, 3); R('#c6cac6', 0, y, 512, 2); } R('#6c7174', 0, 126, 512, 8); },
+    // 布莊：牆上一捲一捲的布、垂下來的花布、量布的長桌
+    () => { room('#f3dfb8', '#dcb98a', '#96694c'); const CL = ['#b5432f', '#e6b04c', '#4f7f86', '#d98a6a', '#6d8a5c', '#f3e6cc', '#8a5a7a'];
+      for (let y = 0; y < 3; y++) { R('#7b4a34', 14, 62 + y * 48, 230, 7); for (let k = 0; k < 9; k++) { const x = 18 + k * 25, col = CL[(k * 2 + y * 3) % 7]; R(col, x, 26 + y * 48, 21, 36, 7); R('rgba(255,255,255,.28)', x + 4, 29 + y * 48, 4, 30, 2); R('rgba(60,30,20,.2)', x + 15, 28 + y * 48, 5, 33, 3); } }
+      for (let k = 0; k < 4; k++) { const x = 262 + k * 31, h = 130 - (k % 2) * 22; R(CL[(k * 3 + 1) % 7], x, 26, 27, h); for (let q = 0; q < 6; q++) circ('rgba(255,246,220,.75)', x + 8 + (q % 2) * 11, 40 + q * 17, 3); R('rgba(60,30,20,.2)', x + 20, 26, 7, h); }
+      R('#7b4a34', 258, 20, 130, 7); person(330, 118, '#4f7f86'); R('#a9713f', 20, 176, 350, 12, 3); R('#7b4a34', 30, 188, 330, 48); R('#b5432f', 60, 166, 120, 11, 4); R('#e6b04c', 150, 160, 90, 17, 6); glassDoor(400); lamp(250, 10); },
   ];
   draw.forEach((f, k) => { g.save(); g.translate((k % 4) * 512, Math.floor(k / 4) * 256); g.beginPath(); g.rect(0, 0, 512, 256); g.clip(); f();
     // 門框＋上緣的陰影：店裡看起來在牆的後面，不是貼上去的紙
-    const q = g.createLinearGradient(0, 0, 0, 60); q.addColorStop(0, 'rgba(60,28,30,.42)'); q.addColorStop(1, 'rgba(60,28,30,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 60);
+    const q = g.createLinearGradient(0, 0, 0, 96); q.addColorStop(0, 'rgba(52,24,34,.62)'); q.addColorStop(1, 'rgba(52,24,34,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 96);
+    // 中間亮、兩邊和牆腳暗：光是從店裡透出來的，不是整面牆在發光
+    const v = g.createRadialGradient(256, 130, 90, 256, 130, 330); v.addColorStop(0, 'rgba(255,214,140,.16)'); v.addColorStop(0.5, 'rgba(90,44,40,.10)'); v.addColorStop(1, 'rgba(52,24,34,.52)'); g.fillStyle = v; g.fillRect(0, 0, 512, 256);
     g.strokeStyle = '#5b3d30'; g.lineWidth = 12; g.strokeRect(0, 0, 512, 262); g.restore(); });
   return tex(c, false);
 }

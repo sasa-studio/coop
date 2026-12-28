@@ -7,7 +7,7 @@ import { rng, clamp, damp } from './util.js';
 const C = (h) => new THREE.Color(h);
 const CAR_COLORS = ['#f4f1ea', '#e8574a', '#5b8fb9', '#2f3a45', '#c9ccc9', '#f2c14e', '#7fb77e', '#e9e2d6'];
 const TAXI = '#f6c63c';
-const VIEW = 110;   // 公尺：車子、路人離玩家多遠以內才畫
+const VIEW = 100;   // 公尺：車子、路人離玩家多遠以內才畫
 
 // 側面輪廓往左右拉出厚度、邊緣倒角：車子才有圓潤的外形，不是兩個疊起來的方塊。pts 是 [前後, 高]，車頭朝 +z
 function extrudeSide(b, pts, width, bevel, col) {
