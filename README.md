@@ -25,7 +25,7 @@
 網址 https://sasa-studio.github.io/coop/typhoon/ 。虛構台灣港都「浪港市」騎機車跑外送，天氣從晴天、午後雷陣雨一路變到颱風天（鐵捲門拉下、招牌被吹飛、警察抓闖紅燈）。不是沙沙品牌，正本就放這裡（不從 sasa-game 同步）。three.js 與 RoundedBoxGeometry 借用 `bakery/vendor/`。
 - 數值：`typhoon/data/tuning.json`（改超過 2 倍要在 PR 列出）。
 - 測試：`node typhoon/tests/test.mjs`（規則 18 項）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node typhoon/tests/playtest.cjs`（瀏覽器試玩 35 項：跑單、車流、警察、輪子貼地、樹都有畫、七種螢幕的標題、手機版面、大字報與提示不互壓、手機負擔上限，約 7 分鐘）。
-- 街屋畫面：`typhoon/js/streetkit.js` 把窗框、鐵窗、冷氣、招牌、遮陽棚、騎樓、倉庫門做成立體零件拼在房子上（一個街區一個網格，80 公尺外收起來），`streetstyle.js` 決定每棟的顏色。純畫面，不加碰撞。自己寫的 shader 結尾一定要 `#include <colorspace_fragment>`，不然顏色會比設計的暗又濃（天空和描邊就錯過一次）。改畫面照 sasa-game `docs/畫面品質流程.md`。
+- 街屋畫面：`typhoon/js/streetkit.js` 把窗框、鐵窗、冷氣、招牌、遮陽棚、騎樓、倉庫門做成立體零件拼在房子上（一個街區一個網格，74 公尺外收起來），`streetstyle.js` 決定每棟的顏色。純畫面，不加碰撞。自己寫的 shader 結尾一定要 `#include <colorspace_fragment>`，不然顏色會比設計的暗又濃（天空和描邊就錯過一次）。改畫面照 sasa-game `docs/畫面品質流程.md`。
 - 量手感：`node typhoon/tests/riders.cjs`（新手、手機休閒、急躁、硬核、搗蛋、收集控六種人照導航真的騎 10 分鐘，印送達數、星數、等紅燈秒數、罰款；後面加 `逃跑` 或 `手機逃跑` 量警察追人）。改紅綠燈、罰單、接單數值，前後各跑一次對照。
 - 看模型：`typhoon/tests/rider-pose.html`（騎士四個角度，`?rain`、`?night`）。
 - 手機畫面大小：手機瀏覽器扣掉網址列以後比螢幕矮很多，直拿大約 390×664、橫拿大約 844×340，版面要用這種大小驗（不是 390×844）。標題那一欄放不下會整欄縮小、直拿時騎士自動擺在字的上面（`js/main.js` 的 `fitTitle`、`titleCamera`）。

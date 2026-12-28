@@ -5,15 +5,16 @@
 import * as THREE from 'three';
 import { GeoBuf } from './citymesh.js';
 import { toon } from './toon.js';
+import { rng } from './util.js';
 import { SIGNS } from './citydata.js';
 import * as TX from './textures.js';
 import { lotStyle } from './streetstyle.js';
 
-const SHOW = 80, CAST = 36;   // 公尺：街區邊緣離玩家多遠以內才畫、才有影子
+const SHOW = 74, CAST = 34, NEAR = 38;   // 公尺：街區邊緣離玩家多遠以內才畫、才有影子、才放沙包和膠帶
 const C = (h) => new THREE.Color(h);
 
 class KitBuf extends GeoBuf {
-  constructor() { super(); this.g = []; }
+  constructor() { super(); this.g = []; this.storm = null; }
   // 街屋座標：s 沿著門面、y 往上、o 往街上（門面＝0，往裡是負的）
   at(l) { this.ox = l.fx; this.oz = l.fz; this.dx = l.dir[0]; this.dz = l.dir[1]; this.tx = l.dir[1]; this.tz = -l.dir[0]; return this; }
   w(s, y, o) { return [this.ox + this.tx * s + this.dx * o, y, this.oz + this.tz * s + this.dz * o]; }
@@ -48,6 +49,7 @@ class KitBuf extends GeoBuf {
   }
 }
 
+const bagGeo = new THREE.CapsuleGeometry(0.15, 0.3, 1, 5).rotateZ(Math.PI / 2);
 const potGeo = new THREE.CylinderGeometry(1, 0.72, 1, 7, 1), bushGeo = new THREE.IcosahedronGeometry(1, 0), fanGeo = new THREE.CircleGeometry(1, 10);
 
 const shade = (c, k) => c.clone().multiplyScalar(k), E = 0.03;
@@ -82,6 +84,12 @@ function buildUpper(b, l, i, st) {
       b.bx(x0 - 0.09, y1, E, x1 + 0.09, y1 + 0.09, 0.14, frame, { skip: 's' });
       if (!bal) b.bx(x0 - 0.16, y0 - 0.14, E, x1 + 0.16, y0, 0.27, trim);
       if (st.hood) b.bx(x0 - 0.2, y1 + 0.16, E, x1 + 0.2, y1 + 0.26, 0.5, shade(trim, 0.97));
+      // 防颱：玻璃貼米字膠帶（只在颱風前夜和颱風天出現）
+      if (f <= 3 && (i * 5 + f * 3 + k) % 9 < 4) for (const side of [-1, 1]) for (const d of [-1, 1]) {
+        const c = s + side * ww * 0.52, h = ww * 0.4, t = 0.05, a = d > 0 ? y0 + 0.08 : y1 - 0.08, e = d > 0 ? y1 - 0.08 : y0 + 0.08;
+        const q = [[c - h - t, a, 0.1], [c - h + t, a, 0.1], [c + h + t, e, 0.1], [c + h - t, e, 0.1]];
+        b.storm.at(l).face(d > 0 ? q : q.reverse(), [0, 0, 1], C('#e8d9b8'), null, 0.35);
+      }
       if (st.cage && !bal && r() < 0.8) {
         // 鐵窗：凸出來的籠子，裡面放盆栽
         const cg = C(st.frame === '#f3ead8' ? '#e9e4d8' : '#8d9a94'), o1 = 0.55;
@@ -181,6 +189,12 @@ function buildLot(b, city, l, i) {
     for (const q of [-0.72, 0.72]) b.bx(s + q - 0.15, 0.19, front + 0.12, s + q + 0.15, 0.6, front + 0.42, red);
   }
 
+  // 防颱：門口疊沙包。騎樓的疊在兩根柱子之間靠裡面，沒有騎樓的貼著牆
+  if (i % 5 < 3) {
+    const sb = b.storm.at(l), n = 2 + (i % 2), s0 = (i % 2 ? -1 : 1) * (W - 1.35), o = ad > 0 ? -0.55 : 0.24, k0 = rng(i * 31 + 5);
+    for (let row = 0; row < 3; row++) for (let q = 0; q < n + 1 - row; q++) sb.geo2(bagGeo, s0 + (q - (n - row) / 2) * 0.58 + k0.range(-0.03, 0.03), 0.31 + row * 0.23, o + k0.range(-0.04, 0.04), 1, 0.86, 1.15, shade(C(['#c7a877', '#b99767', '#d3b98c'][(q + row + i) % 3]), 1));
+  }
+
   // 頂樓加蓋的鐵皮屋
   if (r() < 0.26 && l.d > 8) {
     const y = H + 0.62, a = W * 0.72, c = C(r.pick(['#8fa9a0', '#b8604a', '#7f98ad'])), back = -l.d * 0.62;
@@ -188,6 +202,19 @@ function buildLot(b, city, l, i) {
     b.face([[-a - 0.2, y + 1.8, -1.2], [a + 0.2, y + 1.8, -1.2], [a + 0.2, y + 2.5, back], [-a - 0.2, y + 2.5, back]], [0, 0.97, 0.2], c);
     b.bx(-a - 0.2, y + 1.7, -1.3, a + 0.2, y + 1.84, -1.2, shade(c, 0.8));
     b.face([[-a * 0.6, y + 0.7, -1.59], [0, y + 0.7, -1.59], [0, y + 1.4, -1.59], [-a * 0.6, y + 1.4, -1.59]], [0, 0, 1], C('#6b8390'), null, r() < 0.5 ? 1.8 : 1.04);
+  }
+}
+
+// 濕掉的地面映著店裡的燈：每間店幾道長短不一的細長光，兩頭都淡出
+function buildGlow(b, city, l, i) {
+  const k0 = rng(i * 57 + 11), W = l.w / 2 - 0.6, n = 4, z = C('#000000'), SW = city.SW;
+  b.at(l);
+  for (let q = 0; q < n; q++) {
+    const s = -W + (2 * W) * (q + 0.5) / n + k0.range(-0.4, 0.4), h = k0.range(0.16, 0.42), c = C(k0.pick(['#ffb45a', '#ffc677', '#ff9450'])).multiplyScalar(k0.range(0.2, 0.4)), o2 = SW + k0.range(3, 6.6);
+    for (const [y, o0, o1, c0, c1] of [[0.2, 0.2, SW - 0.4, c, shade(c, 0.35)], [0.045, SW + 0.1, SW + 1.1, shade(c, 0.3), c], [0.045, SW + 1.1, o2, c, z]]) {
+      b.face([[s - h, y, o1], [s, y, o1], [s, y, o0], [s - h, y, o0]], [0, 1, 0], [z, c1, c0, z]);
+      b.face([[s, y, o1], [s + h, y, o1], [s + h, y, o0], [s, y, o0]], [0, 1, 0], [c1, z, z, c0]);
+    }
   }
 }
 
@@ -241,17 +268,27 @@ export class StreetKit {
       const k = Math.floor(l.fx / city.S) + ',' + Math.floor(l.fz / city.S);
       if (!by.has(k)) by.set(k, []); by.get(k).push([l, i]);
     });
+    const shine = new KitBuf();
     for (const list of by.values()) {
-      const b = new KitBuf(); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-      for (const [l, i] of list) { if (l.big) buildWarehouse(b, l, i); else buildLot(b, city, l, i); x0 = Math.min(x0, l.fx); x1 = Math.max(x1, l.fx); z0 = Math.min(z0, l.fz); z1 = Math.max(z1, l.fz); }
+      const b = new KitBuf(); b.storm = new KitBuf(); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [l, i] of list) { if (l.big) buildWarehouse(b, l, i); else { buildLot(b, city, l, i); if (i % 4) buildGlow(shine, city, l, i); } x0 = Math.min(x0, l.fx); x1 = Math.max(x1, l.fx); z0 = Math.min(z0, l.fz); z1 = Math.max(z1, l.fz); }
       const mesh = new THREE.Mesh(b.build(), mat); mesh.receiveShadow = true; scene.add(mesh);
-      this.chunks.push({ mesh, x0, x1, z0, z1 });
+      let storm = null;
+      if (b.storm.count) { storm = new THREE.Mesh(b.storm.build(), mat); storm.receiveShadow = true; storm.visible = false; scene.add(storm); }
+      this.chunks.push({ mesh, storm, x0, x1, z0, z1 });
     }
+    this.shineMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.shine = new THREE.Mesh(shine.build(), this.shineMat); this.shine.renderOrder = 3; this.shine.visible = false; scene.add(this.shine);
   }
-  update(focus) {
+  // w：現在的天氣（night、wet、id）
+  update(focus, w) {
+    this.night.value = w.night;
+    const storm = w.id === 'pre' || w.id === 'typhoon';
+    this.shineMat.opacity = Math.min(1, w.night * w.wet * 1.3); this.shine.visible = this.shineMat.opacity > 0.02;
     for (const c of this.chunks) {
       const d = Math.hypot(Math.max(c.x0 - focus.x, 0, focus.x - c.x1), Math.max(c.z0 - focus.z, 0, focus.z - c.z1));
       c.mesh.visible = d < SHOW; c.mesh.castShadow = d < CAST;
+      if (c.storm) c.storm.visible = storm && d < NEAR;
     }
   }
 }

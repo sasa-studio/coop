@@ -622,7 +622,7 @@ function step(dt) {
   cm.updateLights(lightFn);
   trees.update(G.t, wind, player);
   cm.setNight(w.night, w.wet);
-  kit.night.value = w.night; kit.update(player);
+  kit.update(player, w);
   cm.shutterUniform.value = damp(cm.shutterUniform.value, w.id === 'typhoon' ? 1 : w.id === 'pre' ? 0.55 : 0, 0.6, dt);
   wfx.update(dt, G.t, w, camera, player, wind, () => sfx.thunder());
   for (const m of [markPick, markDrop]) if (m.visible) { m.userData.icon.position.y = 4.2 + Math.abs(Math.sin(G.t * 3.2)) * 0.7; m.userData.ring.scale.setScalar(1 + Math.sin(G.t * 4) * 0.08); }
