@@ -6,7 +6,7 @@ const BASE = process.env.BASE || 'http://localhost:8765/';
 const OUT = process.argv[2] || '';
 const PAGES = ['bday/', 'bday/view.html', 'stream/', 'store/'];
 // 中文模式允許出現的英文：品牌、軟體名、金額、網址
-const ZH_OK = /^(X+|LINE|STORE|NT|OBS|Streamlabs|Steam|Q|sasastudio|tw|gmail|com|sasa|games|web|app|bday)$/;
+const ZH_OK = /^(X+|AI|LOGO|CMYK|LINE|STORE|NT|OBS|Streamlabs|Steam|Q|sasastudio|tw|gmail|com|sasa|games|web|app|bday)$/;
 
 function visibleText() {
   const out = [];

@@ -173,5 +173,6 @@ document.querySelectorAll('video[data-hover]').forEach((v) => io.observe(v));
 </script>
 <script src="en.js?v=20261223a"></script>
 <script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
+<script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('stream')).catch(() => {});</script>
 </body>
 </html>

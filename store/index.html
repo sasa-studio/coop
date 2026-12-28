@@ -113,7 +113,7 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
 </style>
 </head>
 <body>
-<div class="strip">聖誕、跨年快到了：<a href="../card/">會動的電子賀卡</a>免費就能寫一張，互動版 NT$150 可做 30 張</div>
+<div class="strip">AI 畫的名片、LOGO，印刷廠說不能印？<a href="../print/">免費檢查圖檔</a></div>
 <header>
   <a class="logo" href="./">沙漏工作室<small>小工具與小禮物</small></a>
   <nav><a href="#all">全部作品</a><a href="#how">怎麼買</a><a href="#about">關於我們</a></nav>
@@ -319,7 +319,8 @@ document.querySelectorAll('.filters button').forEach((b) => b.addEventListener('
 const h = location.hash.slice(1);
 show(['gift', 'shop', 'made', 'sasa', 'play'].includes(h) ? h : 'all');
 </script>
-<script src="en.js?v=20261228b"></script>
+<script src="en.js?v=20261228c"></script>
 <script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
+<script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('store', { print: 'a[href="../print/"]' })).catch(() => {});</script>
 </body>
 </html>
