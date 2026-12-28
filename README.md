@@ -90,6 +90,14 @@
 - 上線注意：主機的快取設定在 `firebase.json`：網頁（含 `/mini/tug/` 這種目錄網址）、JS、CSS、JSON 都只讓瀏覽器留五分鐘，圖片、聲音、影片、PDF 留一天（2026-12-22 以前目錄網址的網頁會留一小時，回訪的人常常是舊網頁配新程式）。剛上線那五分鐘回訪的人還是可能「舊 HTML 配新 JS／CSS」，所以新程式要能配上一版的 HTML（新加的元素先檢查在不在），改 JS／CSS 要一起改 `?v=` 版本號，並避開宣傳貼文的時段上線。換掉同檔名的圖片（例如 `og.png`）最多要一天才會全部換新，急的話換檔名。共用模組（`mini/quiz.js` 這種）多了新的 export、而某一頁的新程式要用到時，那一頁 import 它的地方也要帶 `?v=`（HTML 裡的 modulepreload 要寫一樣的網址）：剛逛過別頁的人瀏覽器裡還留著舊模組五分鐘，沒帶版本號會整頁載入失敗。小檢定各作品（`mini/<作品>/`）的 `?v=` 不用手改：`quiz.js`、`quiz.css`、`grades.js`、`<作品>.js` 這四個的版本號是內容雜湊，改完跑 `node mini/tests/stamp_versions.cjs` 會自動蓋好，忘了跑的話試玩測試一開始就會停下來提醒。PR 只要動到 `mini/`，GitHub 也會自動跑兩項不用瀏覽器的檢查（版本號、拔河規則，設定在 `.github/workflows/mini-check.yml`）；要開瀏覽器的試玩測試還是自己在本機跑。
 - 新作品加進 `mini/index.html` 的卡片與 `LIVE` 清單（「無聊按這個」隨機抽）、`sitemap.xml`，卡片加 `<span class="rec" data-rec="<作品>">` 就會顯示玩家自己的最高紀錄。首頁的拔河卡片會自己讀 `tug/topics.json` 顯示本週題目。檢查用 `node mini/tests/index_test.cjs`（會順便確認每件上線的作品都在首頁和 sitemap 裡、都有 canonical，並印出拔河題目還排了幾週）。頁面本身的分享預覽圖用 `node mini/tests/make_og.cjs [hub raincoat]` 產（`hub` 是首頁的 `mini/og.png`，`raincoat` 是穿雨衣首頁的 `mini/raincoat/og.png`，左邊放真的遊戲畫面）。
 
+## 開冷門（coldoor/，每日猜答案，獨立品牌，不放沙沙）
+- https://sasa-games.web.app/coldoor/ 每天五扇門，每扇一題 30 秒，講出對的答案就開門；越少人想到的分數越高（5／25／50／80／100）。可以「再推一次」賭 15 秒，沒推開歸零。大家同一天同一組題目，台北半夜 12 點換。
+- 題庫：`data/bank-1～3.txt` 手寫題（格式寫在 `js/core.js` 開頭；1 最熱門、5 最冷門）、`data/sets.txt`＋`data/derived.txt` 從國家、鄉鎮市區等資料挑出來的題。`data/days.json` 是每天的題目，第 1 天是 2026-12-28，排完會自動把全部題目重新洗牌。冷熱是編輯估的，畫面上有寫明。
+- 專屬題目包：`packs/<代號>.json`（`title`、`note`、`doors` 五個題目代號；要自己出題就把題庫文字放在 `bank`），網址 `?pack=<代號>`。檔案是公開的，不要放客人的私事。接案入口在 /studio/。
+- 改了 `coldoor/` 裡的 js、css、data，要把 `index.html` 的 `style.css?v=` 和 `app.js?v=` 加一（其他檔跟著 app.js 的號碼）。
+- 計數：`coldoorv` 進站、`coldoor` 開始、`coldoorend` 玩完、`coldoorshare` 分享。
+- 測試：`node coldoor/tests/core_test.mjs`（題庫重複、排程、計分；PR 會自動跑）、`node coldoor/tests/playtest.cjs [截圖資料夾]`（要 playwright，六種玩家、八種螢幕、鍵盤打開、注音選字）、`node coldoor/tests/coverage.mjs 檔案`（拿別人列的答案測漏了什麼）。
+
 ## 電子賀卡（card/）與產品總站（store/）
 - 產品總站：https://sasa-games.web.app/store/ （所有作品一頁看完，分類篩選；新產品上線記得加一格，圖放 `store/art/`）。
 - 電子賀卡：https://sasa-games.web.app/card/ 製作頁，`card/view.html#d=…` 看卡頁。卡片內容整包在網址 # 後面（base64url JSON，見 `card/lib.js`），不經伺服器。

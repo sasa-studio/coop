@@ -80,6 +80,9 @@ SasaI18n.add({
   '免費網頁版': 'Free web version',
   '番茄鐘桌寵：沙沙站在螢幕角落陪你專心，會揮手、打瞌睡，可以摸、可以拎。專心就有金沙，解鎖 9 位朋友。電腦版製作中。':
     'A Pomodoro desk pet. Sasa stands in the corner of your screen while you focus: she waves, dozes off, and you can pat her or pick her up. Stay focused to earn gold sand and unlock 9 friends. Desktop app in progress.',
+  '開冷門': 'Cold Door (Chinese only)',
+  '開冷門的五扇門': 'The five doors of Cold Door',
+  '每天五扇門，講一個對的答案就能推開。越少人想到的，分數越高。': 'Five doors a day. Any correct answer opens one, and the fewer people would think of it, the higher you score. In Traditional Chinese.',
   '沙沙世紀大拔河': 'Sasa’s Great Tug of War',
   '每週一個生活爭議，全台分兩隊拉同一條繩子，看各縣市站哪邊。': 'One everyday debate a week. All of Taiwan splits into two teams on one rope. See which side each city picks.',
   '午後雷陣雨收衣服檢定': 'Afternoon Storm Laundry Test',

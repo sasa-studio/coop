@@ -1,0 +1,23 @@
+# 開冷門（coldoor/）的 PR 自動檢查：題庫有沒有重複、每天的題目排得對不對、判斷和計分。不開瀏覽器，幾秒跑完。
+name: 開冷門檢查
+on:
+  pull_request:
+    paths:
+      - 'coldoor/**'
+      - '.github/workflows/coldoor-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: coldoor-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 題庫、排程與計分
+        run: node coldoor/tests/core_test.mjs
