@@ -9,15 +9,23 @@ const CAR_COLORS = ['#f4f1ea', '#e8574a', '#5b8fb9', '#2f3a45', '#c9ccc9', '#f2c
 const TAXI = '#f6c63c';
 const VIEW = 110;   // 公尺：車子、路人離玩家多遠以內才畫
 
+// 側面輪廓往左右拉出厚度、邊緣倒角：車子才有圓潤的外形，不是兩個疊起來的方塊。pts 是 [前後, 高]，車頭朝 +z
+function extrudeSide(b, pts, width, bevel, col) {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 });
+  b.geo(g, new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(width / 2 - bevel, 0, 0), col);
+}
 function carGeometry() {
-  const b = new GeoBuf(), w = C('#ffffff'), glass = C('#3b4a58'), tire = C('#2b2828'), light = C('#fff4c8'), red = C('#d8473c');
-  b.box(-0.9, 0.35, -2.1, 0.9, 1.05, 2.1, w);
-  b.box(-0.82, 1.05, -1.2, 0.82, 1.7, 0.9, w);
-  b.box(-0.84, 1.12, 0.9, 0.84, 1.6, 0.94, glass); b.box(-0.84, 1.12, -1.24, 0.84, 1.6, -1.2, glass);
-  b.box(-0.86, 1.15, -1.05, 0.86, 1.6, 0.75, glass);
-  for (const x of [-0.92, 0.72]) for (const z of [-1.4, 1.25]) b.box(x, 0.0, z - 0.36, x + 0.2, 0.72, z + 0.36, tire);
-  b.box(-0.75, 0.7, 2.1, -0.4, 0.88, 2.14, light); b.box(0.4, 0.7, 2.1, 0.75, 0.88, 2.14, light);
-  b.box(-0.8, 0.75, -2.14, -0.45, 0.9, -2.1, red); b.box(0.45, 0.75, -2.14, 0.8, 0.9, -2.1, red);
+  const b = new GeoBuf(), w = C('#ffffff'), glass = C('#46586a'), tire = C('#2b2828'), hub = C('#cfc8ba'), light = C('#fff4c8'), red = C('#d8473c'), trim = C('#5a4f4a');
+  // 車身、玻璃車艙、車頂、前後保險桿
+  extrudeSide(b, [[-2.08, 0.42], [2.06, 0.42], [2.12, 0.74], [1.98, 0.93], [1.05, 1.06], [-1.75, 1.1], [-2.1, 0.98]], 1.8, 0.09, w);
+  extrudeSide(b, [[-1.5, 1.04], [1.0, 1.04], [0.42, 1.56], [-1.22, 1.58]], 1.56, 0.05, glass);
+  extrudeSide(b, [[-1.3, 1.53], [0.5, 1.51], [0.34, 1.67], [-1.16, 1.69]], 1.5, 0.07, w);
+  for (const x of [-0.8, 0.76]) b.box(x, 1.04, -0.47, x + 0.04, 1.58, -0.37, w);
+  b.box(-0.84, 0.36, 2.0, 0.84, 0.54, 2.18, trim); b.box(-0.84, 0.36, -2.2, 0.84, 0.54, -2.0, trim);
+  const wheel = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 10), cap = new THREE.CylinderGeometry(0.19, 0.19, 0.27, 8), rot = new THREE.Matrix4().makeRotationZ(Math.PI / 2);
+  for (const x of [-0.82, 0.82]) for (const z of [-1.32, 1.28]) { const m = rot.clone().setPosition(x, 0.36, z); b.geo(wheel, m, tire); b.geo(cap, m, hub); }
+  b.box(-0.8, 0.68, 2.0, -0.42, 0.86, 2.14, light); b.box(0.42, 0.68, 2.0, 0.8, 0.86, 2.14, light); b.box(-0.3, 0.68, 2.0, 0.3, 0.8, 2.13, trim);
+  b.box(-0.82, 0.74, -2.13, -0.5, 0.94, -2.0, red); b.box(0.5, 0.74, -2.13, 0.82, 0.94, -2.0, red); b.box(-0.26, 0.64, -2.13, 0.26, 0.8, -2.0, C('#f4f1e9'));
   return b.build();
 }
 function scootGeometry() {

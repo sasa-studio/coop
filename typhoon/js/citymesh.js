@@ -113,6 +113,11 @@ export function buildCityMesh(city, scene) {
       // 公園、廟埕、市場的外圈也鋪紅磚道，跟整條街接起來（鋪在同一個高度上，只差半公分）
       const w = b.type === 'park' ? 1.5 : city.SW, u = (x0, z0, x1, z1) => walk.quad([x0, 0.165, z1], [x1, 0.165, z1], [x1, 0.165, z0], [x0, 0.165, z0], [0, 1, 0], [[x0 / 2, z1 / 2], [x1 / 2, z1 / 2], [x1 / 2, z0 / 2], [x0 / 2, z0 / 2]], white);
       u(b.x0, b.z0, b.x1, b.z0 + w); u(b.x0, b.z1 - w, b.x1, b.z1); u(b.x0, b.z0 + w, b.x0 + w, b.z1 - w); u(b.x1 - w, b.z0 + w, b.x1, b.z1 - w);
+      // 廟埕、市場的大塊石板：畫出接縫，不然是一大片空地
+      if (b.type !== 'park') for (let k = 0, j = C('#c2a78c'), e = 0.03, x0 = b.x0 + w, x1 = b.x1 - w, z0 = b.z0 + w, z1 = b.z1 - w; k < 40; k++) {
+        const x = x0 + k * 2.2, z = z0 + k * 2.2, g = (a, c, d, f) => marks.quad([a, 0.172, f], [d, 0.172, f], [d, 0.172, c], [a, 0.172, c], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], j);
+        if (x < x1) g(x - e, z0, x + e, z1); if (z < z1) g(x0, z - e, x1, z + e);
+      }
     } else {
       // 人行道內側的地（街區後院）用灰色蓋起來
       solid.box(b.x0 + city.SW + 0.5, 0.16, b.z0 + city.SW + 0.5, b.x1 - city.SW - 0.5, 0.2, b.z1 - city.SW - 0.5, C('#b9b2a6'), null, '-y');
