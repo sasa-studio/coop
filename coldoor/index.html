@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>開冷門｜每天五扇門，越少人想到越高分</title>
+<meta name="description" content="免費的每日猜答案小遊戲。每扇門一個題目、30 秒，講出一個對的答案就能推開。越少人想到的答案，門後越冷清，分數越高。手機打開就能玩，不用下載、不用登入。">
+<link rel="canonical" href="https://sasa-games.web.app/coldoor/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="開冷門｜你住在冷門街幾號？">
+<meta property="og:description" content="每天五扇門。答案越少人想到，門後越冷清，分數越高。">
+<meta property="og:url" content="https://sasa-games.web.app/coldoor/">
+<meta property="og:image" content="https://sasa-games.web.app/coldoor/og.jpg">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2b2438">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+TC&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app" data-screen="load">
+  <header id="bar">
+    <button type="button" id="home" class="chip brand" aria-label="回到開冷門首頁">開冷門</button>
+    <ol id="dots" aria-label="五扇門的進度"></ol>
+    <button type="button" id="mute" class="chip"></button>
+    <button type="button" id="help" class="chip">玩法</button>
+  </header>
+
+  <main id="s-load" class="screen"><p id="load-msg">正在找門牌……</p></main>
+
+  <main id="s-home" class="screen" hidden>
+    <h1 class="neon">開冷門</h1>
+    <p class="sub">講一個對的答案就能推開門。<br>越少人想到的，門後越冷清，分數越高。</p>
+    <div id="street" aria-hidden="true"></div>
+    <p id="h-friend" class="friend" hidden></p>
+    <button type="button" id="start" class="btn main">敲第一扇門</button>
+    <p id="h-note" class="small"></p>
+  </main>
+
+  <main id="s-play" class="screen" hidden>
+    <section id="plate" class="plate"><small id="p-no"></small><h2 id="p-q"></h2><p id="p-note"></p></section>
+    <section id="stage"><div id="doorway"><div id="room"></div><div id="leaves"></div><div id="slip" hidden></div></div></section>
+    <section id="panel">
+      <form id="form" autocomplete="off">
+        <div id="clock"><div id="lamps" aria-hidden="true"></div><b id="sec" aria-hidden="true"></b></div>
+        <p id="msg" aria-live="polite"></p>
+        <div class="row"><input id="inp" type="text" maxlength="24" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="你的答案" placeholder="打一個答案"><button type="submit" id="push" class="btn main">推門</button></div>
+        <button type="button" id="skip" class="link">想不到，跳過這扇</button>
+      </form>
+      <div id="verdict" hidden>
+        <p id="v-tier"><b id="v-name"></b><span id="v-score"></span></p>
+        <p id="v-ans"></p>
+        <p id="v-line"></p>
+        <div class="row"><button type="button" id="again" class="btn">再推一次</button><button type="button" id="next" class="btn main"></button></div>
+        <p id="v-tip" class="small"></p>
+      </div>
+    </section>
+  </main>
+
+  <main id="s-end" class="screen" hidden>
+    <section class="plate big"><small id="e-day"></small><h2>冷門街 <b id="e-score">0</b> 號</h2><p id="e-grade"></p></section>
+    <p id="e-say"></p>
+    <p id="e-friend" class="friend" hidden></p>
+    <div id="e-share">
+      <div class="row"><a id="sh-line" class="btn line" target="_blank" rel="noopener">傳到 LINE</a><a id="sh-th" class="btn dark" target="_blank" rel="noopener">發到 Threads</a></div>
+      <div class="row"><button type="button" id="sh-copy" class="btn">複製成績</button><button type="button" id="sh-pic" class="btn">存成圖片</button></div>
+      <p id="sh-msg" class="small" aria-live="polite"></p>
+      <img id="sh-img" alt="你的門牌成績圖，長按可以儲存" hidden>
+    </div>
+    <h3>門後是什麼</h3>
+    <ul id="e-list"></ul>
+    <section id="e-next"><p id="e-count"></p><p id="e-streak" class="small"></p>
+      <div class="row"><button type="button" id="old" class="btn">舊的門</button><a id="pack" class="btn" href="?pack=cny">玩圍爐包</a></div></section>
+    <p class="small">冷熱是我們編輯估的，不是真人投票。覺得哪個答案應該算對，<a id="e-mail">寫信告訴我們</a>。</p>
+    <p class="small">想幫公司尾牙、婚禮或你的店做一份專屬題目？<a href="../studio/">找我們接案</a></p>
+    <footer class="small"><a href="../store/">沙漏工作室的其他作品</a>　<a href="../privacy/">隱私權</a></footer>
+  </main>
+</div>
+
+<div id="sheet" hidden><div id="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h2 id="sheet-t"></h2><div id="sheet-body"></div><button type="button" id="sheet-x" class="btn main">好</button></div></div>
+<noscript>這個遊戲需要開啟 JavaScript 才能玩。</noscript>
+<script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
