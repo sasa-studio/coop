@@ -80,6 +80,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
   if (out) fs.writeFileSync(path.join(out, 'card.png'), Buffer.from(await p.evaluate(async () => { const a = new Uint8Array(await (await fetch(document.getElementById('sh-img').src)).arrayBuffer()); return Array.from(a); })));
   check(await p.evaluate(() => { const i = document.getElementById('sh-img'); return i.decode().then(() => i.naturalWidth === 1080 && i.naturalHeight === 1350); }), '成績圖做得出來');
   await p.evaluate(() => document.querySelectorAll('#e-list details').forEach((d) => { d.open = true; }));
+  check((await p.getAttribute('#pack', 'href')) === '?pack=weiya' && await p.isVisible('#e-next a[href="party/"]'), '結果頁有尾牙包和訂購入口'); await p.evaluate(() => document.querySelector('#e-next').scrollIntoView()); await shot(p, 'next');
   check((await p.locator('#e-list .more p').count()) >= 20, '每題都看得到其他答案'); await p.evaluate(() => document.querySelector('#e-list').scrollIntoView()); await shot(p, 'list');
   check(await p.evaluate(() => document.getElementById('s-end').scrollWidth <= innerWidth), '結果頁沒有左右超出');
 

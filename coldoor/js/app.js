@@ -253,7 +253,7 @@ function showEnd(fresh) {
   const missed = R.flatMap((r, i) => (r.tried || []).map((x) => `${doors[i].q}：${x}`));
   $('e-mail').href = `mailto:${MAIL}?subject=${encodeURIComponent('開冷門 ' + label() + ' 答案回報')}&body=${encodeURIComponent(missed.length ? '我覺得這些應該算對：\n' + missed.join('\n') : '我覺得這個答案應該算對：\n')}`;
   $('e-streak').textContent = pack ? '' : streak() > 1 ? `你已經連續 ${streak()} 天來敲門了。` : '';
-  $('pack').textContent = pack ? '玩今天的門' : '玩圍爐包'; $('pack').href = pack ? './' : '?pack=cny';
+  $('pack').textContent = pack ? '玩今天的門' : '玩尾牙包'; $('pack').href = pack ? './' : '?pack=weiya';
   $('old').textContent = pack ? '再玩一次這包' : '舊的門';
   count();
 }
