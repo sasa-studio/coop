@@ -5,6 +5,13 @@ import * as THREE from 'three';
 // 外框顏色＝角色圖的線條色（深咖啡灰，不是純黑）
 export const INK = new THREE.Color('#3b2f2f');
 
+// 背光面帶一點冷紫色，不要只是變暗的灰：把內建「色帶」的灰階換成有顏色的（全部卡通材質一起生效）
+// 目標圖（2026-12-18 定稿三張）的暗面都是紫灰，受光面是暖橘，冷暖對比是「有光」的感覺來源
+export const SHADE_TINT = [0.80, 0.86, 1.16];
+THREE.ShaderChunk.gradientmap_pars_fragment = THREE.ShaderChunk.gradientmap_pars_fragment.replace(
+  'return vec3( texture2D( gradientMap, coord ).r );',
+  `float band = texture2D( gradientMap, coord ).r; return band * mix( vec3( ${SHADE_TINT.map((v) => v.toFixed(2)).join(', ')} ), vec3( 1.0 ), smoothstep( 0.6, 1.0, band ) );`);
+
 // 三階明暗：亮面、半調、暗面。暗面不壓太黑，保持貼紙的明亮感。
 let gradient = null;
 function gradientMap() {
@@ -85,7 +92,9 @@ export function outlineMaterial(scale = 1, color = INK) {
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uColor;
-      void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+      void main() { gl_FragColor = vec4(uColor, 1.0);
+        #include <colorspace_fragment>
+      }`,
   });
   outlineCache.set(key, m);
   return m;

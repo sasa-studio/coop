@@ -7,6 +7,7 @@ import { rng, clamp, damp } from './util.js';
 const C = (h) => new THREE.Color(h);
 const CAR_COLORS = ['#f4f1ea', '#e8574a', '#5b8fb9', '#2f3a45', '#c9ccc9', '#f2c14e', '#7fb77e', '#e9e2d6'];
 const TAXI = '#f6c63c';
+const VIEW = 110;   // 公尺：車子、路人離玩家多遠以內才畫
 
 function carGeometry() {
   const b = new GeoBuf(), w = C('#ffffff'), glass = C('#3b4a58'), tire = C('#2b2828'), light = C('#fff4c8'), red = C('#d8473c');
@@ -48,11 +49,11 @@ export class Traffic {
     this.scootMesh = new THREE.InstancedMesh(scootGeometry(), mat, nS); this.scootMesh.castShadow = true;
     this.riderMesh = new THREE.InstancedMesh(riderGeometry(), mat, nS); this.riderMesh.castShadow = true;
     for (const m of [this.carMesh, this.scootMesh, this.riderMesh]) { m.frustumCulled = false; addInstancedOutline(m, 1); scene.add(m); }
-    for (let k = 0; k < nC; k++) { this.cars.push(this.spawn('car')); this.carMesh.setColorAt(k, C(k % 6 === 0 ? TAXI : this.r.pick(CAR_COLORS))); }
+    for (let k = 0; k < nC; k++) { this.cars.push(this.spawn('car')); this.carMesh.setColorAt(k, this.cars[k].col = C(k % 6 === 0 ? TAXI : this.r.pick(CAR_COLORS))); }
     for (let k = 0; k < nS; k++) {
       this.scoots.push(this.spawn('scoot'));
-      this.scootMesh.setColorAt(k, C(this.r.pick(['#9ad8c4', '#f4f1ea', '#e8574a', '#5b8fb9', '#2f3a45', '#f7a8b8', '#c9ccc9'])));
-      this.riderMesh.setColorAt(k, C(this.r.pick(['#5b8fb9', '#e8574a', '#7fb77e', '#f2c14e', '#9b59b6', '#3d3a3a', '#f4f1ea'])));
+      this.scootMesh.setColorAt(k, this.scoots[k].col = C(this.r.pick(['#9ad8c4', '#f4f1ea', '#e8574a', '#5b8fb9', '#2f3a45', '#f7a8b8', '#c9ccc9'])));
+      this.riderMesh.setColorAt(k, this.scoots[k].rcol = C(this.r.pick(['#5b8fb9', '#e8574a', '#7fb77e', '#f2c14e', '#9b59b6', '#3d3a3a', '#f4f1ea'])));
     }
     this.all = [...this.cars, ...this.scoots];
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
@@ -184,16 +185,23 @@ export class Traffic {
     return hit;
   }
 
-  render() {
-    const m = this.m;
+  // focus：畫面中心（玩家）。遠處的車照樣開，只是不送去畫（顏色要跟著搬，不然換位子就變色）
+  render(focus) {
+    const m = this.m, near = (v) => !focus || Math.hypot(focus.x - v.x, focus.z - v.z) < VIEW;
     // 車子只走馬路，輪子貼著柏油（高度 0）；人行道才是 0.16
-    this.cars.forEach((v, k) => { this.e.set(0, v.h, 0); this.q.setFromEuler(this.e); m.compose(this.v.set(v.x, 0, v.z), this.q, this.one); this.carMesh.setMatrixAt(k, m); });
-    this.scoots.forEach((v, k) => {
+    let nc = 0, ns = 0;
+    for (const v of this.cars) {
+      if (!near(v)) continue;
+      this.e.set(0, v.h, 0); this.q.setFromEuler(this.e); m.compose(this.v.set(v.x, 0, v.z), this.q, this.one);
+      this.carMesh.setMatrixAt(nc, m); this.carMesh.setColorAt(nc++, v.col);
+    }
+    for (const v of this.scoots) {
+      if (!near(v)) continue;
       const lean = v.turn ? 0.18 * Math.sign(this.turnSign(v)) : 0;
       this.e.set(0, v.h, lean, 'YXZ'); this.q.setFromEuler(this.e); m.compose(this.v.set(v.x, 0, v.z), this.q, this.one);
-      this.scootMesh.setMatrixAt(k, m); this.riderMesh.setMatrixAt(k, m);
-    });
-    for (const im of [this.carMesh, this.scootMesh, this.riderMesh]) im.instanceMatrix.needsUpdate = true;
+      this.scootMesh.setMatrixAt(ns, m); this.scootMesh.setColorAt(ns, v.col); this.riderMesh.setMatrixAt(ns, m); this.riderMesh.setColorAt(ns++, v.rcol);
+    }
+    for (const [im, n] of [[this.carMesh, nc], [this.scootMesh, ns], [this.riderMesh, ns]]) { im.count = im.userData.outline.count = n; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; }
   }
   turnSign(v) { const tr = v.turn; const ax = tr.p1[0] - tr.p0[0], az = tr.p1[1] - tr.p0[1], bx = tr.p2[0] - tr.p1[0], bz = tr.p2[1] - tr.p1[1]; return -(ax * bz - az * bx); }
 }
@@ -228,14 +236,15 @@ export class Pedestrians {
       const bl = r.pick(blocks);
       const per = 2 * ((bl.x1 - bl.x0) + (bl.z1 - bl.z0));
       this.p.push({ bl, per, s: r() * per, sp: r.range(0.9, 1.5) * (r() < 0.5 ? 1 : -1), ph: r() * 6, home: r() });
-      this.body.setColorAt(k, C(r.pick(['#e8574a', '#5b8fb9', '#7fb77e', '#f2c14e', '#f4f1ea', '#c27ba0', '#f08a3c', '#3d3a3a'])));
-      this.umb.setColorAt(k, C(r.pick(['#5b8fb9', '#e8574a', '#f2c14e', '#2f3a45', '#7fb77e', '#f7a8b8'])));
+      const col = C(r.pick(['#e8574a', '#5b8fb9', '#7fb77e', '#f2c14e', '#f4f1ea', '#c27ba0', '#f08a3c', '#3d3a3a'])), ucol = C(r.pick(['#5b8fb9', '#e8574a', '#f2c14e', '#2f3a45', '#7fb77e', '#f7a8b8']));
+      this.p[k].col = col; this.p[k].ucol = ucol; this.body.setColorAt(k, col); this.umb.setColorAt(k, ucol);
     }
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.sc = new THREE.Vector3();
     this.umbS = 0;
   }
-  update(dt, t, w, player) {
-    let scared = false;
+  // focus：畫面中心（玩家）。遠處的路人照樣走，只是不送去畫：一個人連描邊、影子要一千多個三角形
+  update(dt, t, w, player, focus) {
+    let scared = false, shown = 0;
     this.umbS = damp(this.umbS, w.rain > 0.15 ? 1 : 0, 3, dt);
     const inset = 1.7;
     this.p.forEach((o, k) => {
@@ -252,14 +261,18 @@ export class Pedestrians {
       // 被騎太快的機車擦過：嚇一跳往上跳
       o.hop = Math.max(0, (o.hop || 0) - dt * 2.2); o.cd = Math.max(0, (o.cd || 0) - dt);
       if (player && o.cd <= 0 && o.vis > 0.5 && Math.abs(player.speed) > 4 && Math.hypot(player.x - x, player.z - z) < 1.9) { o.hop = 1; o.cd = 3; scared = true; }
+      if (focus && Math.hypot(focus.x - x, focus.z - z) > VIEW - 15) return;
+      const j = shown++;
       const bob = Math.abs(Math.sin(t * 7 + o.ph)) * 0.06 + Math.sin(o.hop * Math.PI) * 0.45;
       this.e.set(0, h, Math.sin(t * 7 + o.ph) * 0.04); this.q.setFromEuler(this.e);
       const vs = Math.max(0.0001, o.vis);
-      this.m.compose(this.v.set(x, 0.16 + bob, z), this.q, this.sc.set(vs, vs, vs)); this.body.setMatrixAt(k, this.m);
+      this.m.compose(this.v.set(x, 0.16 + bob, z), this.q, this.sc.set(vs, vs, vs)); this.body.setMatrixAt(j, this.m); this.body.setColorAt(j, o.col);
       const us = Math.max(0.0001, this.umbS * o.vis);
       this.e.set(-0.1 - w.wind * 0.3, h, 0); this.q.setFromEuler(this.e);
-      this.m.compose(this.v.set(x, 0.16 + bob, z), this.q, this.sc.set(us, us, us)); this.umb.setMatrixAt(k, this.m);
+      this.m.compose(this.v.set(x, 0.16 + bob, z), this.q, this.sc.set(us, us, us)); this.umb.setMatrixAt(j, this.m); this.umb.setColorAt(j, o.ucol);
     });
+    this.body.count = this.body.userData.outline.count = this.umb.count = shown; this.umb.visible = this.umbS > 0.01;
+    this.body.instanceColor.needsUpdate = this.umb.instanceColor.needsUpdate = true;
     this.body.instanceMatrix.needsUpdate = true; this.umb.instanceMatrix.needsUpdate = true;
     return scared;
   }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
 import { buildCity, ColliderGrid, addressOf, inArcade, SIGNS } from './citydata.js';
 import { buildCityMesh, groundY } from './citymesh.js';
+import { StreetKit } from './streetkit.js';
 import { Trees } from './trees.js';
 import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext, fineFor, startSpot } from './sim.js';
 import { Story } from './story.js';
@@ -51,6 +52,7 @@ const signTypes = new Set(city.lots.filter((l) => l.sign >= 0).map((l) => SIGNS[
 const grid = new ColliderGrid(city.colliders);
 loadBar(0.3, '正在蓋樓…'); await frame();
 const cm = buildCityMesh(city, scene);
+const kit = new StreetKit(scene, city);
 const trees = new Trees(scene, city);
 loadBar(0.6, '機車發動中…'); await frame();
 const wfx = new WeatherFx(scene, renderer, city);
@@ -108,7 +110,7 @@ const G = {
   arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
 G.tStart = G.t;   // 出發時的時間（標題畫面放著看，天氣照樣會走；按出發再回到這裡）
-window.__game = { G, T, player, city, traffic, peds, extras, save, step, camera, toast, banner, trees };   // step：自動測試用（不畫畫面、直接往前算）
+window.__game = { G, T, player, city, traffic, peds, extras, save, step, camera, toast, banner, trees, kit };   // step：自動測試用（不畫畫面、直接往前算）
 
 // ---- 輸入 ----
 const keys = new Set(), touch = { x: 0, y: 0, gas: false, brake: false };
@@ -614,12 +616,13 @@ function step(dt) {
   // 世界
   if (G.state === 'title') player.idle(dt, { wet: w.wet, rain: w.rain });
   player.sync(G.t, G.state === 'title' ? { wind: w.wind, night: w.night, rain: w.rain, ...titleLook() } : { wind: w.wind, night: w.night, rain: w.rain });
-  traffic.update(dt, G.t, lightFn, player, w); traffic.render();
+  traffic.update(dt, G.t, lightFn, player, w); traffic.render(player);
   G.scareCd = Math.max(0, G.scareCd - dt);
-  if (peds.update(dt, G.t, w, G.state === 'play' ? player : null) && G.scareCd <= 0) { G.scareCd = 8; toast(['路人：騎慢一點啦！', '路人：嚇死我了！', '阿伯：人行道是走路的啦'][Math.floor(Math.random() * 3)], 'bad', 2); }
+  if (peds.update(dt, G.t, w, G.state === 'play' ? player : null, player) && G.scareCd <= 0) { G.scareCd = 8; toast(['路人：騎慢一點啦！', '路人：嚇死我了！', '阿伯：人行道是走路的啦'][Math.floor(Math.random() * 3)], 'bad', 2); }
   cm.updateLights(lightFn);
   trees.update(G.t, wind, player);
   cm.setNight(w.night, w.wet);
+  kit.night.value = w.night; kit.update(player);
   cm.shutterUniform.value = damp(cm.shutterUniform.value, w.id === 'typhoon' ? 1 : w.id === 'pre' ? 0.55 : 0, 0.6, dt);
   wfx.update(dt, G.t, w, camera, player, wind, () => sfx.thunder());
   for (const m of [markPick, markDrop]) if (m.visible) { m.userData.icon.position.y = 4.2 + Math.abs(Math.sin(G.t * 3.2)) * 0.7; m.userData.ring.scale.setScalar(1 + Math.sin(G.t * 4) * 0.08); }

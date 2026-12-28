@@ -52,6 +52,9 @@ const URL = process.env.URL || 'http://127.0.0.1:8765/typhoon/?play&fixed';
   await p.waitForTimeout(1200);
   const load = await p.evaluate(() => new Promise((res) => { let n = 0; window.__dc = 0; window.__tri = 0; const f = () => { if (++n >= 20) res({ 繪圖次數: Math.round(window.__dc / 20), 三角形: Math.round(window.__tri / 20) }); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
   check('一格畫面不超過 50 萬個三角形、400 次繪圖（手機跑得動）', load.三角形 < 500000 && load.繪圖次數 < 400, JSON.stringify(load));
+  // 0a. 街屋的立體零件（窗框、招牌、遮陽棚）附近一定有畫，遠的要收起來；窗戶與招牌少了就會變回一片平牆
+  const kit = await p.evaluate(() => { const c = __game.kit.chunks; return { 全部: c.length, 畫出來: c.filter((q) => q.mesh.visible).length, 最近那塊的面數: Math.max(...c.filter((q) => q.mesh.visible).map((q) => q.mesh.geometry.index.count / 3)) }; });
+  check('街屋零件：附近的有畫、遠的收起來', kit.畫出來 > 0 && kit.畫出來 < kit.全部 && kit.最近那塊的面數 > 3000, JSON.stringify(kit));
   // 0b. 輪子貼地：馬路高度 0、人行道 0.16、碼頭 0.5（以前所有車一律畫在 0.16，在馬路上等於浮在半空）
   const gnd = await p.evaluate(() => {
     const g = __game, pl = g.player, city = g.city, m = pl.root.matrix.clone(), out = {};

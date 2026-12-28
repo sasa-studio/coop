@@ -165,7 +165,7 @@ export class Scooter {
       if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) < 0.2) o.castShadow = false;
     });
     // 頭燈（真的光，晚上照路）
-    this.headlight = new THREE.SpotLight('#fff1c9', 0, 26, 0.55, 0.5, 1.2);
+    this.headlight = new THREE.SpotLight('#fff1c9', 0, 26, 0.6, 0.95, 1.2);
     this.headlight.position.set(0, 1.3, 0.8); this.headlight.target.position.set(0, 0, 9);
     this.tilt.add(this.headlight, this.headlight.target);
     // 前後輪各自貼地（main.js 會給 ground(x, z)）：上下路緣時車頭先抬、車尾後到，落地彈一下
@@ -307,6 +307,6 @@ export class Scooter {
       if (nk) nk.rotation.y = u.head.rotation.y;
       this.vrm.update(Math.min(0.05, Math.max(0, t - (this._vt ?? t)))); this._vt = t;
     }
-    this.headlight.intensity = env.night > 0.25 || env.rain > 0.5 ? 40 * Math.max(env.night, env.rain * 0.6) : 0;
+    this.headlight.intensity = env.night > 0.25 || env.rain > 0.5 ? 30 * Math.max(env.night, env.rain * 0.6) : 0;
   }
 }
