@@ -1,4 +1,5 @@
 // 《颱風假》試玩雛型主程式：載入、主迴圈、鏡頭、外送、警察、介面
+import { Quality, LEVELS } from './quality.js';
 import * as THREE from 'three';
 import { setOutlineResolution, toon, addOutline } from './toon.js';
 import { buildCity, ColliderGrid, addressOf, inArcade, SIGNS } from './citydata.js';
@@ -35,7 +36,8 @@ catch (e) {
   document.querySelector('.load span').style.textAlign = 'center';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
+const maxRatio = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
+renderer.setPixelRatio(maxRatio);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -110,7 +112,7 @@ const G = {
   arcadeWarn: 0, paused: false, delivered: 0, offenses: 0, scareCd: 0,
 };
 G.tStart = G.t;   // 出發時的時間（標題畫面放著看，天氣照樣會走；按出發再回到這裡）
-window.__game = { G, T, player, city, traffic, peds, extras, save, step, camera, toast, banner, trees, kit };   // step：自動測試用（不畫畫面、直接往前算）
+window.__game = { get quality() { return quality; }, setQuality, G, T, player, city, traffic, peds, extras, save, step, camera, toast, banner, trees, kit };   // step：自動測試用（不畫畫面、直接往前算）
 
 // ---- 輸入 ----
 const keys = new Set(), touch = { x: 0, y: 0, gas: false, brake: false };
@@ -531,7 +533,15 @@ const titleLook = () => ({ look: -0.66 + Math.sin(G.t * 0.21) * 0.05, tilt: Math
 // ---- 主迴圈 ----
 let last = performance.now();
 const lightFn = (it) => lightState(it, G.t, T.traffic);
+const quality = new Quality(); let qLevel = LEVELS[0], qFrame = 0;
+function setQuality(k) {
+  qLevel = LEVELS[k]; renderer.setPixelRatio(Math.min(maxRatio, qLevel.ratio)); resize();
+  const sh = wfx.sun.shadow; sh.mapSize.set(qLevel.shadow, qLevel.shadow); if (sh.map) { sh.map.dispose(); sh.map = null; }
+  renderer.shadowMap.autoUpdate = qLevel.every === 1; renderer.shadowMap.needsUpdate = true;
+}
 function loop(now) {
+  const qk = Q.has('fixed') || G.state !== 'play' || G.paused ? -1 : quality.feed(now - last); if (qk >= 0) setQuality(qk);
+  if (qLevel.every > 1 && ++qFrame % qLevel.every === 0) renderer.shadowMap.needsUpdate = true;
   const dt = Q.has('fixed') ? 1 / 30 : Math.min(0.05, (now - last) / 1000); last = now;
   if (!G.paused) step(dt);
   renderer.render(scene, camera);

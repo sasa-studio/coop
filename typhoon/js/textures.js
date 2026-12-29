@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { SIGNS } from './citydata.js';
 import { rng } from './util.js';
+import { drawFascia, drawBlade, lookOf, whenFonts, SIGN_CAP } from './signs.js';
 
 const INK = '#3b2f2f';
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
@@ -11,6 +12,25 @@ function tex(c, repeat = true) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// 自己準備縮圖層：最清楚的兩層畫完整的招牌，更遠（縮到四分之一以下）的各層用簡化版（沒有小字）縮出來。
+// 顯示卡本來就會依遠近挑縮圖層，所以遠看自動變清楚，不多花任何繪圖。paint(g, far) 要畫滿整張。
+const FAR_LEVEL = 2;
+function layeredTex(W, H, paint) {
+  const [c, g] = canvas(W, H), [f, gf] = canvas(W, H), t = tex(c, false), lv = [c];
+  for (let w = W >> 1, h = H >> 1; ; w >>= 1, h >>= 1) { lv.push(canvas(Math.max(1, w), Math.max(1, h))[0]); if (w <= 1 && h <= 1) break; }
+  const draw = () => {
+    paint(g, false); paint(gf, true);
+    let near = c, far = f;
+    for (let k = 1; k < lv.length; k++) {
+      const q = lv[k], x = q.getContext('2d'), half = (from) => { x.imageSmoothingQuality = 'high'; x.drawImage(from, 0, 0, q.width, q.height); };
+      if (k < FAR_LEVEL) { half(near); near = q; const [m, mg] = canvas(q.width, q.height); mg.imageSmoothingQuality = 'high'; mg.drawImage(far, 0, 0, q.width, q.height); far = m; } else { half(far); far = q; }
+    }
+    t.needsUpdate = true;
+  };
+  t.generateMipmaps = false; t.mipmaps = lv; draw(); whenFonts(draw);
   return t;
 }
 
@@ -59,57 +79,30 @@ export function kitSignUV(i) {
   const x = (i % 4) * SW2, y = Math.floor(i / 4) * SH2, u0 = (x + 2) / KS, u1 = (x + SW2 - 2) / KS, v1 = 1 - (y + 2) / KS, v0 = 1 - (y + SH2 - 2) / KS;
   return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 }
+export const SIGN_ASPECT = SW2 / SH2, SIGN_EDGE = SIGN_CAP / SW2;
 // 磁磚區 1792×512＝21×6 公尺，每棟隨便取一塊
 export function kitTileUV(w, h, i) {
   const k = 1 / 12, uw = w * 1024 * k / KS, uh = h * 1024 * k / KS, u0 = 0.01 + (i * 0.137 % 1) * (1792 / KS - uw - 0.02), v0 = 0.01 + (i * 0.311 % 1) * Math.max(0, 0.25 - uh - 0.02);
   return [[u0, v0], [u0 + uw, v0], [u0 + uw, v0 + uh], [u0, v0 + uh]];
 }
 export function kitAtlas() {
-  const [c, g] = canvas(KS, KS);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, KS, KS);
-  tileLines(g, 0, 1536, 1792, 512);
-  g.fillStyle = '#fff'; g.fillRect(1920, 1792, 128, 256);
-  const F = '"Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
   const names = SIGNS.map((q) => q.t).concat(PLAIN_SIGNS);
-  names.forEach((t, i) => {
-    const x = (i % 4) * SW2, y = Math.floor(i / 4) * SH2, [bg, ink, line] = signLook(i);
-    g.fillStyle = bg; g.fillRect(x, y, SW2, SH2);
-    g.strokeStyle = line; g.lineWidth = 4; rr(g, x + 9, y + 9, SW2 - 18, SH2 - 18, 8); g.stroke();
-    const ch = [...t], fs = Math.min(72, 380 / ch.length), gap = Math.min(fs * 1.3, 430 / ch.length);
-    g.font = `900 ${fs}px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
-    ch.forEach((q, k) => g.fillText(q, x + SW2 / 2 + (k - (ch.length - 1) / 2) * gap, y + SH2 / 2 + 4));
-    g.fillStyle = line; for (const s of [-1, 1]) { const dx = (ch.length * gap) / 2 + 28; if (dx < 226) { g.beginPath(); g.arc(x + SW2 / 2 + s * dx, y + SH2 / 2, 7, 0, 7); g.fill(); } }
+  return layeredTex(KS, KS, (g, far) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, KS, KS);
+    tileLines(g, 0, 1536, 1792, 512);
+    g.fillStyle = '#fff'; g.fillRect(1920, 1792, 128, 256);
+    names.forEach((q, i) => drawFascia(g, (i % 4) * SW2, Math.floor(i / 4) * SH2, SW2, SH2, q, far));
   });
-  return tex(c, false);
 }
 
-// 目標圖的招牌是米白底、磚紅底兩種，不要螢光色搶戲；每塊的底色、字色、花樣輪流換
-// 比例照 GPT 2026-12-28 的建議：奶油色一半、磚紅四分之一、墨綠一成五、特殊色一成
-const LOOKS = [['#efd3a4', '#654532', '#8a5a3c'], ['#994d3c', '#e8cda7', '#d9b07c'], ['#efd3a4', '#8a3b2c', '#8a3b2c'], ['#cf9a50', '#5b2f22', '#f0d8ae'], ['#ecd0a6', '#4a5a4a', '#4a5a4a'], ['#f0d8ae', '#654532', '#a8693f'], ['#994d3c', '#f0d8ae', '#e3b98a'], ['#41645a', '#e3cba6', '#c9a86e']];
-export function signLook(i) { return LOOKS[(i * 5 + Math.floor(i / 4)) % LOOKS.length]; }
+// 招牌的 [底色, 字色, 線的顏色]（A 字立牌也用同一套）
+export function signLook(i) { return lookOf(i < SIGNS.length ? SIGNS[i].t : PLAIN_SIGNS[i - SIGNS.length]); }
 
 // 直立招牌圖集：16 欄 × 2 列，每格 128×512
 export const SIGN_COLS = 16;
 export function signTexture() {
   const CW = 128, CH = 512;
-  const [c, g] = canvas(CW * SIGN_COLS, CH * 2);
-  SIGNS.forEach((s, i) => {
-    const x = (i % SIGN_COLS) * CW, y = Math.floor(i / SIGN_COLS) * CH;
-    const [bg, ink, line] = signLook(i);   // 跟同一間店的橫式招牌同色
-    g.fillStyle = bg; g.fillRect(x, y, CW, CH);
-    g.strokeStyle = line; g.lineWidth = 6; rr(g, x + 10, y + 10, CW - 20, CH - 20, 10); g.stroke();
-    const chars = [...s.t];
-    const fs = Math.min(82, (CH - 60) / chars.length * 0.78);
-    g.font = `900 ${fs}px "Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    const step = (CH - 50) / chars.length;
-    chars.forEach((ch, k) => {
-      const cy = y + 25 + step * (k + 0.5);
-      g.fillStyle = ink; g.fillText(ch, x + CW / 2, cy);
-    });
-  });
-  const t = tex(c, false); t.generateMipmaps = true;
-  return t;
+  return layeredTex(CW * SIGN_COLS, CH * 2, (g, far) => SIGNS.forEach((s, i) => drawBlade(g, (i % SIGN_COLS) * CW, Math.floor(i / SIGN_COLS) * CH, CW, CH, s.t, far)));
 }
 export function signUV(i) {
   const u0 = (i % SIGN_COLS) / SIGN_COLS, v1 = 1 - Math.floor(i / SIGN_COLS) * 0.5;

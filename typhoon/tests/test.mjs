@@ -5,6 +5,8 @@ import { buildCity, ColliderGrid, addressOf, SIGNS } from '../js/citydata.js';
 import { lightState, weatherAt, makeJob, makeTaskJob, settle, enteredOnRed, phaseStart, navRoute, navNext, fineFor, startSpot, catSpots } from '../js/sim.js';
 import { Story, TASK_ROUTES } from '../js/story.js';
 import { rng } from '../js/util.js';
+import { SIGN_NAMES } from '../js/signs.js';
+import { Quality, LEVELS } from '../js/quality.js';
 
 const T = JSON.parse(readFileSync(new URL('../data/tuning.json', import.meta.url)));
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -194,5 +196,21 @@ ok('紅綠燈：最久等不超過 12 秒，綠燈也夠車子過（實測等紅
   const { green, yellow } = T.traffic;
   assert.ok(green + 2 * yellow <= 12, '紅燈＋黃燈 ' + (green + 2 * yellow));
   assert.ok(green >= 6 && yellow >= 2);
+});
+ok('招牌：每間店都有自己的設定，用到的字都在字型子集裡', () => {
+  const chars = new Set(readFileSync(new URL('../fonts/chars.txt', import.meta.url), 'utf8').trim());
+  const src = readFileSync(new URL('../js/textures.js', import.meta.url), 'utf8'), plain = src.match(/PLAIN_SIGNS = \[([^\]]+)\]/)[1].match(/[^',\s]+/g);
+  for (const t of SIGNS.map((q) => q.t).concat(plain)) {
+    assert.ok(SIGN_NAMES[t], `「${t}」還沒有招牌設定（signs.js）`);
+    for (const ch of t + SIGN_NAMES[t][3]) assert.ok(chars.has(ch), `「${t}」的「${ch}」不在字型裡，要重新產生子集`);
+  }
+});
+ok('自動降載：夠快不動；太慢一級一級降；降了沒變快就退回去停手；分頁被蓋住不算', () => {
+  const run = (cost, n = 3000) => { const q = new Quality(); for (let k = 0; k < n; k++) q.feed(cost(q.level)); return q; };
+  assert.equal(run(() => 16.7).level, 0);
+  assert.equal(run((l) => [40, 30, 20, 15][l]).level, 2);
+  assert.equal(run((l) => [90, 70, 50, 38][l]).level, LEVELS.length - 1);
+  const cap = run(() => 33.3); assert.equal(cap.level, 0); assert.ok(cap.locked);   // 省電模式鎖 30 格
+  assert.equal(run(() => 1000).level, 0);
 });
 console.log(`\n全部 ${n} 項通過`);
