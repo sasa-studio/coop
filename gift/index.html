@@ -94,12 +94,12 @@
     <form class="form order" id="order" novalidate>
       <label>活動名稱<input id="o-title" maxlength="30" autocomplete="off"></label>
       <label>大約幾人<input id="o-count" type="number" min="5" max="40" value="12"></label>
-      <label>信箱（寄付款方式與解鎖碼）<input id="o-email" type="email" maxlength="100" required autocomplete="email"></label>
+      <label>信箱（寄解鎖碼）<input id="o-email" type="email" maxlength="100" required autocomplete="email"></label>
       <label>想說的話（活動日期等，可留空）<textarea id="o-note" rows="2" maxlength="300"></textarea></label>
       <label class="agree"><input type="checkbox" id="o-agree"> 我了解：解鎖碼是數位內容，寄出後不適用七天解除權；寄出前可全額取消。</label>
       <p class="msg" id="o-msg" role="status"></p>
-      <button class="btn primary" type="submit" id="o-send">送出，現在不用付款</button>
-      <p class="hint">送出後我們寄付款方式給你，付款確認後寄解鎖碼。活動前請至少提早一天下單。</p>
+      <button class="btn primary" type="submit" id="o-send">送出訂單，下一步付款</button>
+      <p class="hint">送出後會出現綠界的付款按鈕，可用 ATM 轉帳或到超商繳費。付款確認後寄解鎖碼，活動前請至少提早一天下單；用超商條碼繳費入帳要 2～3 天，請再早一點。</p>
     </form>
     <form class="row unlock" id="unlock">
       <label class="lbl" for="code">已經有解鎖碼？</label>
