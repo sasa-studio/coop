@@ -161,9 +161,15 @@ function buildLot(b, city, l, i) {
   // 一樓門楣＋橫式招牌
   const beamO = 0.06;
   b.bx(-W, 2.62, -0.32, W, fh - 0.1, beamO, shade(wall, 0.9), { skip: 'ts' });
-  const sw = Math.min(W - 0.28, 2.9), sy0 = 2.72, sy1 = 3.46, so = 0.26, uv = TX.kitSignUV(l.sign >= 0 ? l.sign : SIGNS.length + (i % TX.PLAIN_SIGNS.length));
-  b.bx(-sw - 0.06, sy0 - 0.06, beamO, sw + 0.06, sy1 + 0.06, so, dark);
-  b.face([[-sw, sy0, so + 0.012], [sw, sy0, so + 0.012], [sw, sy1, so + 0.012], [-sw, sy1, so + 0.012]], [0, 0, 1], C('#ffffff'), uv, 0.62);
+  // 有陽台的房子，招牌掛在陽台前緣，才不會被樓板切掉上半截
+  const back = st.balcony ? 0.86 : beamO, so = back + 0.2, sy0 = 2.66, sy1 = 3.4, sh = sy1 - sy0, sw = Math.min(W - 0.28, 1.95);
+  const uv = TX.kitSignUV(l.sign >= 0 ? l.sign : SIGNS.length + (i % TX.PLAIN_SIGNS.length)), o = so + 0.012;
+  b.bx(-sw - 0.06, sy0 - 0.06, back, sw + 0.06, sy1 + 0.06, so, dark);
+  // 字照原本的比例放中間；招牌比較寬的部分只拉長兩邊的素面
+  const tw = sh * TX.SIGN_ASPECT / 2, u = (k) => uv[0][0] + (uv[1][0] - uv[0][0]) * k, e = TX.SIGN_EDGE, half = Math.min(tw, sw), tr = 0.5 - half / (2 * tw);
+  const panel = (a0, a1, k0, k1) => b.face([[a0, sy0, o], [a1, sy0, o], [a1, sy1, o], [a0, sy1, o]], [0, 0, 1], C('#ffffff'), [[u(k0), uv[0][1]], [u(k1), uv[0][1]], [u(k1), uv[2][1]], [u(k0), uv[2][1]]], 0.62);
+  panel(-half, half, tr, 1 - tr);
+  if (sw > tw + 0.01) for (const q of [-1, 1]) q < 0 ? panel(-sw, -tw, 0.004, e * 0.2) : panel(tw, sw, 1 - e * 0.2, 0.996);
 
   // 遮陽棚：斜的條紋布，前緣有垂邊。最低 2.2 公尺，人車都碰不到
   if (st.hasAwning) {
@@ -288,7 +294,7 @@ export class StreetKit {
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float glow; varying float vGlow;\nvoid main() {\n vGlow = glow;');
       // 晚上發光的零件：0～1＝招牌、日光燈，照自己的顏色亮（字才看得清楚）；超過 1＝窗戶，減 1 之後是亮度，透出暖黃燈光
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uNight; varying float vGlow;\nvoid main() {')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ( vGlow > 1.0 ? vec3( 1.0, 0.58, 0.22 ) * ( vGlow - 1.0 ) : diffuseColor.rgb * vec3( 1.0, 0.88, 0.7 ) * vGlow ) * uNight;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// 招牌（0.62）白天也留一點自己的亮度，背光那一排的字才看得清楚\nfloat gk = abs( vGlow - 0.62 ) < 0.02 ? max( uNight, 0.42 ) : uNight;\ntotalEmissiveRadiance += ( vGlow > 1.0 ? vec3( 1.0, 0.58, 0.22 ) * ( vGlow - 1.0 ) : diffuseColor.rgb * vec3( 1.0, 0.88, 0.7 ) * vGlow ) * gk;');
     };
     this.mat = mat; this.chunks = [];
     const by = new Map();

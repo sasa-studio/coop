@@ -290,7 +290,7 @@ export function buildCityMesh(city, scene) {
   }
   function addSign(buf, edge, l, side, y0, h, idx) {
     const uv = TX.signUV(idx);
-    const out = 1.1, th = 0.22, wd = 0.62;
+    const out = 1.1, th = 0.2; h = Math.min(h, 3.9); const wd = h / 8;   // 板子照貼圖的 1：4，字才不會被拉長
     const tx = -l.dir[1], tz = l.dir[0];
     const cx = l.fx + tx * side * (l.w / 2 - 0.5) + l.dir[0] * (out / 2 + 0.05), cz = l.fz + tz * side * (l.w / 2 - 0.5) + l.dir[1] * (out / 2 + 0.05);
     // 招牌板面垂直於牆，兩面都看得到字
@@ -305,8 +305,8 @@ export function buildCityMesh(city, scene) {
     }
     // 外框（深色鐵框）
     const ex = Math.abs(ux) * wd + Math.abs(nx) * th / 2 + 0.04, ez = Math.abs(uz) * wd + Math.abs(nz) * th / 2 + 0.04;
-    edge.box(cx - ex, y0 + h, cz - ez, cx + ex, y0 + h + 0.12, cz + ez, C('#4a4a4a'));
-    edge.box(cx - ex, y0 - 0.12, cz - ez, cx + ex, y0, cz + ez, C('#4a4a4a'));
+    edge.box(cx - ex, y0 + h, cz - ez, cx + ex, y0 + h + 0.12, cz + ez, C('#4a3830'));
+    edge.box(cx - ex, y0 - 0.12, cz - ez, cx + ex, y0, cz + ez, C('#4a3830'));
   }
 
   // ---- 頂樓水塔（藍色塑膠、不鏽鋼）＋ 冷氣不另外放（在外牆貼圖裡） ----
@@ -492,7 +492,7 @@ export function buildCityMesh(city, scene) {
     setNight(n, rain) {
       facadeMat.emissiveIntensity = n * 0.9;
       shopMat.emissiveIntensity = 0.12 + n * 0.75;
-      signMat.emissiveIntensity = 0.04 + n * 0.85;
+      signMat.emissiveIntensity = 0.16 + n * 0.7;
       stallMat.emissiveIntensity = 0.08 + n * 0.8;
       lanternMat.emissiveIntensity = 0.1 + n * 1.6;
       lampMat.color.setRGB(0.55 + n * 0.45, 0.55 + n * 0.4, 0.5 + n * 0.2);
