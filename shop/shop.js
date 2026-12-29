@@ -297,6 +297,8 @@ if (orderForm) {
       await sendOrder(o.id, { src: 'shop', plan: o.plan, shop: o.shop, sub: o.sub, store: `${o.store}／${o.style}`, accent: o.accent, email: o.email, note: o.note });
       orderForm.innerHTML = `<h3>收到了！訂單編號 ${o.id}</h3><p>我們會在一個工作天內寄信到 <b></b>，告訴你付款方式。現在不用付款。</p><p class="hint">沒收到信的話，看一下垃圾信件匣，或寫信到 sasastudio.tw@gmail.com 並附上訂單編號。</p>`;
       orderForm.querySelector('b').textContent = o.email;
+      const { addPayButton } = await import('../js/pay_links.js?v=1').catch(() => ({}));
+      if (addPayButton && addPayButton(orderForm, o.plan, o.id)) orderForm.querySelector('p').textContent = `可以直接在下面付款；付款確認後 3 個工作天內把圖檔寄到 ${o.email}。`;
     } catch (err) {
       // 網路或額度出問題：資料留著，改用 email 寄
       msg.textContent = '網路有點問題，改用 email 寄出（內容已幫你填好）。';

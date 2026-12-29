@@ -208,9 +208,11 @@ $('#order').addEventListener('submit', async (e) => {
     await sendOrder(id, { src: 'shop', plan: '交換禮物池 NT$99', shop: title.slice(0, 30), store: `交換禮物 ${count} 人`, email, note });
     $('#order').innerHTML = `<h3>收到了！訂單編號 ${id}</h3><p>我們會寄付款方式到 <b></b>，付款確認後寄解鎖碼。現在不用付款。</p><p class="hint">沒收到信的話，看一下垃圾信件匣，或寫信到 sasastudio.tw@gmail.com 並附上訂單編號。</p>`;
     $('#order b').textContent = email;
+    const { addPayButton } = await import('../js/pay_links.js?v=1').catch(() => ({}));
+    if (addPayButton && addPayButton($('#order'), '交換禮物池 NT$99', id)) $('#order p').textContent = `可以直接在下面付款；付款確認後把解鎖碼寄到 ${email}。`;
   } catch {
     msg.textContent = '網路有點問題，改用 email 寄出（內容已幫你填好）。';
-    btn.disabled = false; btn.textContent = '送出，現在不用付款'; sending = false;
+    btn.disabled = false; btn.textContent = '送出訂單，下一步付款'; sending = false;
     const body = [`訂單編號：${id}`, '方案：交換禮物池 NT$99', `活動：${title}`, `人數：${count}`, `信箱：${email}`, `備註：${note || '（無）'}`].join('\n');
     location.href = `mailto:sasastudio.tw@gmail.com?subject=${encodeURIComponent(`【交換禮物池 ${id}】${title}`)}&body=${encodeURIComponent(body)}`;
   }
