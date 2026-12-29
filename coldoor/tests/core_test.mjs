@@ -43,6 +43,9 @@ const st = bank.find((d) => d.id === 'solarterm'); if (st.items.length !== 24) p
 const days = JSON.parse(rd('days.json'));
 const used = new Set();
 days.forEach((d, i) => { if (d.length !== 5) problems.push(`第 ${i + 1} 天不是五題`); for (const id of d) { if (!ids.has(id)) problems.push(`第 ${i + 1} 天沒有題目 ${id}`); if (used.has(id)) problems.push(`排程重複 ${id}`); used.add(id); } });
+// 只載入當天的題庫檔也湊得齊五題
+const fromSets = C.derive(rd('derived.txt'), sets), fileIds = Object.fromEntries(C.BANKS.map((f) => [f, new Set(C.parseBank(rd(f)).map((d) => d.id))]));
+days.forEach((d, i) => { const fs = C.banksFor(i + 1, days.length); for (const id of d) if (!fs.some((f) => fileIds[f]?.has(id)) && !fromSets.some((x) => x.id === id)) problems.push(`第 ${i + 1} 天的檔裡沒有 ${id}`); });
 if (problems.length) { console.error(problems.join('\n')); console.error(`共 ${problems.length} 個問題`); process.exit(1); }
 // 4 判斷
 const get = (id) => bank.find((d) => d.id === id);

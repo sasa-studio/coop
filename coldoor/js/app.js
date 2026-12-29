@@ -35,18 +35,20 @@ let day = clampInt(url.get('d'), 1, now) || Math.max(1, now);
 let gid = '', doors = [], R = [];
 
 async function load() {
-  const [sets, der, dj, ...own] = await Promise.all([get('data/sets.txt'), get('data/derived.txt'), get('data/days.json', 'json'), ...C.BANKS.map((f) => get('data/' + f))]);
-  bank = own.flatMap(C.parseBank).concat(C.derive(der, C.parseSets(sets))); days = dj;
+  const [sets, der, dj] = await Promise.all([get('data/sets.txt'), get('data/derived.txt'), get('data/days.json', 'json')]);
+  days = dj;
+  const banks = async (n) => (await Promise.all(C.banksFor(n, days.length).map((f) => get('data/' + f)))).flatMap(C.parseBank).concat(C.derive(der, C.parseSets(sets)));
   const p = url.get('pack');
   if (p && /^[a-z0-9-]{1,24}$/.test(p)) {
     try {
       let j = await get(`packs/${p}.json`, 'json'); const k = url.get('k') || '';
       if (j.lock) { locked = String(j.title); j = await C.openPack(j.lock, k); locked = ''; }
-      const own = j.bank ? C.parseBank(j.bank) : [];   // 專屬題目包可以自己帶題目
-      const list = j.doors.map((id) => own.find((d) => d.id === id) || bank.find((d) => d.id === id)).filter(Boolean);
+      const own = (j.bank ? C.parseBank(j.bank) : []).concat(await banks(1));   // 專屬題目包可以自己帶題目，也可以用前 14 天的
+      const list = j.doors.map((id) => own.find((d) => d.id === id)).filter(Boolean);
       if (list.length === C.DOORS) pack = { id: p, k: /^[\w-]{22}$/.test(k) ? k : '', title: String(j.title), note: String(j.note || ''), doors: list };
     } catch { /* 沒有這包：玩今天的 */ }
   }
+  if (!pack) bank = await banks(day);
   open(day);
 }
 function open(n) {

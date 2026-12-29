@@ -27,7 +27,9 @@ export const GRADES = [
   { min: 0, name: '還在找門牌', say: '沒關係，門都還在，明天再來敲。' },
 ];
 // 手寫題庫的檔名。加新檔只改這裡，網頁和測試都讀它
-export const BANKS = ['bank-1.txt', 'bank-2.txt', 'bank-3.txt'];
+export const BANKS = ['bank-1.txt', 'bank-2.txt', 'bank-3.txt', 'bank-4.txt', 'bank-5.txt', 'bank-6.txt', 'bank-7.txt'];
+// 第 15 天起每五天一個檔，只載入當天要用的；排程用完要重新洗牌才全部載入
+export const banksFor = (n, scheduled) => (n > scheduled ? BANKS : n <= 14 ? BANKS.slice(0, 3) : [BANKS[3 + Math.floor((n - 15) / 5)]]);
 
 // ---- 要買才打得開的題目包：內容用 AES-GCM 加密，鑰匙在買家的連結裡（?pack=代號&k=鑰匙），不進 repo ----
 const b64 = { enc: (u) => btoa(Array.from(u, (c) => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };

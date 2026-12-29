@@ -1,5 +1,5 @@
 // 買家頁：用網址 # 後面的鑰匙打開 box.json，列出 8 包連結和 QR code 桌卡。鑰匙放在 # 後面，不會送到伺服器。
-import { openPack } from '../../js/core.js?v=3';
+import { openPack } from '../../js/core.js?v=4';
 const $ = (id) => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
 let timer; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('on'), 2200); };
 
