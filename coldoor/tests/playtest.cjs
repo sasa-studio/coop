@@ -16,7 +16,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
   const T0 = Date.parse('2026-12-30T04:00:00Z'); // 第 3 天中午
   const C = await import('file://' + path.join(root, 'coldoor/js/core.js'));
   const rd = (f) => fs.readFileSync(path.join(root, 'coldoor/data', f), 'utf8');
-  const bank = ['bank-1.txt', 'bank-2.txt', 'bank-3.txt'].flatMap((f) => C.parseBank(rd(f))).concat(C.derive(rd('derived.txt'), C.parseSets(rd('sets.txt'))));
+  const bank = C.BANKS.flatMap((f) => C.parseBank(rd(f))).concat(C.derive(rd('derived.txt'), C.parseSets(rd('sets.txt'))));
   const doors = (n) => C.doorsOfDay(n, JSON.parse(rd('days.json')), bank);
   const ans = (d, t) => (d.items.find((x) => x.t === t) || d.items[d.items.length - 1]).names[0];
   async function phone(size = { width: 390, height: 664 }, q = '', ctx = null) {

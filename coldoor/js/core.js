@@ -26,6 +26,22 @@ export const GRADES = [
   { min: 60, name: '大馬路第一排', say: '你想到的，大家也剛好想到。' },
   { min: 0, name: '還在找門牌', say: '沒關係，門都還在，明天再來敲。' },
 ];
+// 手寫題庫的檔名。加新檔只改這裡，網頁和測試都讀它
+export const BANKS = ['bank-1.txt', 'bank-2.txt', 'bank-3.txt'];
+
+// ---- 要買才打得開的題目包：內容用 AES-GCM 加密，鑰匙在買家的連結裡（?pack=代號&k=鑰匙），不進 repo ----
+const b64 = { enc: (u) => btoa(Array.from(u, (c) => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };
+const aes = (k, use) => crypto.subtle.importKey('raw', b64.dec(k), 'AES-GCM', false, [use]);
+export const newKey = () => b64.enc(crypto.getRandomValues(new Uint8Array(16)));
+export async function lockPack(obj, k) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(k, 'encrypt'), new TextEncoder().encode(JSON.stringify(obj))));
+  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12); return b64.enc(all);
+}
+export async function openPack(lock, k) {   // 鑰匙不對會丟錯
+  const u = b64.dec(lock);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, await aes(k, 'decrypt'), u.slice(12))));
+}
+
 export const gradeOf = (score) => GRADES.find((g) => score >= g.min);
 
 // ---- 文字正規化：全形轉半形、臺→台、去空白與標點、英文小寫 ----
