@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '../..'), out = process.argv[2] || '';
 const T = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json' };
 const srv = http.createServer((q, s) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }); s.end(e ? '' : b); }); });
 let bad = 0; const ok = (c, t) => { console.log((c ? '通過 ' : '失敗 ') + t); if (!c) bad++; };
-const PAGES = { print: 'print/', printguide: 'print/guide/', printlogo: 'print/logo/', store: 'store/', shop: 'shop/', studio: 'studio/', card: 'card/', bday: 'bday/', stream: 'stream/', gift: 'gift/', coldoorpack: 'coldoor/party/' };
+const PAGES = { print: 'print/', printguide: 'print/guide/', printlogo: 'print/logo/', store: 'store/', shop: 'shop/', studio: 'studio/', card: 'card/', bday: 'bday/', stream: 'stream/', gift: 'gift/', coldoorpack: 'coldoor/party/', coldoorbox: 'coldoor/box/' };
 (async () => {
   await new Promise((r) => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`, br = await chromium.launch();
   const open = async (vp) => {

@@ -93,8 +93,9 @@
 
 ## 開冷門（coldoor/，每日猜答案，獨立品牌，不放沙沙）
 - https://sasa-games.web.app/coldoor/ 每天五扇門，每扇一題 30 秒，講出對的答案就開門；越少人想到的分數越高（5／25／50／80／100）。可以「再推一次」賭 15 秒，沒推開歸零。大家同一天同一組題目，台北半夜 12 點換。
-- 題庫：`data/bank-1～3.txt` 手寫題（格式寫在 `js/core.js` 開頭；1 最熱門、5 最冷門）、`data/sets.txt`＋`data/derived.txt` 從國家、鄉鎮市區等資料挑出來的題。`data/days.json` 是每天的題目，第 1 天是 2026-12-28，排完會自動把全部題目重新洗牌。冷熱是編輯估的，畫面上有寫明。
+- 題庫：`data/bank-1～7.txt` 題目（1～3 是前 14 天；4 起每五天一個檔，網頁只載入當天那一檔，見 `core.js` 的 `BANKS`、`banksFor`，加新天數照這樣開新檔）（格式寫在 `js/core.js` 開頭；1 最熱門、5 最冷門）、`data/sets.txt`＋`data/derived.txt` 從國家、鄉鎮市區等資料挑出來的題。`data/days.json` 是每天的題目，第 1 天是 2026-12-28，排完會自動把全部題目重新洗牌。冷熱是編輯估的，畫面上有寫明。
 - 專屬題目包：`packs/<代號>.json`（`title`、`note`、`doors` 五個題目代號；要自己出題就把題庫文字放在 `bank`），網址 `?pack=<代號>`。檔案是公開的，不要放客人的私事。銷售頁 `party/`（NT$299，五題裡三題寫客人公司；詢價進 `orders`，src `studio`、plan 開頭「開冷門尾牙題目包」），範例是 `?pack=weiya`。題目包也會被 core_test 檢查。
+- 派對題目盒（NT$149，現成 8 包）：銷售頁 `box/`，Gumroad 商品 `coldoor-box`，買家拿到 `box/my/#鑰匙`（8 包連結、傳給朋友、印 QR code 桌卡）。題目包 `packs/<代號>.json` 和 `box/my/box.json` 都用 AES-GCM 上鎖，網址帶 `&k=鑰匙` 才打得開。題庫原稿、鑰匙在私人 repo sasa-studio 的 `coldoor-packs/`；改題目後跑 `node coldoor/tests/build_box.mjs 原稿資料夾 鑰匙檔.json` 重做（舊鑰匙沿用，賣出的連結不會失效），再跑 `node coldoor/tests/box_playtest.cjs 鑰匙檔.json`。**鑰匙和原稿不可放進這個公開 repo。**
 - 改了 `coldoor/` 裡的 js、css、data，要把 `index.html` 的 `style.css?v=` 和 `app.js?v=` 加一（其他檔跟著 app.js 的號碼）。
 - 計數：`coldoorv` 進站、`coldoor` 開始、`coldoorend` 玩完、`coldoorshare` 分享。
 - 測試：`node coldoor/tests/core_test.mjs`（題庫重複、排程、計分；PR 會自動跑）、`node coldoor/tests/playtest.cjs [截圖資料夾]`（要 playwright，六種玩家、八種螢幕、鍵盤打開、注音選字）、`node coldoor/tests/coverage.mjs 檔案`（拿別人列的答案測漏了什麼）。
@@ -141,7 +142,7 @@
 
 ## 商品頁計數（js/shop_count.js）
 - 跟小檢定同一套匿名計數（`mini/plays/<代號>/<日>`，主控台「資料」看），每支裝置每天每種只記一次，`?staff=1` 開過的裝置不算。
-- `<頁>v` 進站、`<頁>buy` 按了通往 Gumroad 的連結。頁的代號：`print`、`printguide`、`printlogo`、`store`、`shop`、`studio`、`card`、`bday`、`stream`、`gift`、`coldoorpack`（開冷門尾牙題目包，另記 `coldoorpacktry` 點範例、`coldoorpackask` 按送出）。
+- `<頁>v` 進站、`<頁>buy` 按了通往 Gumroad 的連結。頁的代號：`print`、`printguide`、`printlogo`、`store`、`shop`、`studio`、`card`、`bday`、`stream`、`gift`、`coldoorpack`（開冷門尾牙題目包，另記 `coldoorpacktry` 點範例、`coldoorpackask` 按送出）、`coldoorbox`（開冷門派對題目盒，另記 `coldoorboxtry` 點範例）。
 - 印得出來另外記 `printtry`（選了圖或按範例）、`printget`（按下載印刷檔）、`printask`（按詢問報價）；總站另外記 `storeprint`（從總站點去印得出來）。
 - 看法：進站很少＝沒人看到，要加宣傳；進站多、試用少＝開頭沒說清楚；試用多、購買少＝價格或信任感的問題。
 - 測試：`node js/tests/shop_count_test.cjs`。

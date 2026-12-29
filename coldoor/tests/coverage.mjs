@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import * as C from '../js/core.js';
 const rd = (f) => fs.readFileSync(new URL('../data/' + f, import.meta.url), 'utf8');
-const bank = ['bank-1.txt', 'bank-2.txt', 'bank-3.txt'].flatMap((f) => C.parseBank(rd(f)));
+const bank = C.BANKS.flatMap((f) => C.parseBank(rd(f)));
 let all = 0, hit = 0;
 for (const l of fs.readFileSync(process.argv[2], 'utf8').split('\n')) {
   const m = l.match(/^([a-z-]+)\s*[:：]\s*(.*)$/); if (!m) continue;

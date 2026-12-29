@@ -1,5 +1,5 @@
 // 開冷門：畫面與流程。規則在 core.js、門和人在 art.js、聲音在 sound.js。
-// 網址參數：?d=第幾天（舊的門、朋友的連結）、?v=朋友分數、?pack=代號（packs/<代號>.json 專屬題目包）
+// 網址參數：?d=第幾天（舊的門、朋友的連結）、?v=朋友分數、?pack=代號（packs/<代號>.json 題目包；要買的那種另外帶 &k=鑰匙）
 // 改了任何 js／data 檔，把 index.html 裡 app.js 和 style.css 的 ?v= 加一就好，其他檔案跟著用同一個號碼。
 const Q = new URL(import.meta.url).search;
 const [C, A, S] = await Promise.all([import('./core.js' + Q), import('./art.js' + Q), import('./sound.js' + Q)]);
@@ -29,23 +29,26 @@ const url = new URLSearchParams(location.search);
 const now = C.dayNo(C.today());
 const clampInt = (v, lo, hi) => (/^\d{1,5}$/.test(v || '') && +v >= lo && +v <= hi ? +v : null);
 const get = async (p, kind = 'text') => { const r = await fetch(new URL(p + Q, new URL('../', import.meta.url))); if (!r.ok) throw new Error(p); return r[kind](); };
-let bank, days, pack = null;
+let bank, days, pack = null, locked = '';
 const friend = clampInt(url.get('v'), 0, C.DOORS * 100);
 let day = clampInt(url.get('d'), 1, now) || Math.max(1, now);
 let gid = '', doors = [], R = [];
 
 async function load() {
-  const [b1, b2, b3, sets, der, dj] = await Promise.all([get('data/bank-1.txt'), get('data/bank-2.txt'), get('data/bank-3.txt'), get('data/sets.txt'), get('data/derived.txt'), get('data/days.json', 'json')]);
-  bank = [b1, b2, b3].flatMap(C.parseBank).concat(C.derive(der, C.parseSets(sets))); days = dj;
+  const [sets, der, dj] = await Promise.all([get('data/sets.txt'), get('data/derived.txt'), get('data/days.json', 'json')]);
+  days = dj;
+  const banks = async (n) => (await Promise.all(C.banksFor(n, days.length).map((f) => get('data/' + f)))).flatMap(C.parseBank).concat(C.derive(der, C.parseSets(sets)));
   const p = url.get('pack');
   if (p && /^[a-z0-9-]{1,24}$/.test(p)) {
     try {
-      const j = await get(`packs/${p}.json`, 'json');
-      const own = j.bank ? C.parseBank(j.bank) : [];   // 專屬題目包可以自己帶題目
-      const list = j.doors.map((id) => own.find((d) => d.id === id) || bank.find((d) => d.id === id)).filter(Boolean);
-      if (list.length === C.DOORS) pack = { id: p, title: String(j.title), note: String(j.note || ''), doors: list };
+      let j = await get(`packs/${p}.json`, 'json'); const k = url.get('k') || '';
+      if (j.lock) { locked = String(j.title); j = await C.openPack(j.lock, k); locked = ''; }
+      const own = (j.bank ? C.parseBank(j.bank) : []).concat(await banks(1));   // 專屬題目包可以自己帶題目，也可以用前 14 天的
+      const list = j.doors.map((id) => own.find((d) => d.id === id)).filter(Boolean);
+      if (list.length === C.DOORS) pack = { id: p, k: /^[\w-]{22}$/.test(k) ? k : '', title: String(j.title), note: String(j.note || ''), doors: list };
     } catch { /* 沒有這包：玩今天的 */ }
   }
+  if (!pack) bank = await banks(day);
   open(day);
 }
 function open(n) {
@@ -98,7 +101,7 @@ function showHome() {
   screen('home');
   const k = R.length;
   $('start').textContent = k ? `繼續敲第 ${k + 1} 扇門` : '敲第一扇門';
-  $('h-note').textContent = pack ? `${pack.title}：${pack.note}` : `${label()}${day === now ? '，大家今天敲的是同一組門' : '（舊的門）'}。每扇 30 秒，免費、不用登入。`;
+  $('h-note').textContent = locked ? `「${locked}」要用買到的完整連結才打得開。先玩今天的五扇門吧。` : pack ? `${pack.title}：${pack.note}` : `${label()}${day === now ? '，大家今天敲的是同一組門' : '（舊的門）'}。每扇 30 秒，免費、不用登入。`;
   $('h-friend').hidden = friend == null;
   if (friend != null) $('h-friend').textContent = `你朋友住在冷門街 ${friend} 號，換你了`;
 }
@@ -230,7 +233,7 @@ function countUp(node, to, pre = '') {
 
 // ---- 結果 ----
 let score = 0;
-const shareLink = () => `${HOME}?${pack ? 'pack=' + pack.id : 'd=' + day}&v=${score}`;
+const shareLink = () => `${HOME}?${pack ? 'pack=' + pack.id + (pack.k ? '&k=' + pack.k : '') : 'd=' + day}&v=${score}`;
 const shareFull = () => `${C.shareText(day, R).replace(/^.*\n/, `開冷門 ${label()}\n`)}\n${shareLink()}`;
 function streak() {
   let n = 0; const ok = (d) => { const s = save['d' + d]; return s && s.at === d && results('d' + d).length >= C.DOORS; };

@@ -82,6 +82,9 @@ SasaI18n.add({
   '番茄鐘桌寵：沙沙站在螢幕角落陪你專心，會揮手、打瞌睡，可以摸、可以拎。專心就有金沙，解鎖 9 位朋友。電腦版製作中。':
     'A Pomodoro desk pet. Sasa stands in the corner of your screen while you focus: she waves, dozes off, and you can pat her or pick her up. Stay focused to earn gold sand and unlock 9 friends. Desktop app in progress.',
   '開冷門': 'Cold Door (Chinese only)',
+  '派對題目盒《開冷門》': 'Cold Door party box (Chinese only)',
+  '開冷門派對題目盒：五扇門': 'Cold Door party box: five doors',
+  '婚禮、春酒、同學會、過年都能玩的 8 包 40 題。買了馬上拿到連結，先免費玩一包。': 'Eight phone quiz packs, 40 questions in Chinese, for weddings, reunions and New Year. You get the links right after paying. Try one pack free.',
   '尾牙題目包《開冷門》': 'Cold Door party pack (Chinese only)',
   '開冷門尾牙題目包：五扇門': 'Cold Door party pack: five doors',
   '同事用手機一起玩的五題猜答案，其中三題寫你們公司的事。先免費玩範例。': 'Five guess-the-answer questions for a year-end party, played on everyone’s phone. Three are about your company. Try the sample free. In Traditional Chinese.',
