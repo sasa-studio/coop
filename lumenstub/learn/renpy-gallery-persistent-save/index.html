@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Your Ren'Py CG Gallery Locks Again After Loading a Save</title>
+<meta name="description" content="Load one save and compare two gallery flags side by side. Learn why a CG locks again and how persistent data keeps it unlocked across routes.">
+<link rel="canonical" href="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-persistent-save/">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Lumenstub">
+<meta property="og:title" content="Why Your Ren&#x27;Py CG Gallery Locks Again After Loading a Save"><meta property="og:description" content="Load one save and compare two gallery flags side by side. Learn why a CG locks again and how persistent data keeps it unlocked across routes.">
+<meta property="og:url" content="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-persistent-save/"><meta property="og:image" content="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-persistent-save/b04.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="../learn.css?v=1">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Why Your Ren'Py CG Gallery Locks Again After Loading a Save", "description": "Load one save and compare two gallery flags side by side. Learn why a CG locks again and how persistent data keeps it unlocked across routes.", "datePublished": "2026-12-30", "inLanguage": "en", "image": "https://sasa-games.web.app/lumenstub/learn/renpy-gallery-persistent-save/b04.webp", "url": "https://sasa-games.web.app/lumenstub/learn/renpy-gallery-persistent-save/", "author": {"@type": "Organization", "name": "Lumenstub"}}</script>
+</head>
+<body>
+<header><a href="../"><img src="../icon.svg" alt="" width="34" height="34">Lumenstub <span>Ren'Py tutorials</span></a></header>
+<main>
+<article>
+<h1>Why Your Ren'Py CG Gallery Locks Again After Loading a Save</h1>
+<p class="meta">Tested with Ren'Py 8.6.2 on Linux, in a fresh 1920 × 1080 project. Written with AI assistance.</p>
+<figure class="hero"><a href="b04.webp"><img src="b04.webp" width="1920" height="1080" alt="Loading an earlier save restores the ordinary flag while the persistent photo stays unlocked."></a><figcaption>Loading an earlier save restores the ordinary flag while the persistent photo stays unlocked.</figcaption></figure>
+<p>You finish a route and unlock a new illustration. The picture appears in your gallery. Everything looks fine.</p>
+<p>Then you load a save from before the final choice.</p>
+<p>The picture is locked again.</p>
+<p>If you've run into this problem, your gallery may be reading a variable that belongs to the current save file.</p>
+<p>You can reproduce the issue with a small experiment. We'll unlock the same photograph in two different ways, load an earlier save and display both results side by side. One photograph will disappear. The other will stay unlocked.</p>
+<p>You don't need any external artwork or a gallery plugin.</p>
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#1-decide-what-the-player-should-remember">1. Decide what the player should remember</a></li><li><a href="#2-the-mistake">2. The mistake</a></li><li><a href="#3-the-fix">3. The fix</a></li><li><a href="#4-reproduce-the-problem-in-a-test-project">4. Reproduce the problem in a test project</a></li><li><a href="#5-make-a-save-before-the-unlock">5. Make a save before the unlock</a></li><li><a href="#6-unlock-both-photographs">6. Unlock both photographs</a></li><li><a href="#7-load-the-earlier-save">7. Load the earlier save</a></li><li><a href="#8-check-a-new-playthrough">8. Check a new playthrough</a></li><li><a href="#9-apply-the-fix-to-your-own-gallery">9. Apply the fix to your own gallery</a></li><li><a href="#10-other-reasons-a-gallery-might-lock-again">10. Other reasons a gallery might lock again</a></li><li><a href="#11-repeat-the-experiment-safely">11. Repeat the experiment safely</a></li><li><a href="#12-a-useful-rule-when-designing-a-gallery">12. A useful rule when designing a gallery</a></li></ul></details>
+<h2 id="1-decide-what-the-player-should-remember">1. Decide what the player should remember</h2>
+<p>A visual novel often needs two different kinds of memory.</p>
+<p>The first describes the current story. Has the player visited the station? Did they pick up the letter? Which route are they on? When the player loads an earlier save, you usually want those answers to return to their earlier values.</p>
+<p>The second describes the player's collection. Have they discovered a particular ending? Have they unlocked a bonus illustration? Have they earned an extra scene? Those answers may need to survive an earlier save and carry over into a new playthrough.</p>
+<p>A gallery can use either behavior. The important part is choosing the one your game needs.</p>
+<h2 id="2-the-mistake">2. The mistake</h2>
+<p>Suppose you create a regular Boolean variable.</p>
+<div class="code"><pre tabindex="0"><code>default photo_unlocked = False</code></pre></div>
+<p>When the player reaches the illustration, you change it.</p>
+<div class="code"><pre tabindex="0"><code>$ photo_unlocked = True</code></pre></div>
+<p>Your gallery checks <code>photo_unlocked</code> and displays the illustration.</p>
+<p>This works until the player loads a save that was made before the unlock. That save contains the earlier value of <code>photo_unlocked</code>. Ren'Py restores it to False, and your picture disappears from the gallery.</p>
+<p>The save system is doing exactly what you asked it to do.</p>
+<h2 id="3-the-fix">3. The fix</h2>
+<p>For a collectible that should remain available across playthroughs, use a persistent field.</p>
+<div class="code"><pre tabindex="0"><code>default persistent.photo_unlocked = False</code></pre></div>
+<p>When the player earns the picture, write to that field.</p>
+<div class="code"><pre tabindex="0"><code>$ persistent.photo_unlocked = True
+$ renpy.save_persistent()</code></pre></div>
+<p>Your gallery must also check <code>persistent.photo_unlocked</code>. Changing only the assignment won't help if the gallery still reads the old variable.</p>
+<p>Ren'Py normally saves persistent data when the application closes. Calling <code>renpy.save_persistent()</code> writes the updated data immediately.</p>
+<h2 id="4-reproduce-the-problem-in-a-test-project">4. Reproduce the problem in a test project</h2>
+<p>Create a fresh 1920 × 1080 Ren'Py project. Open <code>game/script.rpy</code> and replace its contents with the complete example below.</p>
+<p>The example uses two versions of the same unlock. The left card reads an ordinary variable. The right card reads a persistent field.</p>
+<p>Both receive the same unlock event and display the same picture, so you can compare what happens after loading an earlier save.</p>
+<p><strong>Complete example: <code>game/script.rpy</code></strong></p>
+<div class="code"><button type=button class=copy>Copy</button><pre tabindex="0"><code># Wrong for a shared gallery. This flag belongs to the save slot.
+default ls_slot_photo = False
+
+# Correct for a gallery shared across playthroughs.
+default persistent.ls_album_photo = False
+
+image ls_print = Composite(
+    (960, 540),
+    (0, 0), Solid("#6db9ca"),
+    (0, 300), Transform(Solid("#184858"), xysize=(960, 240)),
+    (165, 145), Transform(Solid("#fff1bb"), xysize=(100, 100)),
+    (500, 120), Transform(Solid("#c95734"), xysize=(295, 235)),
+    (470, 95), Transform(Solid("#122b35"), xysize=(355, 48)),
+    (550, 192), Transform(Solid("#fff1bb"), xysize=(80, 80)),
+    (665, 192), Transform(Solid("#fff1bb"), xysize=(80, 80))
+)
+
+screen ls_card(title, unlocked):
+    vbox:
+        spacing 20
+        text title size 38 color "#ffffff" xalign 0.5
+
+        fixed:
+            xysize (640, 360)
+            if unlocked:
+                add "ls_print" xysize (640, 360)
+            else:
+                add Solid("#294955")
+
+        if unlocked:
+            text "Unlocked" color "#99f2c4" xalign 0.5
+        else:
+            text "Locked" color "#ffd397" xalign 0.5
+
+screen ls_compare():
+    zorder 110
+    modal True
+    add Solid("#122b35")
+    vbox:
+        align (0.5, 0.5)
+        spacing 50
+
+        hbox:
+            spacing 70
+            use ls_card("Save slot", ls_slot_photo)
+            use ls_card("Persistent", persistent.ls_album_photo)
+
+        textbutton "Back to choices":
+            xalign 0.5
+            text_color "#ffffff"
+            text_hover_color "#ffd397"
+            action Return()
+
+label start:
+    scene expression Solid("#122b35")
+    "Save in slot 1 now. This is the point before the unlock."
+
+label ls_lab:
+    menu:
+        "Compare the two flags":
+            call screen ls_compare
+
+        "Develop the photo":
+            # Both versions receive the same event.
+            $ ls_slot_photo = True
+            $ persistent.ls_album_photo = True
+            $ renpy.save_persistent()
+            call screen ls_compare
+
+        "Finish":
+            return
+
+    jump ls_lab</code></pre></div>
+<h2 id="5-make-a-save-before-the-unlock">5. Make a save before the unlock</h2>
+<p>Run the project and select <strong>Start</strong>. The first line asks you to save in slot 1.</p>
+<figure><a href="b01.webp"><img src="b01.webp" width="1920" height="1080" alt="Saving before unlocking a gallery image in Ren&#x27;Py." loading=lazy></a><figcaption>Saving before unlocking a gallery image in Ren'Py.</figcaption></figure>
+<p>Open <strong>Save</strong> from the quick menu and choose the first empty manual save slot on page 1. Select <strong>Return</strong> and advance the dialogue.</p>
+<p>Choose <strong>Compare the two flags</strong>. On a fresh project, both cards should say Locked.</p>
+<figure><a href="b02.webp"><img src="b02.webp" width="1920" height="1080" alt="Both gallery flags are locked before the photograph is developed." loading=lazy></a><figcaption>Both gallery flags are locked before the photograph is developed.</figcaption></figure>
+<p>Select <strong>Back to choices</strong>.</p>
+<h2 id="6-unlock-both-photographs">6. Unlock both photographs</h2>
+<p>Choose <strong>Develop the photo</strong>. The game sets both flags to True and displays the comparison screen.</p>
+<p>You should now see the same little seaside building on both cards, and both cards say Unlocked.</p>
+<figure><a href="b03.webp"><img src="b03.webp" width="1920" height="1080" alt="The ordinary variable and persistent field are both unlocked." loading=lazy></a><figcaption>The ordinary variable and persistent field are both unlocked.</figcaption></figure>
+<p>At this point, both implementations appear to work.</p>
+<h2 id="7-load-the-earlier-save">7. Load the earlier save</h2>
+<p>Select <strong>Back to choices</strong>. Open <strong>Save</strong> from the quick menu, then select <strong>Load</strong> from the navigation sidebar.</p>
+<p>Choose the manual save you created before developing the photograph. Confirm the load if prompted.</p>
+<p>Advance the opening dialogue and choose <strong>Compare the two flags</strong> again. This is where the two results separate.</p>
+<p>The Save slot card is locked. The Persistent card still displays the photograph.</p>
+<p>You loaded the same story state for both cards. The difference is where their unlock information lives.</p>
+<h2 id="8-check-a-new-playthrough">8. Check a new playthrough</h2>
+<p>Select <strong>Back to choices</strong> and choose <strong>Finish</strong>. Start the game again.</p>
+<p>Advance the dialogue without saving over your original test slot, then select <strong>Compare the two flags</strong>.</p>
+<p>The ordinary variable starts at False. The persistent field still remembers the photograph.</p>
+<p>You can repeat the check after closing and reopening the application.</p>
+<h2 id="9-apply-the-fix-to-your-own-gallery">9. Apply the fix to your own gallery</h2>
+<p>You don't need to replace your gallery's entire layout. Start by finding the variable that decides whether a thumbnail is locked, then check three places.</p>
+<ul><li><strong>The declaration.</strong> A collectible flag can be declared with a default persistent value.</li><li><strong>The unlock event.</strong> This might be a choice, a scene, a route ending or a line of dialogue. Write to the persistent field at the moment the player earns the illustration.</li><li><strong>The gallery condition.</strong> Make sure it reads the same persistent field.</li></ul>
+<p>If your game has multiple illustrations, give each one a distinct identifier. Avoid changing those identifiers after release unless you've planned how to preserve existing progress.</p>
+<h2 id="10-other-reasons-a-gallery-might-lock-again">10. Other reasons a gallery might lock again</h2>
+<p><strong>A reset command runs at the beginning of the story.</strong> Search your script for assignments that set the persistent flag back to False. A <code>default</code> declaration supplies an initial value. An explicit assignment inside <code>label start</code> runs when the player reaches that statement.</p>
+<p><strong>A spelling difference creates a second field.</strong> For example, <code>persistent.pier_photo</code> and <code>persistent.pier_photos</code> are different fields.</p>
+<p><strong>The gallery uses a different unlock condition.</strong> A gallery based on whether an image has been seen may behave differently from one based on an explicit persistent flag. Check which condition actually controls the entry.</p>
+<p><strong>The project's save directory changed.</strong> If you've created a new copy of the project or changed its save directory, check whether you're still using the same persistent data.</p>
+<p><strong>An existing player unlocked the picture before you changed the code.</strong> Adding a new persistent field won't automatically recover every unlock stored only in older save files. If your game has already shipped, consider how to migrate existing progress before publishing the change.</p>
+<h2 id="11-repeat-the-experiment-safely">11. Repeat the experiment safely</h2>
+<p>After the first successful test, the persistent card will already be unlocked when you start another game. That's the behavior we wanted.</p>
+<p>To repeat the experiment from scratch, use a fresh test project or reset this example's specific field. In a development build, start the game, open the developer console with Shift+O and run these commands one at a time.</p>
+<div class="code"><pre tabindex="0"><code>persistent.ls_album_photo = False
+renpy.save_persistent()</code></pre></div>
+<p>Return to the main menu and start a new playthrough.</p>
+<p>Avoid clearing all persistent data just to test one gallery entry. Other unlocks and settings may use the same persistent storage.</p>
+<h2 id="12-a-useful-rule-when-designing-a-gallery">12. A useful rule when designing a gallery</h2>
+<p>Ask yourself what should happen when the player goes back to an earlier decision.</p>
+<p>If the change belongs to the story, a regular variable may be appropriate. If the change belongs to the player's collection, a persistent field is often a better fit.</p>
+<p>Making that decision early can save you a surprising amount of debugging later.</p>
+<h2 id="further-reading">Further reading</h2>
+<ul><li><a href="https://www.renpy.org/doc/html/persistent.html">Persistent data</a></li><li><a href="https://www.renpy.org/doc/html/save_load_rollback.html">Saving, loading and rollback</a></li></ul>
+<h2 id="related">Related tutorials</h2><ul><li><a href="../renpy-gallery-main-menu/">How to Add a CG Gallery Button to the Ren'Py Main Menu</a></li><li><a href="../renpy-gallery-thumbnails/">How to Resize Ren'Py Gallery Thumbnails Without Stretching</a></li></ul>
+<h2 id="try-a-gallery-with-two-story-routes">Try a gallery with two story routes</h2>
+<p>Our short visual novel, <em>The 37th Photograph</em>, lets you collect three photographs and two ending stamps. You can <a href="https://sasa-games.web.app/lumenstub/37/">play both routes for free in your browser</a>.</p>
+<p><a href="https://lumenstub.itch.io/renpy-cg-gallery-gui-template">The editable project is available on itch.io</a>. It includes the gallery, ending tracker, matching interface screens and setup guides. The project uses AI-assisted artwork, writing and code.</p>
+</article>
+</main>
+<footer>Lumenstub makes small, editable tools for visual novel creators. Not affiliated with Ren'Py.</footer>
+<script src="../learn.js?v=1" defer></script>
+<script type="module">import('../../../js/shop_count.js?v=1').then((m) => m.track('lumenl')).catch(() => {});</script>
+</body>
+</html>
