@@ -1,9 +1,9 @@
 // 冒險的畫面與流程：開場、對話、任務目標、村民、機關、傳送石、光點，還有「天氣停住了」的夜色和霧。任務規則在 story.js，圖在 places.js。
 import { Ease, Spring } from '../../js/feel.js';
-import { createStory } from './story.js?v=6';
-import { PLACE, drawPond } from './places.js?v=6';
-import { LAIR, CAMP, regionAt } from './world.js?v=6';
-import { wear, sigil, glow, starPath, COL, ELEM, INK, TAU } from './art.js?v=6';
+import { createStory } from './story.js?v=7';
+import { PLACE, drawPond } from './places.js?v=7';
+import { LAIR, CAMP, regionAt } from './world.js?v=7';
+import { wear, sigil, glow, starPath, COL, ELEM, INK, TAU } from './art.js?v=7';
 const $ = (s) => document.querySelector(s), hyp = Math.hypot, LIT = '#ffd98a';
 export function createQuest(K) {
   const { D, W, fx, play, big, feed, FACES } = K, h = K.H.h, st = createStory(D, h), M = D.story, sq = {}, age = {}, mood = { night: 0, fog: 0, sun: 0, cold: 0, storm: 0 }, vis = {}; let online = false, left = 0, guardT = 0, bolt = 0, near = null, lines = null, li = 0, after = null, clock = 0, intro = null, typed = 0, puff = null, dark = null, hush = 0, fresh = true;
@@ -28,7 +28,8 @@ export function createQuest(K) {
   const quest = () => { const s = step(); return s && s.t === 'talk' ? s.at : null; };
   function press() { if (K.mode() !== 'play' || !near) return false; const s = step(); if (quest() === near.id) { talk(s.say, near, () => { play('item'); advance(); }); return true; } return false; }
   $('#b-talk').addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
-  $('#talk').addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.id === 'talk-skip') { li = lines.length; typed = 999; close(); } else next(); });
+  $('#talk').addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.id !== 'talk-skip') next(); }); // 跳過是放開才算，按錯可以滑開反悔
+  $('#talk-skip').addEventListener('click', () => { if (lines) { li = lines.length; typed = 999; close(); } });
   // ── 章節卡：一張大圖加兩句話（連線時不擋畫面，只跳標題） ──
   const pics = {}, pic = (n) => { if (!pics[n]) { pics[n] = new Image(); pics[n].src = new URL(`../assets/${n}.webp`, import.meta.url).href; } return pics[n]; };
   function chapter(t) { (h.seen ||= {})[t.id] = 1; const title = () => big(...t.name.split('　').concat('').slice(0, 2)); if (!t.card || online || K.mode() !== 'play') return title(); pic(t.card[0]); opening(() => {}, t.card.slice(1), t.card[0]); play('sigil'); }
@@ -37,7 +38,7 @@ export function createQuest(K) {
   // ── 開場 ──
   function opening(done, L = M.intro, img) { if (L === M.outro) pic('card_end'); K.mode('talk'); intro = { t: 0, i: 0, done, L, pic: img, out: L === M.outro }; $('#intro').hidden = false; $('#intro p').textContent = L[0]; }
   function tapIntro(skip) { if (!intro || (!skip && intro.t < 0.35)) return; intro.i++; intro.t = 0; if (skip || intro.i >= intro.L.length) { const f = intro.done; intro = null; $('#intro').hidden = true; h.intro = 1; K.mode('play'); K.save(); f(); return; } play(intro.i === 2 && !intro.out && !intro.pic ? 'boom' : 'tap'); const p = $('#intro p'); p.textContent = intro.L[intro.i]; p.classList.remove('on'); void p.offsetWidth; p.classList.add('on'); }
-  $('#intro').addEventListener('pointerdown', (e) => { e.preventDefault(); tapIntro(e.target.id === 'intro-skip'); });
+  $('#intro').addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.id !== 'intro-skip') tapIntro(); }); $('#intro-skip').addEventListener('click', () => tapIntro(true));
   // 結局：天亮，圈補好了，颱風眼坐在正中間，大家坐在山坡上看
   function drawOutro(dt) {
     intro.t += dt; intro.a = (intro.a || 0) + dt; const e = $('#intro canvas'), w = (e.width = innerWidth * 2), H = (e.height = innerHeight * 2), c = e.getContext('2d'), S = Math.min(w, H), i = intro.i, A = intro.a, day = Math.min(1, A / 7), cx = w / 2, cy = H * (w > H ? 0.35 : 0.33), R = S * (w > H ? 0.215 : 0.27), g = c.createLinearGradient(0, 0, 0, H), mix = (a, b) => `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * day)).join()})`;
@@ -71,13 +72,13 @@ export function createQuest(K) {
   function goalText() { const s = step(), c = st.chap(); if (!s) return null; const n = st.need(s), k = s.t === 'lord' ? 0 : st.count(s); return [c.name.split('　')[0], s.goal + (n > 1 ? `（${Math.min(k, n)}/${n}）` : '') + (s.sec && k ? `　剩 ${Math.ceil(left)} 秒` : '')]; }
   // ── 每一幀 ──
   function update(dt, p, region) {
-    clock += dt; hush -= dt; for (const k in sq) sq[k].step(dt); for (const k in age) age[k] += dt; if (intro) { drawIntro(dt); return; }
+    clock += dt; hush -= dt; for (const k in sq) sq[k].step(dt); for (const k in age) age[k] += dt; p.talk = !!(lines || intro); if (intro) { p.safe = Math.max(p.safe, 0.4); drawIntro(dt); return; }
     if (lines) { p.safe = Math.max(p.safe, 0.4); if (typed < lines[li].t.length) { typed += dt * 34; $('#talk p').textContent = lines[li].t.slice(0, Math.ceil(typed)); } }
     else { near = null; let d0 = 92; for (const n of M.npcs) { const d = hyp(n.x - p.x, n.y - p.y), want = st.here(n) || quest() === n.id; if (vis[n.id] === undefined || d > 700 || n.f === 'eye' || quest() === n.id) vis[n.id] = want; if (vis[n.id] && d < d0) { d0 = d; near = n; } } }
     const can = K.mode() === 'play' && near && quest() === near.id && p.hp > 0; if ($('#b-talk').hidden === !!can) { $('#b-talk').hidden = !can; if (can) $('#b-talk span').textContent = `跟${FACES[st.npcFace(near)]}說話`; }
     // 有時間限制的機關、要守住的地方
     const s0 = step(); if (s0 && s0.sec && st.count(s0) && K.mode() === 'play') { const o = Math.ceil(left ||= s0.sec); left -= dt; if (left <= 0) reset('電漏光了，三支要在一分鐘內充好'); else if (Math.ceil(left) !== o) K.hud(); }
-    if (s0 && s0.t === 'guard' && K.mode() === 'play' && p.hp > 0 && hyp(p.x - s0.x, p.y - s0.y) < s0.r + 60 && K.sim().spawn) { const L = K.sim().S.enemies.filter((e) => e.guard0); guardT -= dt; if (guardT <= 0 && L.length < Math.min(5, st.need(s0) - st.count(s0))) { guardT = 0.8; const a = Math.random() * TAU, e = K.sim().spawn(s0.mob[Math.floor(Math.random() * s0.mob.length)], s0.lv, s0.x + Math.cos(a) * s0.r, s0.y + Math.sin(a) * s0.r * 0.8); e.guard0 = true; e.st = 'chase'; e.aggro = p.id; fx.burst(e.x, e.y - 20, 8, 140, { k: 'puff', s: 8, col: '#cfc6ec' }); } }
+    if (s0 && K.mode() === 'play' && p.hp > 0 && (guardT -= dt) <= 0) { guardT = 0.8; if (s0.t === 'guard' && hyp(p.x - s0.x, p.y - s0.y) < s0.r + 60) K.sim().want(p.id, 'guard', st.need(s0) - st.count(s0)); if (s0.t === 'lord') K.sim().want(p.id, s0.id); }
     if (p.hp > 0 && K.mode() === 'play') {
       for (const q of items()) if (hyp(q.x - p.x, q.y - p.y) < 52) { play('item'); fx.burst(q.x, q.y - 20, 10, 190, { k: 'star', s: 8, col: LIT }); on('pick', q.i); break; }
       for (const q of W.shards) if (!h.shards[q.id] && hyp(q.x - p.x, q.y - p.y) < 50) { h.shards[q.id] = 1; const n = Object.keys(h.shards).length; play('full'); h.coin += 8; fx.burst(q.x, q.y - 24, 12, 210, { k: 'mote', s: 7, col: '#bfe9ff' }); if (n % 6) feed(`天氣光點 ${n}/${W.shards.length}，再 ${6 - n % 6} 個換技能點`); else { h.sp++; big('光點湊滿 6 個', '拿到 1 點技能點'); } K.refresh(); K.save(); }

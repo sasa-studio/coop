@@ -1,5 +1,5 @@
 // 地標與機關：大古樹、路牌、點心攤、驛站、拱門、燈花、風塔、傳送石、點心箱、光點、池塘。大的先畫好存起來，會動的每幀畫。
-import { INK, TAU, COL, shaded, cluster, S, P2, glow, sigil, starPath } from './art.js?v=6';
+import { INK, TAU, COL, shaded, cluster, S, P2, glow, sigil, starPath } from './art.js?v=7';
 const cache = new Map(), still = (key, w, h, ox, oy, f) => { let s = cache.get(key); if (!s) { s = document.createElement('canvas'); s.width = w * 2; s.height = h * 2; const c = s.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); f(c); cache.set(key, s); } return [s, ox, oy, w, h]; };
 const put = (c, [s, ox, oy, w, h], x, y) => c.drawImage(s, x - ox, y - oy, w, h);
 const wood = (c, x, y, w, h, col = '#a9794f', dk = '#83593a') => shaded(c, S(c, (q) => q.roundRect(x, y, w, h, 3)), col, dk, null, -w * 0.3, 0);
