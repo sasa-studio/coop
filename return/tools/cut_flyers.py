@@ -1,5 +1,5 @@
 """會飛的大王：發條鐘鴞王、回音蝠王。四個姿勢＋零件＋小怪（黑底、白底各一張截圖）切成 webp，更新 atlas.json。
-用法：python3 cut_flyers.py owl|bat|hippo|penguin|tanuki|bear|peacock 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
+用法：python3 cut_flyers.py owl|bat|hippo|penguin|tanuki|bear|peacock|tiger 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
 import sys, json, os
 import numpy as np
 from PIL import Image
@@ -34,6 +34,8 @@ CFG = {
              'parts': [('honey', 'pa', (90, 70, 322, 306), 0.5), ('pot0', 'pa', (50, 335, 380, 670), 0.5), ('pot1', 'pa', (445, 335, 772, 670), 0.5), ('pot2', 'pa', (838, 325, 1182, 670), 0.5), ('jar', 'pa', (340, 50, 812, 310), 0.62), ('goo', 'pa', (830, 100, 1204, 280), 0.56)], 'mid': {'honey': (205, 188), 'jar': (688, 180), 'pot0': (214, 520), 'pot1': (609, 520), 'pot2': (1010, 520)}, 'mobs': ('bees', [('bee', (90, 130, 590, 625)), ('bee_a', (670, 80, 1180, 625))], 0.5)},
     'peacock': {'pose': {n: (288, 668, 5, 930) for n in ('idle', 'spit', 'charge', 'dizzy')}, 'top': 8, 'bot': 692,
                 'parts': [('pr', 'pa', (10, 75, 400, 275), 0.42), ('pm', 'pa', (415, 70, 812, 280), 0.42), ('pg', 'pa', (815, 75, 1220, 270), 0.42), ('hex', 'pa', (95, 355, 340, 640), 0.4), ('glass', 'pa', (455, 295, 775, 670), 0.8), ('rose', 'pa', (850, 330, 1190, 650), 0.4)], 'mid': {'pr': (225, 175), 'pm': (640, 175), 'pg': (1070, 175), 'glass': (616, 655)}, 'mobs': ('chicks', [('chick', (100, 100, 560, 620)), ('chick_a', (660, 100, 1190, 620))], 0.5)},
+    'tiger': {'pose': {n: (420, 672, 5, 850) for n in ('idle', 'spit', 'charge', 'dizzy')}, 'top': 4, 'bot': 692,
+              'parts': [('tr', 'pa', (100, 60, 350, 312), 0.5), ('tg', 'pa', (470, 45, 765, 318), 0.5), ('zap', 'pa', (840, 95, 1145, 272), 0.5), ('hand', 'pa', (485, 350, 735, 672), 0.5), ('cloud', 'pa', (840, 365, 1155, 645), 0.55)], 'mid': {'tr': (228, 187), 'tg': (615, 187), 'zap': (1010, 184), 'hand': (628, 460), 'cloud': (996, 480)}, 'mobs': ('drummers', [('drummer', (110, 140, 530, 620)), ('drummer_a', (670, 140, 1135, 620))], 0.55)},
 }[who]
 fr, meta = [], {}
 for n, (px, py, x0, x1) in CFG['pose'].items():
