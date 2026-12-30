@@ -1,14 +1,17 @@
 // 輸入：每個「控制器」是一個鍵盤區、一支手把，或手機觸控。加入後各自控制一位玩家。
+// 按鍵可以自己改（keys.js），以下是原本的設定
 // 鍵盤 1：WASD 走、F 拿放、G 動作（按住揉麵／洗盤，拿著食材＝丟）、左 Shift 衝刺
 // 鍵盤 2：方向鍵走、K 拿放（或 Enter）、L 動作（或右 Shift）、J 衝刺（或 /）
 // 手把：左搖桿／十字鍵走、A 拿放、X 動作、B 衝刺
 import { BTN } from './sim.js';
 
-export const KEYSETS = [
-  { id: 'kb1', name: '鍵盤左', up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], grab: ['KeyF', 'Space'], act: ['KeyG'], dash: ['ShiftLeft', 'KeyQ'], hint: 'WASD 走　F 拿放　G 動作　左 Shift 衝刺' },
-  { id: 'kb2', name: '鍵盤右', up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], grab: ['KeyK', 'Enter', 'Numpad0'], act: ['KeyL', 'ShiftRight', 'NumpadDecimal'], dash: ['KeyJ', 'Slash', 'NumpadEnter'], hint: '方向鍵走　K 拿放　L 動作　J 衝刺' },
-];
-const ALL_KEYS = new Set(KEYSETS.flatMap((k) => [...k.up, ...k.down, ...k.left, ...k.right, ...k.grab, ...k.act, ...k.dash]).concat(['Tab', 'Escape']));
+import { KEYS, PAD, hintOf } from './keys.js';
+
+// 瀏覽器還留著舊的 main.js 時會來拿這個（只用到 hint）
+export const KEYSETS = [{ hint: hintOf('kb1') }, { hint: hintOf('kb2') }];
+// 遊戲用得到的鍵不要觸發瀏覽器捲動
+const isGameKey = (c) => c === 'Tab' || c === 'Escape' || Object.values(KEYS).some((k) => Object.values(k).some((l) => l.includes(c)));
+const typing = (e) => e.target && e.target.tagName === 'INPUT';
 
 export class Input {
   constructor() {
@@ -16,8 +19,8 @@ export class Input {
     this.padPrev = new Map(); this.padPressed = new Map();
     this.touch = { mx: 0, my: 0, b: 0, tapB: 0, active: false };
     addEventListener('keydown', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT')) return;
-      if (ALL_KEYS.has(e.code)) e.preventDefault();
+      if (typing(e)) return;
+      if (isGameKey(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.push(e.code);
       this.down.add(e.code); this.tap.add(e.code);
     });
@@ -30,7 +33,7 @@ export class Input {
   poll() {
     for (const p of this.pads()) {
       const b = (i) => p.buttons[i] && p.buttons[i].pressed;
-      const m = (b(0) ? 1 : 0) | (b(1) ? 2 : 0) | (b(2) ? 4 : 0) | (b(3) ? 8 : 0) | (b(9) ? 16 : 0) | (b(14) ? 32 : 0) | (b(15) ? 64 : 0) | (b(4) || b(5) ? 128 : 0);
+      const m = (b(PAD.grab) ? 1 : 0) | (b(PAD.dash) ? 2 : 0) | (b(PAD.act) ? 4 : 0) | (b(9) ? 16 : 0) | (b(14) ? 32 : 0) | (b(15) ? 64 : 0) | (b(4) || b(5) ? 128 : 0);
       const prev = this.padPrev.get(p.index) || 0;
       this.padPressed.set(p.index, m & ~prev);
       this.padPrev.set(p.index, m);
@@ -41,7 +44,7 @@ export class Input {
   // 某個控制器現在的搖桿與按鍵
   read(ctrl) {
     if (ctrl.startsWith('kb')) {
-      const k = KEYSETS[ctrl === 'kb1' ? 0 : 1];
+      const k = KEYS[ctrl];
       let mx = (this.isDown(k.right) ? 1 : 0) - (this.isDown(k.left) ? 1 : 0);
       let my = (this.isDown(k.down) ? 1 : 0) - (this.isDown(k.up) ? 1 : 0);
       if (mx && my) { mx *= 0.7071; my *= 0.7071; }
@@ -56,7 +59,7 @@ export class Input {
       if (bt(14)) mx = -1; if (bt(15)) mx = 1; if (bt(12)) my = -1; if (bt(13)) my = 1;
       const l = Math.hypot(mx, my);
       if (l < 0.22) { mx = 0; my = 0; } else if (l > 1) { mx /= l; my /= l; }
-      const b = (bt(0) ? BTN.GRAB : 0) | (bt(2) ? BTN.ACT : 0) | (bt(1) ? BTN.DASH : 0);
+      const b = (bt(PAD.grab) ? BTN.GRAB : 0) | (bt(PAD.act) ? BTN.ACT : 0) | (bt(PAD.dash) ? BTN.DASH : 0);
       return { mx, my, b };
     }
     if (ctrl === 'touch') { const t = this.touch; return { mx: t.mx, my: t.my, b: t.b | t.tapB }; }
@@ -66,14 +69,14 @@ export class Input {
   // 選單：哪個控制器按了「拿放」（加入）／左右（換角色）／確認／返回
   joinPresses() {
     const out = [];
-    if (this.pressed.some((c) => KEYSETS[0].grab.includes(c))) out.push('kb1');
-    if (this.pressed.some((c) => KEYSETS[1].grab.includes(c))) out.push('kb2');
+    if (this.pressed.some((c) => KEYS.kb1.grab.includes(c))) out.push('kb1');
+    if (this.pressed.some((c) => KEYS.kb2.grab.includes(c))) out.push('kb2');
     for (const [i, m] of this.padPressed) if (m & 1) out.push('pad' + i);
     return out;
   }
   menuDir(ctrl) {
     if (ctrl.startsWith('kb')) {
-      const k = KEYSETS[ctrl === 'kb1' ? 0 : 1];
+      const k = KEYS[ctrl];
       if (this.pressed.some((c) => k.left.includes(c))) return -1;
       if (this.pressed.some((c) => k.right.includes(c))) return 1;
       return 0;
@@ -82,13 +85,13 @@ export class Input {
     return 0;
   }
   backPressed(ctrl) {
-    if (ctrl.startsWith('kb')) { const k = KEYSETS[ctrl === 'kb1' ? 0 : 1]; return this.pressed.some((c) => k.dash.includes(c)); }
+    if (ctrl.startsWith('kb')) { const k = KEYS[ctrl]; return this.pressed.some((c) => k.dash.includes(c)); }
     if (ctrl.startsWith('pad')) return ((this.padPressed.get(+ctrl.slice(3)) || 0) & 2) !== 0;
     return false;
   }
   swapPressed() { return this.pressed.includes('Tab') || [...this.padPressed.values()].some((m) => m & 128); }
   pausePressed() { return this.pressed.includes('Escape') || this.pressed.includes('KeyP') || [...this.padPressed.values()].some((m) => m & 16); }
-  confirmPressed() { return this.pressed.includes('Enter') || this.pressed.includes('Space') || this.pressed.includes('KeyF') || this.pressed.includes('KeyK') || [...this.padPressed.values()].some((m) => m & 1); }
+  confirmPressed() { return this.pressed.includes('Enter') || this.pressed.includes('Space') || this.pressed.some((c) => KEYS.kb1.grab.includes(c) || KEYS.kb2.grab.includes(c)) || [...this.padPressed.values()].some((m) => m & 1); }
 }
 
 // 手機觸控：左半邊浮動搖桿，右下三顆鈕

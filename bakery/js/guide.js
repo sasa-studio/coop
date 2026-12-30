@@ -1,17 +1,10 @@
 // 新手指引：前兩次玩某一關時，每位本機玩家頭上一張「下一步」小卡（按鍵＋圖示＋兩三個字），
 // 要去的地方上面有一個跳動的箭頭。下一步用電腦玩家的判斷來算，所以永遠跟著現場狀況走。
 import { Bots } from './bot.js';
+export { keyNames } from './keys.js'; // 瀏覽器還留著舊的 main.js 時會從這裡拿
 
 const CRATE_WORD = { F: '麵粉', R: '紅豆', C: '菠蘿皮', S: '草莓', Y: '奶油' };
 const CRATE_ICON = { F: 'flour', R: 'bean', C: 'crust', S: 'berry', Y: 'cream' };
-
-// 按鍵名稱（依每位玩家的操作方式）
-export function keyNames(ctrl) {
-  if (ctrl === 'kb2') return { grab: 'K', act: 'L' };
-  if (ctrl === 'touch') return { grab: '拿', act: '動作' };
-  if (ctrl && ctrl.startsWith('pad')) return { grab: 'A', act: 'X' };
-  return { grab: 'F', act: 'G' };
-}
 
 // 目標格 → 小卡內容 { key: 'grab'|'act'|null, text, icon（物品 id，可無） }
 function describe(sim, p, g) {

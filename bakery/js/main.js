@@ -1,14 +1,17 @@
 // 沙沙麵包坊：主程式（畫面流程、固定 60 格規則、本機多人、線上房號、介面）
 import { layoutTags } from './tags.js';
 import { BakerySim, DT, packInput, BTN } from './sim.js';
-import { RECIPES, ITEMS } from './rules.js';
+import { RECIPES, ITEMS, TILE } from './rules.js';
 import { World } from './world.js';
 import { Quality, LEVELS as QUALITY } from './quality.js';
-import { Input, KEYSETS, setupTouch } from './input.js';
+import { Input, setupTouch } from './input.js';
 import { Sfx } from './audio.js';
 import { ROSTER, PLAYER_COLORS, preloadChars, has3D } from './chars.js';
 import { makeIcons } from './icons.js';
-import { Guide, keyNames } from './guide.js';
+import { Guide } from './guide.js';
+import { keyNames, hintOf, loadKeys, dumpKeys } from './keys.js';
+import { KeysPanel } from './keys_ui.js';
+import { LessonBar, lessonStep } from './lesson.js';
 import { Bots } from './bot.js';
 import { Spring, Ease, pressBounce } from './feel.js';
 import { openTransport, Host, Guest, makeCode, cleanCode, myId, interpSnap } from './net.js';
@@ -22,6 +25,7 @@ try { world = new World($('view')); } catch (e) {
   const l = $('scr-load'); if (l) l.innerHTML = '<div style="max-width:420px;margin:30vh auto;text-align:center;font-size:18px;line-height:1.6">這個瀏覽器現在開不了 3D 畫面。<br>請換 Chrome、Edge 或 Safari 新版，或打開瀏覽器設定裡的「硬體加速」。</div>';
   throw e;
 }
+world.reach = TUNING.move.reach;
 world.beltStep = (TUNING.belt && TUNING.belt.step) || 0.9;
 const input = new Input();
 const sfx = new Sfx();
@@ -38,6 +42,13 @@ let save = { best: {}, chars: {}, plays: {}, guide: true, hi: {} };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(SAVE)) }; } catch { /* 沒存檔 */ }
 // 第一次來（還沒自己切過輕鬆模式）預設開輕鬆模式；玩家關掉後就記住（2026-12-12 稽查 P1-04）
 if (save.assist === undefined) save.assist = true;
+// 12/30 第一關改成教學、原本的第一關變第二關，1-2～1-5 各往後一號：星星、最高分、玩過次數跟著搬
+if (save.v !== 2) {
+  for (const k of ['best', 'hi', 'plays']) { const o = save[k] || {}, n = { ...o }; for (let i = 5; i >= 1; i--) { delete n['1-' + i]; if (o['1-' + i] !== undefined) n['1-' + (i + 1)] = o['1-' + i]; } save[k] = n; }
+  save.v = 2;
+}
+save.lessons = save.lessons || {};
+loadKeys(save.keys);
 const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* 不能存 */ } };
 
 // ---------- 狀態 ----------
@@ -51,12 +62,15 @@ function show(id) { for (const s of screens) $(s).classList.toggle('hidden', s !
 function showMsg(title, text) { $('msg-title').textContent = title; $('msg-text').textContent = text; $('scr-msg').classList.remove('hidden'); }
 $('btn-msg').onclick = () => $('scr-msg').classList.add('hidden');
 document.querySelectorAll('.btn, .icon-btn').forEach((b) => pressBounce(b));
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 線上客人的提示文字來自房主，一律跳脫
+let lessonBar = null;
 const charName = (id) => (ROSTER.find((r) => r.id === id) || {}).name || id;
 
 // ---------- 載入 ----------
 (async () => {
   await preloadChars(ROSTER.map((r) => r.id), (k) => { $('load-bar').style.width = Math.round(k * 100) + '%'; });
   G.icons = makeIcons(world.renderer);
+  lessonBar = new LessonBar($('hud'), G.icons, () => { if (G.sim && G.sim.lesson) { sfx.play('ui'); G.sim.endLesson(); lessonDone(); } });
   if (Q.has('shot')) { window.__ready = true; }
   goTitle();
   requestAnimationFrame(frame);
@@ -73,7 +87,7 @@ function goTitle() {
   G.sim = new BakerySim(lv, TUNING, chars, 3);
   G.bots = new Bots(G.sim, [0, 1, 2]);
   world.setLevel(lv, chars);
-  world.zoom.value = world.zoom.target = 0.92;
+  world.zoom.value = world.zoom.target = 0.92; world.topPad = 0;
   sfx.music(false);
 }
 const unlockAudio = () => { sfx.unlock(); };
@@ -189,11 +203,11 @@ function renderLobby() {
       } else d.appendChild(nm);
       const b = document.createElement('span'); b.className = 'badge' + (has3D(s.char) ? '' : ' paper'); b.textContent = has3D(s.char) ? '3D' : '紙偶（3D 製作中）'; d.appendChild(b);
       const how = document.createElement('div'); how.className = 'how';
-      how.textContent = !mine ? '朋友的裝置' : s.ctrl === 'touch' ? '手機觸控' : s.ctrl.startsWith('pad') ? '手把：A 拿放　X 動作　B 衝刺' : KEYSETS[s.ctrl === 'kb1' ? 0 : 1].hint;
+      how.textContent = !mine ? '朋友的裝置' : s.ctrl === 'touch' ? '手機觸控' : (s.ctrl.startsWith('pad') ? '手把：' : '') + hintOf(s.ctrl);
       d.appendChild(how);
     } else {
       const p = document.createElement('div'); p.className = 'plus';
-      p.innerHTML = i === 0 || slots.length === i ? '按 <b>F</b>／<b>K</b>／手把 <b>A</b><br>加入' : '空位';
+      p.innerHTML = i === 0 || slots.length === i ? `按 <b>${esc(keyNames('kb1').grab)}</b>／<b>${esc(keyNames('kb2').grab)}</b>／手把 <b>${keyNames('pad').grab}</b><br>加入` : '空位';
       d.appendChild(p);
       d.onclick = () => { const c = isTouch ? 'touch' : !G.slots.some((x) => x.ctrl === 'kb1') ? 'kb1' : 'kb2'; addLocal(c); };
     }
@@ -201,7 +215,7 @@ function renderLobby() {
   }
   const n = slots.length;
   $('lobby-hint').textContent = G.net && G.net.role === 'guest' ? (G.lobbyFromHost ? '已連上，等主人選關開工。' : '連線中…')
-    : n === 0 ? '每個人按自己的「拿放」鍵加入（鍵盤左 F、鍵盤右 K、手把 A），左右鍵換角色。'
+    : n === 0 ? `每個人按自己的「拿放」鍵加入（鍵盤左 ${keyNames('kb1').grab}、鍵盤右 ${keyNames('kb2').grab}、手把 ${keyNames('pad').grab}），左右鍵換角色。`
       : n === 1 ? (G.code ? `把房號 ${G.code} 告訴朋友。一個人玩會有兩位廚師，按 Tab 換人。` : '一個人玩會有兩位廚師，按 Tab（手把 LB）換人。也可以再找人加入。')
         : `${n} 位廚師就位。人越多訂單越多。`;
   // 關卡
@@ -305,8 +319,8 @@ function beginPlay(lv, chars, asGuest) {
   G.mode = 'play'; G.ended = false; G.paused = false; G.soloActive = 0;
   document.body.classList.add('playing');
   G.chars = chars;
-  G.sim = asGuest ? null : new BakerySim(lv, TUNING, chars, (Math.random() * 1e9) | 0, { assist: !!save.assist });
-  G.bots = null;
+  G.sim = asGuest ? null : new BakerySim(lv, TUNING, chars, (Math.random() * 1e9) | 0, { assist: !!save.assist, lesson: !!lv.lesson && (!save.lessons[lv.id] || !!G.forceLesson) });
+  G.bots = null; G.forceLesson = false;
   // 新手指引：每關前兩次自動開（暫停選單可關）
   G.guide = null;
   if (G.sim && save.guide !== false && ((save.plays || {})[lv.id] || 0) < 2) {
@@ -314,6 +328,7 @@ function beginPlay(lv, chars, asGuest) {
   }
   G.countdown = 2.6; G.acc = 0; G.snapT = 0; G.pendingEvents = []; G.lastSnapK = -1;
   if (asGuest) G.net.guest.snaps = []; G.viewSp = [];
+  world.topPad = G.sim && G.sim.lesson && innerWidth > innerHeight ? (innerHeight <= 500 ? 88 : 150) : 0; // 上面多留一條給教學
   world.setLevel(lv, chars);
   world.zoom.value = 1.25; world.zoom.target = 1;
   show('none');
@@ -321,6 +336,8 @@ function beginPlay(lv, chars, asGuest) {
   $('touch').classList.toggle('hidden', !isTouch);
   $('touch-swap').classList.toggle('hidden', !(isTouch && G.solo));
   $('solo-tag').classList.toggle('hidden', !G.solo || isTouch);
+  const teach = !!(G.sim && G.sim.lesson); // 教學時先不提換廚師，一次只學一件事（位置先留著，鏡頭才不會跳）
+  for (const id of ['solo-tag', 'touch-swap']) $(id).style.visibility = teach ? 'hidden' : '';
   world.fitCamera(); // 按鈕出現了：廚房重新擺一次，避開它們
   $('orders').innerHTML = ''; G.tickets = new Map(); G.bubbles.forEach((b) => b.el.remove()); G.bubbles = []; G.pops.forEach((p) => p.el.remove()); G.pops = [];
   $('marks').innerHTML = ''; G.markEls = new Map(); G.guideEls = new Map();
@@ -330,8 +347,15 @@ function beginPlay(lv, chars, asGuest) {
   setTimeout(() => { if (G.mode === 'play') banner('開工！', 0.9); }, 1500);
   sfx.music(true); sfx.tempo = 1;
 }
+// 教學做完：正式開店
+function lessonDone() {
+  const lv = LEVELS[G.levelIndex]; save.lessons[lv.id] = 1; persist();
+  for (const id of ['solo-tag', 'touch-swap']) $(id).style.visibility = '';
+  banner('開店囉！', 1.2); sfx.play('go');
+  if (G.solo) setTimeout(() => { if (G.mode === 'play') say(1 - G.soloActive, isTouch ? '按「換人」，換我來幫忙。' : '按 Tab，換我來幫忙。'); }, 2200);
+}
 $('touch-swap').onclick = () => swapChef();
-function swapChef() { if (!G.solo) return; G.soloActive = 1 - G.soloActive; sfx.play('join', { p: G.soloActive }); }
+function swapChef() { if (!G.solo || (G.sim && G.sim.lesson)) return; G.soloActive = 1 - G.soloActive; sfx.play('join', { p: G.soloActive }); }
 
 function banner(text, dur) {
   const b = $('banner'); b.textContent = text; b.classList.remove('hidden');
@@ -382,6 +406,7 @@ try {
 function step(now) {
   const dt = Math.min(0.05, (now - G.last) / 1000); G.last = now;
   input.poll();
+  if (keysPanel.isOpen) { input.padPressed.clear(); input.tap.clear(); input.pressed.length = 0; }
   if (G.mode === 'title') {
     if (input.confirmPressed() && document.activeElement !== $('in-code')) $('btn-local').click();
     G.acc += dt;
@@ -449,6 +474,7 @@ function playFrame(dt, now) {
         const out = { ...S, e: G.pendingEvents.filter((e) => e.t !== 'knead' && e.t !== 'wash' && e.t !== 'sand').slice(-24) };
         // 客人的新手提示也由房主算好一起送（客人那邊沒有規則可以算）
         if (G.guide && G.countdown <= 0) out.g = [...G.guide.tips].filter(([i]) => G.playSlots[i] && G.playSlots[i].owner !== ME).map(([i, t]) => [i, t.x, t.y, t.key === 'act' ? 1 : 0, t.text, t.icon || '']);
+        if (G.sim.lesson) out.l = lessonStep(G.sim, keyNames('kb1')).n;
         G.pendingEvents = [];
         G.net.host.snap(out);
       }
@@ -487,6 +513,7 @@ function handleEvents(events, S) {
       case 'thud': sfx.play('thud'); break;
       case 'nope': sfx.play('nope'); say(e.p, e.text); break;
       case 'say': say(e.p, e.text); break;
+      case 'lessonDone': if (!S) lessonDone(); else banner('開店囉！', 1.2); break;
       case 'served': sfx.play('served', e); pop(e); break;
       case 'order': sfx.play('order'); break;
       case 'expired': sfx.play('expired'); break;
@@ -545,7 +572,7 @@ function updateHud(S, dt, locals) {
   }
   // 時間、分數
   const t = Math.ceil(S.t); const tm = $('hud-time');
-  tm.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  tm.textContent = S.ls ? '教學' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   tm.classList.toggle('hurry', S.t < 30);
   if (S.t < 30 && sfx.tempo === 1) sfx.tempo = 1.18;
   if (S.t <= 10 && Math.ceil(S.t) !== G.lastTick && S.t > 0) { G.lastTick = Math.ceil(S.t); sfx.play('tick'); }
@@ -621,6 +648,7 @@ function updateHud(S, dt, locals) {
     }
   }
   updateGuide(S, dt);
+  updateLesson(S);
   for (const b of [...G.bubbles]) {
     b.t += dt;
     if (b.t > b.life) { b.el.remove(); G.bubbles.splice(G.bubbles.indexOf(b), 1); continue; }
@@ -629,6 +657,7 @@ function updateHud(S, dt, locals) {
     else if (b.at && b.at.x !== undefined) pos = world.project(b.at.x + 0.5, 1.9, b.at.y + 0.5);
     else pos = { x: innerWidth / 2, y: innerHeight * 0.3 };
     const s = Ease.outBack(Math.min(1, b.t * 8)) * (b.t > b.life - 0.2 ? Ease.outCubic((b.life - b.t) * 5) : 1);
+    b.w = b.w || b.el.offsetWidth; pos.x = Math.max(b.w / 2 + 6, Math.min(innerWidth - b.w / 2 - 6, pos.x)); // 靠邊的話不要被切掉
     b.el.style.left = pos.x + 'px'; b.el.style.top = pos.y + 'px';
     b.el.style.transform = `translate(-50%, -100%) scale(${(0.6 + 0.4 * s).toFixed(3)})`; b.el.style.opacity = s.toFixed(3);
   }
@@ -649,7 +678,8 @@ function togglePause() {
   $('scr-pause').classList.toggle('hidden', !showIt);
   if (!online) G.paused = showIt;
   $('btn-restart').classList.toggle('hidden', online && G.net.role === 'guest');
-  $('pause-keys').textContent = online ? '線上遊戲不會暫停，大家還在烤喔。' : '';
+  btnLesson.classList.toggle('hidden', !LEVELS[G.levelIndex].lesson || (online && G.net.role === 'guest'));
+  $('pause-keys').textContent = (online ? '線上遊戲不會暫停，大家還在烤喔。' : '') + (isTouch ? '' : [...new Set((G.playSlots || []).filter((s) => s.owner === ME).map((s) => hintOf(s.ctrl)))].join('｜'));
 }
 $('btn-pause').onclick = () => togglePause();
 $('btn-resume').onclick = () => togglePause();
@@ -665,6 +695,16 @@ $('btn-guide').onclick = () => {
 };
 $('btn-guide').textContent = '提示箭頭：' + (save.guide === false ? '關' : '開');
 
+// 按鍵設定（大廳、暫停都能開）；用手機的人沒有鍵盤，不放這顆鈕
+const keysPanel = new KeysPanel({ pads: () => input.pads(), sound: () => sfx.play('ui'),
+  onChange: () => { save.keys = dumpKeys(); persist(); }, onClose: () => { input.down.clear(); input.tap.clear(); if (G.mode === 'lobby') renderLobby(); } });
+const addButton = (host, before, id, text, fn) => { if (!host) return null; const b = document.createElement('button'); b.className = 'btn small'; b.id = id; b.textContent = text; b.onclick = fn; host.insertBefore(b, before); pressBounce(b); return b; };
+if (!isTouch) {
+  addButton(document.querySelector('.lobby-foot'), $('btn-start'), 'btn-keys', '按鍵設定', () => { sfx.play('ui'); keysPanel.open(); });
+  addButton($('btn-mute').parentNode, null, 'btn-keys2', '按鍵設定', () => keysPanel.open());
+}
+const btnLesson = addButton($('btn-mute').parentNode, null, 'btn-lesson', '重看教學', () => { $('scr-pause').classList.add('hidden'); G.forceLesson = true; startGame(); });
+
 const QUIPS = [
   [0, '沙沙說：明天再來，慢慢來沒關係。'],
   [1, '呼嚕說：有烤出來就是好麵包。'],
@@ -677,11 +717,21 @@ function guideTargets() {
   if (G.solo) return [0, 1];
   return G.playSlots.map((s, i) => (s.owner === ME || (G.net && G.net.role === 'host') ? i : -1)).filter((i) => i >= 0);
 }
+function updateLesson(S) {
+  if (!lessonBar) return;
+  let st = null;
+  if (S.ls && G.mode === 'play') {
+    if (G.sim) { const s = G.solo ? G.playSlots[0] : G.playSlots.find((x) => x.owner === ME); st = lessonStep(G.sim, keyNames(s && s.ctrl)); }
+    else if (S.l) st = { n: S.l | 0, text: '跟著腳下的小卡做做看' };
+  }
+  if (lessonBar.show(st, !!G.sim)) sfx.play('star', { i: st.n - 2 });
+}
 function updateGuide(S, dt) {
   const guest = G.net && G.net.role === 'guest';
   let tips = null;
   if (guest) { if (Array.isArray(S.g) && G.mode === 'play') tips = new Map(S.g.filter((g) => G.guestSlots.includes(g[0])).map((g) => [g[0], { x: g[1], y: g[2], key: g[3] ? 'act' : 'grab', text: String(g[4]).slice(0, 12), icon: String(g[5] || '') }])); }
   else if (G.guide && G.mode === 'play' && G.countdown <= 0 && !G.paused) {
+    G.guide.locals = G.solo && G.sim.lesson ? [G.soloActive] : guideTargets(); // 教學時只有正在操作的那位要提示，不要把工作分給還沒介紹的隊友
     tips = new Map([...G.guide.update(dt)].filter(([i]) => G.solo || (G.playSlots[i] && G.playSlots[i].owner === ME)));
   }
   const want = new Set();
@@ -697,12 +747,12 @@ function updateGuide(S, dt) {
     }
     const slot = guest ? G.slots[G.guestSlots.indexOf(i)] : G.solo ? G.playSlots[0] : G.playSlots[i];
     const keys = keyNames(slot && slot.ctrl);
-    const key = tip.key ? `<kbd>${keys[tip.key]}</kbd>` : '';
+    const key = tip.key ? `<kbd>${esc(keys[tip.key])}</kbd>` : '';
     const icon = tip.icon && Object.hasOwn(G.icons, tip.icon) ? `<img src="${G.icons[tip.icon]}" alt="">` : '';
-    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // 線上客人的提示文字來自房主，一律跳脫
     const html = key + icon + `<span>${esc(tip.text)}</span>`;
     if (card.dataset.h !== html) { card.innerHTML = html; card.dataset.h = html; card.classList.remove('gpop'); void card.offsetWidth; card.classList.add('gpop'); }
-    const pa = world.project(tip.x + 0.5, 1.75, tip.y + 0.5);
+    const top = TILE[world.level.map[tip.y][tip.x]]; // 箭頭指在招牌上面，不要蓋住字
+    const pa = world.project(tip.x + 0.5, top === 'crate' || top === 'knead' ? 2.0 : top === 'serve' ? 2.5 : 1.75, tip.y + 0.5);
     a.style.left = pa.x + 'px'; a.style.top = pa.y + 'px';
     const pc = world.project(p[0], 0, p[1] + 0.35); // 小卡放在腳下，不跟頭上的名牌、對話泡泡疊在一起
     card.style.left = pc.x + 'px'; card.style.top = pc.y + 'px';
@@ -777,7 +827,7 @@ const rotateTip = () => {
 $('rt-skip').addEventListener('click', () => { try { sessionStorage.setItem('sasa-bakery-portrait', '1'); } catch (e) { /* 無妨 */ } unlockAudio(); sfx.play('ui'); rotateTip(); });
 addEventListener('resize', rotateTip); addEventListener('orientationchange', rotateTip);
 rotateTip();
-if (Q.has('test')) { window.__G = G; window.__world = world; window.__quality = (k) => world.setQuality(QUALITY[k]); }
+if (Q.has('test')) { window.__G = G; window.__save = save; window.__world = world; window.__quality = (k) => world.setQuality(QUALITY[k]); }
 // 測試用：?shot&level=1-2&players=sasa,hulu&t=秒 直接進關並快轉（電腦玩家代打）
 if (Q.has('demo')) {
   window.__demo = (levelId, chars, seconds) => {

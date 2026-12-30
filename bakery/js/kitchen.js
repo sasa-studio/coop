@@ -8,7 +8,7 @@ import { CRATE_ITEM, TILE, BELT_DIR } from './rules.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { slabFromCells, benchTexture, brickTexture, floorTexture, FLOOR_MARGIN, FLOOR_FRONT, cabinetFace, towel, buildShop } from './decor.js';
 
-export const COUNTER_H = 0.92;
+export const COUNTER_H = 0.78; // 原本 0.92 太高：站在前排檯子後面的角色只剩一顆頭（老闆 12/30 試玩）
 const WALL_H = 1.3;
 // 每個主題一組顏色：櫃子是主色，牆與地板讓路；地板用中間調，灰、咖啡、橘、綠、白的角色站上去都分得出來
 const DAY = {
@@ -184,11 +184,11 @@ function buildStation(c, th) {
       break;
     }
     case 'trash': {
-      const bin = part(G('bin', () => new THREE.CylinderGeometry(0.36, 0.3, 0.8, 24)), '#8fb98b', { outline: 0.9 }); bin.position.y = 0.4; root.add(bin);
-      const lid = part(G('lid', () => new THREE.CylinderGeometry(0.39, 0.39, 0.08, 24)), '#6e9c6a', { outline: 0.8 }); lid.position.y = 0.84; root.add(lid);
-      const h = part(G('lidH', () => new RoundedBoxGeometry(0.22, 0.06, 0.08, 2, 0.02)), '#4e7a4b', { outline: 0.5 }); h.position.y = 0.9; root.add(h);
+      const bin = part(G('bin', () => new THREE.CylinderGeometry(0.36, 0.3, 0.7, 24)), '#8fb98b', { outline: 0.9 }); bin.position.y = 0.35; root.add(bin);
+      const lid = part(G('lid', () => new THREE.CylinderGeometry(0.39, 0.39, 0.08, 24)), '#6e9c6a', { outline: 0.8 }); lid.position.y = 0.74; root.add(lid);
+      const h = part(G('lidH', () => new RoundedBoxGeometry(0.22, 0.06, 0.08, 2, 0.02)), '#4e7a4b', { outline: 0.5 }); h.position.y = 0.8; root.add(h);
       parts.lid = lid;
-      parts.sign = stationSign(root, '垃圾', { bg: '#eef5ea', y: 0.92, scale: 0.72 });
+      parts.sign = stationSign(root, '垃圾', { bg: '#eef5ea', y: 0.84, scale: 0.72 });
       break;
     }
     case 'return': {
@@ -226,7 +226,7 @@ function buildCounters(root, lv, th, W, H, typeAt) {
       const k = (x * 5 + y * 3 + (front ? 1 : 0)) % 7;
       const kind = front ? (k === 0 || k === 3 ? 'shelf' : k === 5 ? 'drawers' : 'door') : (k === 2 ? 'shelf' : k === 4 || k === 6 ? 'drawers' : 'door');
       const f = cabinetFace(kind, th, x * 13 + y * 7); if (kind === 'door' && n++ % 5 === 2) f.add(towel(th.accent));
-      f.position.set(x + 0.5, 0, y + 0.5); f.rotation.y = rot; root.add(f);
+      f.position.set(x + 0.5, 0, y + 0.5); f.scale.y = COUNTER_H / 0.92; f.rotation.y = rot; root.add(f);
     }
   }
 }

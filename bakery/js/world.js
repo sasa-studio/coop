@@ -94,19 +94,19 @@ export class World {
   // 12/22：原本鏡頭永遠對準畫面正中央，上面讓給點餐單以後下面空一大塊，手機橫拿角色只剩 37～39px。
   fitCamera() {
     const W = this.W, H = this.H, iw = innerWidth, ih = innerHeight;
-    const pitch = 0.72, cx = W / 2, cz = H / 2 + 0.05;
+    const pitch = ih <= 500 && iw > ih ? 0.78 : 0.8, cx = W / 2, cz = H / 2 + 0.05;
     const cam = this.camera.clone(); cam.clearViewOffset();
     // 要整個放進畫面的範圍：廚房四個角，含檯面與後排名牌的高度
     const hull = [];
     for (const x of [-0.2, W + 0.2]) for (const z of [-0.3, H + 0.2]) for (const y of [0, 1.3]) hull.push(new THREE.Vector3(x, y, z));
     // 不能被按鈕蓋到的點：每一格的四個角（地板與檯面兩個高度）
     const keep = [];
-    for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) keep.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 0.92, z));
+    for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) keep.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, COUNTER_H, z));
     // 上方留給點餐單（12/11 稽查 P1-05：原 0.45／0.52 留太多，廚房被縮太小）
     // 手機橫拿（矮於 500px）：點餐單是扁卡約 66px 高（含上邊距），依像素換算，免得卡片蓋到後排名牌
     const short = this.camera.aspect >= 1 && ih <= 500;
     const top = this.camera.aspect < 1 ? 0.5 : short ? Math.min(0.64, 1 - 2 * 78 / ih) : 0.64;
-    const yTop = (1 - top) / 2 * ih, mx = iw * 0.015, my = ih * 0.015, PAD = 6;
+    const yTop = Math.max((1 - top) / 2 * ih, this.topPad || 0), mx = iw * 0.015, my = ih * 0.015, PAD = 6;
     // 按鈕的矩形先往外擴一點（留邊），存成 [左, 上, 右, 下]
     const rects = (this.hudRects ? this.hudRects() : []).filter((r) => r.bottom > yTop && r.width > 2).map((r) => [r.left - PAD, r.top - PAD, r.right + PAD, r.bottom + PAD]);
     const v = new THREE.Vector3();
@@ -331,17 +331,17 @@ export class World {
   targetCell(p, S) {
     const map = this.level.map, W = this.W;
     const [x, y, , , face] = p;
-    const fx = Math.cos(face), fy = Math.sin(face);
+    const fx = Math.cos(face), fy = Math.sin(face), R = this.reach || 0.92;
     const solid = (ch) => ch && ch !== '.' && ch !== '=' && ch !== ' ' && ch !== '|';
     const floorHas = (cx, cy) => S.f.some(([i]) => i === cy * W + cx);
     const at = (dx, dy) => { const cx = Math.floor(x + dx), cy = Math.floor(y + dy); return { cx, cy, ch: map[cy] && map[cy][cx] }; };
-    const a = at(fx * 0.78, fy * 0.78);
-    if (solid(a.ch)) return { x: a.cx, y: a.cy, h: a.ch === 'O' ? 1.2 : a.ch === 'T' ? 0.9 : COUNTER_H };
+    const a = at(fx * R, fy * R);
+    if (solid(a.ch)) return { x: a.cx, y: a.cy, h: a.ch === 'O' ? 1.2 : a.ch === 'T' ? 0.8 : COUNTER_H };
     if (a.ch && floorHas(a.cx, a.cy)) return { x: a.cx, y: a.cy, h: 0 };
     for (const ang of [0.6, -0.6]) {
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      const b = at((fx * ca - fy * sa) * 0.78, (fx * sa + fy * ca) * 0.78);
-      if (solid(b.ch)) return { x: b.cx, y: b.cy, h: b.ch === 'O' ? 1.2 : b.ch === 'T' ? 0.9 : COUNTER_H };
+      const b = at((fx * ca - fy * sa) * R, (fx * sa + fy * ca) * R);
+      if (solid(b.ch)) return { x: b.cx, y: b.cy, h: b.ch === 'O' ? 1.2 : b.ch === 'T' ? 0.8 : COUNTER_H };
     }
     return null;
   }

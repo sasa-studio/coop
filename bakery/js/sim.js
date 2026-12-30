@@ -11,6 +11,7 @@ export function packInput(mx, my, b) {
   return ((q(mx) + 7) & 15) | (((q(my) + 7) & 15) << 4) | ((b & 7) << 8);
 }
 export function unpackInput(v) {
+  if (!v) return { mx: 0, my: 0, b: 0 }; // 沒有人操作（單人時的另一位廚師、斷線的客人）就站著。以前 0 會被解讀成「一直往左上走」，跑去擋在麵粉前面
   return { mx: ((v & 15) - 7) / 7, my: (((v >> 4) & 15) - 7) / 7, b: (v >> 8) & 7 };
 }
 
@@ -70,6 +71,9 @@ export class BakerySim {
       return { i, ch, x: s[0] + 0.5, y: s[1] + 0.5, vx: 0, vy: 0, fx: 0, fy: 1, held: null, prev: 0,
         dashT: 0, dashCd: 0, stun: 0, act: null, actT: 0, bump: 0, walk: 0 };
     });
+    // 教學（老闆 12/30：「畢竟是教學 如果太難就沒人要玩了 先讓大家熟練」）：先不計時、不催單，做出 level.lesson 份才正式開店
+    this.jam = {}; // 哪兩個人擠在一起多久了
+    this.lesson = opts.lesson && level.lesson ? level.lesson : 0; this.openAt = 0;
     this.sayQueue = (level.say || []).map((s) => ({ ...s }));
     this.paradeOn = false; this.paradeWarn = false;
   }
@@ -90,7 +94,7 @@ export class BakerySim {
   step(inputs) {
     if (this.over) return;
     this.tick++; this.time += DT;
-    this.timeLeft = Math.max(0, this.level.time - this.time);
+    this.timeLeft = this.lesson ? this.level.time : Math.max(0, this.level.time - (this.time - this.openAt));
     this.updateParade();
     for (const p of this.players) this.stepPlayer(p, unpackInput(inputs[p.i] || 0));
     this.collidePlayers();
@@ -102,6 +106,13 @@ export class BakerySim {
       if (s.who < this.players.length) this.emit('say', { p: s.who, text: s.text });
     }
     if (this.timeLeft <= 0) { this.over = true; this.emit('end', { score: this.score, stars: this.stars() }); }
+  }
+
+  // 教學結束，正式開店：從這一刻開始計時（做滿了自動呼叫，按「跳過教學」也是）
+  endLesson() {
+    if (!this.lesson) return;
+    this.lesson = 0; this.openAt = this.time; this.orders = []; this.nextOrderAt = this.time + this.T.orders.firstAt;
+    this.emit('lessonDone');
   }
 
   stars() { const s = this.level.stars; return this.score >= s[2] ? 3 : this.score >= s[1] ? 2 : this.score >= s[0] ? 1 : 0; }
@@ -120,7 +131,7 @@ export class BakerySim {
         if (c && c.type === 'parade') {
           const up = this.walkable(Math.floor(p.x), c.y - 1), dn = this.walkable(Math.floor(p.x), c.y + 1);
           const goUp = up && (!dn || p.y - c.y < 0.5);
-          p.y = goUp ? c.y - this.T.move.radius - 0.02 : c.y + 1 + this.T.move.radius + 0.02;
+          p.y = goUp ? c.y - (this.T.move.gap || 0.46) - 0.02 : c.y + 1 + (this.T.move.gap || 0.46) + 0.02;
           p.vy = goUp ? -4 : 4; p.bump = 0.4;
           this.emit('bump', { p: p.i });
         }
@@ -168,9 +179,10 @@ export class BakerySim {
     else if (inp.b & BTN.ACT) this.work(p); else p.act = null;
   }
 
-  // 圓形角色對格子碰撞：分開 x、y 兩軸
+  // 圓形角色對格子碰撞：分開 x、y 兩軸。離檯子的距離（gap）比人跟人的半徑大：模型的肚子和前腳有 0.35～0.55 格，
+  // 原本用 0.32 會整塊陷進櫃子（老闆 12/30 試玩：「角色跟桌子會重疊」）
   moveCircle(p, dx, dy) {
-    const r = this.T.move.radius;
+    const r = this.T.move.gap || 0.46;
     const blocked = (x, y) => {
       for (let cy = Math.floor(y - r); cy <= Math.floor(y + r); cy++) for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
         if (this.walkable(cx, cy)) continue;
@@ -179,11 +191,24 @@ export class BakerySim {
       }
       return false;
     };
+    // 只差一點點就過得去的轉角：順著往旁邊滑，不要卡在桌角（直直走才幫，斜走本來就會滑）
+    const slip = (sx, sy) => {
+      const k = Math.hypot(sx, sy);
+      for (const o of [0.12, -0.12, 0.24, -0.24, 0.34, -0.34]) {
+        const ox = sy ? o : 0, oy = sx ? o : 0;
+        if (blocked(p.x + ox + sx, p.y + oy + sy) || blocked(p.x + ox, p.y + oy)) continue;
+        const m = Math.sign(o) * Math.min(k, Math.abs(o));
+        if (blocked(p.x + (sy ? m : 0), p.y + (sx ? m : 0))) return false;
+        if (sy) p.x += m; else p.y += m;
+        return true;
+      }
+      return false;
+    };
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.1));
     for (let s = 0; s < steps; s++) {
       const sx = dx / steps, sy = dy / steps;
-      if (!blocked(p.x + sx, p.y)) p.x += sx; else { if (p.dashT > 0) this.emit('thud', { p: p.i }); p.vx = 0; p.dashT = 0; }
-      if (!blocked(p.x, p.y + sy)) p.y += sy; else { if (p.dashT > 0) this.emit('thud', { p: p.i }); p.vy = 0; p.dashT = 0; }
+      if (!blocked(p.x + sx, p.y)) p.x += sx; else if (sx && !sy && slip(sx, 0)) { /* 滑過轉角 */ } else { if (p.dashT > 0) this.emit('thud', { p: p.i }); p.vx = 0; p.dashT = 0; }
+      if (!blocked(p.x, p.y + sy)) p.y += sy; else if (sy && !sx && slip(0, sy)) { /* 滑過轉角 */ } else { if (p.dashT > 0) this.emit('thud', { p: p.i }); p.vy = 0; p.dashT = 0; }
     }
     // 被推進牆裡（遊行、互推）時往外擠
     if (blocked(p.x, p.y)) {
@@ -198,7 +223,12 @@ export class BakerySim {
     for (let i = 0; i < this.players.length; i++) for (let j = i + 1; j < this.players.length; j++) {
       const a = this.players[i], b = this.players[j];
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      // 擠在一起卡住超過 squeeze 秒：讓他們側身擠過去（桌子邊變寬以後，兩個人對撞會一直卡在轉角）
+      const jk = i * 8 + j, touching = d < r * 2 + 0.03;
+      const jam = Math.max(0, Math.min(9, (this.jam[jk] || 0) + (touching ? DT : -DT * 3)));
+      this.jam[jk] = jam > (this.T.move.squeeze || 0.4) && touching ? 9 : jam > 1 && !touching ? 0 : jam;
       if (d >= r * 2 || d < 1e-6) continue;
+      if (this.jam[jk] >= 9 && a.dashT <= 0 && b.dashT <= 0) continue;
       const nx = dx / d, ny = dy / d, push = (r * 2 - d) / 2;
       // 衝刺撞到人：把對方撞飛一點、暈一下（會吵架的地方）
       for (const [s, t, sg] of [[a, b, 1], [b, a, -1]]) {
@@ -215,7 +245,8 @@ export class BakerySim {
 
   // 面前的格子：先看正前方，正前方是空地沒東西時再看稍微偏的位置
   target(p) {
-    const tx = Math.floor(p.x + p.fx * 0.78), ty = Math.floor(p.y + p.fy * 0.78);
+    const R = this.T.move.reach || 0.92;
+    const tx = Math.floor(p.x + p.fx * R), ty = Math.floor(p.y + p.fy * R);
     const c = this.cell(tx, ty);
     if (c && (c.type !== 'floor' && c.type !== 'parade' && c.type !== 'void' && c.type !== 'wall')) return c;
     if (c && this.floorItems.has(c.y * this.W + c.x)) return c;
@@ -226,7 +257,7 @@ export class BakerySim {
     for (const ang of [0.6, -0.6]) {
       const ca = Math.cos(ang), sa = Math.sin(ang);
       const fx = p.fx * ca - p.fy * sa, fy = p.fx * sa + p.fy * ca;
-      const d = this.cell(Math.floor(p.x + fx * 0.78), Math.floor(p.y + fy * 0.78));
+      const d = this.cell(Math.floor(p.x + fx * R), Math.floor(p.y + fy * R));
       if (d && d.type !== 'floor' && d.type !== 'parade' && d.type !== 'void' && d.type !== 'wall') return d;
     }
     return c && (c.type === 'floor' || c.type === 'parade') ? c : null;
@@ -331,6 +362,7 @@ export class BakerySim {
     this.orders.splice(this.orders.indexOf(o), 1);
     p.held = null;
     this.pending.push({ t: this.T.plates.returnDelay, dirty: !!this.level.dirtyPlates });
+    if (this.lesson && this.served >= this.lesson) this.endLesson();
     this.emit('served', { p: p.i, r: o.r, pts: R.base, tip, combo: this.combo, oid: o.id, x: c.x, y: c.y });
   }
 
@@ -425,6 +457,7 @@ export class BakerySim {
       if (c.type === 'oven' && c.oven && c.oven.k !== 'burnt' && c.fire <= 0) {
         const before = c.ovenT;
         c.ovenT += DT;
+        if (this.level.noBurn) c.ovenT = Math.min(c.ovenT, O.bake + 0.01); // 剛學的關卡：烤好就等著，不會焦、不會起火
         if (before < O.bake && c.ovenT >= O.bake) this.emit('baked', { x: c.x, y: c.y });
         if (before < O.bake + O.warn && c.ovenT >= O.bake + O.warn) this.emit('burnt', { x: c.x, y: c.y });
         if (c.ovenT >= O.bake + O.warn + O.ignite) { c.fire = 1; c.fireT = 0; c.oven = { id: c.oven.id, k: 'burnt' }; this.emit('fire', { x: c.x, y: c.y }); }
@@ -474,6 +507,10 @@ export class BakerySim {
 
   updateOrders() {
     const OT = this.T.orders;
+    if (this.lesson) { // 教學：一次一張單，不倒數
+      if (!this.orders.length && this.time >= 1) this.addOrder(Object.keys(this.level.recipes)[0]);
+      return;
+    }
     for (const o of [...this.orders]) {
       o.t -= DT;
       if (o.t <= 0) {
@@ -483,17 +520,21 @@ export class BakerySim {
       }
     }
     if (this.time >= this.nextOrderAt && this.timeLeft > 8) {
-      if (this.orders.length < OT.max) {
+      if (this.orders.length < (this.level.maxOrders || OT.max)) {
         const w = this.level.recipes, keys = Object.keys(w);
         let total = keys.reduce((s, k) => s + w[k], 0), r = this.rand() * total, pick = keys[0];
         for (const k of keys) { r -= w[k]; if (r < 0) { pick = k; break; } }
-        const max = RECIPES[pick].patience * this.patienceMul;
-        this.orders.push({ id: this.orderId++, r: pick, t: max, max });
-        this.emit('order', { r: pick });
+        this.addOrder(pick);
       }
       // 一開始先來兩張，之後照間隔
-      this.nextOrderAt = this.orders.length <= 1 && this.time < 10 ? this.time + 4 : this.time + this.level.orderEvery * this.scale;
+      this.nextOrderAt = this.orders.length <= 1 && this.time - this.openAt < 10 ? this.time + 4 : this.time + this.level.orderEvery * this.scale;
     }
+  }
+
+  addOrder(r) {
+    const max = RECIPES[r].patience * this.patienceMul * (this.level.patience || 1);
+    this.orders.push({ id: this.orderId++, r, t: max, max });
+    this.emit('order', { r });
   }
 
   // ---------- 快照（連線用：只放畫面要的東西，壓在 4KB 內） ----------
@@ -506,7 +547,7 @@ export class BakerySim {
         cells.push([i, enc(c.item), r2(c.prog), r2(c.fire), enc(c.oven), r2(c.ovenT), c.plates, c.dirty, c.clean]);
     });
     return {
-      k: this.tick, t: r2(this.timeLeft), s: this.score, cb: this.combo, sv: this.served, fl: this.failed, ov: this.over ? 1 : 0, pr: this.paradeOn ? 1 : this.paradeWarn ? 2 : 0,
+      k: this.tick, t: r2(this.timeLeft), s: this.score, cb: this.combo, sv: this.served, fl: this.failed, ov: this.over ? 1 : 0, ls: this.lesson ? 1 : 0, pr: this.paradeOn ? 1 : this.paradeWarn ? 2 : 0,
       p: this.players.map((p) => [r2(p.x), r2(p.y), r2(p.vx), r2(p.vy), r2(Math.atan2(p.fy, p.fx)), enc(p.held), p.act ? p.act[0] : 0, r2(p.stun), p.dashT > 0 ? 1 : 0]),
       c: cells,
       f: [...this.floorItems].map(([i, it]) => [i, enc(it)]),
