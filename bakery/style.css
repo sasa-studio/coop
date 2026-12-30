@@ -122,7 +122,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 .ring.done { --rc: #7cc98f; } .ring.warn { --rc: #e8574a; animation: blink .25s steps(2) infinite; }
 .ring b { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid var(--line); color: var(--line); font-size: 14px; display: grid; place-items: center; }
 /* 烤箱：一直都有麵包圖示，空的是米白、烤的時候橘色一圈一圈補滿、好了變綠加勾 */
-.ring { position: absolute; } .ring img { width: 28px; height: 28px; object-fit: contain; border-radius: 50%; background: #fff0ca; }
+.ring { position: absolute; } .ring img { width: 26px; height: 26px; object-fit: contain; border-radius: 50%; background: #fff0ca; }
 .ring.idle { background: #fff0ca; opacity: .92; } .ring.done { background: #a8e58d; } .ring.done img { background: #d9f7cb; }
 .ring .ok { position: absolute; right: -11px; top: -11px; width: 22px; height: 22px; background: #4fae5c; color: #fff; }
 @keyframes blink { 50% { transform: translate(-50%, -100%) scale(1.15); } }
@@ -156,7 +156,7 @@ body.touch .pause-btn::after { content: ""; position: absolute; inset: -8px; } /
 .keys { line-height: 1.6; }
 
 @media (max-width: 760px) {
-  .nametag { font-size: 11px; padding: 0 5px; } .ring { width: 28px; height: 28px; border-width: 2px; } .ring img { width: 19px; height: 19px; } .ring .ok { width: 15px; height: 15px; font-size: 10px; right: -7px; top: -7px; }
+  .nametag { font-size: 11px; padding: 0 5px; } .ring { width: 28px; height: 28px; border-width: 2px; } .ring img { width: 17px; height: 17px; } .ring .ok { width: 15px; height: 15px; font-size: 10px; right: -7px; top: -7px; }
   .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .levels { grid-template-columns: minmax(0, 1fr); }
   .slot { min-height: 170px; } .slot img { height: 80px; }
@@ -167,7 +167,7 @@ body.touch .pause-btn::after { content: ""; position: absolute; inset: -8px; } /
 }
 /* 手機橫拿（矮螢幕）：點餐單改橫式扁卡，不蓋到後排站台名牌（12/15 稽查：點餐單蓋左上名牌）；鏡頭上方保留高度在 world.js fitCamera 同步 */
 @media (max-height: 500px) and (orientation: landscape) {
-  .nametag { font-size: 12px; padding: 0 6px; } .ring { width: 32px; height: 32px; } .ring img { width: 21px; height: 21px; } .ring .ok { width: 17px; height: 17px; font-size: 11px; right: -8px; top: -8px; }
+  .nametag { font-size: 12px; padding: 0 6px; } .ring { width: 32px; height: 32px; } .ring img { width: 19px; height: 19px; } .ring .ok { width: 17px; height: 17px; font-size: 11px; right: -8px; top: -8px; }
   .orders { left: 8px; top: 6px; gap: 6px; }
   .ticket { width: auto; min-width: 0; grid-template-columns: auto auto; grid-template-rows: auto auto auto; column-gap: 4px; row-gap: 1px; justify-items: start; align-items: center; padding: 3px 7px 4px; border-width: 3px; border-radius: 14px; box-shadow: 0 0 0 3px #fff, 0 4px 0 3px var(--line); }
   .ticket img.dish { grid-row: 1 / 3; width: 40px; height: 34px; }
