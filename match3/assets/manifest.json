@@ -13,5 +13,20 @@
  "portrait_lizard": "portrait_lizard.webp",
  "portrait_squirrel": "portrait_squirrel.webp",
  "portrait_bear": "portrait_bear.webp",
- "portrait_magpie": "portrait_magpie.webp"
+ "portrait_magpie": "portrait_magpie.webp",
+ "decor_sweep": "decor_sweep.webp",
+ "decor_sand": "decor_sand.webp",
+ "decor_window": "decor_window.webp",
+ "decor_cabinet": "decor_cabinet.webp",
+ "decor_lights": "decor_lights.webp",
+ "decor_cushion": "decor_cushion.webp",
+ "decor_chime": "decor_chime.webp",
+ "decor_deck": "decor_deck.webp",
+ "decor_thermo": "decor_thermo.webp",
+ "decor_vane": "decor_vane.webp",
+ "decor_gauge": "decor_gauge.webp",
+ "decor_stars": "decor_stars.webp",
+ "scene_home": "scene_home.webp",
+ "bg_wide": "bg_wide.webp",
+ "bg_tall": "bg_tall.webp"
 }

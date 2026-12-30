@@ -31,6 +31,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--night);font-fami
 button{font-family:inherit;color:inherit}
 #bgArt{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 #app{position:fixed;inset:0;z-index:1;overflow:hidden}
+/* 手繪森林背景：圖載到才換，載不到就用上面 #bgArt 的向量圖 */
+body.painted::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(rgba(16,32,48,.30),rgba(16,32,48,0) 30%),var(--forest) center bottom/cover no-repeat}
+body.painted.athome::before{inset:-14px;filter:blur(6px)}
+body.painted #bgArt{display:none}
+body.painted #home{background:radial-gradient(ellipse 70% 80% at 50% 50%,rgba(14,30,46,.10),rgba(14,30,46,.46))}
+body.painted #map{background:rgba(14,30,46,.34)}
+body.painted .sceneBox{border-color:var(--cream);box-shadow:0 0 0 4px var(--plum),0 12px 0 0 rgba(30,20,40,.38);margin:4px}
 .screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
 .screen.on{display:flex}
 svg{display:block}
@@ -1450,20 +1457,23 @@ const ART_SLOTS = {
   portrait_frog: { box: [0, 0, 120, 132], anchor: 'bottom' }, portrait_lizard: { box: [0, 0, 120, 132], anchor: 'bottom' },
   portrait_squirrel: { box: [0, 0, 120, 132], anchor: 'bottom' }, portrait_bear: { box: [0, 0, 120, 132], anchor: 'bottom' },
   portrait_magpie: { box: [0, 0, 120, 132], anchor: 'bottom' },
-  decor_sweep: { box: [119, 226, 92, 18], anchor: 'bottom' },
-  decor_sand: { box: [105, 218, 58, 24], anchor: 'bottom' },
-  decor_window: { box: [174, 98, 52, 36], anchor: 'center' },
-  decor_cabinet: { box: [194, 152, 36, 72], anchor: 'bottom' },
-  decor_lights: { box: [104, 96, 122, 26], anchor: 'top' },
-  decor_cushion: { box: [104, 186, 44, 38], anchor: 'bottom' },
-  decor_chime: { box: [116, 86, 20, 54], anchor: 'top' },
-  decor_deck: { box: [248, 206, 150, 46], anchor: 'bottom' },
-  decor_thermo: { box: [268, 158, 26, 70], anchor: 'bottom' },
-  decor_vane: { box: [294, 104, 52, 126], anchor: 'bottom' },
-  decor_gauge: { box: [324, 188, 44, 40], anchor: 'bottom' },
-  decor_stars: { box: [320, 148, 78, 80], anchor: 'bottom' },
+  decor_sweep: { box: [108, 216, 114, 30], anchor: 'bottom' },
+  decor_sand: { box: [103, 208, 60, 30], anchor: 'bottom' },
+  decor_window: { box: [176, 100, 50, 46], anchor: 'center' },
+  decor_cabinet: { box: [187, 160, 43, 66], anchor: 'bottom' },
+  decor_lights: { box: [103, 92, 80, 31], anchor: 'top' },
+  decor_cushion: { box: [104, 190, 46, 31], anchor: 'bottom' },
+  decor_chime: { box: [103, 122, 24, 50], anchor: 'top' },
+  decor_deck: { box: [246, 208, 156, 50], anchor: 'bottom' },
+  decor_thermo: { box: [252, 170, 40, 62], anchor: 'bottom' },
+  decor_vane: { box: [283, 146, 62, 82], anchor: 'bottom' },
+  decor_gauge: { box: [330, 190, 32, 46], anchor: 'bottom' },
+  decor_stars: { box: [350, 160, 50, 70], anchor: 'bottom' },
   bg_home: { box: [0, 0, 400, 260], anchor: 'cover' },
-  bg_map: { css: true }
+  bg_map: { css: true },
+  // 2026-12-31 畫面精修：整張樹屋場景（樹洞位置對齊 100～230 × 86～246，家具照舊疊在上面）、整頁背景（橫式、直式各一張）
+  scene_home: { box: [-4.6, -6.4, 411, 274], anchor: 'cover' },
+  bg_wide: { css: true }, bg_tall: { css: true }
 };
 const ART = {};
 const ART_FILE_RE = /^[A-Za-z0-9_\-\/]+\.(png|webp|jpg|jpeg)$/;
@@ -2408,6 +2418,7 @@ function starIcons(n, size) {
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   CUR_SCREEN = id;
+  document.body.classList.toggle('athome', id === 'home');
   try { updatePresence(); } catch (e) {}
 }
 let CUR_SCREEN = 'home';
@@ -2501,7 +2512,15 @@ function sceneItems(done, fresh) {
        <path d="M378 226 L386 196 L394 226 M386 196 V226" stroke="${P}" stroke-width="2.6" fill="none" stroke-linecap="round"/><rect x="368" y="180" width="30" height="11" rx="5" fill="#4F7FC1" stroke="${P}" stroke-width="2.6" transform="rotate(-28 383 186)"/>`
     : dashed(`<rect x="370" y="182" width="26" height="40" rx="8"/>`);
   let s = '';
-  for (const t of TASKS) s += wrap(t.id, done[t.id] && ART['decor_' + t.id] ? artImg('decor_' + t.id) : o[t.id]);
+  // 家具用畫的那張時，本來坐在上面的朋友要另外補上（雲朵軟墊的呼嚕、步道的曬曬、風向儀的嘎嘎、雨量筒的呱滴）
+  const GUEST = { cushion: ['bear', 'p4', 111, 172, 30, 36], deck: ['lizard', 'p2', 370, 208, 24, 28], vane: ['magpie', 'p5', 301, 121, 28, 30], gauge: ['frog', 'p1', 326, 222, 24, 25] };
+  const guest = ([who, sym, x, y, w, hh]) => ART['portrait_' + who] ? artImg('portrait_' + who, [x, y, w, hh]) : `<use href="#s-${sym}" x="${x}" y="${y}" width="${w}" height="${w}"/>`;
+  // 先畫牆上和後面的，再畫前面的；沒畫圖的時候照任務順序就好
+  const order = ART.decor_deck ? ['window', 'lights', 'chime', 'cabinet', 'cushion', 'sweep', 'sand', 'deck', 'vane', 'thermo', 'stars', 'gauge'] : TASKS.map(t => t.id);
+  for (const id of order) {
+    const pic = done[id] && ART['decor_' + id], q = GUEST[id];
+    s += wrap(id, pic ? artImg('decor_' + id) + (q ? guest(q) : '') : o[id]);
+  }
   return s;
 }
 function homeSceneSVG(fresh, decorSet) {
@@ -2518,8 +2537,8 @@ function homeSceneSVG(fresh, decorSet) {
     <path d="M0 170 L50 120 L95 150 L150 100 L230 150 L290 110 L340 150 L400 120 L400 260 L0 260 Z" fill="#3E6070"/>
     <path d="M0 200 Q100 175 200 200 T400 195 L400 260 L0 260 Z" fill="#46705F"/>
     <rect x="0" y="238" width="400" height="22" fill="#3B6152"/>`;
-  return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">
-    ${bgLayer}
+  const painted = !!ART.scene_home;
+  const tree = `${bgLayer}
     <g stroke="${P}" stroke-width="9" fill="${P}"><circle cx="110" cy="58" r="40"/><circle cx="165" cy="36" r="44"/><circle cx="222" cy="58" r="40"/><circle cx="80" cy="92" r="28"/><circle cx="250" cy="92" r="28"/></g>
     <g fill="#4F7A5E"><circle cx="110" cy="58" r="40"/><circle cx="165" cy="36" r="44"/><circle cx="222" cy="58" r="40"/><circle cx="80" cy="92" r="28"/><circle cx="250" cy="92" r="28"/></g>
     <circle cx="140" cy="30" r="3" fill="#A8D5A2"/><circle cx="200" cy="50" r="3" fill="#F2D16B"/><circle cx="96" cy="70" r="3" fill="#F4A7A3"/><circle cx="240" cy="80" r="3" fill="#A8D5A2"/>
@@ -2530,9 +2549,11 @@ function homeSceneSVG(fresh, decorSet) {
     <rect x="102" y="224" width="126" height="20" fill="#C9A27E"/>
     <path d="M100 224 H230" stroke="${P}" stroke-width="3"/>
     <path d="M100 246 L100 122 Q100 86 165 86 Q230 86 230 122 L230 246" fill="none" stroke="${P}" stroke-width="4"/>
-    <rect x="135" y="62" width="60" height="18" rx="7" fill="#C8935A" stroke="${P}" stroke-width="3"/>
-    <text x="165" y="75.5" text-anchor="middle" font-size="11" font-weight="900" fill="${P}" font-family="${getComputedStyle(document.documentElement).getPropertyValue('--font') || 'sans-serif'}">沙沙之家</text>
-    ${md}
+    <rect x="135" y="62" width="60" height="18" rx="7" fill="#C8935A" stroke="${P}" stroke-width="3"/>`;
+  return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">
+    ${painted ? artImg('scene_home') : tree}
+    <text x="165" y="${painted ? 71.4 : 75.5}" text-anchor="middle" font-size="11" font-weight="900" fill="${P}" font-family="${getComputedStyle(document.documentElement).getPropertyValue('--font') || 'sans-serif'}">沙沙之家</text>
+    ${painted ? '' : md}
     ${sceneItems(done, fresh)}
     ${sasa}
   </svg>`;
@@ -3333,6 +3354,10 @@ setInterval(() => {
 // ======================= INIT =======================
 let bgW = 0;
 function drawBg() {
+  const pic = ART[window.innerWidth >= window.innerHeight ? 'bg_wide' : 'bg_tall'];
+  document.body.style.setProperty('--forest', pic ? `url("${pic.src}")` : 'none');
+  document.body.classList.toggle('painted', !!pic);
+  if (pic) return;
   const W = Math.round(800 * window.innerWidth / Math.max(1, window.innerHeight));
   if (Math.abs(W - bgW) < 20) return;
   bgW = W;
@@ -3353,6 +3378,7 @@ function init() {
   netStart().catch(() => setStatus('offline'));
 }
 function onArtChanged() {
+  drawBg();
   if (CUR_SCREEN === 'home' && !modalOpen()) renderHome();
   if (CUR_SCREEN === 'map' && !modalOpen()) { const sc = document.querySelector('#map .mapScroll'); const top = sc ? sc.scrollTop : 0; openMap(); const s2 = document.querySelector('#map .mapScroll'); if (s2) s2.scrollTop = top; }
   const av = document.getElementById('gAv');
