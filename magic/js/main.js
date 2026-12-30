@@ -66,7 +66,7 @@ $('#b-menu').onclick = () => openPanel(); $('#mini').onclick = () => openPanel('
 
 // ───── 任務 ─────
 function goals(kind, v) { const g = D.goals[H.h.goal]; if (!g) return; let ok = false; if (g.id === 'kill') ok = H.h.kills >= g.n; if (g.id === 'level') ok = H.h.lv >= g.n; if (g.id === 'sigil') ok = (H.h.first[g.want] || 0) > 0; if (g.id === 'lord') ok = !!H.h.lords[g.want]; if (!ok) return; H.h.goal++; feed('完成目標'); play('item'); goals(); ui.hud(); }
-function goalAt() { const g = D.goals[H.h.goal]; if (!g) return null; if (g.id === 'lord') return LAIR[g.want]; if (g.id === 'sigil' && !H.h.sigils[g.want]) return g.want === 'fire2' ? LAIR.kslime : null; if (H.h.kills < 12) { const p = P(); let b = null, bd = 1e9; for (const k of W.packs) { if (k.lv > 1 || (sim.packs && sim.packs[k.id].wait > 0)) continue; const d = hyp(k.x - p.x, k.y - p.y); if (d < bd) { bd = d; b = k; } } return b; } return null; }
+function goalAt() { const g = D.goals[H.h.goal]; if (!g) return null; if (g.id === 'lord') return LAIR[g.want]; if (g.id === 'sigil' && !H.h.sigils[g.want]) return g.want === 'fire2' ? LAIR.kslime : null; if (H.h.kills < 12) { const p = P(); let b = null, bd = 1e9; for (const k of W.packs) { if (k.lv > 2 || (sim.packs && sim.packs[k.id].wait > 0)) continue; const d = hyp(k.x - p.x, k.y - p.y); if (d < bd) { bd = d; b = k; } } return b; } return null; }
 
 // ───── 發生的事 ─────
 const viewOf = (id) => { if (!look.has(id)) look.set(id, { sq: new Spring(1, 320, 14), dir: 1, swing: 0, walk: 0, x: 0, y: 0, born: clock }); return look.get(id); };
