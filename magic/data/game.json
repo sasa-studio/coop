@@ -25,7 +25,8 @@
   {"id": "wind1", "name": "旋風", "tier": 1, "elem": "wind", "seq": ["spiral"], "cd": 2.8, "mult": 1.75, "r": 122, "desc": "把身邊的怪和子彈都吹開", "size": 1},
   {"id": "earth1", "name": "岩盾", "tier": 1, "elem": "earth", "seq": ["square"], "cd": 3.4, "mult": 1.75, "r": 100, "shield": 0.09, "desc": "石頭從腳邊冒出來，頂開怪，也幫你擋一下", "size": 1},
   {"id": "light1", "name": "星光彈", "tier": 1, "size": 1, "elem": "light", "seq": ["star"], "cd": 3.4, "mult": 1.15, "n": 5, "r": 46, "desc": "一筆畫星星，五顆小星星散開，每顆都會炸"},
-  {"id": "heal1", "name": "治癒", "tier": 1, "elem": "life", "seq": ["heart"], "cd": 11, "heal": 0.23, "desc": "自己回血", "size": 1},
+  {"id": "heal1", "name": "點心分你", "tier": 1, "elem": "life", "only": "mimi", "seq": ["heart"], "cd": 8, "heal": 0.3, "r": 520, "desc": "單補：附近血最少的那一位馬上回一大口，自己也算", "size": 1},
+  {"id": "might", "name": "加油陣", "tier": 1, "elem": "life", "only": "mimi", "seq": ["triangle"], "cd": 15, "might": 0.25, "buff": 10, "r": 420, "desc": "增益：自己和附近隊友的攻擊都變強 10 秒，每升 1 級再強一點", "size": 1},
   {"id": "fire2", "name": "火焰陣", "tier": 2, "elem": "fire", "seq": ["ring", "caret"], "cd": 6, "mult": 0.95, "r": 125, "dur": 3.2, "tick": 0.4, "desc": "地上燒一圈火", "size": 2},
   {"id": "ice2", "name": "冰凍陣", "tier": 2, "elem": "ice", "seq": ["ring", "vee"], "cd": 8, "mult": 3.2, "r": 135, "freeze": 2.2, "desc": "整圈的怪都凍住", "size": 2},
   {"id": "zap2", "name": "落雷陣", "tier": 2, "elem": "zap", "seq": ["ring", "zigzag"], "cd": 7, "mult": 2.6, "r": 155, "hits": 6, "desc": "圈裡連續打六道雷", "size": 2},
@@ -33,16 +34,19 @@
   {"id": "earth2", "name": "地裂陣", "tier": 2, "elem": "earth", "seq": ["ring", "square"], "cd": 8, "mult": 1.5, "r": 130, "hits": 3, "stun": 0.7, "desc": "地面裂開三次，怪會站不穩", "size": 2},
   {"id": "light2", "name": "星光陣", "tier": 2, "size": 2, "elem": "light", "seq": ["ring", "star"], "cd": 8, "mult": 1.9, "r": 150, "hits": 8, "desc": "圈裡連續掉下八顆星星"},
   {"id": "ward", "name": "守護結界", "tier": 2, "elem": "light", "seq": ["ring", "triangle"], "cd": 15, "shield": 0.4, "r": 150, "desc": "給自己和身邊的隊友一層護盾", "size": 2},
-  {"id": "heal2", "name": "治癒圈", "tier": 2, "elem": "life", "seq": ["ring", "heart"], "cd": 20, "heal": 0.075, "r": 140, "dur": 4.2, "tick": 0.6, "desc": "站在圈裡一直回血，隊友也有", "size": 2},
+  {"id": "heal2", "name": "野餐圈", "tier": 2, "elem": "life", "only": "mimi", "seq": ["ring", "heart"], "cd": 18, "heal": 0.06, "r": 150, "dur": 4.2, "tick": 0.6, "desc": "群補：站在圈裡的人都一直回血", "size": 2},
+  {"id": "swift", "name": "輕快陣", "tier": 2, "elem": "life", "only": "mimi", "seq": ["ring", "line"], "cd": 18, "swift": 1, "buff": 10, "r": 420, "desc": "增益：自己和附近隊友走路變快，魔法陣充能也變快 10 秒", "size": 2},
   {"id": "meteor", "name": "隕石", "tier": 3, "elem": "fire", "seq": ["ring", "ring", "caret"], "cd": 18, "mult": 20, "r": 230, "delay": 1.1, "desc": "兩圈加尖角，砸一顆大的", "size": 3},
   {"id": "ice3", "name": "暴風雪", "tier": 3, "elem": "ice", "seq": ["ring", "ring", "vee"], "cd": 18, "mult": 1.75, "r": 270, "dur": 6, "tick": 0.5, "desc": "兩圈加冰角，大範圍又冷又痛", "size": 3},
   {"id": "storm3", "name": "雷神陣", "tier": 3, "elem": "zap", "seq": ["ring", "ring", "zigzag"], "cd": 17, "mult": 3.3, "r": 240, "hits": 12, "desc": "兩圈加閃電，一大片落雷", "size": 3},
   {"id": "wind3", "name": "颱風", "tier": 3, "size": 3, "elem": "wind", "seq": ["ring", "ring", "spiral"], "cd": 19, "mult": 1.25, "r": 175, "dur": 6, "tick": 0.3, "desc": "兩圈加螺旋，好大一個龍捲風自己去追怪"},
   {"id": "earth3", "name": "山崩", "tier": 3, "size": 3, "elem": "earth", "seq": ["ring", "ring", "square"], "cd": 18, "mult": 4.4, "r": 240, "hits": 5, "stun": 0.9, "desc": "兩圈加方形，地面連裂五次"},
   {"id": "star3", "name": "流星雨", "tier": 3, "elem": "light", "seq": ["ring", "ring", "star"], "cd": 22, "mult": 3, "r": 310, "hits": 18, "desc": "兩圈加星星，整個畫面都在下流星", "size": 3},
+  {"id": "feast", "name": "點心派對", "tier": 3, "elem": "life", "only": "mimi", "seq": ["ring", "ring", "heart"], "cd": 32, "heal": 0.055, "r": 250, "dur": 6, "tick": 0.6, "might": 0.35, "swift": 1, "buff": 12, "desc": "大群補，再加上威力和速度兩種增益", "size": 3},
   {"id": "hexfire", "name": "六芒焰獄", "tier": 4, "size": 4, "elem": "fire", "seq": ["ring", "triangle", "tridown", "caret"], "cd": 34, "mult": 24, "r": 300, "delay": 1.1, "dur": 6, "tick": 0.4, "desc": "六芒星加尖角。火柱沖天，地面再燒 6 秒"},
   {"id": "hexice", "name": "六芒永凍", "tier": 4, "size": 4, "elem": "ice", "seq": ["ring", "triangle", "tridown", "vee"], "cd": 34, "mult": 32, "r": 330, "freeze": 2.6, "desc": "六芒星加冰角。全部凍住，再一次碎掉"},
   {"id": "hexzap", "name": "六芒雷獄", "tier": 4, "size": 4, "elem": "zap", "seq": ["ring", "triangle", "tridown", "zigzag"], "cd": 34, "mult": 5.2, "r": 340, "hits": 26, "desc": "六芒星加閃電，一整片雷不停劈"},
+  {"id": "hexlife", "name": "六芒花開", "tier": 4, "elem": "life", "only": "mimi", "seq": ["ring", "triangle", "tridown", "heart"], "cd": 45, "mult": 20, "healAll": 0.7, "might": 0.45, "swift": 1, "buff": 14, "shield": 0.25, "r": 320, "delay": 0.9, "desc": "六芒星加愛心。大家補回大半的血、拿到護盾和增益，圈裡的怪被花海炸開", "size": 4},
   {"id": "grand", "name": "星辰大魔導陣", "tier": 4, "size": 4, "elem": "light", "seq": ["ring", "ring", "triangle", "tridown", "star"], "cd": 48, "mult": 5, "r": 430, "hits": 30, "desc": "最難的一張，要畫五筆。整片天空掉下來"}
  ],
  "sigilUp": 0.22,
@@ -69,12 +73,12 @@
  "eliteChance": 0.11,
  "elite": {"hp": 3.6, "dmg": 1.25, "xp": 4.5, "size": 1.35},
  "regions": [
-  {"id": "forest", "name": "微光森林", "tile": "forest", "lv": [1, 4], "packs": 15, "mob": ["slime", "slime", "heat"], "sigils": ["ice1", "zap1", "wind1", "light1", "heal1"], "col": "#7fd6a8"},
+  {"id": "forest", "name": "微光森林", "tile": "forest", "lv": [1, 4], "packs": 15, "mob": ["slime", "slime", "heat"], "sigils": ["ice1", "zap1", "wind1", "light1"], "col": "#7fd6a8"},
   {"id": "trail", "name": "雲霧步道", "tile": "trail", "lv": [4, 7], "packs": 14, "mob": ["swirl", "thief", "fog", "heat"], "sigils": ["earth1", "ward", "light2"], "col": "#a8d8c8"},
-  {"id": "coast", "name": "碎石海岸", "tile": "coast", "lv": [7, 10], "packs": 14, "mob": ["hail", "slime", "fog", "thief"], "sigils": ["earth2", "zap2", "heal2", "ice3"], "col": "#9ec8d8"},
+  {"id": "coast", "name": "碎石海岸", "tile": "coast", "lv": [7, 10], "packs": 14, "mob": ["hail", "slime", "fog", "thief"], "sigils": ["earth2", "zap2", "ice3"], "col": "#9ec8d8"},
   {"id": "roof", "name": "城市屋頂", "tile": "roof", "lv": [10, 13], "packs": 14, "mob": ["cloud", "swirl", "hail", "heat"], "sigils": ["meteor", "wind3", "earth3", "star3"], "col": "#b8b6e8"}
  ],
- "loot": {"heal": 0.15, "coin": 0.55, "gear": 0.09, "sigil": 0.05, "pity": 13},
+ "loot": {"heal": 0.15, "coin": 0.55, "gear": 0.09, "sigil": 0.05, "pity": 13, "healAmt": 0.06},
  "rarity": [
   {"name": "普通", "col": "#cfc6b8", "mul": 1, "aff": 0},
   {"name": "精良", "col": "#6fcf7f", "mul": 1.2, "aff": 1},
@@ -92,7 +96,7 @@
   "area": [0.05, "魔法陣範圍"],
   "cd": [0.04, "充能速度"],
   "speed": [0.03, "走路速度"],
-  "vamp": [0.008, "擊倒回血"],
+  "dr": [0.012, "減傷"],
   "elem": [0.07, "全部元素傷害"],
   "hp": [0.06, "血量"]
  },
@@ -118,7 +122,7 @@
   {"id": "echo", "branch": 2, "name": "殘影陣", "max": 3, "v": 0.1, "desc": "10% 機率再放一次"},
   {"id": "hp", "branch": 3, "name": "吃飽飽", "max": 5, "v": 0.09, "desc": "血量 +9%"},
   {"id": "dodge", "branch": 3, "name": "滾得快", "max": 3, "v": 0.13, "desc": "閃躲冷卻少 13%"},
-  {"id": "vamp", "branch": 3, "name": "戰勝點心", "max": 3, "v": 0.012, "desc": "打倒怪回 1.2% 血"},
+  {"id": "tough", "branch": 3, "name": "毛變厚", "max": 3, "v": 0.025, "desc": "受到的傷害 -2.5%"},
   {"id": "luck", "branch": 3, "name": "好運氣", "max": 3, "v": 0.12, "desc": "掉寶機率 +12%"}
  ],
  "branches": ["揮擊", "元素", "魔法陣", "身體"],
@@ -131,13 +135,13 @@
  "resK": 0.75,
  "tiny": {"hp": 0.5, "dmg": 0.6, "xp": 0.5, "size": 0.7},
  "chars": {
-  "sasa": {"name": "沙沙", "role": "輸出", "elem": "light", "start": "zap1", "mod": {"atk": 0.08}, "line": "慢慢來，先洗個沙浴再出發。", "trait": {"name": "亮晶晶", "v": 2.2, "desc": "每揮 5 下，光彈會變成一顆會炸開的大星星"}, "ult": {"name": "星塵沙浴", "v": 2.3, "desc": "身邊連下七波星塵，越靠近越痛"}, "tree": [{"id": "a", "name": "擦亮一點", "max": 3, "stat": "elem", "v": 0.12, "desc": "光系傷害 +12%"}, {"id": "b", "name": "星星再大顆", "max": 3, "stat": "trait", "v": 0.25, "desc": "大星星傷害 +25%"}, {"id": "c", "name": "洗得更勤", "max": 3, "stat": "charge", "v": 0.15, "desc": "絕招充能快 15%"}, {"id": "d", "name": "滿天星塵", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
-  "shaishai": {"name": "曬曬", "role": "輸出", "elem": "fire", "start": "ice1", "mod": {"atk": 0.05, "hp": -0.05}, "line": "太陽出來了，換我上場。", "trait": {"name": "曬傷", "v": 0.45, "desc": "火系打中的怪會繼續燒 3 秒"}, "ult": {"name": "小太陽", "v": 1.15, "desc": "身邊燒起一圈太陽，跟著你走 6 秒"}, "tree": [{"id": "a", "name": "日正當中", "max": 3, "stat": "elem", "v": 0.12, "desc": "火系傷害 +12%"}, {"id": "b", "name": "越曬越燙", "max": 3, "stat": "trait", "v": 0.3, "desc": "曬傷傷害 +30%"}, {"id": "c", "name": "熱身", "max": 3, "stat": "area", "v": 0.06, "desc": "魔法陣範圍 +6%"}, {"id": "d", "name": "大太陽", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
-  "shishi": {"name": "石石", "role": "輸出", "elem": "zap", "start": "zap1", "mod": {"crit": 0.1, "speed": 0.08, "hp": -0.1}, "line": "走。我看前面。", "trait": {"name": "夜行", "v": 0.5, "desc": "爆擊的時候，電會跳到旁邊另一隻"}, "ult": {"name": "無聲閃雷", "v": 1.9, "desc": "連續閃過十次，這段時間打不到你"}, "tree": [{"id": "a", "name": "瞄準", "max": 3, "stat": "crit", "v": 0.05, "desc": "爆擊率 +5%"}, {"id": "b", "name": "靜電毛", "max": 3, "stat": "trait", "v": 0.3, "desc": "跳電傷害 +30%"}, {"id": "c", "name": "腳步輕", "max": 3, "stat": "speed", "v": 0.04, "desc": "走路快 4%"}, {"id": "d", "name": "看不見的爪子", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
-  "gaga": {"name": "嘎嘎", "role": "輸出", "elem": "wind", "start": "ice1", "mod": {"speed": 0.12, "hp": -0.05}, "line": "快報！前面有怪，揪團去看！", "trait": {"name": "拍拍翅膀", "v": 1.5, "desc": "閃躲時颳起一陣風，打到附近的怪"}, "ult": {"name": "號外旋風", "v": 0.8, "desc": "放出三個會追怪的龍捲風"}, "tree": [{"id": "a", "name": "順風飛", "max": 3, "stat": "elem", "v": 0.12, "desc": "風系傷害 +12%"}, {"id": "b", "name": "翅膀有力", "max": 3, "stat": "trait", "v": 0.3, "desc": "閃躲的風 +30%"}, {"id": "c", "name": "停不下來", "max": 3, "stat": "cd", "v": 0.05, "desc": "充能快 5%"}, {"id": "d", "name": "頭條旋風", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
-  "hulu": {"name": "呼嚕", "role": "肉盾", "elem": "earth", "start": "zap1", "mod": {"hp": 0.45, "dr": 0.12, "atk": -0.12, "speed": -0.04}, "line": "躲我後面，肩膀借你。", "trait": {"name": "大塊頭", "v": 1.9, "desc": "被打到會震開附近的怪，怪也比較愛找你"}, "ult": {"name": "靠過來", "v": 6, "desc": "大吼一聲震暈怪，自己和隊友都有厚厚的護盾"}, "tree": [{"id": "a", "name": "吃飽再說", "max": 3, "stat": "hpm", "v": 0.08, "desc": "血量 +8%"}, {"id": "b", "name": "別推我", "max": 3, "stat": "trait", "v": 0.35, "desc": "反震傷害 +35%"}, {"id": "c", "name": "毛很厚", "max": 3, "stat": "dr", "v": 0.03, "desc": "少受 3% 傷害"}, {"id": "d", "name": "吼更大聲", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招效果 +20%"}]},
-  "mimi": {"name": "米米", "role": "輔助", "elem": "life", "start": "ice1", "mod": {"atk": 0, "heal": 0.25}, "line": "點心帶夠了，走吧。", "trait": {"name": "分你一半", "v": 0.07, "desc": "打中怪會幫血最少的隊友回血，自己一個人就回自己"}, "ult": {"name": "點心時間", "v": 7, "desc": "大家回很多血，身邊的怪被點心雨砸到"}, "tree": [{"id": "a", "name": "囤糧", "max": 3, "stat": "heal", "v": 0.12, "desc": "補血效果 +12%"}, {"id": "b", "name": "再分一點", "max": 3, "stat": "trait", "v": 0.2, "desc": "攻擊回血 +20%"}, {"id": "c", "name": "瓜子彈", "max": 3, "stat": "elem", "v": 0.15, "desc": "生命系傷害 +15%"}, {"id": "d", "name": "下午茶", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招效果 +20%"}]},
-  "guadi": {"name": "呱滴", "role": "輔助", "elem": "ice", "start": "ice1", "mod": {"atk": -0.06}, "line": "呱。下雨了，我最有精神。", "trait": {"name": "加油歌", "v": 0.15, "desc": "自己和附近隊友的傷害 +15%"}, "ult": {"name": "及時雨", "v": 5, "desc": "凍住身邊的怪，大家的傷害再 +30%，持續 9 秒"}, "tree": [{"id": "a", "name": "雨天限定", "max": 3, "stat": "elem", "v": 0.12, "desc": "冰系傷害 +12%"}, {"id": "b", "name": "唱大聲點", "max": 3, "stat": "trait", "v": 0.2, "desc": "加油歌效果 +20%"}, {"id": "c", "name": "跳得遠", "max": 3, "stat": "dodge", "v": 0.1, "desc": "閃躲冷卻少 10%"}, {"id": "d", "name": "下久一點", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招效果 +20%"}]}
+  "sasa": {"name": "沙沙", "role": "均衡", "job": "什麼怪都打得順手，沒有弱點", "elem": "light", "start": "zap1", "mod": {"atk": 0.08}, "line": "慢慢來，先洗個沙浴再出發。", "trait": {"name": "亮晶晶", "v": 2.2, "desc": "不怕怪的屬性抵抗；每揮 5 下，光彈會變成一顆會炸開的大星星", "nores": 1}, "ult": {"name": "星塵沙浴", "v": 2.3, "desc": "身邊連下七波星塵，越靠近越痛"}, "tree": [{"id": "a", "name": "擦亮一點", "max": 3, "stat": "elem", "v": 0.12, "desc": "光系傷害 +12%"}, {"id": "b", "name": "星星再大顆", "max": 3, "stat": "trait", "v": 0.25, "desc": "大星星傷害 +25%"}, {"id": "c", "name": "洗得更勤", "max": 3, "stat": "charge", "v": 0.15, "desc": "絕招充能快 15%"}, {"id": "d", "name": "滿天星塵", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
+  "shaishai": {"name": "曬曬", "role": "清小怪", "job": "一次燒一大片，打小怪特別快", "elem": "fire", "start": "ice1", "vs": [0.18, -0.06], "mod": {"atk": 0.05, "hp": -0.05}, "line": "太陽出來了，換我上場。", "trait": {"name": "曬傷", "v": 0.45, "desc": "火系打中的怪會繼續燒 3 秒，燒倒了會把火傳給旁邊的怪"}, "ult": {"name": "小太陽", "v": 1.15, "desc": "身邊燒起一圈太陽，跟著你走 6 秒"}, "tree": [{"id": "a", "name": "日正當中", "max": 3, "stat": "elem", "v": 0.12, "desc": "火系傷害 +12%"}, {"id": "b", "name": "越曬越燙", "max": 3, "stat": "trait", "v": 0.3, "desc": "曬傷傷害 +30%"}, {"id": "c", "name": "熱身", "max": 3, "stat": "area", "v": 0.06, "desc": "魔法陣範圍 +6%"}, {"id": "d", "name": "大太陽", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
+  "shishi": {"name": "石石", "role": "打王", "job": "專心打同一隻，打大王和菁英怪特別痛", "elem": "zap", "start": "zap1", "vs": [-0.12, 0.16], "mod": {"crit": 0.1, "speed": 0.08, "hp": -0.1}, "line": "走。我看前面。", "trait": {"name": "盯上你了", "v": 0.025, "desc": "一直打同一隻怪會越打越痛，最多疊 8 次，每次 +2.5%"}, "ult": {"name": "無聲閃雷", "v": 1.9, "desc": "連續閃過十次，專打附近血最多的怪，這段時間打不到你"}, "tree": [{"id": "a", "name": "瞄準", "max": 3, "stat": "crit", "v": 0.05, "desc": "爆擊率 +5%"}, {"id": "b", "name": "不眨眼", "max": 3, "stat": "trait", "v": 0.3, "desc": "盯上的效果 +30%"}, {"id": "c", "name": "腳步輕", "max": 3, "stat": "speed", "v": 0.04, "desc": "走路快 4%"}, {"id": "d", "name": "看不見的爪子", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
+  "gaga": {"name": "嘎嘎", "role": "清小怪", "job": "用風把一群怪捲在一起打，打小怪特別快", "elem": "wind", "start": "ice1", "vs": [0.18, -0.06], "mod": {"speed": 0.1, "area": 0.08, "hp": -0.05}, "line": "快報！前面有怪，揪團去看！", "trait": {"name": "拍拍翅膀", "v": 1.5, "desc": "閃躲時颳起一陣風，打到附近的怪"}, "ult": {"name": "號外旋風", "v": 0.8, "desc": "放出三個會追怪的龍捲風"}, "tree": [{"id": "a", "name": "順風飛", "max": 3, "stat": "elem", "v": 0.12, "desc": "風系傷害 +12%"}, {"id": "b", "name": "翅膀有力", "max": 3, "stat": "trait", "v": 0.3, "desc": "閃躲的風 +30%"}, {"id": "c", "name": "停不下來", "max": 3, "stat": "cd", "v": 0.05, "desc": "充能快 5%"}, {"id": "d", "name": "頭條旋風", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招傷害 +20%"}]},
+  "hulu": {"name": "呼嚕", "role": "肉盾", "job": "血厚會擋，怪都來找牠", "elem": "earth", "start": "zap1", "mod": {"hp": 0.45, "dr": 0.12, "atk": -0.12, "speed": -0.04}, "line": "躲我後面，肩膀借你。", "trait": {"name": "大塊頭", "v": 1.9, "desc": "被打到會震開附近的怪，怪也比較愛找你"}, "ult": {"name": "靠過來", "v": 6, "desc": "大吼一聲震暈怪，自己和隊友都有厚厚的護盾"}, "tree": [{"id": "a", "name": "吃飽再說", "max": 3, "stat": "hpm", "v": 0.08, "desc": "血量 +8%"}, {"id": "b", "name": "別推我", "max": 3, "stat": "trait", "v": 0.35, "desc": "反震傷害 +35%"}, {"id": "c", "name": "毛很厚", "max": 3, "stat": "dr", "v": 0.03, "desc": "少受 3% 傷害"}, {"id": "d", "name": "吼更大聲", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招效果 +20%"}]},
+  "mimi": {"name": "米米", "role": "輔助", "job": "只有米米會補血和增益，自己的攻擊也吃得到", "elem": "life", "start": "ice1", "kit": [["heal1", 1], ["might", 3], ["heal2", 5], ["swift", 6], ["feast", 10], ["hexlife", 14]], "mod": {"atk": 0, "heal": 0.25}, "line": "點心帶夠了，走吧。", "trait": {"name": "分你一半", "v": 0.07, "desc": "打中怪會幫血最少的隊友回血，自己一個人就回自己"}, "ult": {"name": "點心時間", "v": 7, "desc": "大家回很多血，身邊的怪被點心雨砸到"}, "tree": [{"id": "a", "name": "囤糧", "max": 3, "stat": "heal", "v": 0.12, "desc": "補血效果 +12%"}, {"id": "b", "name": "再分一點", "max": 3, "stat": "trait", "v": 0.2, "desc": "攻擊回血 +20%"}, {"id": "c", "name": "瓜子彈", "max": 3, "stat": "elem", "v": 0.15, "desc": "生命系傷害 +15%"}, {"id": "d", "name": "下午茶", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招效果 +20%"}]},
+  "guadi": {"name": "呱滴", "role": "打王", "job": "冰會一層一層疊上去，疊滿就碎，越硬的怪越怕", "elem": "ice", "start": "ice1", "vs": [-0.08, 0.2], "mod": {"cd": 0.06}, "line": "呱。下雨了，我最有精神。", "trait": {"name": "冷到骨子裡", "v": 4.6, "desc": "冰系打中 5 次，寒氣會一次碎掉，造成很大的傷害"}, "ult": {"name": "及時雨", "v": 5, "desc": "凍住身邊的怪，再讓牠們淋濕 9 秒，誰打都多痛 25%"}, "tree": [{"id": "a", "name": "雨天限定", "max": 3, "stat": "elem", "v": 0.12, "desc": "冰系傷害 +12%"}, {"id": "b", "name": "冷鋒過境", "max": 3, "stat": "trait", "v": 0.25, "desc": "碎冰傷害 +25%"}, {"id": "c", "name": "跳得遠", "max": 3, "stat": "dodge", "v": 0.1, "desc": "閃躲冷卻少 10%"}, {"id": "d", "name": "下久一點", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招效果 +20%"}]}
  },
  "ultNeed": 100,
  "sizes": ["小", "中", "大", "特大", "究極"],
@@ -146,5 +150,6 @@
   "rage": {"name": "暴躁", "desc": "血少了會變快"},
   "split": {"name": "分身", "desc": "打倒後分成三隻小的"},
   "echo": {"name": "連發", "desc": "遠程和重擊會連做兩次"}
- }
+ },
+ "buff": {"speed": 0.22, "charge": 0.3, "mightUp": 0.03, "wet": 0.25}
 }

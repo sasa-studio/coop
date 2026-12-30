@@ -50,19 +50,20 @@
 - 網址參數：`?play&hero=mimi&diff=easy&size=3` 直接開打、`?nocd` 練習、`?touch` 手機介面、`?local` 同台兩分頁測連線、`#room=房號` 邀請連結。
 
 ## 沙沙魔法陣（magic/）
-網址 https://sasa-games.web.app/magic/ 。用手指畫魔法陣打怪的俯視角冒險遊戲：一張 4800×4800 的自由地圖、四區大王＋世界王、26 種魔法陣、7 位各有特色的角色、屬性相剋、技能樹、裝備、最多 4 人連線。正本就在這裡，2026-12-30 正式上線（進 `sitemap.xml` 與 `store/`）。
+網址 https://sasa-games.web.app/magic/ 。用手指畫魔法陣打怪的俯視角冒險遊戲：一張 4800×4800 的自由地圖、四區大王＋世界王、30 種魔法陣、7 位各有特色的角色、屬性相剋、技能樹、裝備、最多 4 人連線。正本就在這裡，2026-12-30 正式上線（進 `sitemap.xml` 與 `store/`）。
 - 形狀辨識 `js/shapes.js`：13 KB 的小型神經網路，在手機上算、不連網。訓練程式 `tools/train_shapes.py`（只要 numpy，資料是 Google Quick, Draw!，CC BY 4.0，不進 git）。`tests/heldout.json` 是沒參加訓練的真人手繪，每種 100 筆；愛心那份資料沒有，是模擬的。
 - 劇情與地標在 `data/story.json`（兩章任務、村民台詞、燈花與風塔、傳送石、菁英營地）。規則在 `js/story.js`，畫面與流程在 `js/quest.js`，地標圖在 `js/places.js`。加新章節就加一個 `chapters`，步驟種類有 talk、kill、cast、node、elite、pick、lord。改完跑 `node magic/tests/story_playtest.cjs phone`，會從開場走到第二章結尾。
 - 帽子、披風、魔杖的位置在 `js/art.js` 的 `RIG`，每隻角色、每個表情各一組。換角色圖或加裝備後一定要跑 `node magic/tests/wear_look.cjs`，看過總表每一格都戴正。
 - 改 `js/`、`style.css`、`data/` 後，所有 `?v=` 要一起加一號。
 - 魔法陣的畫法是 `data/game.json` 每張 `seq` 的形狀順序。階級規則：小＝一筆直的或尖角、中＝一筆彎的、大＝一圈＋圖案、特大＝兩圈＋圖案、究極＝六芒星（三角形＋倒三角形）＋圖案。加新陣圖時，不可以讓一張是另一張的開頭（測試會擋），這樣畫完就能馬上放；唯一例外是「守護結界」可以接著畫成六芒星，所以會等 0.8 秒。
 - 角色在 `data/game.json` 的 `chars`：`mod` 體質、`trait` 特色、`ult` 絕招、`tree` 專屬技能樹；特色與絕招何時發動寫在 `js/sim.js`。角色圖是 `assets/hero_*.webp`，一條四張表情（平常、放招、嚇到、難過），來自私人 repo 的 `expressions/`。
+- 定位（老闆 2026-12-30）：沙沙均衡；曬曬、嘎嘎清小怪；石石、呱滴打王（`vs` 是對小怪、對大王的加減成）；呼嚕肉盾；米米輔助。**補血和增益只有米米會**：陣圖標 `only: "mimi"`，跟著等級學會（`chars.mimi.kit`），不會掉落，別的角色畫了也放不出來。地上的補血掉落只補 `loot.healAmt`。改完跑 `sim_test.mjs roles`，會檢查專長真的有差。
 - 這款自己的進度存在 `sasa-magic-v1`；大王、等級、陣圖、菁英數、撿到的外型在存檔時回報給 `profile/`（`js/main.js` 的 `share()`），素質倍率只在一個人的數值上加成。網址有 `?test` 時不回報、不加成。
 - 改 `js/` 時，`index.html` 與各檔 import 的 `?v=` 要一起加 1，避免新舊檔混用。
 - 規則 `js/sim.js`（不碰畫面、支援多位玩家）、成長與掉寶 `js/hero.js`、地圖 `js/world.js`（固定種子）、數值全部在 `data/game.json`（改超過 2 倍要在 PR 列出）。
 - 連線 `js/net.js`：PeerJS，房主算怪和傷害，客人自己算走路；掉寶和等級各自一份。房主離開時客人原地變成單人。同一台電腦測試加 `?net=local`。
 - 角色、怪、地板圖直接用 `survive/assets/` 的，改那邊的檔名會影響這裡。障礙物、魔杖、帽子、披風用程式畫（`js/art.js`）。
-- 測試：`node magic/tests/shapes_test.mjs`、`sim_test.mjs [types|chars]`（六種玩家代打、七隻角色都要能單人過關）、`playtest.cjs phone|small|land|desk`、`net_playtest.cjs`（三人連線）、`look.cjs`（拍各種畫面）。
+- 測試：`node magic/tests/shapes_test.mjs`、`sim_test.mjs [types|chars|roles]`（六種玩家代打、七隻角色都要能單人過關、專長有差）、`playtest.cjs phone|small|land|desk`、`net_playtest.cjs`（三人連線）、`look.cjs`、`role_look.cjs`（拍各種畫面）。
 - 計數代號：magicv 進站、magic 開始、magicend 打倒世界王。
 
 ## 沙沙魔法陣：這招還你！（return/，試玩版）
@@ -199,6 +200,7 @@
 ## 遊戲計數（js/play_count.js）
 - 跟上面同一套匿名計數，每支裝置每天每種只記一次，`?staff=1` 開過的裝置不算。2026-12-30 起才有數字。
 - `<遊戲>v` 打開遊戲頁、`<遊戲>` 真的開始玩（單人、開房間、被朋友邀請都算）。代號：`sand`（一起搬金沙）、`baba`、`bakery`、`fight`、`match3`、`moba`、`rts`、`survive`、`typhoon`、`desk`。
+- `lumen`＝寄光沖印社的網頁試玩 `lumenstub/37/`（另一個品牌，不放進沙沙的目錄頁）。整個資料夾由 sasa-studio 的 `products/lumenstub/host_demo.py` 產生，不要在這裡手改。
 - `magic`、`skywrite`、小檢定、開冷門用自己的計數：打開也是每台每天一次，但「開始玩」是按幾次算幾次，不能跟上面的人數直接比。
 - 只看畫面狀態（`watch` 的第二個參數），不碰遊戲程式。新遊戲在頁尾加一行就好；改了遊玩畫面的 id 或 class 要一起改那一行。
 - 測試：`node js/tests/play_count_test.cjs [代號]`。

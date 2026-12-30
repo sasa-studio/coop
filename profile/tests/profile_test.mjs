@@ -65,7 +65,7 @@ test('壞掉的存檔：主檔壞了用備份，兩份都壞就重新開始，�
   open(m).setName('新'); assert.equal(open(m).name, '新'); assert.equal(JSON.parse(m.d[KEY + '-bak']).hero.name, '小雨');
   for (const t of ['', 'null', '[]', '5', '{"feats":3}']) assert.equal(open(mem({ [KEY]: t })).coins, 0);
   const p = open(mem({ [KEY]: '{"v":1,"feats":{"magic":{"elite":-5,"level":"9","sigils":1e99,"__proto__":3,"constructor":2}},"items":[1],"hero":5}' }));
-  assert.equal(p.coins, 260); assert.equal(p.friend, 'sasa');
+  assert.equal(p.coins, 300); assert.equal(p.friend, 'sasa');
 });
 test('比較新的格式：讀得到，但絕不覆蓋', () => {
   const raw = SAMPLE.replace('"v": 1', `"v": ${V + 1}`), m = mem({ [KEY]: raw }), p = open(m);

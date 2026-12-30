@@ -1,8 +1,8 @@
 // 在畫面上畫魔法陣：手指／滑鼠的筆跡、辨識後「吸」成漂亮的形狀、圈圈先畫先等。只管畫面座標。
 import { Ease } from '../../js/feel.js';
-import { align, box } from './shapes.js?v=3';
-import { COL, TAU, glow, sigil, layout, path } from './art.js?v=3';
-import { play } from './audio.js?v=3';
+import { align, box } from './shapes.js?v=4';
+import { COL, TAU, glow, sigil, layout, path } from './art.js?v=4';
+import { play } from './audio.js?v=4';
 export function createPad(grammar, on) {
   let cur = null, comp = null, trails = [], demo = null, t = 0, hold = null, col = COL.light; const HOLD = 3.4, told = new Set();
   const len = (s) => { let L = 0; for (let i = 1; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); return L; };
@@ -14,9 +14,9 @@ export function createPad(grammar, on) {
     if (L < 12) { if (comp) { if (comp.hold) release(); return; } on.tap(s[0]); return; } // 點一下：往那邊射
     const r = grammar.read(seq, s, L);
     if (comp) on.read(r.type !== 'no');
-    if (r.type === 'locked' && !comp) { trails.push({ raw: s, t: 0, d: 0.22, col: COL.light }); on.cast(grammar.bolt, { q: 0.5, dx, dy }); if (!told.has(r.sigil.id)) { told.add(r.sigil.id); on.msg(`畫出「${r.sigil.name}」的形狀了，拿到陣圖就能放`); } return; }
+    if (r.type === 'locked' && !comp) { trails.push({ raw: s, t: 0, d: 0.22, col: COL.light }); on.cast(grammar.bolt, { q: 0.5, dx, dy }); if (!told.has(r.sigil.id)) { told.add(r.sigil.id); on.msg(r.sigil.only ? `「${r.sigil.name}」只有米米會放` : `畫出「${r.sigil.name}」的形狀了，拿到陣圖就能放`); } return; }
     if (comp && comp.hold && (r.type === 'locked' || r.type === 'no')) { trails.push({ raw: s, t: 0, d: 0.3, bad: true }); return release(); }
-    if (r.type === 'locked') { trails.push({ raw: s, t: 0, d: 0.35, bad: true }); fizz(`「${r.sigil.name}」的陣圖還沒拿到`); return; }
+    if (r.type === 'locked') { trails.push({ raw: s, t: 0, d: 0.35, bad: true }); fizz(r.sigil.only ? `「${r.sigil.name}」只有米米會放` : `「${r.sigil.name}」的陣圖還沒拿到`); return; }
     if (r.type === 'no') { trails.push({ raw: s, t: 0, d: 0.35, bad: true }); play('fizz'); comp.miss++; comp.t = 0; if (comp.miss > 2) fizz('這個圈散掉了，再畫一次'); else on.msg('圈圈裡這一筆看不出來，再畫一次就好'); return; }
     if (r.sigil && r.sigil.id === 'bolt') { trails.push({ raw: s, t: 0, d: 0.22, col: COL.light }); on.cast(r.sigil, { q: 0.5, dx, dy }); return; }
     const al = align(s, r.shape), q = Math.max(0, Math.min(1, 1 - (al.d - 0.03) / 0.13)); demo && r.sigil && demo.g.id === r.sigil.id && (demo = null);
