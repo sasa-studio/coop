@@ -1,5 +1,5 @@
 // 音效與配樂：全部用程式合成，不載音檔。
-let ac = null, out, mus, amb, noise, on = true, vol = 1, nextT = 0, n = 0, mood = 'title', step = 0;
+let ac = null, out, mus, amb, noise, bandF, on = true, vol = 1, nextT = 0, n = 0, mood = 'title', step = 0;
 try { on = localStorage.getItem('sasa-return-sound') !== '0'; } catch { /* 無痕 */ }
 export const soundOn = () => on;
 export function setSound(v) { on = v; if (out) out.gain.setTargetAtTime(v ? 0.8 : 0, ac.currentTime, 0.03); try { localStorage.setItem('sasa-return-sound', v ? '1' : '0'); } catch { /* 無痕 */ } }
@@ -7,16 +7,18 @@ export function unlock() {
   if (!ac) {
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = on ? 0.8 : 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); mus = ac.createGain(); mus.gain.value = 0.22; mus.connect(out);
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(); amb = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.35; amb.gain.value = 0.028; s.connect(f); f.connect(amb); amb.connect(out); s.start(); // 雨聲
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(); amb = ac.createGain(); bandF = f; s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.35; amb.gain.value = 0.028; s.connect(f); f.connect(amb); amb.connect(out); s.start(); // 雨聲
     setInterval(tick, 60);
   }
   if (ac.state === 'suspended') ac.resume();
 }
+let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime(k === 'sand' ? 420 : 1500, t, 0.6); bandF.Q.value = k === 'sand' ? 1.1 : 0.35; } // 雨聲換成風聲
 export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
 export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? 0.07 : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
 function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
 function H(t, d, { f = 1000, to = 0, q = 0.8, v = 0.2, type = 'bandpass', a = 0.01, dst = out } = {}) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(dst); s.start(t, Math.random()); s.stop(t + d + 0.02); }
 const PEN = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637]; // 五聲音階：連續命中一路往上爬
+const PHR = [330, 349, 415, 440, 494, 523, 587, 659, 698];
 const FX = {
   pen: (t, i = 0) => T(PEN[i % 10] * 1.5, t, 0.12, { v: 0.028, type: 'triangle' }),
   capture: (t, i = 1) => { H(t, 0.32, { f: 500, to: 3200, q: 1.6, v: 0.24, a: 0.1 }); for (let k = 0; k < Math.min(5, 2 + i / 4); k++) T(PEN[4 + k * 2], t + k * 0.035, 0.4, { v: 0.09, type: 'triangle' }); },
@@ -26,6 +28,8 @@ const FX = {
   wall: (t) => { [1047, 1568, 2093].forEach((f, k) => T(f, t + k * 0.03, 0.35, { v: 0.07 })); H(t, 0.2, { f: 5000, v: 0.05 }); },
   block: (t) => { T(1568, t, 0.12, { to: 1000, v: 0.09, type: 'triangle' }); H(t, 0.06, { f: 4200, v: 0.1 }); },
   dash: (t) => H(t, 0.22, { f: 600, to: 2400, q: 1.4, v: 0.2 }), evade: (t) => [1319, 1760].forEach((f, k) => T(f, t + k * 0.05, 0.2, { v: 0.09 })),
+  chain: (t) => { H(t, 0.5, { f: 500, to: 1500, q: 2.4, v: 0.16, a: 0.12 }); [0, 1, 2, 3].forEach((k) => T(520 - k * 60, t + k * 0.06, 0.09, { to: 300, v: 0.06, type: 'triangle' })); },
+  reverse: (t, i = 6) => { H(t, 0.45, { f: 3000, to: 500, q: 2, v: 0.26, a: 0.2 }); for (let k = 0; k < Math.min(9, i); k++) T(PEN[4 + k], t + k * 0.04, 0.22, { v: 0.09, type: 'triangle' }); },
   fire: (t) => { T(300 + Math.random() * 60, t, 0.13, { to: 150, v: 0.1 }); H(t, 0.09, { f: 700, v: 0.12 }); },
   hail: (t) => { H(t, 0.14, { f: 3800, to: 1500, v: 0.16 }); T(1200, t, 0.1, { to: 700, v: 0.06, type: 'square' }); },
   wind: (t) => { T(90, t, 0.6, { to: 190, v: 0.16, type: 'triangle', a: 0.3 }); H(t, 0.6, { f: 300, to: 900, v: 0.14, a: 0.4 }); },
@@ -43,6 +47,9 @@ export function play(k, i) { if (!ac || !on || !FX[k]) return; const t = ac.curr
 const SONG = {
   title: { bpm: 76, ch: [[196, 294, 392, 494], [165, 247, 330, 494], [131, 196, 330, 392], [147, 220, 294, 440]], mel: [7, -1, 5, -1, 4, 5, -1, 2, 4, -1, 5, 7, -1, 5, 4, -1] },
   wave: { bpm: 104, ch: [[165, 247, 330, 392], [131, 196, 330, 392], [196, 247, 294, 392], [147, 220, 294, 370]], mel: [4, -1, 5, 7, -1, 5, 4, 2, -1, 4, 5, -1, 2, -1, 1, 2], bass: 1, hat: 1 },
+  // 狐王：沙漠小調（E 弗里吉安），音樂盒換成跳躍的節奏
+  wavefox: { bpm: 112, ch: [[165, 247, 330, 415], [175, 262, 349, 440], [165, 247, 330, 415], [147, 220, 294, 349]], mel: [3, -1, 4, 3, -1, 2, 3, -1, 4, 5, -1, 4, 3, 2, -1, 0], pen: 1, bass: 1, hat: 1 },
+  bossfox: { bpm: 146, ch: [[165, 247, 330, 415], [175, 262, 349, 440], [147, 220, 294, 349], [165, 208, 247, 330]], mel: [4, -1, 5, 4, 3, -1, 2, 3, 6, 5, -1, 4, 3, 4, 2, 0], pen: 1, bass: 1, drum: 1, hat: 1 },
   boss: { bpm: 138, ch: [[165, 247, 330, 392], [156, 247, 311, 370], [131, 196, 262, 330], [123, 185, 247, 311]], mel: [4, 4, -1, 7, 5, -1, 4, 5, 8, -1, 7, 5, -1, 4, 2, 4], bass: 1, drum: 1, hat: 1 },
 };
 export function music(m) { if (m !== mood) { mood = m; n = 0; } }
@@ -51,7 +58,7 @@ function tick() {
   const box = (f, t, d, v) => { T(f, t, d, { dst: mus, v, type: 'triangle' }); T(f * 3, t, d * 0.4, { dst: mus, v: v * 0.18 }); };
   while (nextT < ac.currentTime + 0.2) {
     const s = 60 / S.bpm / 2, b = n % 16, bar = Math.floor(n / 16), c = S.ch[bar % 4], pat = [0, 2, 1, 3, 2, 1, 3, 2];
-    box(c[pat[b % 8]], nextT, s * 2.6, 0.2); const m = S.mel[(b + (bar % 2) * 5) % 16]; if (m >= 0 && bar % 8 !== 7) box(PEN[m] * (mood === 'boss' ? 1 : 1.5), nextT, s * 3, 0.3);
+    box(c[pat[b % 8]], nextT, s * 2.6, 0.2); const m = S.mel[(b + (bar % 2) * 5) % 16]; if (m >= 0 && bar % 8 !== 7) box((S.pen ? PHR : PEN)[m] * (mood.startsWith('boss') ? 1 : 1.5), nextT, s * 3, 0.3);
     if (S.bass && (b % 8 === 0 || b % 8 === 3 || b % 8 === 6)) T(c[0] / 2, nextT, s * 1.7, { dst: mus, v: 0.6, type: 'triangle', a: 0.01 });
     if (S.hat && b % 2) H(nextT, 0.04, { f: 7000, v: 0.09, dst: mus });
     if (S.drum) { if (b % 4 === 0) T(130, nextT, 0.15, { to: 42, dst: mus, v: 1 }); if (b % 8 === 4) H(nextT, 0.12, { f: 1900, v: 0.5, dst: mus }); }

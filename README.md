@@ -73,6 +73,9 @@
 - 圖由 GPT 畫，切圖用 `tools/cut.py`（墊黑底、白底兩張相減取透明度）。橫式與直式是兩張不同的場地圖，走得到的範圍在 `data/game.json` 的 `arenas.*.poly`，換圖要一起改。橫式圖比場地寬（給超寬螢幕），對位在 `arenas.wide.img`。
 - 輸了會從同一關再來，攻擊放慢一點、愛心多一點（`assist`），強化保留。
 - 改 `js/`、`style.css`、`data/`、`assets/` 後，所有 `?v=` 要一起加一號（`js/main.js` 的 `V` 也要）。
+- 兩位大王（12/30 起）：`data/game.json` 的 `levels` 每位一份（場地前綴 `arena`、圖 `sheet`、天氣 `theme`、關卡 `stages`）。風輪狐王（沙塵風車鎮）的沙彈一整串走同一條路，最前面那顆帶風車；圈到它整串沿原路倒退（`shootChain`、`reverse`），只圈到後面的只會消掉。領頭的被擋掉時由下一顆接手。加一位大王：`levels` 加一份、`arenas` 加兩個、`main.js` 的 `ART` 與 `ORDER`、`render.js` 的畫法。
+- 狐王的圖用 `tools/cut_fox.py`、`tools/cut_dunes.py` 切。計數代號多了 returnfox（打狐王）、returnfoxend（打贏）。
+- 拍某位大王的畫面：`node return/tests/look_level.cjs fox desk phone`；試玩加大王名字：`node return/tests/playtest.cjs phone fox`。
 - 測試：`node return/tests/sim_test.mjs [場數]`（真人手繪辨識＋六種玩家代打）；`node return/tests/playtest.cjs desk|phone|small|land`（真的開網頁打到破關）；`node return/tests/look.cjs`（拍各種畫面）。
 - 計數代號：returnv 進站、return 開始、returnboss 見到大王、returnend 破關、returnagain 再玩一次、returnwish 按上市通知。過關門檻：開始 ≥30%、破關 ≥55%、再玩 ≥35%、上市通知 ≥12%。
 

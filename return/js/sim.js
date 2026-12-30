@@ -23,10 +23,10 @@ export function readStroke(pts, D, shapes) {
   return { kind: 'loop', pts, tri };
 }
 
-export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, assist = 0 } = {}) {
+export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {}, stage = 0, assist = 0 } = {}) {
   let rs = seed >>> 0; const rnd = () => { rs = (rs + 0x6d2b79f5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const A = D.arenas[arena], H = D.hero; let uid = 1;
-  const S = { t: 0, A, arena, stage: -1, st: null, hero: { x: A.hero[0], y: A.hero[1], vx: 0, vy: 0, hp: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, max: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, inv: 0, dash: 0, cd: 0, to: null, dx: 1, dy: 0, face: 1, back: false, cast: 0, hurt: 0 }, bullets: [], golds: [], enemies: [], bolts: [], drops: [], walls: [], boss: null, charge: 0, ups: { ...ups }, assist, ev: [], wait: 0, kills: 0, caught: 0, best: 0, over: null, pick: null, caps: 0, chill: 0, chillAt: null, wallCd: 0 };
+  const LV = D.levels[level], A = D.arenas[LV.arena + arena], H = D.hero; let uid = 1;
+  const S = { t: 0, A, arena, level, LV, chains: new Map(), rev: [], stage: -1, st: null, hero: { x: A.hero[0], y: A.hero[1], vx: 0, vy: 0, hp: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, max: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, inv: 0, dash: 0, cd: 0, to: null, dx: 1, dy: 0, face: 1, back: false, cast: 0, hurt: 0 }, bullets: [], golds: [], enemies: [], bolts: [], drops: [], walls: [], boss: null, charge: 0, ups: { ...ups }, assist, ev: [], wait: 0, kills: 0, caught: 0, best: 0, over: null, pick: null, caps: 0, chill: 0, chillAt: null, wallCd: 0 };
   const ev = (k, o = {}) => S.ev.push({ k, ...o });
   const ease = () => 1 - Math.min(D.assist.max, S.assist) * D.assist.step; // 輸過幾次，攻擊就悄悄放慢一點
   const inside = (o) => { if (inPoly(o.x, o.y, A.poly)) return; let bx, by, bd = 1e9; for (let i = 0; i < A.poly.length; i++) { const q = nearSeg(o.x, o.y, A.poly[i], A.poly[(i + 1) % A.poly.length]), d = hyp(q[0] - o.x, q[1] - o.y); if (d < bd) { bd = d; [bx, by] = q; } } o.x = bx; o.y = by; };
@@ -39,23 +39,28 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
     if (e.hp <= 0) return; if (e === S.boss && e.dizzy > 0) dmg *= 1.35;
     dmg = Math.round(dmg); e.hp -= dmg; e.flash = 0.12; e.kick = 1; ev('hit', { x, y, dmg, i, big, boss: e === S.boss });
     if (e.hp > 0) return;
-    if (e === S.boss) { e.hp = 0; e.on = false; S.bullets.length = 0; S.bolts.length = 0; ev('bossdown', { x: e.x, y: e.y, last: S.st.phase === 2 }); S.wait = S.st.phase === 2 ? 3.2 : 1.8; S.done = true; } else {
+    if (e === S.boss) { e.hp = 0; e.on = false; S.bullets.length = 0; S.rev.length = 0; S.bolts.length = 0; ev('bossdown', { x: e.x, y: e.y, last: S.st.phase === 2 }); S.wait = S.st.phase === 2 ? 3.2 : 1.8; S.done = true; } else {
       S.kills++; ev('die', { x: e.x, y: e.y, type: e.type }); if (S.kills % D.drop.every === 0) S.drops.push({ x: e.x, y: e.y, t: 0 });
     }
   }
   function gold(x, y, cx, cy, dmg, i, n, big = false) { S.golds.push({ x, y, sx: x, sy: y, cx, cy, t: -i * Math.min(0.022, 0.5 / n), dmg, i, n, big, vx: 0, vy: 0, a: Math.atan2(y - cy, x - cx), d: hyp(x - cx, y - cy), hit: 0 }); }
 
+  // ── 一整串的沙彈：每顆走同一條路，最前面那顆帶風車。圈到它，整串沿原路倒退 ──
+  function shootChain(from, a, P, o = {}) { const id = uid++, sp = P.speed * ease() * (o.k || 1), c = { id, x: from[0], y: from[1], a, amp: (P.amp || 0) * (o.flip || 1), wave: P.wave || 90, curl: (P.curl || 0) * (o.flip || 1), sp, n: P.n, own: o.own || null, pct: o.pct || 0 }; S.chains.set(id, c); for (let i = 0; i < P.n; i++) S.bullets.push({ id: uid++, x: from[0], y: from[1], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: i ? 13 : 21, kind: 'red', age: 0, ch: id, s: -i * P.gap * 1 - (i ? 12 : 0), lead: !i, hide: i > 0 }); ev('chain', { x: from[0], y: from[1] }); return c; }
+  const along = (c, s) => { const a = c.a + c.curl * s, d = Math.max(0, s), w = c.amp * Math.sin(d / c.wave) * Math.min(1, d / 110); return [c.x + Math.cos(a) * d - Math.sin(c.a) * w, c.y + (Math.sin(a) * d + Math.cos(c.a) * w) * 0.92]; };
+  function reverse(ch, mul = 1) { const c = S.chains.get(ch); if (!c || c.back) return 0; c.back = true; const l = S.bullets.filter((b) => b.ch === ch); S.bullets = S.bullets.filter((b) => b.ch !== ch); const out = l.filter((b) => b.s > 0), own = c.own && c.own.hp > 0 ? c.own : targets()[0] || (S.st.id === 'intro' ? S.boss : null), max = own ? (own === S.boss ? S.st.hp || 1000 : own.max) : 0, dmg = max * c.pct * mul * (S.ups.extra ? 1.33 : 1) / Math.max(1, out.length); for (const b of out) S.rev.push({ x: b.x, y: b.y, s: b.s, c, own, dmg, v: 40, lead: b.lead, t: 0, vx: -b.vx, vy: -b.vy }); c.left = out.length; ev('reverse', { n: l.length, x: l[0]?.x, y: l[0]?.y }); return l.length; }
   S.capture = (pts, tri = false) => {
     let cx = 0, cy = 0; for (const p of pts) { cx += p[0]; cy += p[1]; } cx /= pts.length; cy /= pts.length;
-    const h = S.hero, got = S.bullets.filter((b) => b.kind !== 'purple' && inPoly(b.x, b.y, pts) && (b.kind !== 'big' || Array.from({ length: 8 }, (_, i) => i * TAU / 8).filter((a) => inPoly(b.x + Math.cos(a) * b.r * 0.6, b.y + Math.sin(a) * b.r * 0.6, pts)).length >= 7));
-    const n = got.length; h.cast = 0.45; if (cx !== h.x) h.face = cx > h.x ? 1 : -1; S.caps += n ? 1 : 0; S.caught += n; S.best = Math.max(S.best, n);
-    const mul = 1 + Math.min(D.shot.maxBonus, Math.max(0, n - 1) * D.shot.perExtra); let k = 0;
+    const h = S.hero, got = S.bullets.filter((b) => !b.hide && b.kind !== 'purple' && inPoly(b.x, b.y, pts) && (b.kind !== 'big' || Array.from({ length: 8 }, (_, i) => i * TAU / 8).filter((a) => inPoly(b.x + Math.cos(a) * b.r * 0.6, b.y + Math.sin(a) * b.r * 0.6, pts)).length >= 7));
+    const leads = got.filter((b) => b.lead), h0 = S.hero; let n = got.filter((b) => !b.ch).length, turned = 0; const loose = got.filter((b) => b.ch && !leads.some((q) => q.ch === b.ch)); for (const b of leads) turned += reverse(b.ch, S.ups.close && hyp(b.x - h0.x, b.y - h0.y) < 190 ? 1.6 : 1); const plain = got.filter((b) => !b.ch); n = plain.length + turned + loose.length; h.cast = 0.45; if (cx !== h.x) h.face = cx > h.x ? 1 : -1; S.caps += (level === 'fox' ? leads.length : n) ? 1 : 0; S.caught += n; S.best = Math.max(S.best, n);
+    const mul = 1 + Math.min(D.shot.maxBonus, Math.max(0, plain.length - 1) * D.shot.perExtra); let k = 0;
     const ids = new Set(got.map((b) => b.id)); S.bullets = S.bullets.filter((b) => !ids.has(b.id));
-    got.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
-    for (const b of got) { const near = S.ups.close && hyp(b.x - h.x, b.y - h.y) < 190 ? 2 : 1; gold(b.x, b.y, cx, cy, (b.kind === 'big' ? D.shot.bigDmg : D.shot.dmg * mul) * near, k++, n, b.kind === 'big'); }
-    if (S.ups.extra) for (let i = 0; i < Math.floor(n / 3); i++) gold(cx + (rnd() - 0.5) * 60, cy + (rnd() - 0.5) * 60, cx, cy, D.shot.dmg * mul, k++, n);
-    const c0 = Math.floor(S.charge); S.charge = Math.min(D.charge.max, S.charge + n / D.charge.need); if (Math.floor(S.charge) > c0) ev('charged', { c: Math.floor(S.charge) });
-    ev(n ? 'capture' : 'empty', { n, cx, cy, pts, big: got.some((b) => b.kind === 'big') });
+    if (loose.length) ev('puff', { list: loose.map((b) => [b.x, b.y]), only: !turned && !plain.length });
+    plain.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    for (const b of plain) { const near = S.ups.close && hyp(b.x - h.x, b.y - h.y) < 190 ? 2 : 1; gold(b.x, b.y, cx, cy, (b.kind === 'big' ? D.shot.bigDmg : D.shot.dmg * mul) * near, k++, plain.length, b.kind === 'big'); }
+    if (S.ups.extra) for (let i = 0; i < Math.floor(plain.length / 3); i++) gold(cx + (rnd() - 0.5) * 60, cy + (rnd() - 0.5) * 60, cx, cy, D.shot.dmg * mul, k++, n);
+    const c0 = Math.floor(S.charge); S.charge = Math.min(D.charge.max, S.charge + (plain.length + turned * 0.8 + loose.length * 0.4) / D.charge.need); if (Math.floor(S.charge) > c0) ev('charged', { c: Math.floor(S.charge) });
+    ev(n ? 'capture' : 'empty', { n, turned, cx, cy, pts, big: got.some((b) => b.kind === 'big') });
     if (S.bullets.some((b) => b.kind === 'purple' && inPoly(b.x, b.y, pts))) ev('nope', { x: cx, y: cy });
     for (const e of S.enemies) if (inPoly(e.x, e.y - 20, pts)) { e.stun = Math.max(e.stun, 0.9); ev('dazed', { x: e.x, y: e.y }); }
     if (S.ups.chain && n >= 8) thunder(1);
@@ -67,12 +72,12 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
   S.wall = (pts) => { if (S.wallCd > 0) return false; let L = 0; const q = [pts[0]]; for (let i = 1; i < pts.length; i++) { const l = hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (L + l > D.wall.max) break; L += l; q.push(pts[i]); } if (q.length < 2) return false; S.walls = [{ pts: q, t: 0, hits: 0 }]; S.wallCd = D.wall.cd; S.hero.cast = 0.35; ev('wall', { pts: q }); return true; };
   S.dash = (dx, dy, dist = 0) => { const h = S.hero; if (h.cd > 0 || S.over) return false; const m = hyp(dx, dy); if (m < 0.01) { dx = h.face; dy = 0; } else { dx /= m; dy /= m; } h.dash = dist ? clamp(dist / H.dashSpeed, 0.12, H.dash) : H.dash; h.dx = dx; h.dy = dy; h.cd = H.dashCd; h.inv = Math.max(h.inv, H.dashInv); if (Math.abs(dx) > 0.1) h.face = dx > 0 ? 1 : -1; ev('dash', { x: h.x, y: h.y }); return true; };
   S.goTo = (x, y) => { const h = S.hero, o = { x, y }; inside(o); const dx = o.x - h.x, dy = o.y - h.y, d = hyp(dx, dy); if (d < 24) return; h.to = d > 60 ? o : null; h.toT = 0; S.dash(dx, dy, d); };
-  function hit(n, x, y) { const h = S.hero; if (h.inv > 0 || S.over || S.done || S.safe) return; h.hp -= S.assist > 2 ? 1 : n; h.inv = H.inv; h.hurt = 0.45; S.hits = (S.hits || 0) + 1; const m = H.mercy; S.bullets = S.bullets.filter((b) => b.kind === 'big' ? true : hyp(b.x - h.x, b.y - h.y) > m); ev('ouch', { x: h.x, y: h.y, hp: h.hp }); if (S.st.id === 'intro') h.hp = Math.max(h.hp, 4); if (h.hp <= 0) { h.hp = 0; S.over = 'lose'; ev('lose'); } }
+  function hit(n, x, y) { const h = S.hero; if (h.inv > 0 || S.over || S.done || S.safe) return; h.hp -= S.assist > 2 ? 1 : n; h.inv = H.inv; h.hurt = 0.45; S.hits = (S.hits || 0) + 1; const m = H.mercy; S.bullets = S.bullets.filter((b) => b.kind === 'big' || b.hide ? true : hyp(b.x - h.x, b.y - h.y) > m); ev('ouch', { x: h.x, y: h.y, hp: h.hp }); if (S.st.id === 'intro') h.hp = Math.max(h.hp, 4); if (h.hp <= 0) { h.hp = 0; S.over = 'lose'; ev('lose'); } }
 
   // ── 關卡流程 ──
   S.go = (i) => {
-    S.stage = i; const st = (S.st = D.stages[i]); S.done = false; S.wait = 0; S.group = 0; S.enemies.length = 0; S.walls.length = 0; S.st0 = S.t;
-    if (st.id === 'pick') { const l = D.upgrades.filter((u) => !S.ups[u.id]); for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; } S.pick = l.slice(0, 3); S.bullets.length = 0; ev('pick', { list: S.pick }); return; }
+    S.stage = i; const st = (S.st = LV.stages[i]); S.done = false; S.wait = 0; S.group = 0; S.enemies.length = 0; S.walls.length = 0; S.st0 = S.t;
+    if (st.id === 'pick') { const l = D.upgrades.filter((u) => !S.ups[u.id]); for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; } S.pick = l.slice(0, 3); S.bullets.length = 0; S.rev.length = 0; S.chains.clear(); ev('pick', { list: S.pick }); return; }
     if (st.id === 'end') { S.over = 'win'; if (S.boss) S.boss.pose = 'idle'; ev('win'); return; }
     if (st.id === 'intro' || st.id === 'boss') { const [x, y] = A.boss[0]; const old = S.boss; S.boss = { x: old && st.phase ? old.x : x, y: old && st.phase ? old.y : y - 500, hx: x, hy: y, hp: st.hp || 1e9, max: st.hp || 1e9, on: false, t: 0, pose: 'idle', face: -1, i: 0, act: null, rest: st.id === 'intro' ? 1.4 : 1.6, dizzy: 0, spot: 0, r: D.boss.r, flash: 0, kick: 0 }; } else if (st.groups) S.boss = null;
     ev('stage', { st });
@@ -84,12 +89,13 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
   function enemyFire(e) {
     const T = e.T, a = aim(e.x, e.y - 30), y = e.y - 30;
     if (T.kind === 'fan') for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed * (0.92 + rnd() * 0.16));
+    if (T.kind === 'snake') shootChain([e.x, y], a + (rnd() - 0.5) * 0.3, { ...D.boss.snake, n: T.n, speed: T.speed, amp: 40 }, { own: e, pct: T.chain, flip: rnd() < 0.5 ? 1 : -1 });
     if (T.kind === 'hail') { for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed, 'purple', 15); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.3, T.speed * 0.72); }
     if (T.kind === 'bolt') { boltAt(S.hero.x, S.hero.y, 1.2, 80); boltAt(S.hero.x + (rnd() - 0.5) * 380, S.hero.y + (rnd() - 0.5) * 240, 1.4, 80); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.4, T.speed); }
     ev('fire', { x: e.x, y, kind: T.kind });
   }
   // ── 大王 ──
-  const mouth = (b) => [b.x + b.face * 150, b.y + 30];
+  const mouth = (b) => [b.x + b.face * LV.mouth[0], b.y + LV.mouth[1]];
   function bossStep(dt) {
     const b = S.boss, B = D.boss, st = S.st; b.t += dt; b.flash = Math.max(0, b.flash - dt); b.kick *= Math.exp(-dt * 9);
     if (S.done) { b.pose = 'dizzy'; return; }
@@ -98,13 +104,16 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
     if (b.dizzy > 0) { b.dizzy -= dt; b.pose = 'dizzy'; b.act = null; if (b.dizzy <= 0) { b.pose = 'idle'; b.rest = 0.8; ev('wake', { x: b.x, y: b.y }); } return; }
     if (!b.act) {
       b.hold = (b.hold || 0) - dt; if (b.hold <= 0) b.pose = 'idle'; if (Math.abs(S.hero.x - b.x) > 90) b.face = S.hero.x > b.x ? 1 : -1; b.rest -= dt; if (b.rest > 0) return;
-      const seq = st.id === 'intro' ? ['lesson'] : st.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
+      const seq = st.id === 'intro' ? [level === 'fox' ? 'lesson2' : 'lesson'] : st.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
     }
     const c = b.act, sp = st.phase != null ? B.phaseSpeed[st.phase] : 1; c.t += dt; if (c.t < 0) return;
     if (!c.n) { c.a = aim(...mouth(b)); c.dir = rnd() < 0.5 ? 1 : -1; }
     b.pose = c.name === 'bolts' ? 'charge' : 'spit'; const [mx, my] = mouth(b), end = (r = B.rest) => { b.act = null; b.hold = 0.3; b.rest = r; b.spot = (b.spot + 1) % A.boss.length; if (st.id === 'boss' && b.i % 2 === 0) [b.hx, b.hy] = A.boss[b.spot]; };
     const fire = () => ev('fire', { x: mx, y: my, kind: c.name });
     if (c.name === 'lesson') { while (c.n < 9 && c.t >= c.n * 0.2) { shoot(mx, my, c.a + Math.sin(c.n * 0.9) * 0.3, 190); c.n++; fire(); } if (c.n >= 9) end(1.9); }
+    else if (c.name === 'lesson2' || c.name === 'snake') { if (!c.n) { shootChain([mx, my], c.a, { ...B[c.name], speed: B[c.name].speed * sp }, { own: b, pct: st.chain || 0.1, flip: c.dir }); c.n = 1; fire(); } if (c.t > (c.name === 'snake' ? 1.5 : 1.9)) end(c.name === 'snake' ? 0.5 : 1.6); }
+    else if (c.name === 'twin') { const P = B.twin; while (c.n < 2 && c.t >= c.n * 0.45) { const f = c.n ? -1 : 1; shootChain([mx, my], aim(mx, my) + P.open * f * c.dir, { ...P, speed: P.speed * sp, curl: -0.0011 * c.dir }, { own: b, pct: st.chain, flip: f }); c.n++; fire(); } if (c.t > 2.1) end(0.8); }
+    else if (c.name === 'mill') { const P = B.mill; while (c.n < P.times && c.t >= c.n * P.every) { shootChain([mx, my], aim(mx, my) - P.curl * 210 * (c.n % 2 ? -1 : 1), { ...P, speed: P.speed * sp }, { own: b, pct: st.chain, flip: c.n % 2 ? -1 : 1 }); c.n++; fire(); } if (c.t > P.times * P.every + 0.6) end(2); }
     else if (c.name === 'fan') { const P = B.fan; while (c.n < P.times && c.t >= c.n * P.gap) { const a = aim(mx, my), m = P.n - (c.n % 2); for (let i = 0; i < m; i++) shoot(mx, my, a + (i / (m - 1) - 0.5) * P.spread, P.speed * sp); c.n++; fire(); } if (c.n >= P.times) end(); }
     else if (c.name === 'stream') { const P = B.stream; while (c.n < P.n && c.t >= c.n * P.gap) { const a = aim(mx, my) * 0.35 + c.a * 0.65; shoot(mx, my, a + Math.sin(c.n / P.n * TAU) * P.sweep / 2 * c.dir, P.speed * sp); c.n++; if (c.n % 2) fire(); } if (c.n >= P.n) end(); }
     else if (c.name === 'ring') { const P = B.ring; while (c.n < P.times && c.t >= c.n * P.gap) { for (let i = 0; i < P.n; i++) shoot(b.x, b.y + 60, (i + (c.n % 2) / 2) / P.n * TAU, P.speed * sp); c.n++; fire(); } if (c.n >= P.times) end(); }
@@ -127,15 +136,20 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
     for (const b of S.bullets) {
       const sl = S.chill > 0 && hyp(b.x - S.chillAt[0], b.y - S.chillAt[1]) < 420 ? 0.45 : 1; b.age += dt * sl;
       if (b.kind === 'big') { const a = aim(b.x, b.y), v = hyp(b.vx, b.vy), g = Math.atan2(b.vy, b.vx), t = clamp(((a - g + Math.PI * 3) % TAU) - Math.PI, -0.5 * dt, 0.5 * dt); b.vx = Math.cos(g + t) * v; b.vy = Math.sin(g + t) * v; if (b.age > 9) b.dead = true; }
-      b.x += b.vx * dt * sl; b.y += b.vy * dt * sl;
+      if (b.ch) { const c = S.chains.get(b.ch); b.s += c.sp * dt * sl; if (b.s <= 0) continue; if (b.hide) { b.hide = false; b.age = 0; } const [x, y] = along(c, b.s); b.vx = (x - b.x) / dt || b.vx; b.vy = (y - b.y) / dt || b.vy; b.x = x; b.y = y; }
+      else { b.x += b.vx * dt * sl; b.y += b.vy * dt * sl; }
       if (b.x < -80 || b.x > A.w + 80 || b.y < -120 || b.y > A.h + 80) { b.dead = true; continue; }
-      for (const w of S.walls) if (b.kind !== 'big' && nearPath(b.x, b.y, w.pts) < b.r + 12) { b.dead = true; w.hits++; ev('block', { x: b.x, y: b.y, kind: b.kind }); if (S.ups.mirror) gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); }
+      for (const w of S.walls) if (b.kind !== 'big' && nearPath(b.x, b.y, w.pts) < b.r + 12) { b.dead = true; w.hits++; ev('block', { x: b.x, y: b.y, kind: b.kind }); if (S.ups.mirror && b.lead) reverse(b.ch); else if (S.ups.mirror) gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); }
       if (b.dead) continue;
       const d = hyp(b.x - h.x, (b.y - (h.y - 26)) * 0.95);
-      if (h.dash > 0 && S.ups.comet && b.kind === 'red' && d < 75) { b.dead = true; gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); ev('snag', { x: b.x, y: b.y }); continue; }
+      if (h.dash > 0 && S.ups.comet && b.kind === 'red' && d < 75) { if (b.lead) { reverse(b.ch); break; } b.dead = true; gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); ev('snag', { x: b.x, y: b.y }); continue; }
       if (d < b.r * 0.72 + H.r && b.age > 0.05) { if (h.inv <= 0) { b.dead = b.kind !== 'big'; hit(b.kind === 'big' ? 3 : 2, b.x, b.y); break; } else if (h.dash > 0 && !b.graze) { b.graze = 1; ev('evade', { x: h.x, y: h.y }); } }
     }
     S.bullets = S.bullets.filter((b) => !b.dead);
+    // 領頭的不見了（擋掉、撞到沙沙、飛出場外）：後面那顆接手，永遠有得還
+    if (S.chains.size) { const lead = new Map(); for (const b of S.bullets) if (b.ch) { const q = lead.get(b.ch); if (!q || b.s > q.s) lead.set(b.ch, b); } for (const [id, c] of S.chains) { const q = lead.get(id); if (q) { if (!q.lead) { q.lead = true; q.r = 21; } } else if (!c.back) S.chains.delete(id); else if (!c.left) S.chains.delete(id); } }
+    for (const g of S.rev) { g.t += dt; g.v += 1500 * dt; g.s -= g.v * dt; const [px, py] = along(g.c, Math.max(0, g.s)), ok = g.own && (g.own.hp > 0), [tx, ty] = ok ? center(g.own) : [g.c.x, g.c.y], u = clamp(1 - g.s / 240, 0, 1), x = px + (tx - px) * u * u, y = py + (ty - py) * u * u; g.vx = (x - g.x) / dt; g.vy = (y - g.y) / dt; g.x = x; g.y = y; if (g.s <= 0) { g.dead = true; g.c.left--; if (ok) { const boss = g.own === S.boss; hurtEnemy(g.own, g.dmg, x, y, Math.min(14, g.c.n - g.c.left), !g.c.left); if (S.st.id === 'intro') S.boss.hp = 1e9; if (boss && !g.c.left && S.boss.hp > 0 && S.st.id === 'boss') { S.boss.dizzy = Math.max(S.boss.dizzy, D.boss.spin); ev('spin', { x: S.boss.x, y: S.boss.y }); } } } }
+    S.rev = S.rev.filter((g) => !g.dead);
     for (const w of S.walls) w.t += dt; S.walls = S.walls.filter((w) => w.t < D.wall.life);
     // 金色：先往圈中心捲，再追著目標飛
     for (const g of S.golds) {
@@ -163,7 +177,7 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
     // 過關
     const st = S.st; if (!st) return;
     if (st.groups && !S.enemies.length && !S.done) { if (S.group < st.groups.length) { S.wait -= dt; if (S.wait <= 0) { spawn(st.groups[S.group++]); S.wait = 0.7; } } else { S.done = true; S.wait = 1.3; S.bullets.length = 0; S.bolts.length = 0; ev('clear'); } }
-    if (st.id === 'intro' && !S.done && S.caps >= st.need && !S.golds.length) { S.done = true; S.wait = 2.2; S.bullets.length = 0; S.boss.hy = -420; S.boss.on = false; ev('flee'); }
+    if (st.id === 'intro' && !S.done && S.caps >= st.need && !S.golds.length && !S.rev.length) { S.done = true; S.wait = 2.2; S.bullets.length = 0; S.boss.hy = -420; S.boss.on = false; ev('flee'); }
     if (S.done) { if (st.id === 'intro') { const b = S.boss; b.y += (-500 - b.y) * dt * 1.4; } S.wait -= dt; if (S.wait <= 0) S.go(S.stage + 1); }
   };
   S.go(stage); return S;
