@@ -70,7 +70,7 @@
 網址 https://sasa-games.web.app/return/ 。預定上 Steam 的第一款遊戲的兩週試玩版：雨夜山城一個場地，三波小怪＋雲鯨大王三段，一場約 4～5 分鐘。畫圈把紅色水滴包住丟回去、畫線擋紫色冰雹、集滿雷畫三角形。繁中與英文。先不給搜尋引擎收錄（`noindex`）。跟 `magic/` 是兩款遊戲，程式分開，只共用形狀辨識（複製一份在 `js/shapes.js`）。
 - 規則 `js/sim.js`（不碰畫面、固定種子可重播）；數值、關卡順序、強化全部在 `data/game.json`（改超過 2 倍要在 PR 列出）；畫面 `js/render.js`；流程與操作 `js/main.js`；中英文字 `js/i18n.js`（加中文句子要一起加英文）。
 - 沙沙沒有補血技能（老闆 12/30 定：補血是米米的），只有小怪偶爾掉一顆小愛心。
-- 圖由 GPT 畫，切圖用 `tools/cut.py`（墊黑底、白底兩張相減取透明度）。橫式與直式是兩張不同的場地圖，走得到的範圍在 `data/game.json` 的 `arenas.*.poly`，換圖要一起改。
+- 圖由 GPT 畫，切圖用 `tools/cut.py`（墊黑底、白底兩張相減取透明度）。橫式與直式是兩張不同的場地圖，走得到的範圍在 `data/game.json` 的 `arenas.*.poly`，換圖要一起改。橫式圖比場地寬（給超寬螢幕），對位在 `arenas.wide.img`。
 - 輸了會從同一關再來，攻擊放慢一點、愛心多一點（`assist`），強化保留。
 - 改 `js/`、`style.css`、`data/`、`assets/` 後，所有 `?v=` 要一起加一號（`js/main.js` 的 `V` 也要）。
 - 測試：`node return/tests/sim_test.mjs [場數]`（真人手繪辨識＋六種玩家代打）；`node return/tests/playtest.cjs desk|phone|small|land`（真的開網頁打到破關）；`node return/tests/look.cjs`（拍各種畫面）。

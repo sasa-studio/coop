@@ -1,14 +1,14 @@
 // 流程：載入、操作、慢動作、事件變成畫面與聲音、介面。規則在 sim.js、畫面在 render.js。
-import { makeGame, readStroke } from './sim.js?v=2';
-import { makeShapes } from './shapes.js?v=2';
-import { makeRender, C, starPath } from './render.js?v=2';
-import { play, music, unlock, setSound, soundOn, rain, hush } from './audio.js?v=2';
-import { tr, apply, isEn, setLang } from './i18n.js?v=2';
+import { makeGame, readStroke } from './sim.js?v=3';
+import { makeShapes } from './shapes.js?v=3';
+import { makeRender, C, starPath } from './render.js?v=3';
+import { play, music, unlock, setSound, soundOn, rain, hush } from './audio.js?v=3';
+import { tr, apply, isEn, setLang } from './i18n.js?v=3';
 const $ = (s) => document.querySelector(s), T = new URLSearchParams(location.search), TEST = T.has('test'), touchDev = matchMedia('(pointer: coarse)').matches;
 const KEY = 'sasa-return-v1'; let sv = { best: 0, wins: 0, shake: true, easy: false }; try { sv = { ...sv, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壞檔當沒玩過 */ } const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { /* 無痕 */ } };
 let count = () => {}; if (!TEST) import('../../js/shop_count.js?v=1').then((m) => { count = m.hit; }).catch(() => {});
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = u; });
-const V = '?v=2'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, ptype = 'mouse', total = { caught: 0, best: 0 }, told = {}, cheer = 0;
+const V = '?v=3'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, ptype = 'mouse', total = { caught: 0, best: 0 }, told = {}, cheer = 0;
 const cv = $('#cv'), keys = new Set(), ptr = { x: 0, y: 0 };
 
 async function boot() {
