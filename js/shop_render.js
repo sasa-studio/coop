@@ -1,5 +1,6 @@
 // 沙瓶小舖的畫面：工作站、手上的東西、進度條、訂單票、倒數與分數。
 // 跟 render.js 同一套貼紙風（粗深咖啡外框、平塗、圓角）；所有動作用彈簧或緩動，規則狀態只讀不改。
+import { VW, VH } from './view.js';
 import { Ease, Spring } from './feel.js';
 
 const INK = '#3a2a1e', PAPER = '#fffaf0', YELLOW = '#ffd66b', PINK = '#f7a8b8', MINT = '#9ad8b4', WOOD = '#d9a066', WOOD_D = '#b97a3e';
@@ -408,7 +409,6 @@ export class ShopView {
   }
 }
 
-export const VW = 1280, VH = 720;
 // 全站統一粉圓體（Huninn）；還沒載到或離線時退回系統字
 export const FONT = '"Huninn", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif';
 export function pill(c, x, y, w, h, fill = PAPER) {

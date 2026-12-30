@@ -6,6 +6,7 @@ import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { HeadTransition } from './transition.js';
 import { pressBounce, Spring } from './feel.js';
+import { TitleStage } from './title.js';
 import { NetSession, CMD, newCode, cleanCode, pickTransport } from './net.js';
 
 const $ = (id) => document.getElementById(id);
@@ -148,7 +149,7 @@ function startLevel(i) {
   G.renderer.setLevel(G.sim, lv);
   G.replay = G.demo ? expandInputs(lv.solution || []) : null;
   G.mode = 'play'; G.clearT = 0; G.idleT = 0; G.falls = 0; G.hint = null; G.acc = 0; input.consumeTaps(); G.active = 0;
-  show('screen-title', false); show('screen-clear', false); show('screen-pause', false); show('hud-dom', true);
+  show('screen-title', false); show('title-scene', false); show('screen-clear', false); show('screen-pause', false); show('hud-dom', true);
   $('solo-tag').classList.toggle('hidden', !G.solo);
   updateTouch();
   sfx.duck(false); sfx.setTempo(1);
@@ -182,7 +183,7 @@ function storyNext() {
   if (st.after) st.after(); else { G.mode = 'play'; input.consumeTaps(); }
 }
 
-function show(id, on) { $(id).classList.toggle('hidden', !on); }
+function show(id, on) { const e = $(id); if (e) e.classList.toggle('hidden', !on); }   // 瀏覽器留著舊網頁、卻抓到新程式時，找不到就跳過
 
 // 手機：碰到螢幕就開觸控按鈕。特技鍵的字跟著目前操作的角色（沙沙＝翻滾、呼嚕＝抱／丟）
 let touchOn = false;
@@ -195,15 +196,23 @@ function updateTouch() {
 }
 
 // ---------- 標題畫面 ----------
-// 標題畫面太高時整塊等比縮小（2026-12-11 稽查：1280×720、1366 筆電上「開始」被切到畫面外、又不能捲動）
+// 標題畫面放不下時整塊等比縮小（2026-12-11 稽查：1280×720、1366 筆電上「開始」被切到畫面外、又不能捲動）
 function fitTitle() {
   const el = document.querySelector('#screen-title .title-wrap'); if (!el) return;
   el.style.transform = '';
-  const s = Math.min(1, (innerHeight - 8) / el.offsetHeight);
-  if (s >= 1) return;
-  // 內容比畫面高時格線會靠上對齊，所以從上緣縮、再往下移到正中間
+  // 大螢幕反過來放大，整塊才不會縮在正中間一小塊
+  const s = innerHeight > 760 && innerWidth > 1290 ? Math.min(1.9, innerHeight / 736, innerWidth / 1270) : Math.min(1, (innerHeight - 8) / el.offsetHeight);
+  if (Math.abs(s - 1) < 0.005) return;
   const ty = (innerHeight - s * el.offsetHeight) / 2 - el.getBoundingClientRect().top;
   el.style.transformOrigin = '50% 0'; el.style.transform = `translateY(${ty.toFixed(1)}px) scale(${s.toFixed(3)})`;
+}
+// 舞台：兩位角色站在各自的加入卡上方，身高看空出來的地方有多高
+let stage = null;
+function drawTitleStage(dt) {
+  if (!stage) return;
+  const lv = LEVELS[G.levelIndex]; stage.set(worldOf(lv), lv.partner || 'hulu');
+  const box = $('title-stage').getBoundingClientRect(), h = Math.max(40, Math.min(box.height * 0.9, box.width * 0.5)), y = box.bottom - box.height * 0.07 - 4;
+  stage.draw(dt, G.joined, [0, 1].map((i) => { const r = $('join-' + i).getBoundingClientRect(); return { x: r.left + r.width / 2, y, h }; }));
 }
 function buildTitle() {
   const grid = $('level-grid'); grid.innerHTML = '';
@@ -212,7 +221,7 @@ function buildTitle() {
   for (const w of [...new Set(LEVELS.map(worldOf))]) {
     const first = LEVELS.findIndex((lv) => worldOf(lv) === w), t = document.createElement('button');
     t.className = 'wt' + (w === wNow ? ' on' : '') + (unlocked(first) ? '' : ' locked');
-    t.innerHTML = `<img alt="">${WORLDS[w] || '第' + w + '世界'}`;
+    { const [no, name] = (WORLDS[w] || '第' + w + '世界').split('　'); t.innerHTML = `<img alt=""><span><small>${no}</small>${name || ''}</span>`; }
     const face = G.renderer && G.renderer.art[partnerOf(LEVELS[first]).face]; if (face) t.querySelector('img').src = face.src; else t.querySelector('img').remove();
     t.disabled = !unlocked(first) || (NET.on && NET.connected && NET.role !== 'host');
     t.onclick = () => { sfx.unlock(); sfx.play('ui'); if (worldOf(LEVELS[G.levelIndex]) !== w) G.levelIndex = first; buildTitle(); netSel(); };
@@ -237,7 +246,7 @@ function buildTitle() {
   updateJoin();
   fitTitle(); requestAnimationFrame(fitTitle);
   // 手機橫拿時關卡列可左右滑：把目前選的關卡捲到看得到的地方
-  const cur = grid.querySelector('.current'); if (cur && grid.scrollWidth > grid.clientWidth) grid.scrollLeft = Math.max(0, cur.offsetLeft - grid.clientWidth / 2 + cur.offsetWidth / 2);
+  const cur = grid.querySelector('.current'); if (cur && grid.scrollWidth > grid.clientWidth) { const a = cur.getBoundingClientRect(), q = grid.getBoundingClientRect(); grid.scrollLeft += a.left + a.width / 2 - q.left - q.width / 2; };
 }
 function updateJoin() {
   $('screen-title').classList.toggle('online', !!(NET.on && NET.connected));
@@ -251,19 +260,19 @@ function updateJoin() {
     if (!host) document.querySelectorAll('#level-grid .lv').forEach((b) => { b.disabled = true; b.classList.add('guest'); });
     return;
   }
-  $('btn-start').disabled = false; $('btn-online').textContent = '🌐 連線玩';
+  $('btn-start').disabled = false; $('btn-online').textContent = '連線玩';
   for (let i = 0; i < 2; i++) {
     const card = $('join-' + i);
     card.classList.toggle('on', G.joined[i]);
     card.querySelector('.state').textContent = G.joined[i] ? '準備好了' : touchOn ? '點我加入' : i === 0 ? '按 W 加入' : '按 ↑ 加入';
   }
   const both = G.joined[0] && G.joined[1];
-  $('btn-start').textContent = both ? '一起出發' : G.joined[0] || G.joined[1] ? '一個人玩（Tab 換角色）' : '開始';
+  $('btn-start').textContent = both ? '一起出發' : G.joined[0] || G.joined[1] ? '一個人玩' : '開始';
 }
 const joinPop = [new Spring(1, 500, 14), new Spring(1, 500, 14)];
 function join(i) {
   if (G.joined[i]) return;
-  sfx.unlock(); G.joined[i] = true; sfx.play('join', { p: i });
+  sfx.unlock(); G.joined[i] = true; sfx.play('join', { p: i }); if (stage) stage.hop(i);
   joinPop[i].value = 1.25; joinPop[i].kick(4);
   updateJoin();
 }
@@ -323,7 +332,7 @@ function next() {
 function toTitle() {
   setTimeout(updateTouch, 0);
   NET.session = null; show('net-tag', false); show('btn-leave', false); show('net-note', false); $('btn-levels').classList.remove('hidden');
-  G.mode = 'title'; show('screen-clear', false); show('screen-pause', false); show('hud-dom', false); show('screen-title', true);
+  G.mode = 'title'; show('screen-clear', false); show('screen-pause', false); show('hud-dom', false); show('screen-title', true); show('title-scene', true);
   sfx.duck(false); buildTitle();
 }
 
@@ -385,7 +394,7 @@ async function hostRoom() {
   }
   if (!NET.on) return;
   if (!NET.tr) { onlineStatus('開房間失敗，網路好像不通，等一下再試'); NET.on = false; return; }
-  $('code-show').textContent = NET.code; onlineStatus('把房號告訴朋友，等他加入…');
+  $('code-show').textContent = NET.code; onlineStatus('把房號告訴朋友，等朋友加入…');
   NET.lastRecv = performance.now();
 }
 async function joinRoom() {
@@ -601,6 +610,7 @@ function frame(now) {
     if (input.confirm()) next();
     if (NET.session) netFrame(dt); else G.acc = 0;
   }
+  if (G.mode === 'title' && !$('screen-title').classList.contains('hidden')) drawTitleStage(dt);
   if (G.sim && G.mode !== 'title') {
     G.renderer.draw(G.mode === 'pause' ? 0 : dt, { solo: G.solo, active: G.active, hint: G.hint, you: NET.session ? NET.me : -1 });
     // clear 狀態也讓規則繼續跑（角色歡呼）；連線時由 netFrame 跑
@@ -615,6 +625,7 @@ function frame(now) {
   const art = await loadArt();
   G.renderer = new Renderer(canvas, art, VISUALS);
   addEventListener('resize', () => { G.renderer.resize(); fitTitle(); });
+  if ($('title-scene') && $('title-stage')) stage = new TitleStage($('title-scene'), G.renderer);
   // 標題畫面的頭像
   if (art.sasa_head_win) $('title-sasa').src = art.sasa_head_win.src;
   if (art.hulu_head_win) $('title-hulu').src = art.hulu_head_win.src;
