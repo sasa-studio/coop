@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Resize Ren'Py Gallery Thumbnails Without Stretching</title>
+<meta name="description" content="Compare stretch, fit and center crop on three image shapes. Build a 480 × 270 thumbnail grid and open each original without distorting it.">
+<link rel="canonical" href="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-thumbnails/">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Lumenstub">
+<meta property="og:title" content="How to Resize Ren&#x27;Py Gallery Thumbnails Without Stretching"><meta property="og:description" content="Compare stretch, fit and center crop on three image shapes. Build a 480 × 270 thumbnail grid and open each original without distorting it.">
+<meta property="og:url" content="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-thumbnails/"><meta property="og:image" content="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-thumbnails/c01.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="../learn.css?v=1">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to Resize Ren'Py Gallery Thumbnails Without Stretching", "description": "Compare stretch, fit and center crop on three image shapes. Build a 480 × 270 thumbnail grid and open each original without distorting it.", "datePublished": "2026-12-30", "inLanguage": "en", "image": "https://sasa-games.web.app/lumenstub/learn/renpy-gallery-thumbnails/c01.webp", "url": "https://sasa-games.web.app/lumenstub/learn/renpy-gallery-thumbnails/", "author": {"@type": "Organization", "name": "Lumenstub"}}</script>
+</head>
+<body>
+<header><a href="../"><img src="../icon.svg" alt="" width="34" height="34">Lumenstub <span>Ren'Py tutorials</span></a></header>
+<main>
+<article>
+<h1>How to Resize Ren'Py Gallery Thumbnails Without Stretching</h1>
+<p class="meta">Tested with Ren'Py 8.6.2 on Linux, in a fresh 1920 × 1080 project. Written with AI assistance.</p>
+<figure class="hero"><a href="c01.webp"><img src="c01.webp" width="1920" height="1080" alt="Ren&#x27;Py gallery thumbnails comparing stretch, fit and center crop."></a><figcaption>Ren'Py gallery thumbnails comparing stretch, fit and center crop.</figcaption></figure>
+<p>Your first few gallery images look great. Then you add a portrait illustration.</p>
+<p>Suddenly the character looks much wider than intended, the thumbnail doesn't line up with the others, or half the artwork disappears.</p>
+<p>This usually happens when the shape of the original image differs from the shape of the gallery slot.</p>
+<p>In this tutorial, we'll compare three ways of displaying the same artwork in a 480 × 270 thumbnail: stretch, fit and center crop. You'll also be able to click each thumbnail and see the original image with its proportions preserved.</p>
+<p>The example generates all three illustrations in code. You don't need to prepare any image files.</p>
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#1-why-thumbnails-become-distorted">1. Why thumbnails become distorted</a></li><li><a href="#2-meet-the-three-test-images">2. Meet the three test images</a></li><li><a href="#3-run-the-example">3. Run the example</a></li><li><a href="#4-the-stretch-row">4. The Stretch row</a></li><li><a href="#5-the-fit-row">5. The Fit row</a></li><li><a href="#6-the-crop-row">6. The Crop row</a></li><li><a href="#7-how-the-center-crop-is-calculated">7. How the center crop is calculated</a></li><li><a href="#8-why-the-grid-stays-aligned">8. Why the grid stays aligned</a></li><li><a href="#9-open-the-original-image">9. Open the original image</a></li><li><a href="#10-use-your-own-images">10. Use your own images</a></li><li><a href="#11-which-method-should-you-use">11. Which method should you use?</a></li><li><a href="#12-a-few-things-to-check-before-release">12. A few things to check before release</a></li></ul></details>
+<h2 id="1-why-thumbnails-become-distorted">1. Why thumbnails become distorted</h2>
+<p>A 480 × 270 thumbnail has a 16:9 aspect ratio. A 1920 × 1080 illustration has the same shape, so it can be scaled down to fill that thumbnail perfectly.</p>
+<p>A portrait illustration has a different shape. If you force its width and height to match the thumbnail, Ren'Py can scale the two dimensions by different amounts. A square becomes a rectangle. A face becomes wider. A circle becomes an oval.</p>
+<p>The easiest way to catch this problem is to use a reference shape that you already know should be square.</p>
+<h2 id="2-meet-the-three-test-images">2. Meet the three test images</h2>
+<p>The example creates three pictures.</p>
+<ul><li>Landscape: 1920 × 1080 pixels</li><li>Portrait: 960 × 1440 pixels</li><li>Square: 960 × 960 pixels</li></ul>
+<p>Each picture has a cream-colored square in the middle and a yellow strip along its top and bottom edges. Watch those details when you compare the thumbnails.</p>
+<p>If the square changes shape, the image has been stretched. If the yellow strips disappear, part of the original image has been cropped.</p>
+<h2 id="3-run-the-example">3. Run the example</h2>
+<p>Create a new 1920 × 1080 Ren'Py project. Open <code>game/script.rpy</code> and replace its contents with the complete example below.</p>
+<p>Launch the project and select <strong>Start</strong>. You'll see a grid with three columns and three rows. Each column contains the same original image. Each row uses a different resizing method.</p>
+<p>Click any of the nine thumbnails to open its original image, then select <strong>Back to grid</strong> to continue comparing.</p>
+<p><strong>Complete example: <code>game/script.rpy</code></strong></p>
+<div class="code"><button type=button class=copy>Copy</button><pre tabindex="0"><code>init python:
+    def ls_tile(w, h, sky, sea):
+        s = min(w, h) // 4
+        x = (w - s) // 2
+        y = (h - s) // 2
+
+        def box(color, width, height):
+            return Transform(Solid(color), xysize=(width, height))
+
+        return Composite(
+            (w, h),
+            (0, 0), box(sky, w, h),
+            (0, h // 2), box(sea, w, h // 2),
+            (0, 0), box("#ffda81", w, 40),
+            (0, h - 40), box("#ffda81", w, 40),
+            (x, y), box("#fff7dd", s, s),
+            (x + 32, y + 32), box("#153443", s - 64, s - 64)
+        )
+
+    def ls_thumb(name, w, h, mode):
+        slot = (480, 270)
+
+        if mode == "Fit":
+            return Transform(name, xysize=slot, fit="contain")
+
+        if mode == "Crop":
+            unit = min(w // 16, h // 9)
+            cw, ch = 16 * unit, 9 * unit
+            rect = ((w - cw) // 2, (h - ch) // 2, cw, ch)
+            return Transform(Crop(rect, name), xysize=slot)
+
+        return Transform(name, xysize=slot, fit="fill")
+
+
+image ls_wide = ls_tile(1920, 1080, "#ee9163", "#9e443e")
+image ls_tall = ls_tile(960, 1440, "#80d7cd", "#156d75")
+image ls_square = ls_tile(960, 960, "#b6abed", "#5e5490")
+
+define ls_samples = (
+    ("Landscape", "ls_wide", 1920, 1080),
+    ("Portrait", "ls_tall", 960, 1440),
+    ("Square", "ls_square", 960, 960)
+)
+
+
+screen ls_grid():
+    zorder 110
+    modal True
+    default selected_cg = None
+    add Solid("#122b35")
+
+    if selected_cg:
+
+        add selected_cg xysize (1920, 1080) fit "contain" align (0.5, 0.5)
+
+        textbutton "Back to grid":
+            align (0.5, 0.9)
+            text_color "#ffffff"
+            text_hover_color "#ffd397"
+            text_outlines [(3, "#122b35", 0, 0)]
+            action SetScreenVariable("selected_cg", None)
+
+    else:
+
+        vbox:
+            align (0.5, 0.5)
+            spacing 14
+
+            hbox:
+                spacing 30
+                null width 180
+
+                for title, name, w, h in ls_samples:
+                    fixed:
+                        xysize (480, 48)
+                        text title align (0.5, 0.5) size 34 color "#ffffff"
+
+            for mode in ("Stretch", "Fit", "Crop"):
+
+                hbox:
+                    spacing 30
+
+                    fixed:
+                        xysize (180, 270)
+                        text mode yalign 0.5 size 38 color "#ffda81"
+
+                    for title, name, w, h in ls_samples:
+
+                        button:
+                            xysize (480, 270)
+                            padding (0, 0)
+                            background Solid("#081820")
+                            action SetScreenVariable("selected_cg", name)
+                            add ls_thumb(name, w, h, mode) align (0.5, 0.5)
+
+            textbutton "Back to main menu":
+                xalign 0.5
+                text_color "#ffffff"
+                text_hover_color "#ffd397"
+                action Return()
+
+
+label start:
+    call screen ls_grid
+    return</code></pre></div>
+<h2 id="4-the-stretch-row">4. The Stretch row</h2>
+<p>Look at the first row. The landscape illustration fits the slot because the source image and the thumbnail are both 16:9.</p>
+<p>Now look at the portrait and square illustrations. The cream-colored squares have become wide rectangles.</p>
+<figure><a href="c02.webp"><img src="c02.webp" width="1500" height="360" alt="A portrait illustration displayed using three different resizing methods." loading=lazy></a><figcaption>A portrait illustration displayed using three different resizing methods.</figcaption></figure>
+<p>The Stretch row uses <code>fit="fill"</code> with a fixed width and height. This fills the entire thumbnail area. It also allows the original proportions to change.</p>
+<p>That can be useful for some interface backgrounds, but it can cause visible distortion in character art and illustrations.</p>
+<h2 id="5-the-fit-row">5. The Fit row</h2>
+<p>The second row uses <code>fit="contain"</code>. This scales the image until it fits inside the available area while preserving its original proportions. The entire illustration remains visible.</p>
+<p>In this example, the landscape picture fills the slot. The portrait picture occupies 180 × 270 pixels inside the 480 × 270 slot. The square picture occupies 270 × 270 pixels. The remaining horizontal space shows the dark background of the button.</p>
+<p>Notice that the cream-colored square keeps its shape in all three columns. The yellow strips also remain visible.</p>
+<p>For galleries containing a mixture of portraits, landscapes and square artwork, this is a useful starting point.</p>
+<h2 id="6-the-crop-row">6. The Crop row</h2>
+<p>The third row uses a centered 16:9 crop. It preserves the original proportions while filling the entire thumbnail area.</p>
+<p>To do this, the example finds a 16:9 rectangle inside the source image, centers that rectangle, then scales the result to 480 × 270.</p>
+<p>The landscape picture already has the correct proportions, so it doesn't need to lose any content. The portrait and square pictures lose part of their top and bottom edges. The yellow strips disappear. The cream-colored squares stay square.</p>
+<p>This is the trade-off with a center crop. You get a consistent grid, but some artwork around the edges may be hidden.</p>
+<h2 id="7-how-the-center-crop-is-calculated">7. How the center crop is calculated</h2>
+<p>The example uses a unit based on the target ratio. For a 16:9 thumbnail, it calculates the number of whole 16-pixel and 9-pixel units that fit inside the original dimensions. It then uses the smaller of those two values.</p>
+<p>A 960 × 1440 portrait illustration gives us a crop area of 960 × 540. The remaining 900 vertical pixels are divided equally between the top and bottom, so the crop starts 450 pixels below the top edge.</p>
+<p>A 960 × 960 square illustration also gives us a 960 × 540 crop. This time the crop starts 210 pixels below the top.</p>
+<p>These examples use integer coordinates so the crop rectangle stays aligned to whole source pixels. The helper assumes that the source is at least 16 pixels wide and 9 pixels tall.</p>
+<h2 id="8-why-the-grid-stays-aligned">8. Why the grid stays aligned</h2>
+<p>Every thumbnail button has the same dimensions: 480 × 270 pixels. The picture inside the button can be smaller, but the button itself still occupies the full slot.</p>
+<p>This distinction matters when you place several thumbnails next to one another. If you size the layout around each individual image, a portrait thumbnail can change the spacing of an entire row.</p>
+<p>A consistent button size keeps the columns aligned even when the original artwork has different shapes.</p>
+<h2 id="9-open-the-original-image">9. Open the original image</h2>
+<p>Click a portrait thumbnail in the Crop row. The full picture appears with both yellow edge strips visible again.</p>
+<figure><a href="big7.webp"><img src="big7.webp" width="1920" height="1080" alt="The original portrait image opens with its full composition preserved." loading=lazy></a><figcaption>The original portrait image opens with its full composition preserved.</figcaption></figure>
+<p>The viewer uses the original image name and fits that image inside the 1920 × 1080 screen. It doesn't enlarge the cropped thumbnail. This also means you can change your thumbnail layout without permanently cutting away parts of the artwork.</p>
+<figure><a href="big8.webp"><img src="big8.webp" width="1920" height="1080" alt="A square CG centered in a widescreen Ren&#x27;Py viewer." loading=lazy></a><figcaption>A square CG centered in a widescreen Ren'Py viewer.</figcaption></figure>
+<p>The <strong>Back to grid</strong> button has a dark text outline to help it remain readable over bright illustrations.</p>
+<h2 id="10-use-your-own-images">10. Use your own images</h2>
+<p>The three image declarations near the middle of the example generate the test artwork. You can replace those declarations with image files from your own project.</p>
+<p>For example, if your landscape illustration is named <code>summer.webp</code>, you can use this definition.</p>
+<div class="code"><pre tabindex="0"><code>image ls_wide = "images/summer.webp"</code></pre></div>
+<p>Keep the image name <code>ls_wide</code> if you want to reuse the rest of the example unchanged.</p>
+<p>The <code>ls_samples</code> list records the original width and height of each source image. Update those dimensions whenever you replace a sample with artwork of a different size. The center crop calculation depends on accurate source dimensions.</p>
+<h2 id="11-which-method-should-you-use">11. Which method should you use?</h2>
+<p>Choose <strong>Fit</strong> when showing the entire composition matters. This is often useful for character portraits, collectible illustrations and artwork with important details near the edges.</p>
+<p>Choose <strong>Crop</strong> when a consistent grid matters more and the central part of each illustration communicates what the player needs to recognize.</p>
+<p>For a larger game, you can also prepare individual thumbnail images and choose the composition yourself. That gives you more control over faces, text and important story details. Keep the original artwork available for the full-size viewer.</p>
+<h2 id="12-a-few-things-to-check-before-release">12. A few things to check before release</h2>
+<ul><li>Do faces keep their original proportions?</li><li>Do all gallery buttons have the same clickable area?</li><li>Are important details cut off near the edges?</li><li>Do locked entries use the same slot dimensions?</li><li>Does the viewer open the original illustration?</li><li>Can players find the Back button over bright artwork?</li></ul>
+<p>Try the gallery with several different illustrations. A layout that works perfectly for the first image can still cause problems when the collection grows.</p>
+<h2 id="further-reading">Further reading</h2>
+<ul><li><a href="https://www.renpy.org/doc/html/transform_properties.html">Ren'Py transform properties</a></li><li><a href="https://www.renpy.org/doc/html/displayables.html">Displayables and cropping</a></li><li><a href="https://www.renpy.org/doc/html/screens.html">Screens and screen language</a></li></ul>
+<h2 id="related">Related tutorials</h2><ul><li><a href="../renpy-gallery-main-menu/">How to Add a CG Gallery Button to the Ren'Py Main Menu</a></li><li><a href="../renpy-gallery-persistent-save/">Why Your Ren'Py CG Gallery Locks Again After Loading a Save</a></li></ul>
+<h2 id="see-a-complete-photo-album">See a complete photo album</h2>
+<p><em>The 37th Photograph</em> includes a working photo album, locked entries and a full-size picture viewer. You can <a href="https://sasa-games.web.app/lumenstub/37/">try it in your browser for free</a>.</p>
+<p><a href="https://lumenstub.itch.io/renpy-cg-gallery-gui-template">Our editable Ren'Py template</a> includes the album, matching menus and ending stamps. It uses AI-assisted artwork, writing and code. The resizing comparison above is a separate, free tutorial example.</p>
+</article>
+</main>
+<footer>Lumenstub makes small, editable tools for visual novel creators. Not affiliated with Ren'Py.</footer>
+<script src="../learn.js?v=1" defer></script>
+<script type="module">import('../../../js/shop_count.js?v=1').then((m) => m.track('lumenl')).catch(() => {});</script>
+</body>
+</html>

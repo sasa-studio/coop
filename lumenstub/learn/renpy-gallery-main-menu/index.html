@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Add a CG Gallery Button to the Ren'Py Main Menu</title>
+<meta name="description" content="Add a CG Gallery button to Ren&#x27;Py&#x27;s main menu, open a photo and return to the title screen. Includes a complete example with no image files.">
+<link rel="canonical" href="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-main-menu/">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Lumenstub">
+<meta property="og:title" content="How to Add a CG Gallery Button to the Ren&#x27;Py Main Menu"><meta property="og:description" content="Add a CG Gallery button to Ren&#x27;Py&#x27;s main menu, open a photo and return to the title screen. Includes a complete example with no image files.">
+<meta property="og:url" content="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-main-menu/"><meta property="og:image" content="https://sasa-games.web.app/lumenstub/learn/renpy-gallery-main-menu/a01.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="../learn.css?v=1">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to Add a CG Gallery Button to the Ren'Py Main Menu", "description": "Add a CG Gallery button to Ren'Py's main menu, open a photo and return to the title screen. Includes a complete example with no image files.", "datePublished": "2026-12-30", "inLanguage": "en", "image": "https://sasa-games.web.app/lumenstub/learn/renpy-gallery-main-menu/a01.webp", "url": "https://sasa-games.web.app/lumenstub/learn/renpy-gallery-main-menu/", "author": {"@type": "Organization", "name": "Lumenstub"}}</script>
+</head>
+<body>
+<header><a href="../"><img src="../icon.svg" alt="" width="34" height="34">Lumenstub <span>Ren'Py tutorials</span></a></header>
+<main>
+<article>
+<h1>How to Add a CG Gallery Button to the Ren'Py Main Menu</h1>
+<p class="meta">Tested with Ren'Py 8.6.2 on Linux, in a fresh 1920 × 1080 project. Written with AI assistance.</p>
+<figure class="hero"><a href="a01.webp"><img src="a01.webp" width="1920" height="1080" alt="Ren&#x27;Py main menu with a CG Gallery button below Start."></a><figcaption>Ren'Py main menu with a CG Gallery button below Start.</figcaption></figure>
+<p>You have a gallery screen, a collection of illustrations and a working visual novel. There's just one problem.</p>
+<p>How does the player actually get to the gallery?</p>
+<p>In a default Ren'Py project, the main menu and the in-game menu share a navigation screen. Adding a button in the right place lets players browse their collection before starting a new game.</p>
+<p>In this tutorial, we'll build a small gallery that opens from the main menu. Players can click a thumbnail, view the full-size illustration and return to the title screen.</p>
+<p>The example draws a lighthouse at sunset using Ren'Py itself. You won't need to download any artwork, plugins or paid templates.</p>
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#what-you-ll-build">What you'll build</a></li><li><a href="#1-create-a-fresh-project">1. Create a fresh project</a></li><li><a href="#2-find-the-navigation-screen">2. Find the navigation screen</a></li><li><a href="#3-add-the-gallery-screen">3. Add the gallery screen</a></li><li><a href="#4-try-the-gallery">4. Try the gallery</a></li><li><a href="#5-how-the-main-menu-button-works">5. How the main menu button works</a></li><li><a href="#6-why-the-button-goes-inside-if-main-menu">6. Why the button goes inside if main_menu</a></li><li><a href="#7-how-the-picture-viewer-works">7. How the picture viewer works</a></li><li><a href="#8-use-your-own-artwork">8. Use your own artwork</a></li><li><a href="#9-troubleshooting">9. Troubleshooting</a></li><li><a href="#10-what-to-build-next">10. What to build next</a></li></ul></details>
+<h2 id="what-you-ll-build">What you'll build</h2>
+<p>The finished main menu will include a new <strong>CG Gallery</strong> button directly below <strong>Start</strong>.</p>
+<p>Opening it will display a single illustration called <em>Harbor Light</em>.</p>
+<p>The illustration is available from the beginning so you can test the menu without playing through a story. We'll leave collectible images and unlock conditions for <a href="https://lumenstub.itch.io/renpy-cg-gallery-gui-template/devlog/1937410/how-to-unlock-a-cg-gallery-image-in-renpy">another tutorial</a>.</p>
+<h2 id="1-create-a-fresh-project">1. Create a fresh project</h2>
+<p>Open the Ren'Py Launcher and create a project with a resolution of 1920 × 1080. You can use the default interface.</p>
+<p>We'll edit two files.</p>
+<ul><li><code>game/screens.rpy</code></li><li><code>game/script.rpy</code></li></ul>
+<p>If you're experimenting with an existing game, make a backup before changing either file.</p>
+<h2 id="2-find-the-navigation-screen">2. Find the navigation screen</h2>
+<p>Open <code>game/screens.rpy</code> in your text editor and search for this line.</p>
+<div class="code"><pre tabindex="0"><code>screen navigation():</code></pre></div>
+<p>Inside that screen, find the <code>vbox</code> containing the navigation buttons. A little farther down, you'll see the condition <code>if main_menu</code> followed by the Start button.</p>
+<p>In the English default project generated by Ren'Py 8.6.2, the Start button is around line 301. The surrounding code is a more reliable guide than the line number, especially if you've edited the file.</p>
+<p>Look for these three things.</p>
+<ul><li>The <code>navigation</code> screen.</li><li>The <code>if main_menu</code> condition.</li><li>The existing Start button inside that condition.</li></ul>
+<p>Insert Part A immediately below Start, before the matching <code>else</code> statement. Keep the new <code>textbutton</code> at the same indentation level as the existing Start button, and leave the original Start button in place.</p>
+<p><strong>Part A: add this to <code>game/screens.rpy</code></strong></p>
+<div class="code"><button type=button class=copy>Copy</button><pre tabindex="0"><code>            textbutton _("CG Gallery"):
+                text_color "#ffffff"
+                text_hover_color "#ffd397"
+                text_outlines [(3, "#122b35", 0, 0)]
+                action ShowMenu("ls_harbor")</code></pre></div>
+<p>When you're done, that part of the file should look like this.</p>
+<div class="code"><pre tabindex="0"><code>        if main_menu:
+
+            textbutton _("Start") action Start()
+
+            textbutton _("CG Gallery"):
+                text_color "#ffffff"
+                text_hover_color "#ffd397"
+                text_outlines [(3, "#122b35", 0, 0)]
+                action ShowMenu("ls_harbor")
+
+        else:</code></pre></div>
+<h2 id="3-add-the-gallery-screen">3. Add the gallery screen</h2>
+<p>Open <code>game/script.rpy</code>. For this fresh test project, replace the contents of the file with Part B. It includes the illustration, the gallery screen and a short starting scene.</p>
+<p>If you're integrating this into an existing game, keep your original starting label. You only need the image definition and the gallery screen.</p>
+<p><strong>Part B: replace the contents of <code>game/script.rpy</code></strong></p>
+<div class="code"><button type=button class=copy>Copy</button><pre tabindex="0"><code>image ls_beacon = Composite(
+    (1920, 1080),
+    (0, 0), Solid("#ffb777"),
+    (1250, 180), Transform(Solid("#fff2be"), xysize=(260, 260)),
+    (0, 620), Transform(Solid("#246674"), xysize=(1920, 460)),
+    (1250, 674), Transform(Solid("#ffce87"), xysize=(260, 18)),
+    (1290, 740), Transform(Solid("#ffce87"), xysize=(180, 12)),
+    (0, 590), Transform(Solid("#123644"), xysize=(810, 100)),
+    (430, 290), Transform(Solid("#fff4de"), xysize=(160, 300)),
+    (430, 410), Transform(Solid("#ce593b"), xysize=(160, 86)),
+    (405, 260), Transform(Solid("#123644"), xysize=(210, 30)),
+    (450, 170), Transform(Solid("#fff49c"), xysize=(120, 90)),
+    (425, 140), Transform(Solid("#ce593b"), xysize=(170, 30))
+)
+
+screen ls_harbor():
+    tag menu
+    default enlarged = False
+
+    if enlarged:
+        add "ls_beacon"
+
+        textbutton "Back to album":
+            align (0.5, 0.88)
+            text_color "#ffffff"
+            text_hover_color "#ffd397"
+            text_outlines [(3, "#122b35", 0, 0)]
+            action SetScreenVariable("enlarged", False)
+
+    else:
+        add Solid("#122b35")
+
+        vbox:
+            align (0.5, 0.5)
+            spacing 26
+
+            text "CG Gallery" size 56 color "#ffffff" xalign 0.5
+
+            button:
+                xalign 0.5
+                padding (0, 0)
+                action SetScreenVariable("enlarged", True)
+                add "ls_beacon" zoom 0.375
+
+            text "Harbor Light / Click to enlarge" color "#ffd397" xalign 0.5
+
+            textbutton "Back to main menu":
+                xalign 0.5
+                text_color "#ffffff"
+                text_hover_color "#ffd397"
+                action Return()
+
+label start:
+    scene expression Solid("#122b35")
+    "The story has started. You can open Save here."
+    return</code></pre></div>
+<h2 id="4-try-the-gallery">4. Try the gallery</h2>
+<p>Launch the project. Before selecting <strong>Start</strong>, click <strong>CG Gallery</strong>.</p>
+<p>You should see a dark blue background and a thumbnail of a red-and-white lighthouse.</p>
+<figure><a href="a03.webp"><img src="a03.webp" width="1920" height="1080" alt="A custom gallery screen with a clickable lighthouse thumbnail." loading=lazy></a><figcaption>A custom gallery screen with a clickable lighthouse thumbnail.</figcaption></figure>
+<p>Click the thumbnail to enlarge it.</p>
+<figure><a href="a04.webp"><img src="a04.webp" width="1920" height="1080" alt="Full-size CG with an outlined Back to album button." loading=lazy></a><figcaption>Full-size CG with an outlined Back to album button.</figcaption></figure>
+<p>Select <strong>Back to album</strong> to return to the thumbnail, then select <strong>Back to main menu</strong>. You should be back at the original title screen.</p>
+<p>Try opening and closing the gallery a second time. Finally, select <strong>Start</strong>. The example story should begin normally.</p>
+<h2 id="5-how-the-main-menu-button-works">5. How the main menu button works</h2>
+<p>The new button uses <code>ShowMenu("ls_harbor")</code>. ShowMenu tells Ren'Py to display the screen named <code>ls_harbor</code> as part of its menu system.</p>
+<p>The gallery screen includes <code>tag menu</code>. This allows it to take the place of the current menu screen.</p>
+<p>The <strong>Back to main menu</strong> button uses <code>Return()</code>. In this example, the player entered the gallery from the main menu, so <code>Return()</code> takes them back there. You don't need to jump to <code>label start</code>, restart the application or manually recreate the title screen.</p>
+<h2 id="6-why-the-button-goes-inside-if-main-menu">6. Why the button goes inside if main_menu</h2>
+<p>The default navigation screen is shared by several parts of the interface. A button placed outside the <code>main_menu</code> condition may also appear while the player is using the in-game menu.</p>
+<p>Putting the gallery button alongside Start keeps it in the main-menu navigation context.</p>
+<p>You can check this yourself. Start the example story and open <strong>Save</strong> from the quick menu. The in-game navigation should contain its usual options without the new CG Gallery button.</p>
+<p>If you intentionally want the gallery available from both places, you can move the button outside that condition. Check the return behavior from both entry points after making the change.</p>
+<h2 id="7-how-the-picture-viewer-works">7. How the picture viewer works</h2>
+<p>The gallery uses a screen variable named <code>enlarged</code>. It starts as False, which displays the thumbnail. Clicking the thumbnail sets it to True and displays the original image at its full size.</p>
+<p>Both views reference the same illustration. The thumbnail uses a zoom value of 0.375, so a 1920 × 1080 image appears as a 720 × 405 thumbnail.</p>
+<p>The <strong>Back to album</strong> button switches <code>enlarged</code> back to False. We added a dark outline to the button text so it remains readable over bright areas of the illustration.</p>
+<h2 id="8-use-your-own-artwork">8. Use your own artwork</h2>
+<p>Place a 1920 × 1080 image named <code>harbor.webp</code> inside your game's <code>images</code> folder.</p>
+<p>Replace the entire <code>ls_beacon</code> Composite definition, including its closing parenthesis, with this line.</p>
+<div class="code"><pre tabindex="0"><code>image ls_beacon = "images/harbor.webp"</code></pre></div>
+<p>The thumbnail and the enlarged view will both use your new illustration. Keeping the image name unchanged means you won't need to edit the rest of the screen.</p>
+<h2 id="9-troubleshooting">9. Troubleshooting</h2>
+<p><strong>The CG Gallery button doesn't appear.</strong> Check that you edited <code>screen navigation()</code> and placed the new button inside the <code>main_menu</code> branch. Also check that you're looking at the title screen rather than the in-game menu.</p>
+<p><strong>Ren'Py reports an indentation error.</strong> The new <code>textbutton</code> must line up with the existing Start button. Its properties belong one indentation level farther inside.</p>
+<p><strong>The button appears, but the gallery doesn't open.</strong> Check that the name inside <code>ShowMenu</code> matches the screen declaration exactly. Both should use <code>ls_harbor</code>.</p>
+<p><strong>Ren'Py reports that label start already exists.</strong> Keep only one starting label. If you're adding the gallery to an existing project, remove the example's starting label and retain your original story.</p>
+<p><strong>The new button doesn't fit my customized menu.</strong> Check the available height, button size and navigation spacing in your own GUI. A menu designed for fewer buttons may need a layout adjustment.</p>
+<h2 id="10-what-to-build-next">10. What to build next</h2>
+<p>Once players can reach the gallery, you can start deciding which illustrations should be available. A title illustration might be unlocked from the beginning. A special ending illustration might require the player to finish a particular route.</p>
+<p>For collectibles that need to survive an earlier save, look into Ren'Py's persistent data system.</p>
+<h2 id="further-reading">Further reading</h2>
+<ul><li><a href="https://www.renpy.org/doc/html/gui.html">Ren'Py GUI customization</a></li><li><a href="https://www.renpy.org/doc/html/screen_actions.html">Screen actions</a></li><li><a href="https://www.renpy.org/doc/html/rooms.html">Image galleries</a></li></ul>
+<h2 id="related">Related tutorials</h2><ul><li><a href="../renpy-gallery-persistent-save/">Why Your Ren'Py CG Gallery Locks Again After Loading a Save</a></li><li><a href="../renpy-gallery-thumbnails/">How to Resize Ren'Py Gallery Thumbnails Without Stretching</a></li></ul>
+<h2 id="a-complete-working-example">A complete working example</h2>
+<p>We built a collectible photo album for <em>The 37th Photograph</em>, a short visual novel with two endings. You can <a href="https://sasa-games.web.app/lumenstub/37/">play the complete story in your browser</a>.</p>
+<p>If you'd like an editable project with a gallery, ending stamps and 11 matching UI screens, you can find <a href="https://lumenstub.itch.io/renpy-cg-gallery-gui-template">our AI-assisted Ren'Py template on itch.io</a>.</p>
+</article>
+</main>
+<footer>Lumenstub makes small, editable tools for visual novel creators. Not affiliated with Ren'Py.</footer>
+<script src="../learn.js?v=1" defer></script>
+<script type="module">import('../../../js/shop_count.js?v=1').then((m) => m.track('lumenl')).catch(() => {});</script>
+</body>
+</html>
