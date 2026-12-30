@@ -97,6 +97,10 @@
 - 拍某位大王的畫面：`node return/tests/look_level.cjs fox desk phone`；試玩加大王名字：`node return/tests/playtest.cjs phone fox`。
 - 測試：`node return/tests/sim_test.mjs [場數]`（真人手繪辨識＋六種玩家代打）；`node return/tests/playtest.cjs desk|phone|small|land`（真的開網頁打到破關）；`node return/tests/look.cjs`（拍各種畫面）。
 - 計數代號：returnv 進站、return 開始、returnboss 見到大王、returnend 破關、returnagain 再玩一次、returnwish 按上市通知。過關門檻：開始 ≥30%、破關 ≥55%、再玩 ≥35%、上市通知 ≥12%。
+- 第一次來的人卡在哪（`js/funnel.js`，1/4 陌生人試玩用）：代號 `rtm`（手機）／`rtd`（電腦）＋`v` 進站、`load5` 五秒內能玩、`play` 開始、`ring15`／`ring` 畫成圈、
+  `hit30`／`hit` 打回去、`t60`、`t180`（或已打贏）、`again` 第二局玩 10 秒、`tap3` 只會點、`miss3` 畫三次沒打回去、`q11`～`q38` 問卷第幾題第幾個選項。
+  六個數字：load5÷v ≥90%、ring15÷play ≥85%、hit30÷play ≥75%（最重要）、t60÷v ≥80%、t180÷play ≥55%、again÷play ≥40%；門檻多半是 GPT 的推測，未滿 15 人不判成敗。
+  問卷只給第一次來、還沒答過的人看（暫停與結算畫面的「答三題」）。測試 `node return/tests/funnel_test.mjs`、`node return/tests/look_ask.cjs desk phone small land`。
 
 ## 沙沙寫天氣（skywrite/，試玩版）
 網址 https://sasa-games.web.app/skywrite/ 。在起霧的玻璃上寫「火日雨雷風冰」，寫什麼就來什麼天氣，八波打到颱風眼。單人、免登入、手機直拿橫拿都可以。正本就在這裡。試玩版先不給搜尋引擎收錄（`noindex`），正式推出時拿掉並加進 `sitemap.xml`。
