@@ -12,7 +12,7 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8 }[k] || 0.35; } // 雨聲換成風聲
+let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7 }[k] || 0.35; } // 雨聲換成風聲
 export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
 export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? 0.07 : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
 function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
@@ -55,6 +55,9 @@ const SONG = {
   // 海象王：搖搖晃晃的船歌，暴走時踩著重拍
   wavewalrus: { bpm: 100, ch: [[147, 220, 294, 370], [165, 247, 330, 392], [196, 247, 294, 392], [220, 277, 330, 440]], mel: [5, -1, 4, 5, 7, -1, 5, -1, 4, 2, -1, 4, 5, -1, -1, 4], bass: 1, hat: 1 },
   bosswalrus: { bpm: 132, ch: [[147, 220, 294, 349], [131, 196, 262, 330], [117, 175, 233, 294], [110, 165, 220, 277]], mel: [5, -1, 5, 4, 5, 7, -1, 5, 4, -1, 2, 4, 5, 4, 2, 1], bass: 1, drum: 1, hat: 1 },
+  // 鐘鴞王：滴答滴答的發條圓舞曲，大王戰加快
+  waveowl: { bpm: 108, ch: [[175, 262, 349, 440], [147, 220, 294, 349], [196, 294, 392, 466], [131, 196, 330, 392]], mel: [5, -1, 7, -1, 6, 5, -1, 3, 5, -1, 6, -1, 5, 3, -1, 2], bass: 1, hat: 1 },
+  bossowl: { bpm: 140, ch: [[147, 220, 294, 349], [117, 175, 233, 294], [131, 196, 262, 330], [110, 165, 220, 277]], mel: [5, 7, 5, -1, 4, 5, 4, -1, 2, 4, 5, -1, 7, 5, 4, 2], bass: 1, drum: 1, hat: 1 },
   boss: { bpm: 138, ch: [[165, 247, 330, 392], [156, 247, 311, 370], [131, 196, 262, 330], [123, 185, 247, 311]], mel: [4, 4, -1, 7, 5, -1, 4, 5, 8, -1, 7, 5, -1, 4, 2, 4], bass: 1, drum: 1, hat: 1 },
 };
 export function music(m) { if (m !== mood) { mood = m; n = 0; } }

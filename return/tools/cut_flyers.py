@@ -1,0 +1,34 @@
+"""會飛的大王：發條鐘鴞王、回音蝠王。四個姿勢＋零件＋小怪（黑底、白底各一張截圖）切成 webp，更新 atlas.json。
+用法：python3 cut_flyers.py owl|bat 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
+import sys, json, os
+import numpy as np
+from PIL import Image
+who, src, out = sys.argv[1], sys.argv[2], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+def rgba(n):
+    k, w = (np.asarray(Image.open(f'{src}/{n}_{c}.jpg').convert('RGB')).astype(np.int32) for c in 'kw')
+    a = np.clip(255 - (w - k).mean(2), 0, 255); a = np.where(a < 26, 0, np.where(a > 240, 255, a)); return np.dstack([np.clip(k * 255 / np.maximum(a, 1)[..., None], 0, 255), a]).astype(np.uint8)
+def shrink(p, s): return p.convert('RGBa').resize((round(p.width * s), round(p.height * s)), Image.LANCZOS).convert('RGBA')
+def crop(im, s, b):
+    x0, y0, x1, y1 = b; c = im[y0:y1, x0:x1]; m = c[..., 3] > 60; m &= np.convolve(m.sum(0) > 2, np.ones(3), 'same')[None, :] > 0; ys, xs = np.nonzero(m); a, t = xs.min(), ys.min(); return shrink(Image.fromarray(c[t:ys.max() + 1, a:xs.max() + 1]), s), x0 + a, y0 + t
+def sheet(fr, name, wid):
+    x = y = h = W = 0; pos = {}
+    for n, p in fr:
+        if x + p.width > wid: x, y, h = 0, y + h + 4, 0
+        pos[n] = (x, y); x += p.width + 4; h = max(h, p.height); W = max(W, x)
+    im = Image.new('RGBA', (W, y + h)); [im.paste(p, pos[n]) for n, p in fr]; im.save(f'{out}/{name}.webp', quality=90, method=6, alpha_quality=95); print(name, im.size, os.path.getsize(f'{out}/{name}.webp') // 1024, 'KB')
+    bg = Image.new('RGBA', im.size, (90, 130, 90, 255)); bg.alpha_composite(im); bg.convert('RGB').save(f'/tmp/chk_{name}.png'); return {n: [*pos[n], p.width, p.height] for n, p in fr}
+S = 0.72
+CFG = {
+    'owl': {'pose': {'idle': (525, 330, 100, 1090), 'spit': (575, 330, 40, 1110), 'charge': (510, 355, 180, 930), 'dizzy': (492, 350, 140, 880)}, 'top': 30,
+            'parts': [('gear', 'pa', (560, 170, 820, 420), 0.5), ('key', 'pb', (90, 170, 490, 500), 0.62)], 'mobs': ('birds', [('cuckoo', (540, 110, 1000, 520)), ('cuckoo_a', (1070, 110, 1530, 520))], 0.62)},
+    'bat': {'pose': {'idle': (515, 345, 80, 1080), 'spit': (566, 340, 50, 1070), 'charge': (496, 360, 150, 910), 'dizzy': (520, 330, 110, 950)}, 'top': 15,
+            'parts': [('gem', 'pa', (170, 40, 450, 470), 0.5), ('gem_on', 'pa', (690, 40, 980, 470), 0.5), ('gem_off', 'pa', (1210, 40, 1510, 490), 0.5)], 'mobs': ('batlings', [('chirp', (140, 105, 750, 520)), ('chirp_a', (925, 105, 1520, 520))], 0.56)},
+}[who]
+fr, meta = [], {}
+for n, (px, py, x0, x1) in CFG['pose'].items():
+    p, x, y = crop(rgba(n), S, (x0, CFG['top'], x1, 655)); fr.append((n, p)); meta[n] = {'piv': [round((px - x) * S, 1), round((py - y) * S, 1)]}
+cache = {n: rgba(n) for n in ('pa', 'pb')}
+for n, f, b, s in CFG['parts']: fr.append((n, crop(cache[f], s, b)[0]))
+A = json.load(open(f'{out}/atlas.json')); A[who] = sheet(fr, who, 1440); A[who + '_meta'] = meta
+mn, ml, ms = CFG['mobs']; A[mn] = sheet([(n, crop(cache['pb'], ms, b)[0]) for n, b in ml], mn, 2000)
+json.dump(A, open(f'{out}/atlas.json', 'w'))
