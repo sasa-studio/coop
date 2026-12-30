@@ -1,0 +1,114 @@
+{
+ "music": "bosspeacock",
+ "end": 4.8,
+ "clips": [
+  [
+   "01",
+   0,
+   2.4
+  ],
+  [
+   "01b",
+   0,
+   2.4
+  ],
+  [
+   "02",
+   0,
+   2.4
+  ],
+  [
+   "05",
+   0,
+   3.2
+  ],
+  [
+   "06",
+   0,
+   3.2
+  ],
+  [
+   "03",
+   0,
+   2.4
+  ],
+  [
+   "08",
+   0,
+   3.2
+  ],
+  [
+   "09",
+   0,
+   3.2
+  ],
+  [
+   "10",
+   0,
+   3.2
+  ],
+  [
+   "07",
+   0,
+   2.4
+  ],
+  [
+   "04",
+   0,
+   2.4
+  ],
+  [
+   "12",
+   0,
+   4
+  ],
+  [
+   "11",
+   0,
+   3.2
+  ]
+ ],
+ "words": [
+  [
+   0.2,
+   1.3,
+   "They attack."
+  ],
+  [
+   1.4,
+   4.6,
+   "Circle it. <b>Send it back.</b>"
+  ],
+  [
+   7.4,
+   10.2,
+   "12 giant kings"
+  ],
+  [
+   10.5,
+   13.4,
+   "Every one, <b>a new way to strike back</b>"
+  ],
+  [
+   22.4,
+   25.4,
+   "Return it <b>on the beat</b>"
+  ],
+  [
+   30.5,
+   34.1,
+   "The whole sky?"
+  ],
+  [
+   34.6,
+   37.2,
+   "<b>Send it all back!</b>"
+  ]
+ ],
+ "title": {
+  "top": "Sasa: Return to Caster",
+  "main": "Right Back at You!",
+  "sub": "Steam version in the works",
+  "size": 104
+ }
+}

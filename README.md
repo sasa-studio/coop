@@ -101,6 +101,9 @@
   `hit30`／`hit` 打回去、`t60`、`t180`（或已打贏）、`again` 第二局玩 10 秒、`tap3` 只會點、`miss3` 畫三次沒打回去、`q11`～`q38` 問卷第幾題第幾個選項。
   六個數字：load5÷v ≥90%、ring15÷play ≥85%、hit30÷play ≥75%（最重要）、t60÷v ≥80%、t180÷play ≥55%、again÷play ≥40%；門檻多半是 GPT 的推測，未滿 15 人不判成敗。
   問卷只給第一次來、還沒答過的人看（暫停與結算畫面的「答三題」）。測試 `node return/tests/funnel_test.mjs`、`node return/tests/look_ask.cjs desk phone small land`。
+- 拍預告：`bash return/tools/trailer.sh zh|en <資料夾>`（用假時鐘一格一格拍，電腦慢也不會掉格；鏡頭表在檔案裡，字幕在 `tools/trailer_zh.json`、`trailer_en.json`）。
+  單拍一段或一張截圖、找精彩鏡頭看 `tools/film.cjs` 開頭；`tools/cut.cjs` 負責接片、上字幕、用遊戲自己的音效程式重算聲音。改過規則或數值後，同一秒的畫面會不一樣，要重新 `scan`。
+- 認真版試玩：`HARD=1 node return/tests/playtest.cjs desk tiger`。電腦版（Windows）外殼在 sasa-studio 的 `products/return-steam/`，它會檢查 index.html 的網路字型、計數、LINE 小卡各剛好一處。
 
 ## 沙沙寫天氣（skywrite/，試玩版）
 網址 https://sasa-games.web.app/skywrite/ 。在起霧的玻璃上寫「火日雨雷風冰」，寫什麼就來什麼天氣，八波打到颱風眼。單人、免登入、手機直拿橫拿都可以。正本就在這裡。試玩版先不給搜尋引擎收錄（`noindex`），正式推出時拿掉並加進 `sitemap.xml`。
