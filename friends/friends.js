@@ -124,7 +124,7 @@ async function open3d() {
   if (three || btn.disabled) return;
   btn.disabled = true; btn.textContent = '讀取中';
   try {
-    viewer ||= await (await import('./viewer3d.js?v=2')).createViewer($('view'));
+    viewer ||= await (await import('./viewer3d.js?v=3')).createViewer($('view'));
     await viewer.load(m.model);
     if (now !== m) return;
     three = m;

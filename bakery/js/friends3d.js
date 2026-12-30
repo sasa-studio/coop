@@ -1,4 +1,4 @@
-// （跟小鎮 town3d-web/js/friends3d.js 同一份，只差外框後推 uPush 與名單；改一邊要同步另一邊）
+// （跟小鎮 town3d-web/js/friends3d.js 同一份，只差外框後推 uPush、名單與 MODEL_VER；改一邊要同步另一邊）
 // 3D 朋友（綁好骨的 GLB，tools/blender/rig_friend.py 產生）：卡通三階光影＋會跟著骨架動的外框＋動作切換
 // 動作：Idle（待機呼吸）、Walk（搖擺小跳步；呱滴是青蛙跳）、Jump（預備壓扁→拉長→落地壓扁回彈）、Wave（揮手）
 // 骨頭名稱跟密室人型骨架同一套（Hips/Spine/Chest/Neck/Head/Left*/Right*），另有 Root、Tail*、*Ear。
@@ -97,9 +97,11 @@ export function toonify(root) {
 }
 
 // 試玩頁（artifact）不收 .glb：models/*.glb 讀不到就讀 models/*.glb.txt（base64）
+// 模型在主機上會快取一天：換模型時把這個數字改掉，大家才會馬上看到新的（介紹頁也用這個）
+export const MODEL_VER = '20261230';
 export async function fetchGLB(base) {
   try {
-    const r = await fetch(base);
+    const r = await fetch(base + '?v=' + MODEL_VER);
     if (r.ok && !(r.headers.get('content-type') || '').includes('text/html')) {
       const buf = await r.arrayBuffer();
       if (new Uint8Array(buf, 0, 4).every((v, i) => v === [0x67, 0x6c, 0x54, 0x46][i])) return buf;
