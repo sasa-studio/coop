@@ -33,12 +33,24 @@ export function readTune(pts) {
 }
 export const TUNES = { line: [[-1, 0], [1, 0]], V: [[-0.8, -0.75], [0, 0.75], [0.8, -0.75]], W: [[-1.1, -0.65], [-0.55, 0.65], [0, -0.45], [0.55, 0.65], [1.1, -0.65]] };
 
-export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {}, stage = 0, assist = 0, hard = false, rush = false } = {}) {
+export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {}, stage = 0, assist = 0, hard = false, rush = false, ch = null } = {}) {
+  // 挑戰關（data/game.json 的 trials）：同一套規則加上限制，沒有教學、沒有強化選單，輸了也不會變簡單
+  if (ch) { level = ch.lv; ups = { ...ch.ups, ...ups }; assist = 0; }
   let rs = seed >>> 0; const rnd = () => { rs = (rs + 0x6d2b79f5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const LV = D.levels[level], A = D.arenas[LV.arena + arena], H = D.hero; let uid = 1; const heat = () => (1 + ((LV.heat || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35)) * (hard ? D.hard.heat : 1), tough = () => (1 + ((LV.tough || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35)) * (hard ? D.hard.tough : 1); // 越後面的大王出手越密、越耐打；小怪只跟著加一點
-  const STG = rush ? [{ id: 'pick' }, LV.stages.find((q) => q.phase === 2), { id: 'end' }] : LV.stages; if (hard && !rush && !stage) stage = 1; // 認真版不用再教一次
-  const S = { t: 0, hard, A, arena, level, LV, chains: new Map(), rev: [], pillars: [], lane: null, stage: -1, st: null, hero: { x: A.hero[0], y: A.hero[1], vx: 0, vy: 0, hp: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, max: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, inv: 0, dash: 0, cd: 0, to: null, dx: 1, dy: 0, face: 1, back: false, cast: 0, hurt: 0 }, bullets: [], golds: [], enemies: [], bolts: [], drops: [], walls: [], boss: null, charge: 0, ups: { ...ups }, assist, ev: [], wait: 0, kills: 0, caught: 0, best: 0, over: null, pick: null, caps: 0, echo: [], waves: [], chill: 0, chillAt: null, wallCd: 0, beat: 0, combo: 0, orbs: [0, 0, 0, 0], bow: 0, sky: 0, pot: 0, potMax: 14, puddles: [] };
-  const ev = (k, o = {}) => S.ev.push({ k, ...o });
+  const LV = D.levels[level], A = D.arenas[LV.arena + arena], H = D.hero; let uid = 1; const heat = () => (1 + ((LV.heat || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35)) * (hard ? D.hard.heat : 1) * (ch?.heat || 1), tough = () => (1 + ((LV.tough || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35)) * (hard ? D.hard.tough : 1); // 越後面的大王出手越密、越耐打；小怪只跟著加一點
+  const STG = ch ? [...(ch.groups ? [{ id: 'wave1', name: ch.name, groups: ch.groups }] : []), ...(ch.boss ? [((q) => ({ ...q, name: ch.name, hp: Math.round(q.hp * (ch.boss.hp || 1)), seq: ch.boss.seq || q.seq }))(LV.stages.find((q) => q.phase === ch.boss.phase))] : []), { id: 'end' }] : rush ? [{ id: 'pick' }, LV.stages.find((q) => q.phase === 2), { id: 'end' }] : LV.stages; if (hard && !rush && !stage) stage = 1; // 認真版不用再教一次
+  const S = { t: 0, hard, A, arena, level, LV, chains: new Map(), rev: [], pillars: [], lane: null, stage: -1, st: null, hero: { x: A.hero[0], y: A.hero[1], vx: 0, vy: 0, hp: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, max: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, inv: 0, dash: 0, cd: 0, to: null, dx: 1, dy: 0, face: 1, back: false, cast: 0, hurt: 0 }, bullets: [], golds: [], enemies: [], bolts: [], drops: [], walls: [], boss: null, charge: 0, ups: { ...ups }, assist, ev: [], wait: 0, kills: 0, caught: 0, best: 0, over: null, pick: null, caps: 0, echo: [], waves: [], chill: 0, chillAt: null, wallCd: 0, beat: 0, combo: 0, orbs: [0, 0, 0, 0], bow: 0, sky: 0, pot: 0, potMax: 14, puddles: [], ch, job: 0, jobBy: {}, left: ch?.time || 0, draws: 0, dry: 0 };
+  if (ch?.hp) S.hero.hp = S.hero.max = ch.hp;
+  const J = ch?.job, ev = (k, o = {}) => { S.ev.push({ k, ...o }); if (J && !S.over && !S.done) job(k, o); };
+  // 挑戰關的任務：某件事（on）做到條件（min、max、is）就算一次；by 是「每一種都要做到 each 次」；reset 那件事發生就從頭數
+  function job(k, o) {
+    if (J.reset === k && S.job > 0) { S.job = 0; S.jobBy = {}; S.ev.push({ k: 'jobreset' }); return; }
+    if (J.minus === k) { if (S.job > 0) { S.job--; S.ev.push({ k: 'jobminus' }); } return; }
+    if (J.on !== k) return; for (const q in J.min) if (!(o[q] >= J.min[q])) return; for (const q in J.max) if (!(o[q] <= J.max[q])) return; for (const q in J.is) if (o[q] !== J.is[q]) return;
+    if (J.by) { const c = (S.jobBy[o[J.by]] = (S.jobBy[o[J.by]] || 0) + 1); if (c > J.each || (J.keys && !J.keys.includes(o[J.by]))) return; }
+    S.job++; S.ev.push({ k: 'job', n: S.job, need: J.need, x: o.x ?? o.cx ?? S.hero.x, y: o.y ?? o.cy ?? S.hero.y }); if (S.job < J.need) return;
+    S.done = true; S.wait = 3.2; S.bullets.length = S.rev.length = S.bolts.length = 0; S.lane = null; const b = S.boss; if (b) { b.on = false; b.hp = 0; } S.ev.push({ k: 'bossdown', x: b?.x ?? A.w / 2, y: b?.y ?? A.h / 2, last: true });
+  }
   const ease = () => 1 - Math.min(D.assist.max, S.assist) * D.assist.step; // 輸過幾次，攻擊就悄悄放慢一點
   const inside = (o) => { if (inPoly(o.x, o.y, A.poly)) return; let bx, by, bd = 1e9; for (let i = 0; i < A.poly.length; i++) { const q = nearSeg(o.x, o.y, A.poly[i], A.poly[(i + 1) % A.poly.length]), d = hyp(q[0] - o.x, q[1] - o.y); if (d < bd) { bd = d; [bx, by] = q; } } o.x = bx; o.y = by; };
   const shoot = (x, y, a, sp, kind = 'red', r = 13) => { const s = sp * ease() * (1 + (heat() - 1) * 0.4); S.bullets.push({ id: uid++, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.9, r, kind, age: 0 }); };
@@ -48,9 +60,9 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
 
   function hurtEnemy(e, dmg, x, y, i = 0, big = false) {
     if (e.hp <= 0) return; if (e === S.boss && e.dizzy > 0) dmg *= 1.35;
-    dmg = Math.round(dmg / tough()); e.hp -= dmg; e.flash = 0.12; e.kick = 1; ev('hit', { x, y, dmg, i, big, boss: e === S.boss });
+    dmg = Math.round(dmg / tough()); e.hp -= dmg; if (J && e === S.boss) e.hp = Math.max(1, e.hp); e.flash = 0.12; e.kick = 1; ev('hit', { x, y, dmg, i, big, boss: e === S.boss });
     if (e.hp > 0) return;
-    if (e === S.boss) { e.hp = 0; e.on = false; S.bullets.length = 0; S.rev.length = 0; S.bolts.length = 0; S.lane = null; ev('bossdown', { x: e.x, y: e.y, last: S.st.phase === 2 }); S.wait = S.st.phase === 2 ? 3.2 : 1.8; S.done = true; } else {
+    if (e === S.boss) { e.hp = 0; e.on = false; S.bullets.length = 0; S.rev.length = 0; S.bolts.length = 0; S.lane = null; ev('bossdown', { x: e.x, y: e.y, last: !!ch || S.st.phase === 2 }); S.wait = ch || S.st.phase === 2 ? 3.2 : 1.8; S.done = true; } else {
       S.kills++; ev('die', { x: e.x, y: e.y, type: e.type }); if (S.kills % D.drop.every === 0) S.drops.push({ x: e.x, y: e.y, t: 0 });
     }
   }
@@ -88,21 +100,21 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
   const bubR = (m) => 12 + 15 * Math.sqrt(m); S.bubNeed = D.boss.bub.need; S.bubLife = D.boss.bub.life; S.fwLife = D.boss.fw.life;
   function bubble(x, y, a, sp, m, own, pct) { shoot(x, y, a, sp, 'bub', bubR(m)); Object.assign(S.bullets.at(-1), { m, own, pct, wob: rnd() * TAU }); }
   function merge(l, cx, cy) {
-    const m = l.reduce((a, b) => a + b.m, 0), P = D.boss.bub, big = l.reduce((a, b) => (b.m > a.m ? b : a)); if (m < P.need && l.length < 2) { big.soft = 0.5; big.vx *= 0.3; big.vy *= 0.3; ev('lonely', { x: big.x, y: big.y }); return false; }
+    const mix = l.some((b) => b.mix), m = l.reduce((a, b) => a + b.m, 0), P = D.boss.bub, big = l.reduce((a, b) => (b.m > a.m ? b : a)); if (m < P.need && l.length < 2) { big.soft = 0.5; big.vx *= 0.3; big.vy *= 0.3; ev('lonely', { x: big.x, y: big.y }); return false; }
     S.bullets = S.bullets.filter((b) => !l.includes(b)); const x = l.reduce((a, b) => a + b.x * b.m, 0) / m, y = l.reduce((a, b) => a + b.y * b.m, 0) / m;
-    if (m < P.need) { const v = 40; bubble(x, y, aim(x, y), v, m, big.own, big.pct); S.bullets.at(-1).soft = 0.9; ev('merge', { x, y, m, need: P.need, list: l.map((b) => [b.x, b.y]) }); return true; }
+    if (m < P.need) { const v = 40; bubble(x, y, aim(x, y), v, m, big.own, big.pct); Object.assign(S.bullets.at(-1), { soft: 0.9, mix: 1 }); ev('merge', { x, y, m, need: P.need, list: l.map((b) => [b.x, b.y]) }); return true; }
     const own = big.own && big.own.hp > 0 ? big.own : targets()[0] || (S.st.id === 'intro' ? S.boss : null), k = Math.min(P.max, m) / P.need, dmg = own ? (own === S.boss ? S.st.hp || 1000 : own.max) * big.pct * k ** 1.2 * (S.ups.extra ? 1.33 : 1) * (S.ups.close && hyp(x - S.hero.x, y - S.hero.y) < 190 ? 1.35 : 1) : 0;
-    gold(x, y, x, y - 6, dmg, 0, 1); Object.assign(S.golds.at(-1), { bub: Math.min(P.max, m), to: own }); orb(2, x, y); ev('launch', { x, y, m, big: m >= P.dizzyAt, list: l.map((b) => [b.x, b.y]) }); return true;
+    gold(x, y, x, y - 6, dmg, 0, 1); Object.assign(S.golds.at(-1), { bub: Math.min(P.max, m), to: own }); orb(2, x, y); ev('launch', { x, y, m, mix, big: m >= P.dizzyAt, list: l.map((b) => [b.x, b.y]) }); return true;
   }
   // ── 天氣龍王（期末考）：雨、風、雪、雷各用前面學過的方式還擊，成功一次就點亮那一顆龍珠；四顆都亮，彩虹自己飛出去，大王會暈 ──
   const SKY = { fan: 0, stream: 0, ring: 0, gears: 1, gearmix: 1, bubbles: 2, bubfan: 2, tide: 2, drumfan: 3, drumring: 3, drummix: 3, allsky: 4 };
-  function orb(i, x, y) { if (level !== 'dragon' || S.orbs[i] || S.bow > 0) return; S.orbs[i] = 1; const n = S.orbs.reduce((a, b) => a + b, 0); if (S.st.id === 'intro') S.caps = n; ev('orb', { i, n, x, y }); if (n === 4) S.bow = D.boss.sky.wait; }
+  function orb(i, x, y) { if (J) job('sky', { i, x, y }); if (level !== 'dragon' || S.orbs[i] || S.bow > 0) return; S.orbs[i] = 1; const n = S.orbs.reduce((a, b) => a + b, 0); if (S.st.id === 'intro') S.caps = n; ev('orb', { i, n, x, y }); if (n === 4) S.bow = D.boss.sky.wait; }
   function rainbow() { const h = S.hero; let l = targets(); if (!l.length && S.boss && S.st.id === 'intro') l = [S.boss]; if (!l.length) { S.bow = 0.3; return; } S.orbs = [0, 0, 0, 0]; S.bow = 0; h.cast = 0.45; l.forEach((e, i) => { gold(h.x, h.y - 150, h.x, h.y - 156, e === S.boss ? (S.st.hp || 1000) * D.boss.sky.pct * (S.ups.extra ? 1.2 : 1) : e.max * 1.6, i, l.length, true); Object.assign(S.golds.at(-1), { bow: 1, to: e }); }); ev('rainbow', { x: h.x, y: h.y - 150 }); }
   function allsky(i, x, y, a, sp, b, st) { const P = D.boss.allsky; if (i === 0) for (let q = 0; q < P.n; q++) shoot(x, y, a + (q / (P.n - 1) - 0.5) * P.spread, P.speed * sp); if (i === 1) gears(x, y, a, { n: 5, spread: 0.8, speed: 175 * sp }, b.i % 2 ? 1 : -1, b, st.gear); if (i === 2) for (let q = 0; q < 4; q++) bubble(x, y, a + (q / 3 - 0.5) * 0.9, 300 * (0.8 + rnd() * 0.4), 1.5, b, st.bub); if (i === 3) drum(x, y, a, { n: 7, spread: 0.95, speed: 170 }, sp, b); }
   // ── 雷鼓虎王：全場的雷彈跟著同一個拍子，外圈縮到貼住的那一刻把圈畫完，威力最大；連續準拍會越來越強，錯過也收得到，只是比較小聲 ──
   S.offBeat = () => Math.min(S.beat, 1 - S.beat) * D.boss.beat.period; S.onBeat = () => S.offBeat() < D.boss.beat.perfect * (S.assist > 1 ? 1.4 : 1);
   function drum(x, y, a, P, sp, own, n = P.n) { for (let i = 0; i < n; i++) { shoot(x, y, a + (P.ring ? i / n * TAU : (n > 1 ? i / (n - 1) - 0.5 : 0) * (P.spread || 0)), P.speed * sp, 'beat', 17); S.bullets.at(-1).own = own; } }
-  function judge(l, cx, cy) { const P = D.boss.beat, g = S.onBeat() ? 2 : S.offBeat() < P.good ? 1 : 0; S.combo = g === 2 ? S.combo + 1 : g ? S.combo : 0; ev('ontime', { x: cx, y: cy, g, combo: S.combo, n: l.length }); if (g === 2 && S.combo % P.bolt === 0) { ev('encore', { x: cx, y: cy, n: S.combo }); thunder(P.bolts); } if (g) orb(3, cx, cy); return P.mul[g] * (1 + Math.min(P.comboMax, Math.max(0, S.combo - 1)) * P.combo); }
+  function judge(l, cx, cy) { const P = D.boss.beat, g = S.onBeat() ? 2 : S.offBeat() < P.good ? 1 : 0; S.combo = g === 2 ? S.combo + 1 : g ? S.combo : 0; if (J && g < 2) job('offbeat', {}); ev('ontime', { x: cx, y: cy, g, combo: S.combo, n: l.length }); if (g === 2 && S.combo % P.bolt === 0) { ev('encore', { x: cx, y: cy, n: S.combo }); thunder(P.bolts); } if (g) orb(3, cx, cy); return P.mul[g] * (1 + Math.min(P.comboMax, Math.max(0, S.combo - 1)) * P.combo); }
   // ── 鏡面孔雀王：畫的圈會在場地另一邊照出一個一樣的圈；普通羽毛用真的圈收，鏡片羽毛只有鏡子裡的圈收得到 ──
   S.flipX = (x) => A.w - x; S.at = (b) => b.kind === 'glass' ? [A.w - b.x, b.y] : [b.x, b.y];
   function feather(x, y, a, P, sp, own, glass, n = P.n) { for (let i = 0; i < n; i++) { shoot(x, y, a + (n > 1 ? i / (n - 1) - 0.5 : 0) * (P.spread || 0), P.speed * sp, glass ? 'glass' : 'red', 14); const b = S.bullets.at(-1); b.own = own; if (glass) b.soft = 0.35; } }
@@ -151,6 +163,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
   S.capture = (pts, tri = false) => {
     let cx = 0, cy = 0; for (const p of pts) { cx += p[0]; cy += p[1]; } cx /= pts.length; cy /= pts.length;
     const h = S.hero, turn = S.turnOf(pts), all = S.bullets.filter((b) => !b.hide && b.kind !== 'purple' && inPoly(...S.at(b), pts) && (b.kind !== 'big' || Array.from({ length: 8 }, (_, i) => i * TAU / 8).filter((a) => inPoly(b.x + Math.cos(a) * b.r * 0.6, b.y + Math.sin(a) * b.r * 0.6, pts)).length >= 7));
+    S.draws++; if (ch?.min && all.length && all.length < ch.min) { ev('few', { n: all.length, need: ch.min, x: cx, y: cy, pts }); return 0; }
     const wrong = all.filter((b) => !S.fits(b, turn)), got = all.filter((b) => S.fits(b, turn)); const push = wrong.filter((b) => b.kind === 'mag'); for (const b of wrong) { b.stall = D.boss.gearStall; if (b.kind !== 'mag') continue; b.pole = -b.pole; b.age = 0; const a = aim(b.x, b.y), v = D.boss.magPush * ease(); b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; } if (push.length) ev('repel', { x: cx, y: cy, pts, list: push.map((b) => [b.x, b.y]) });
     const leads = got.filter((b) => b.lead), h0 = S.hero; let n = got.filter((b) => !b.ch).length, turned = 0; const loose = got.filter((b) => b.ch && !leads.some((q) => q.ch === b.ch)); for (const b of leads) turned += reverse(b.ch, S.ups.close && hyp(b.x - h0.x, b.y - h0.y) < 190 ? 1.6 : 1); const ices = got.filter((b) => b.kind === 'ice'); for (const b of ices) freeze(b); const heard = got.filter((b) => b.kind === 'note'); if (heard.length) listen(heard); const bubs = got.filter((b) => b.kind === 'bub'); const joined = bubs.length && merge(bubs, cx, cy); const drops = got.filter((b) => b.kind === 'honey'); if (drops.length) { const P = D.boss.pot; S.potMax = S.st.groups ? P.small : P.max; S.pot = Math.min(S.potMax, S.pot + drops.length); ev('store', { x: cx, y: cy, n: S.pot, add: drops.length, list: drops.map((b) => [b.x, b.y]), full: S.pot >= S.potMax }); if (S.pot >= S.potMax) { const l = targets(), to = l.includes(S.boss) ? S.boss : l[0] || (S.st.id === 'intro' && S.boss); if (to) pour(to, h.x, h.y - 60); } } const fws = got.filter((b) => b.kind === 'fw'); let up = 0; if (fws.some((b) => b.fuse > 0)) up = ignite(fws, cx, cy); else if (fws.length) gather(fws, cx, cy); const plain = got.filter((b) => !b.ch && b.kind !== 'ice' && b.kind !== 'note' && b.kind !== 'bub' && b.kind !== 'fw' && b.kind !== 'honey'); n = up + drops.length + ices.length + heard.length + (joined ? bubs.length : 0) + plain.length + turned + loose.length; h.cast = 0.45; if (cx !== h.x) h.face = cx > h.x ? 1 : -1; S.caps += (level === 'dragon' || level === 'walrus' || level === 'bat' || level === 'hippo' || level === 'tanuki' || level === 'bear') && S.st.id === 'intro' ? 0 : (level === 'fox' ? leads.length : n) ? 1 : 0; S.caught += n; S.best = Math.max(S.best, n);
     const seen = plain.filter((b) => b.kind === 'glass').length, both = seen >= D.boss.pair && plain.length - seen >= D.boss.pair; if (level === 'peacock' && !n && S.bullets.some((b) => b.kind === 'glass' && inPoly(b.x, b.y, pts))) ev('glassy', { x: cx, y: cy });
@@ -165,7 +178,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
     if (both && S.st.id === 'boss' && plain.length >= D.boss.pairDizzy) S.golds.at(-1).jam = 1;
     if (S.ups.extra) for (let i = 0; i < Math.floor(plain.filter((b) => b.kind !== 'gear' && b.kind !== 'mag').length / 3); i++) gold(cx + (rnd() - 0.5) * 60, cy + (rnd() - 0.5) * 60, cx, cy, D.shot.dmg * mul, k++, n);
     const c0 = Math.floor(S.charge); S.charge = Math.min(D.charge.max, S.charge + (plain.length + drops.length * 0.7 + up * 0.7 + ices.length + heard.length + (joined ? bubs.length : 0) + turned * 0.8 + loose.length * 0.4) / D.charge.need); if (Math.floor(S.charge) > c0) ev('charged', { c: Math.floor(S.charge) });
-    if (wrong.length > push.length) ev('wrong', { n: wrong.length, x: cx, y: cy, dir: wrong[0].dir, pts, list: wrong.map((b) => [b.x, b.y]) }); if (n || (!wrong.length && !bubs.length && !fws.length)) ev(n ? 'capture' : 'empty', { n, turned, fws: up, honey: drops.length, ices: ices.length, notes: heard.length, bubs: bubs.length, tune: heard[0]?.tune, cx, cy, pts, big: got.some((b) => b.kind === 'big') });
+    if (wrong.length > push.length) ev('wrong', { n: wrong.length, x: cx, y: cy, dir: wrong[0].dir, pts, list: wrong.map((b) => [b.x, b.y]) }); if (n || (!wrong.length && !bubs.length && !fws.length)) ev(n ? 'capture' : 'empty', { n, turned, fws: up, honey: drops.length, ices: ices.length, notes: heard.length, bubs: bubs.length, tune: heard[0]?.tune, leads: leads.length, plain: plain.length, gears: plain.filter((b) => b.kind === 'gear').length, beats: beats.length, glass: seen, mags: plain.filter((b) => b.kind === 'mag').length, pole: plain.find((b) => b.kind === 'mag')?.pole, turn: Math.sign(turn), cx, cy, pts, big: got.some((b) => b.kind === 'big') });
     if (S.bullets.some((b) => b.kind === 'purple' && inPoly(b.x, b.y, pts))) ev('nope', { x: cx, y: cy });
     for (const e of S.enemies) if (inPoly(e.x, e.y - 20, pts)) { e.stun = Math.max(e.stun, 0.9); ev('dazed', { x: e.x, y: e.y }); }
     if (S.ups.chain && n >= 8) thunder(1);
@@ -174,9 +187,10 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
     return n;
   };
   function thunder(n) { const l = targets(); if (!l.length) return; for (let i = 0; i < n; i++) { const e = l[i % l.length], [x, y] = center(e); ev('strike', { x: x + (rnd() - 0.5) * 60, y: y + (rnd() - 0.5) * 30, d: i * 0.12 }); hurtEnemy(e, D.charge.dmg * (e === S.boss && e.dizzy > 0 ? D.charge.dizzyMul : 1), x, y, i, true); if (e !== S.boss) e.stun = D.charge.stun; } }
-  S.wall = (pts) => { { const to = S.aimed(pts); if (to) return pour(to, S.hero.x, S.hero.y - 60); } if (S.wallCd > 0) return false; let L = 0; const q = [pts[0]]; for (let i = 1; i < pts.length; i++) { const l = hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (L + l > D.wall.max) break; L += l; q.push(pts[i]); } if (q.length < 2) return false; S.walls = [{ pts: q, t: 0, hits: 0 }]; S.wallCd = D.wall.cd; S.hero.cast = 0.35; ev('wall', { pts: q }); return true; };
+  S.wall = (pts) => { { const to = S.aimed(pts); if (to) return pour(to, S.hero.x, S.hero.y - 60); } if (S.wallCd > 0) return false; if (ch?.noWall) { ev('nowall'); return false; } let L = 0; const q = [pts[0]]; for (let i = 1; i < pts.length; i++) { const l = hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (L + l > D.wall.max) break; L += l; q.push(pts[i]); } if (q.length < 2) return false; S.walls = [{ pts: q, t: 0, hits: 0 }]; S.wallCd = D.wall.cd; S.hero.cast = 0.35; ev('wall', { pts: q }); return true; };
   S.dash = (dx, dy, dist = 0) => { const h = S.hero; if (h.cd > 0 || S.over) return false; const m = hyp(dx, dy); if (m < 0.01) { dx = h.face; dy = 0; } else { dx /= m; dy /= m; } h.dash = dist ? clamp(dist / H.dashSpeed, 0.12, H.dash) : H.dash; h.dx = dx; h.dy = dy; h.cd = H.dashCd; h.inv = Math.max(h.inv, H.dashInv); if (Math.abs(dx) > 0.1) h.face = dx > 0 ? 1 : -1; ev('dash', { x: h.x, y: h.y }); return true; };
   S.goTo = (x, y) => { const h = S.hero, o = { x, y }; inside(o); const dx = o.x - h.x, dy = o.y - h.y, d = hyp(dx, dy); if (d < 24) return; h.to = d > 60 ? o : null; h.toT = 0; S.dash(dx, dy, d); };
+  function fail(why) { S.over = 'lose'; S.why = why; ev('lose', { why }); }
   function hit(n, x, y) { const h = S.hero; if (h.inv > 0 || S.over || S.done || S.safe) return; h.hp -= S.assist > 2 ? 1 : n; h.inv = H.inv; h.hurt = 0.45; S.hits = (S.hits || 0) + 1; if (S.pot) { const lost = Math.ceil(S.pot / 2); S.pot -= lost; ev('spill', { x: h.x, y: h.y, n: lost }); } const m = H.mercy; S.bullets = S.bullets.filter((b) => b.kind === 'big' || b.hide ? true : hyp(b.x - h.x, b.y - h.y) > m); ev('ouch', { x: h.x, y: h.y, hp: h.hp }); if (S.st.id === 'intro') h.hp = Math.max(h.hp, 4); if (h.hp <= 0) { h.hp = 0; S.over = 'lose'; ev('lose'); } }
 
   // ── 關卡流程 ──
@@ -277,6 +291,11 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
 
   S.step = (dt, inp = {}) => {
     S.t += dt; const h = S.hero; if (S.pick || S.over === 'win') return;
+    if (ch && !S.over && !S.done && S.st.id !== 'end') {
+      if (ch.time) { const k = Math.ceil(S.left); S.left -= dt; if (S.left < 10 && Math.ceil(S.left) < k && S.left > 0) ev('ticking', { n: k - 1 }); if (S.left <= 0) { S.left = 0; fail('time'); } }
+      // 圈數用完：等飛出去的都打到了，還沒贏才算輸
+      if (ch.rings && S.draws >= ch.rings && !S.over) { S.dry = S.golds.length || S.rev.length || S.waves.length || S.bow > 0 || S.boss?.dizzy > 0 ? 0 : S.dry + dt; if (S.dry > 2.4) fail('rings'); }
+    }
     // 沙沙
     h.inv = Math.max(0, h.inv - dt); h.cd = Math.max(0, h.cd - dt); h.cast = Math.max(0, h.cast - dt); h.hurt = Math.max(0, h.hurt - dt); S.wallCd = Math.max(0, S.wallCd - dt); S.chill = Math.max(0, S.chill - dt);
     if (S.over) { h.vx = h.vy = 0; return; }
