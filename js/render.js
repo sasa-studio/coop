@@ -1401,8 +1401,8 @@ export class Renderer {
     h.banner += dt;
     if (h.banner < 2.6) {
       const k = h.banner, inK = Ease.outBack(Math.min(1, k / 0.45)), out = k > 2.1 ? Ease.inBack(Math.min(1, (k - 2.1) / 0.45)) : 0;
-      const y = 158 - out * 260;
-      c.save(); c.translate(VW / 2, y); c.scale(inK, inK);
+      const s = Math.max(0.001, inK * (1 - out));   // 原地縮回去：往上收會從暫停鈕底下穿過
+      c.save(); c.translate(VW / 2, 158); c.scale(s, s);
       pill(c, -230, -44, 460, 88, YELLOW);
       outlined(c, `${this.level.id}　${this.level.title}`, 0, 2, 38, PAPER, 'center');
       c.restore();
