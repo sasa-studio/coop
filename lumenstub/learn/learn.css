@@ -18,6 +18,7 @@ ul,ol{padding-left:24px;margin:0 0 18px}li{margin:4px 0}
 .lead{max-width:680px}
 figure{margin:26px 0}
 figure img{display:block;width:100%;height:auto;border-radius:8px}
+video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:8px;margin:0 0 24px;background:#122B35}
 figcaption{font-size:15px;line-height:1.5;color:#4B6368;margin-top:8px}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:.88em}
 p code,li code,h2 code{background:#EFE8D6;padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
