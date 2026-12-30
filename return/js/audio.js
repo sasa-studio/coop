@@ -12,7 +12,7 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5 }[k] || 0.35; } // 雨聲換成風聲
+let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380, aurora: 640 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5, aurora: 1 }[k] || 0.35; } // 雨聲換成風聲
 export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
 export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? 0.07 : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
 function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
@@ -34,6 +34,7 @@ const FX = {
   // 存聲音：泛音往上收；唱回去：直線一個長音、V 兩個音、W 四個音
   listen: (t, i = 0) => { [[523], [523, 784], [523, 784, 659, 1047]][i || 0].forEach((f, k) => { T(f, t + k * 0.09, 0.5, { v: 0.1, type: 'triangle' }); T(f * 2, t + k * 0.09, 0.4, { v: 0.04 }); }); H(t, 0.3, { f: 900, to: 3600, q: 3, v: 0.12, a: 0.1 }); },
   sing: (t, i = 0) => { [[784], [784, 1175], [784, 1175, 988, 1568]][i || 0].forEach((f, k) => { for (const m of [0.5, 1, 1.5]) T(f * m, t + k * 0.08, 0.9, { v: 0.09, type: 'triangle' }); }); T(98, t, 0.5, { to: 60, v: 0.35 }); H(t, 0.6, { f: 700, to: 3000, q: 1.2, v: 0.25, a: 0.12 }); },
+  pole: (t, p = 1) => { const f = p > 0 ? 440 : 294; T(f, t, 0.22, { to: f * 1.5, v: 0.13, type: 'square' }); T(f * 2, t + 0.1, 0.35, { v: 0.09, type: 'triangle' }); H(t, 0.3, { f: 5200, to: 1800, q: 2, v: 0.14 }); },
   // 泡泡：併起來一聲「啵」，越大聲音越低；飛出去往上滑；打中是汽水噴開
   bloop: (t, m = 2) => { const f = 620 / Math.sqrt(Math.max(1, m)); T(f, t, 0.16, { to: f * 2.1, v: 0.2 }); T(f * 1.5, t + 0.08, 0.14, { to: f * 2.8, v: 0.12 }); },
   launch: (t, m = 5) => { const f = 520 / Math.sqrt(Math.max(1, m)) * 2; T(f * 0.6, t, 0.34, { to: f * 2.4, v: 0.24 }); [784, 1047, 1319, 1568].forEach((q, k) => T(q, t + 0.06 + k * 0.05, 0.4, { v: 0.09, type: 'triangle' })); H(t, 0.4, { f: 600, to: 2600, q: 1.4, v: 0.18, a: 0.08 }); },
@@ -69,6 +70,9 @@ const SONG = {
   // 蝠王：洞窟裡的回聲，大王戰像在合唱
   wavebat: { bpm: 96, ch: [[139, 208, 277, 330], [110, 165, 220, 277], [123, 185, 247, 311], [139, 208, 277, 415]], mel: [7, -1, -1, 7, 5, -1, -1, 5, 4, -1, 5, -1, 2, -1, -1, 4], pen: 1, bass: 1, hat: 1 },
   bossbat: { bpm: 142, ch: [[139, 208, 277, 330], [123, 185, 247, 311], [110, 165, 220, 277], [104, 156, 208, 262]], mel: [7, 5, 7, -1, 7, 5, 4, -1, 5, 4, 5, -1, 4, 2, 4, 5], bass: 1, drum: 1, hat: 1 },
+  // 企鵝王：發電站的電子拍，大王戰紅藍兩段音階輪流
+  wavepenguin: { bpm: 120, ch: [[165, 247, 330, 494], [139, 208, 277, 415], [110, 165, 220, 330], [123, 185, 247, 370]], mel: [7, -1, 5, 7, -1, -1, 5, 4, -1, 5, -1, 7, 8, -1, 7, -1], bass: 1, hat: 1 },
+  bosspenguin: { bpm: 150, ch: [[165, 247, 330, 392], [131, 196, 262, 330], [147, 220, 294, 370], [123, 185, 247, 311]], mel: [7, 7, -1, 5, 7, -1, 8, 7, 4, 4, -1, 2, 4, -1, 5, 4], bass: 1, drum: 1, hat: 1 },
   // 河馬王：水上市集的輕快小調，大王戰像汽水在冒泡
   wavehippo: { bpm: 116, ch: [[175, 262, 349, 440], [196, 294, 392, 466], [131, 196, 330, 392], [175, 262, 330, 440]], mel: [5, -1, 4, 5, -1, 7, -1, 5, 4, -1, 2, 4, -1, 5, -1, -1], bass: 1, hat: 1 },
   bosshippo: { bpm: 144, ch: [[147, 220, 294, 349], [175, 262, 349, 440], [117, 175, 233, 294], [131, 196, 262, 330]], mel: [5, 5, -1, 7, -1, 5, 7, -1, 8, -1, 7, 5, 4, -1, 5, 4], bass: 1, drum: 1, hat: 1 },
