@@ -1,5 +1,5 @@
 """會飛的大王：發條鐘鴞王、回音蝠王。四個姿勢＋零件＋小怪（黑底、白底各一張截圖）切成 webp，更新 atlas.json。
-用法：python3 cut_flyers.py owl|bat|hippo|penguin|tanuki|bear 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
+用法：python3 cut_flyers.py owl|bat|hippo|penguin|tanuki|bear|peacock 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
 import sys, json, os
 import numpy as np
 from PIL import Image
@@ -32,6 +32,8 @@ CFG = {
                'parts': [('fw0', 'pa', (165, 68, 372, 325), 0.5), ('fw1', 'pa', (500, 0, 728, 325), 0.5), ('fwg', 'pa', (795, 68, 1072, 325), 0.5), ('bl1', 'pa', (175, 330, 560, 690), 0.8), ('bl2', 'pa', (665, 330, 1060, 690), 0.8)], 'mid': {'fw0': (268, 226), 'fw1': (601, 226), 'fwg': (935, 226)}, 'mobs': ('cubs', [('cub', (0, 110, 590, 612)), ('cub_a', (640, 110, 1205, 612))], 0.48)},
     'bear': {'pose': {n: (415, 668, 15, 830) for n in ('idle', 'spit', 'charge', 'dizzy')}, 'top': 2, 'bot': 692,
              'parts': [('honey', 'pa', (90, 70, 322, 306), 0.5), ('pot0', 'pa', (50, 335, 380, 670), 0.5), ('pot1', 'pa', (445, 335, 772, 670), 0.5), ('pot2', 'pa', (838, 325, 1182, 670), 0.5), ('jar', 'pa', (340, 50, 812, 310), 0.62), ('goo', 'pa', (830, 100, 1204, 280), 0.56)], 'mid': {'honey': (205, 188), 'jar': (688, 180), 'pot0': (214, 520), 'pot1': (609, 520), 'pot2': (1010, 520)}, 'mobs': ('bees', [('bee', (90, 130, 590, 625)), ('bee_a', (670, 80, 1180, 625))], 0.5)},
+    'peacock': {'pose': {n: (288, 668, 5, 930) for n in ('idle', 'spit', 'charge', 'dizzy')}, 'top': 8, 'bot': 692,
+                'parts': [('pr', 'pa', (10, 75, 400, 275), 0.42), ('pm', 'pa', (415, 70, 812, 280), 0.42), ('pg', 'pa', (815, 75, 1220, 270), 0.42), ('hex', 'pa', (95, 355, 340, 640), 0.4), ('glass', 'pa', (455, 295, 775, 670), 0.8), ('rose', 'pa', (850, 330, 1190, 650), 0.4)], 'mid': {'pr': (225, 175), 'pm': (640, 175), 'pg': (1070, 175), 'glass': (616, 655)}, 'mobs': ('chicks', [('chick', (100, 100, 560, 620)), ('chick_a', (660, 100, 1190, 620))], 0.5)},
 }[who]
 fr, meta = [], {}
 for n, (px, py, x0, x1) in CFG['pose'].items():
