@@ -3,6 +3,7 @@ let en = false; try { const q = new URLSearchParams(location.search).get('lang')
 export const isEn = () => en;
 export function setLang(v) { en = v; try { localStorage.setItem('sasa-return-lang', v ? 'en' : 'zh'); } catch { /* 無痕 */ } apply(); }
 const EN = {
+  '背景調暗': 'Dim background',
   // 試玩問卷
   "第一次看到大王時，你多久才知道該怎麼打牠？": "How soon did you know how to fight the king?", "一看就懂": "Right away", "試了幾下就懂": "After a few tries", "玩了一陣子才懂": "It took a while", "到最後還是不太懂": "I still don't get it", "如果只能改一個地方，你最希望我們改什麼？": "If we could change one thing, what should it be?", "載入太久或會卡": "Loading or lag", "不知道該做什麼": "I didn't know what to do", "畫圈常常不成功": "My circles often didn't work", "手指或特效擋住畫面": "My finger or effects blocked the view", "太難，常常來不及": "Too hard, too fast", "太簡單或太重複": "Too easy or repetitive", "一場打太久": "Fights take too long", "沒有特別想改的": "Nothing in particular", "明天有五分鐘空檔，你會想再打開這款遊戲嗎？": "With five free minutes tomorrow, would you open this game again?", "會，想看下一位大王": "Yes, to meet the next king", "會，想把這關打得更好": "Yes, to beat this fight better", "有人找我玩才會": "Only if someone asked me", "還不確定": "Not sure", "不會，玩一次就夠了": "No, once was enough", "謝謝你！沙沙收到了": "Thank you! Sasa got it", "先不要": "Not now", "不記名，只算人數": "Anonymous. We only count answers.", "答三題": "3 questions",
   // 收藏本

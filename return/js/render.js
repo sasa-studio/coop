@@ -1,9 +1,9 @@
 // 畫面：雨夜山城。背景、角色是圖；水滴、魔法線、光、雨、水面都用程式畫，放大不糊、跟著規則動。
-import { nearPath, inPoly, TUNES } from './sim.js?v=20';
+import { nearPath, inPoly, TUNES } from './sim.js?v=21';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a);
 const back = (u) => 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2; // 彈出來
 const out3 = (u) => 1 - (1 - u) ** 3;
-import { DROP } from './book.js?v=20';
+import { DROP } from './book.js?v=21';
 export const C = { ink: '#2b1d26', mint: '#67E6D3', red: '#FF665D', gold: '#FFC85A', vio: '#B59BEC', cream: '#FFF3D9', deep: '#162D40' };
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
@@ -35,7 +35,7 @@ export function makeRender(cv, IM, atlas) {
   const parts = [], rings = [], texts = [], pops = [], flashes = [], ripples = [], zaps = []; let shake = 0, sx = 0, sy = 0, sv = 0, lamp = [], tint = 0, white = 0, time = 0, streaks = [], storm = 0, shakeOn = true, dawn = 0, rec = 0;
   let wx = -1, LV = null, sand = false, snow = false, dusk = false, cave = false, market = false, aurora = false, BS = 'whale', mill = 0, millV = 1.4;
   const R = { g, get k() { return k; }, get low() { return low; } };
-  R.setShake = (v) => { shakeOn = v; };
+  R.setShake = (v) => { shakeOn = v; }; let dimOn = false; R.setDim = (v) => { dimOn = v; }; // 背景調暗：子彈和主角更好認
   R.level = (lv) => { LV = lv; sand = lv.theme === 'sand'; snow = lv.theme === 'snow' || lv.theme === 'aurora'; cave = lv.theme === 'cave' || lv.theme === 'mirror'; market = lv.theme === 'market' || lv.theme === 'festival' || lv.theme === 'amber' || lv.theme === 'thunder' || lv.theme === 'dawn'; aurora = lv.theme === 'aurora'; dusk = lv.theme === 'dusk' || cave || market; BS = lv.sheet; dawn = 0; wx = -1; ripples.length = 0; };
   R.resize = (w, h, arena) => {
     W = w; H = h; dpr = Math.min(window.devicePixelRatio || 1, low ? 1.25 : 2, Math.sqrt((low ? 1.3e6 : 3.7e6) / (w * h))); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; A = arena; const tall = A.h > A.w;
@@ -265,7 +265,7 @@ export function makeRender(cv, IM, atlas) {
 
   R.frame = (S, dt, ui = {}) => {
     time += dt; const st = ui.stroke; shake = Math.max(0, shake - dt * 34); const sh = shakeOn ? Math.min(shake, 16) : 0; sx = Math.sin(time * 71) * sh; sy = Math.cos(time * 57) * sh * 0.8;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); tint += ((storm > 1 ? 0.24 : storm ? 0.1 : 0) - tint) * dt; if (tint > 0.01) { g.fillStyle = sand ? `rgba(74,26,20,${tint})` : `rgba(16,18,54,${tint})`; g.fillRect(0, 0, cv.width, cv.height); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); tint += ((storm > 1 ? 0.24 : storm ? 0.1 : 0) - tint) * dt; if (tint > 0.01) { g.fillStyle = sand ? `rgba(74,26,20,${tint})` : `rgba(16,18,54,${tint})`; g.fillRect(0, 0, cv.width, cv.height); } if (dimOn) { g.fillStyle = 'rgba(8,18,34,.46)'; g.fillRect(0, 0, cv.width, cv.height); }
     dawn += ((storm < 0 ? 1 : 0) - dawn) * Math.min(1, dt * 0.9); if (dawn > 0.01) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = `rgba(255,214,150,${dawn * 0.75})`; g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over'; }
     g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (ox + sx), dpr * (oy + sy)); g.imageSmoothingQuality = low ? 'low' : 'medium';
     // 燈籠呼吸
