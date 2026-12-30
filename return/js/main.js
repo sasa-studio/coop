@@ -1,14 +1,14 @@
 // 流程：載入、操作、慢動作、事件變成畫面與聲音、介面。規則在 sim.js、畫面在 render.js。
-import { makeFunnel, ASK } from './funnel.js?v=21'; import { DROP, tally, points, done, prog } from './book.js?v=21'; import { dailyTrial } from './daily.js?v=21'; import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=21';
-import { makeShapes } from './shapes.js?v=21';
-import { makeRender, C, starPath } from './render.js?v=21';
-import { play, music, unlock, setSound, soundOn, rain, hush, air, pulse } from './audio.js?v=21';
-import { tr, apply, isEn, setLang } from './i18n.js?v=21';
+import { makeFunnel, ASK } from './funnel.js?v=22'; import { DROP, tally, points, done, prog } from './book.js?v=22'; import { dailyTrial } from './daily.js?v=22'; import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=22';
+import { makeShapes } from './shapes.js?v=22';
+import { makeRender, C, starPath } from './render.js?v=22';
+import { play, music, unlock, setSound, soundOn, rain, hush, air, pulse } from './audio.js?v=22';
+import { tr, apply, isEn, setLang } from './i18n.js?v=22';
 const $ = (s) => document.querySelector(s), T = new URLSearchParams(location.search), TEST = T.has('test'), touchDev = matchMedia('(pointer: coarse)').matches;
 const KEY = 'sasa-return-v1'; let sv = { best: 0, wins: 0, shake: true, easy: false }; try { sv = { ...sv, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壞檔當沒玩過 */ } const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { /* 無痕 */ } };
 let count = () => {}; const counter = TEST ? Promise.resolve((c) => (window.__sent ||= []).push(c)) : import('../../js/shop_count.js?v=1').then((m) => (count = m.hit)); counter.catch(() => {}); const fn = makeFunnel({ send: (c) => counter.then((h) => h(c)).catch(() => {}), mobile: touchDev, fresh: !sv.runs });
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = u; });
-const V = '?v=21'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, trial = null, tab = '', level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
+const V = '?v=22'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, trial = null, tab = '', level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
 const cv = $('#cv'), keys = new Set(), ptr = { x: 0, y: 0 };
 
 async function boot() {
@@ -186,7 +186,7 @@ function roll(mouse) { let [x, y] = dir(); if (!x && !y && mouse) { x = ptr.x - 
 // ── 每一格 ──
 let pulN = 0, pulQ = 0, last = 0, slowN = 0, bad = 0;
 function loop(now) {
-  requestAnimationFrame(loop); const raw = last ? (now - last) / 1000 : 0.016; last = now; const dt = Math.min(raw, 0.05);
+  requestAnimationFrame(loop); const raw = last ? Math.max(0, now - last) / 1000 : 0.016; last = now; const dt = Math.min(raw, 0.05);
   if (mode !== 'pause') { slowN++; if (raw > 0.026) bad++; if (slowN >= 150) { if (bad > 95) R.setLow(); slowN = bad = 0; } }
   let scale = 1; const drawing = mode === 'play' && stroke && (stroke.len || 0) > 26;
   if (drawing) { focus = Math.max(0, focus - dt); if (focus > 0) scale = D.draw.slow; tired = focus <= 0; } else { focus = Math.min(inkMax(), focus + dt * D.draw.regen * (trial?.ink || 1)); tired = false; } hush(drawing && !tired);

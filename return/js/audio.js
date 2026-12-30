@@ -69,7 +69,7 @@ const FX = {
   win: (t) => [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, k) => T(f, t + k * 0.13, 0.8, { v: 0.14, type: 'triangle' })), lose: (t) => [523, 466, 392, 311].forEach((f, k) => T(f, t + k * 0.18, 0.5, { v: 0.13 })), nope: (t) => T(240, t, 0.12, { to: 200, v: 0.08, type: 'square' }),
 };
 const last = {};
-export function play(k, i) { if (!ac || !on || !FX[k]) return; const t = ac.currentTime, gap = { hit: 0.035, fire: 0.09, pen: 0.05, block: 0.05, die: 0.05 }[k] || 0.03; if (t - (last[k] || -1) < gap) return; last[k] = t; try { FX[k](t + 0.005, i); } catch { /* 太多聲音就跳過 */ } }
+export function play(k, i) { globalThis.__fxlog?.push([k, i]); /* 拍預告時記下來，之後重做一條乾淨的聲音 */ if (!ac || !on || !FX[k]) return; const t = ac.currentTime, gap = { hit: 0.035, fire: 0.09, pen: 0.05, block: 0.05, die: 0.05 }[k] || 0.03; if (t - (last[k] || -1) < gap) return; last[k] = t; try { FX[k](t + 0.005, i); } catch { /* 太多聲音就跳過 */ } }
 // 配樂：雨夜音樂盒。標題只有音樂盒，小怪加低音，大王加鼓、加快
 const SONG = {
   title: { bpm: 76, ch: [[196, 294, 392, 494], [165, 247, 330, 494], [131, 196, 330, 392], [147, 220, 294, 440]], mel: [7, -1, 5, -1, 4, 5, -1, 2, 4, -1, 5, 7, -1, 5, 4, -1] },

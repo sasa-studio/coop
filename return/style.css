@@ -90,3 +90,4 @@ h1 { font-weight: 400; text-align: center; line-height: 1.06; paint-order: strok
 #ask h2 { word-break: keep-all; overflow-wrap: anywhere; } @media (max-width: 600px) { #ask h2 { font-size: 21px; } } @media (max-width: 380px) { .opts { gap: 6px; } .opt { padding: 6px 10px; font-size: 17px; } #ask .tip { margin-top: 6px; } }
 @media (max-height: 480px) { #end:not(.tr) #b-again, #end:not(.tr) .b-wish { display: inline-block; width: calc(50% - 6px); margin-right: 4px; } #end:not(.tr) .b-wish { margin-right: 0; } }
 @media (max-height: 600px) and (max-width: 600px) { #ask .tip { display: none; } }
+#boss em { padding: 3px 7px; border-radius: 13px; background: #17273bd9; } /* 階段小點在亮的天空上也看得清楚 */
