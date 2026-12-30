@@ -155,5 +155,31 @@
     { "id": "close", "name": "貼身回敬", "text": "在沙沙身邊收到的，威力變兩倍" },
     { "id": "mirror", "name": "彈回去牆", "text": "撞到星光牆的，也會變成金色飛回去" },
     { "id": "comet", "name": "星塵翻滾", "text": "翻滾碰到的水滴，直接變金色" }
+  ],
+  "trials": [
+    {"id": "whale1", "lv": "whale", "name": "一網打盡", "goal": "一圈收 10 滴，做到 6 次", "boss": {"phase": 1, "seq": ["ring", "fan", "stream"]}, "job": {"on": "capture", "min": {"n": 10}, "need": 6}, "time": 80, "gold": {"t": 30}, "free": 1},
+    {"id": "whale2", "lv": "whale", "name": "細水長流", "goal": "14 圈以內，收 4 滴做到 10 次", "boss": {"phase": 1, "seq": ["fan", "ring", "stream", "big"]}, "job": {"on": "capture", "min": {"n": 4}, "need": 10}, "time": 90, "gold": {"rings": 11}, "rings": 14, "ink": 0.6},
+    {"id": "fox1", "lv": "fox", "name": "一箭雙狐", "goal": "一圈收兩個風車頭，做到 4 次", "boss": {"phase": 1, "seq": ["twin", "twin", "fan"]}, "job": {"on": "capture", "min": {"leads": 2}, "need": 4}, "time": 95, "gold": {"t": 25}},
+    {"id": "fox2", "lv": "fox", "name": "這串不要", "goal": "小心紫刺，整串退回 9 次", "boss": {"phase": 1, "seq": ["twin", "hailrow", "snake"]}, "job": {"on": "reverse", "need": 9}, "time": 95, "gold": {"hits": 0}, "hp": 8, "noWall": 1},
+    {"id": "walrus1", "lv": "walrus", "name": "撞個正著", "goal": "用冰柱擋下大王 4 次", "boss": {"phase": 1, "seq": ["ice7", "ram", "fan", "ram"]}, "job": {"on": "smash", "need": 4}, "time": 95, "gold": {"t": 36}, "free": 1},
+    {"id": "walrus2", "lv": "walrus", "name": "省水高手", "goal": "12 圈以內，擋下大王 4 次", "boss": {"phase": 2, "seq": ["ice7", "ram2", "ice7", "ram"]}, "job": {"on": "smash", "need": 4}, "time": 110, "gold": {"rings": 8}, "rings": 12, "hp": 8},
+    {"id": "owl1", "lv": "owl", "name": "左右開鐘", "goal": "連續 9 圈都轉對方向", "boss": {"phase": 2, "seq": ["gears", "gears", "fan"]}, "job": {"on": "capture", "min": {"gears": 3}, "need": 9, "reset": "wrong"}, "time": 90, "gold": {"t": 35}},
+    {"id": "owl2", "lv": "owl", "name": "我偏要順", "goal": "只用順時針，收 3 顆做到 9 次", "boss": {"phase": 2, "seq": ["gearmix", "gears"]}, "job": {"on": "capture", "min": {"gears": 3}, "is": {"turn": 1}, "need": 9}, "time": 95, "gold": {"t": 24}},
+    {"id": "bat1", "lv": "bat", "name": "一次唱好", "goal": "連續唱對 7 次，唱錯重來", "boss": {"phase": 0, "seq": ["song", "fan", "song"]}, "job": {"on": "release", "need": 7, "reset": "offkey"}, "time": 100, "gold": {"t": 30}},
+    {"id": "bat2", "lv": "bat", "name": "點歌不挑", "goal": "三種旋律各唱對 3 次", "boss": {"phase": 2, "seq": ["song", "songmix", "song"]}, "job": {"on": "release", "by": "tune", "each": 3, "need": 9}, "time": 120, "gold": {"t": 62}},
+    {"id": "hippo1", "lv": "hippo", "name": "一口吃胖", "goal": "一圈就讓泡泡飛走，做到 5 次", "boss": {"phase": 1, "seq": ["tide", "bubbles", "bubfan"]}, "job": {"on": "launch", "is": {"mix": false}, "need": 5}, "time": 95, "gold": {"t": 32}},
+    {"id": "hippo2", "lv": "hippo", "name": "慢慢養大", "goal": "養大過的泡泡，送走 3 顆", "boss": {"phase": 0, "seq": ["bubbles", "fan", "bubbles"]}, "job": {"on": "launch", "is": {"mix": true}, "need": 3}, "time": 110, "gold": {"hits": 1}, "ink": 0.7},
+    {"id": "penguin1", "lv": "penguin", "name": "放著就好", "goal": "讓 26 顆自己飛回去", "boss": {"phase": 1, "seq": ["magmix", "magfan", "pulse"]}, "job": {"on": "caught", "need": 26}, "time": 85, "gold": {"rings": 2}},
+    {"id": "penguin2", "lv": "penguin", "name": "今天換邊", "goal": "紅、藍各收 4 顆做到 4 次", "boss": {"phase": 1, "seq": ["magfan", "pulse", "magfan"]}, "job": {"on": "capture", "min": {"mags": 4}, "by": "pole", "each": 4, "need": 8}, "time": 110, "gold": {"hits": 0}},
+    {"id": "tanuki1", "lv": "tanuki", "name": "一串好事", "goal": "一次連 5 顆以上，做到 5 次", "boss": {"phase": 2, "seq": ["toss", "toss", "tossfan"]}, "job": {"on": "chainup", "min": {"n": 5}, "need": 5}, "time": 110, "gold": {"t": 32}},
+    {"id": "tanuki2", "lv": "tanuki", "name": "點了就跑", "goal": "不搬煙火，直接還擊 5 次", "boss": {"phase": 1, "seq": ["toss", "tossfan", "fan"]}, "job": {"on": "chainup", "need": 5, "minus": "huddle"}, "time": 100, "gold": {"hits": 1}, "noWall": 1},
+    {"id": "bear1", "lv": "bear", "name": "有蜜快潑", "goal": "存 6 滴以內就潑，潑中 6 次", "boss": {"phase": 0, "seq": ["honeyfan", "honeymix"]}, "job": {"on": "glop", "max": {"n": 6}, "need": 6}, "time": 90, "gold": {"t": 18}, "free": 1},
+    {"id": "bear2", "lv": "bear", "name": "捨不得吃", "goal": "罐子裝滿再潑，做到 3 次", "boss": {"phase": 1, "seq": ["honeymix", "swarm", "honeyfan"]}, "job": {"on": "pour", "min": {"n": 14}, "need": 3}, "time": 110, "gold": {"hits": 0}, "hp": 6},
+    {"id": "peacock1", "lv": "peacock", "name": "隔空抓羽", "goal": "收 5 片藍色鏡片，做到 9 次", "boss": {"phase": 1, "seq": ["glassaim", "twinfan", "glassaim"]}, "job": {"on": "capture", "min": {"glass": 5}, "need": 9}, "time": 95, "gold": {"t": 23}},
+    {"id": "peacock2", "lv": "peacock", "name": "一筆兩用", "goal": "一圈左右都收到，做到 9 次", "boss": {"phase": 2, "seq": ["twinfan", "fullbloom", "twinfan"]}, "job": {"on": "both", "need": 9}, "time": 105, "gold": {"hits": 0}, "noWall": 1},
+    {"id": "tiger1", "lv": "tiger", "name": "提早下班", "goal": "一圈收 6 顆雷彈，做到 8 次", "boss": {"phase": 1, "seq": ["drumring", "drumfan"]}, "job": {"on": "capture", "min": {"beats": 6}, "need": 8}, "time": 85, "gold": {"best": 11}},
+    {"id": "tiger2", "lv": "tiger", "name": "跟著心跳", "goal": "連續對準 6 拍，沒對到重來", "boss": {"phase": 0, "seq": ["drumfan", "drumring"]}, "job": {"on": "ontime", "is": {"g": 2}, "need": 6, "reset": "offbeat"}, "time": 100, "gold": {"t": 20}},
+    {"id": "dragon1", "lv": "dragon", "name": "風雷補考", "goal": "風和雷各成功 6 次", "boss": {"phase": 1, "seq": ["gears", "drumfan", "gears", "drumring"]}, "job": {"on": "sky", "by": "i", "keys": [1, 3], "each": 6, "need": 12}, "time": 105, "gold": {"hits": 0}, "hp": 8},
+    {"id": "dragon2", "lv": "dragon", "name": "彩虹畢業考", "goal": "放出 3 次彩虹", "boss": {"phase": 2, "seq": ["allsky", "gears", "bubfan", "drumfan"]}, "job": {"on": "rainbow", "need": 3}, "time": 120, "gold": {"hits": 1}, "hp": 8}
   ]
 }
