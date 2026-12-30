@@ -19,17 +19,17 @@ export function makeWorld(D) {
     const cx = 90 + R() * (SIZE - 180), cy = 90 + R() * (SIZE - 180), n = 1 + Math.floor(R() * 3);
     for (let j = 0; j < n; j++) { const x = cx + (R() - 0.5) * 170, y = cy + (R() - 0.5) * 130; if (x < 70 || y < 70 || x > SIZE - 70 || y > SIZE - 70 || !clear(x, y, 60) || roadD(x, y) < 78) continue; const k = KIND[regionAt(x, y)][Math.floor(R() * 5)], s = 0.85 + R() * 0.4; if (near(x, y, RAD[k] * s + 30)) continue; props.push({ x, y, k, s, r: RAD[k] * s, v: Math.floor(R() * 4) }); }
   }
+  // 新手區：營地旁邊一定有三小群最弱的，附近不放別的怪
+  for (const [x, y, n] of [[2130, 2880, 3], [1760, 3080, 3], [2240, 3290, 4]]) packs.push({ id: packs.length, ri: 0, x, y, lv: 1, n, mob: ['slime', 'slime', 'slime', 'heat'], rare: 1 });
   D.regions.forEach((g, ri) => {
     const L = Object.values(LAIR)[ri]; let c = 0;
     for (let i = 0; i < 4000 && c < g.packs; i++) {
-      const x = 160 + R() * (SIZE - 320), y = 160 + R() * (SIZE - 320); if (regionAt(x, y) !== ri || !clear(x, y, 120) || packs.some((p) => hyp(p.x - x, p.y - y) < 330) || near(x, y, 30)) continue;
+      const x = 160 + R() * (SIZE - 320), y = 160 + R() * (SIZE - 320); if (regionAt(x, y) !== ri || !clear(x, y, 120) || packs.some((p) => hyp(p.x - x, p.y - y) < (p.id > 2 ? 330 : 470)) || near(x, y, 30)) continue;
       const dc = hyp(x - CAMP.x, y - CAMP.y), dl = hyp(x - L.x, y - L.y), u = Math.max(0, Math.min(1, dc / (dc + dl))), lv = Math.round(g.lv[0] + (g.lv[1] - g.lv[0]) * u * 1.0);
-      packs.push({ id: packs.length, ri, x, y, lv, n: 2 + Math.floor(R() * 2) + (u > 0.45 ? 1 : 0), mob: Array.from({ length: 6 }, () => g.mob[Math.floor(R() * g.mob.length)]), rare: R() }); c++;
+      packs.push({ id: packs.length, ri, x, y, lv, n: 2 + Math.floor(R() * 2) + (u > 0.45 ? 1 : 0), mob: Array.from({ length: 6 }, () => g.mob[Math.floor(R() * g.mob.length)]), rare: dc < 1000 ? (R(), 1) : R() }); c++; // 營地附近不出強化怪
     }
     for (let i = 0, k = 0; i < 4000 && k < 4; i++) { const x = 160 + R() * (SIZE - 320), y = 160 + R() * (SIZE - 320); if (regionAt(x, y) !== ri || !clear(x, y, 40) || near(x, y, 40) || roadD(x, y) < 160 || chests.some((q) => hyp(q.x - x, q.y - y) < 600)) continue; chests.push({ id: chests.length, ri, x, y }); k++; }
   });
-  // 新手區：營地旁邊一定有一小群最弱的
-  packs.push({ id: packs.length, ri: 0, x: 2130, y: 2880, lv: 1, n: 3, mob: ['slime', 'slime', 'slime'], rare: 1 });
   const grid = new Map(), G = 200; for (const p of props) for (let i = Math.floor((p.x - 60) / G); i <= Math.floor((p.x + 60) / G); i++) for (let j = Math.floor((p.y - 60) / G); j <= Math.floor((p.y + 60) / G); j++) { const k = i * 1000 + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
   const at = (x, y) => grid.get(Math.floor(x / G) * 1000 + Math.floor(y / G)) || [];
   return { props, packs, chests, roadD, at,
