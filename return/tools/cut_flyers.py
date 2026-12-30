@@ -1,5 +1,5 @@
 """會飛的大王：發條鐘鴞王、回音蝠王。四個姿勢＋零件＋小怪（黑底、白底各一張截圖）切成 webp，更新 atlas.json。
-用法：python3 cut_flyers.py owl|bat|hippo|penguin 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
+用法：python3 cut_flyers.py owl|bat|hippo|penguin|tanuki 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
 import sys, json, os
 import numpy as np
 from PIL import Image
@@ -28,13 +28,17 @@ CFG = {
               'parts': [('b1', 'pa', (140, 128, 272, 262), 0.9), ('b2', 'pa', (428, 72, 662, 312), 0.75), ('b3', 'pa', (782, 8, 1126, 357), 0.7), ('bg', 'pa', (202, 345, 528, 677), 0.74), ('pop', 'pa', (664, 360, 1025, 650), 0.6)], 'mobs': ('otters', [('otter', (105, 130, 530, 580)), ('otter_a', (708, 130, 1155, 582))], 0.58)},
     'penguin': {'pose': {'idle': (430, 672, 90, 840), 'spit': (430, 672, 25, 840), 'charge': (430, 672, 160, 840), 'dizzy': (430, 672, 110, 840)}, 'top': 12, 'bot': 690, 'hat': {'dizzy': (520, 57, 0.33), None: (447, 45, 0)},
                 'parts': [('magR', 'pa', (222, 30, 548, 345), 0.5), ('magB', 'pa', (685, 30, 1012, 345), 0.5), ('red', 'pa', (48, 358, 372, 686), 0.42), ('blue', 'pa', (453, 358, 778, 686), 0.42), ('mgold', 'pa', (856, 358, 1182, 686), 0.42)], 'mobs': ('seals', [('seal', (90, 165, 555, 565)), ('seal_a', (705, 165, 1175, 565))], 0.56)},
+    'tanuki': {'pose': {n: (420, 668, 20, 930) for n in ('idle', 'spit', 'charge', 'dizzy')}, 'top': 20, 'bot': 692,
+               'parts': [('fw0', 'pa', (165, 68, 372, 325), 0.5), ('fw1', 'pa', (500, 0, 728, 325), 0.5), ('fwg', 'pa', (795, 68, 1072, 325), 0.5), ('bl1', 'pa', (175, 330, 560, 690), 0.8), ('bl2', 'pa', (665, 330, 1060, 690), 0.8)], 'mid': {'fw0': (268, 226), 'fw1': (601, 226), 'fwg': (935, 226)}, 'mobs': ('cubs', [('cub', (0, 110, 590, 612)), ('cub_a', (640, 110, 1205, 612))], 0.48)},
 }[who]
 fr, meta = [], {}
 for n, (px, py, x0, x1) in CFG['pose'].items():
     p, x, y = crop(rgba(n), S, (x0, CFG['top'], x1, CFG.get('bot', 655))); fr.append((n, p)); meta[n] = {'piv': [round((px - x) * S, 1), round((py - y) * S, 1)]}
     if 'hat' in CFG: hx, hy, ha = CFG['hat'].get(n, CFG['hat'][None]); meta[n]['hat'] = [round((hx - x) * S, 1), round((hy - y) * S, 1), ha]
 cache = {n: rgba(n) for n in ('pa', 'pb')}
-for n, f, b, s in CFG['parts']: fr.append((n, crop(cache[f], s, b)[0]))
+for n, f, b, s in CFG['parts']:
+    p, x, y = crop(cache[f], s, b); fr.append((n, p))
+    if n in CFG.get('mid', {}): cx, cy = CFG['mid'][n]; meta[n] = [round((cx - x) * s, 1), round((cy - y) * s, 1)]  # 球心，畫的時候三種煙火球才會一樣大
 A = json.load(open(f'{out}/atlas.json')); A[who] = sheet(fr, who, 1440); A[who + '_meta'] = meta
 mn, ml, ms = CFG['mobs']; A[mn] = sheet([(n, crop(cache['pb'], ms, b)[0]) for n, b in ml], mn, 2000)
 json.dump(A, open(f'{out}/atlas.json', 'w'))
