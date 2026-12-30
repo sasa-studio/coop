@@ -1,14 +1,14 @@
 // 流程：載入、操作、慢動作、事件變成畫面與聲音、介面。規則在 sim.js、畫面在 render.js。
-import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=9';
-import { makeShapes } from './shapes.js?v=9';
-import { makeRender, C, starPath } from './render.js?v=9';
-import { play, music, unlock, setSound, soundOn, rain, hush, air } from './audio.js?v=9';
-import { tr, apply, isEn, setLang } from './i18n.js?v=9';
+import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=10';
+import { makeShapes } from './shapes.js?v=10';
+import { makeRender, C, starPath } from './render.js?v=10';
+import { play, music, unlock, setSound, soundOn, rain, hush, air } from './audio.js?v=10';
+import { tr, apply, isEn, setLang } from './i18n.js?v=10';
 const $ = (s) => document.querySelector(s), T = new URLSearchParams(location.search), TEST = T.has('test'), touchDev = matchMedia('(pointer: coarse)').matches;
 const KEY = 'sasa-return-v1'; let sv = { best: 0, wins: 0, shake: true, easy: false }; try { sv = { ...sv, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壞檔當沒玩過 */ } const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { /* 無痕 */ } };
 let count = () => {}; if (!TEST) import('../../js/shop_count.js?v=1').then((m) => { count = m.hit; }).catch(() => {});
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = u; });
-const V = '?v=9'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
+const V = '?v=10'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
 const cv = $('#cv'), keys = new Set(), ptr = { x: 0, y: 0 };
 
 async function boot() {
@@ -44,7 +44,7 @@ function finish(win) {
   mode = 'end'; drop(); const e = $('#end'); e.dataset.win = win ? 1 : ''; const L = D.levels[level]; $('#end h2').textContent = tr(win ? L.win[0] : L.lose); let sub = tr(win ? L.win[1] : '再來一次會簡單一點，強化都還在');
   if (win) { count(level === 'whale' ? 'returnend' : `return${level}end`); sv.wins++; const b0 = bestOf(key()); if (!b0 || clock < b0) { if (b0) sub = tr('新紀錄！'); (sv.bests ||= {})[key()] = clock; } const got = 1 | (deaths ? 0 : 2) | (total.hits <= 3 ? 4 : 0); (sv.stars ||= {})[key()] = (sv.stars[key()] || 0) | got; save(); $('#stars').innerHTML = [['打贏了', 1], ['沒輸過', 2], ['被打 3 次以內', 4]].map(([t, b], i) => `<div style="--i:${i}">${star(got & b)}<small>${tr(t)}</small></div>`).join(''); for (let i = 0; i < 3; i++) if (got & (1 << i)) setTimeout(() => mode === 'end' && play('hit', i * 3 + 2), 420 + i * 220); } $('#stars').hidden = !win; $('#end .sub').textContent = sub; $('#stats').innerHTML = stats(); $('#b-again').textContent = tr(win ? '再打一次' : '從這裡再試一次'); const nx = win && [ORDER[ORDER.indexOf(level) + 1]].find((q) => q && (!hard || beaten(q))); $('#b-next').hidden = !nx; if (nx) { $('#b-next').textContent = `${tr('下一位')}${isEn() ? ': ' : '：'}${tr(D.levels[nx].boss)}`; $('#b-next').dataset.lv = nx; need(nx).catch(() => {}); } $('#b-again').classList.toggle('go', !nx); show('end'); $(nx ? '#b-next' : '#b-again').focus({ preventScroll: true });
 }
-const ORDER = ['whale', 'fox', 'walrus', 'owl'], bestOf = (lv) => sv.bests?.[lv] || (lv === 'whale' ? sv.best : 0), key = (lv = level, h = hard) => lv + (h ? '!' : ''), beaten = (lv) => !!(sv.stars?.[lv] || bestOf(lv));
+const ORDER = ['whale', 'fox', 'walrus', 'owl', 'bat'], bestOf = (lv) => sv.bests?.[lv] || (lv === 'whale' ? sv.best : 0), key = (lv = level, h = hard) => lv + (h ? '!' : ''), beaten = (lv) => !!(sv.stars?.[lv] || bestOf(lv));
 const star = (on) => `<svg class="st${on ? ' on' : ''}" viewBox="0 0 32 32"><path d="M16 3.5l3.8 8 8.7 1.1-6.4 6 1.7 8.7L16 23l-7.8 4.3 1.7-8.7-6.4-6 8.7-1.1z"/></svg>`;
 function levels() { const any = ORDER.some(beaten); if (!any) hard = false; $('#modes').hidden = !any; for (const e of document.querySelectorAll('#modes button')) { e.setAttribute('aria-pressed', !!e.dataset.hard === hard); e.onclick = () => { play('tap'); hard = !!e.dataset.hard; levels(); }; }
   { const n = ORDER.filter(beaten).length, e = $('#b-rush'); e.hidden = !any || hard; e.classList.toggle('lock', n < 3); e.innerHTML = `<b>${tr('大王連戰')}</b><small>${n < 3 ? tr('打贏三位大王就能玩') : sv.rush ? `${tr('最佳')} ${tr('連勝')} ${sv.rush.n}${isEn() ? '' : ' 位'}・${mmss(sv.rush.t)}` : tr('愛心帶著走，一口氣打到底')}</small>`; }
