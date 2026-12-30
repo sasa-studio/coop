@@ -6,9 +6,12 @@ import { Ease, Spring, pressBounce, tween, wait } from './feel.js';
 import { HeadTransition } from './transition.js';
 import { Sfx } from './audio.js';
 
-// 舞台寬固定 720；高度跟著螢幕比例在 1280～1600 之間伸縮，長手機不再上下留黑邊
-const W = 720, H_BASE = 1280, H_MAX = 1600;
-let H = H_BASE;
+// 直的螢幕：舞台寬固定 720，高度跟著螢幕比例在 1280～1600 之間伸縮，長手機不再上下留黑邊。
+// 寬的螢幕（電腦、平板橫放）：高度固定 1280，寬度跟著螢幕伸縮，盤面放中間變大，朋友站左邊、步數與目標放右邊。
+const W_TALL = 720, H_BASE = 1280, H_MAX = 1600;
+const W_WIDE = [1600, 3100];             // 寬版舞台的最窄與最寬
+const CELL = { tall: 78, wide: 112 };    // 一格最大多少
+let W = W_TALL, H = H_BASE, WIDE = false;
 const TICK = 0.05;                       // 20 tick/秒（關卡規格）
 const FAST = 2.5;                        // 按住空白處快轉的倍率
 const HITSTOP = 0.05;                    // 拔栓頓幀（秒）：約 3 幀
@@ -37,7 +40,7 @@ const sfx = new Sfx();
 const wipe = new HeadTransition($('wipe'));
 const params = new URLSearchParams(location.search);
 
-let scale = 1, dpr = 1;
+let scale = 1, dpr = 1, cellMax = CELL.tall;
 // 存檔：瀏覽器不給存也要能玩（嵌入框可能擋 localStorage）
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -50,19 +53,33 @@ let timeScale = 1;       // 測試用加速
 
 // ---------------------------------------------------------------- 版面
 function fit() {
-  const h = Math.round(Math.min(H_MAX, Math.max(H_BASE, W * innerHeight / Math.max(1, innerWidth))));
-  if (h !== H) {
-    H = h; BOARD.h = 818 + (H - H_BASE);
-    stage.style.height = H + 'px';
+  const iw = Math.max(1, innerWidth), ih = Math.max(1, innerHeight);
+  // 矮的觸控螢幕（手機橫拿）維持直的舞台加轉直提示：寬版的字在那麼矮的畫面會太小
+  const wide = iw / ih >= 1.25 && ih > 500;
+  const w = wide ? Math.round(Math.min(W_WIDE[1], Math.max(W_WIDE[0], H_BASE * iw / ih))) : W_TALL;
+  const h = wide ? H_BASE : Math.round(Math.min(H_MAX, Math.max(H_BASE, W_TALL * ih / iw)));
+  if (h !== H || w !== W || wide !== WIDE) {
+    const flip = wide !== WIDE;
+    H = h; W = w; WIDE = wide;
+    if (wide) { BOARD.w = Math.min(1040, W - 2 * 500); BOARD.x = (W - BOARD.w) / 2; BOARD.y = 52; BOARD.h = 1166; }
+    else { BOARD.x = 28; BOARD.y = 196; BOARD.w = 664; BOARD.h = 818 + (H - H_BASE); }
+    cellMax = wide ? CELL.wide : CELL.tall;
+    stage.style.width = W + 'px'; stage.style.height = H + 'px';
     stage.style.setProperty('--extra', (H - H_BASE) + 'px');
+    stage.style.setProperty('--side', Math.round(Math.min(560, BOARD.x - 84)) + 'px');
+    stage.style.setProperty('--k', wide ? Math.min(1, (W - 1050) / 1230).toFixed(3) : 1);   // 標題大合照跟著寬度縮
+    stage.classList.toggle('wide', wide);
+    stage.classList.toggle('snug', wide && BOARD.x - 84 < 520);                              // 兩側比較窄（4:3、16:10）
     if (G) layout(G);
+    if (flip && sceneNow) setScene(sceneNow);
   }
-  scale = Math.min(innerWidth / W, innerHeight / H);
+  scale = Math.min(iw / W, ih / H);
   stage.style.transform = `scale(${scale}) translate(-50%, -50%)`;
   dpr = Math.min(2.5, (window.devicePixelRatio || 1) * scale);
   board.width = Math.round(W * dpr); board.height = Math.round(H * dpr);
   fx.width = board.width; fx.height = board.height;
 }
+let sceneNow = null;     // 現在是哪位朋友的房間（換直橫版時要換背景圖）
 addEventListener('resize', fit);
 fit();
 
@@ -139,7 +156,7 @@ function buildLevel(index) {
 function layout(g) {
   const [bx0, by0, bx1, by1] = g.bounds;
   // 右邊留 0.6 格給栓的把手
-  g.cs = Math.floor(Math.min(BOARD.w / (bx1 - bx0 + 0.6), BOARD.h / (by1 - by0), 78));
+  g.cs = Math.floor(Math.min(BOARD.w / (bx1 - bx0 + 0.6), BOARD.h / (by1 - by0), cellMax));
   g.ox = Math.round(BOARD.x + (BOARD.w - g.cs * (bx1 - bx0)) / 2 - bx0 * g.cs);
   g.oy = Math.round(BOARD.y + (BOARD.h - g.cs * (by1 - by0)) / 2 - by0 * g.cs);
   g.top = g.oy + by0 * g.cs;
@@ -336,6 +353,7 @@ function pullPin(p) {
     const { cs, ox, oy } = G;
     // 頓幀：拔掉的瞬間整個畫面停 3 幀（約 0.05 秒）＋輕微震動，「啵」的力道才出得來
     G.hitstop = HITSTOP; G.shake = 1;
+    setBuddy('stand', sceneNow, 0.7);
     // 插銷彈飛：往右上拋出去、邊轉邊掉（拋物線＋旋轉，不是直線滑走）
     p.state = 'fly'; p.t = 0; p.fx = 0; p.fy = 0; p.rot = 0;
     p.vx = cs * (7 + (p.x1 - p.x0) * 0.6); p.vy = -cs * 11; p.vr = 7 + (p.digit.charCodeAt(0) % 3);
@@ -487,6 +505,7 @@ async function win() {
   let i = 0;
   for (const gr of g.grains.values()) if (gr.inGoal) { const d = i++ * 0.012; setTimeout(() => gr.sq.kick(4), d * 1000 / timeScale); }
   sfx.play('win');
+  setBuddy('cheer', sceneNow, 1.8);
   confetti();
   await wait(0.5 / timeScale);
   if (!alive()) return;
@@ -987,18 +1006,34 @@ function updateHud(force) {
 let mimiShown = false;
 // 每關的朋友與表情：default 平常、happy 開場／過關、worried 卡關提示
 const FRIENDS = {
-  mimi: { name: '米米', item: '瓜子', store: '倉庫', stage: '米米的瓜子倉庫', bg: 'art/bg_mimi.webp', default: 'art/mimi_default.webp', happy: 'art/mimi_happy.webp', worried: 'art/mimi_worried.webp' },
-  gaga: { name: '嘎嘎', item: '瓜子', store: '倉庫', stage: '嘎嘎的號外印刷', bg: 'art/bg_gaga.webp', default: 'art/gaga_default.webp', happy: 'art/gaga_happy.webp', worried: 'art/gaga_worried.webp' },
-  hulu: { name: '呼嚕', item: '蜂蜜', store: '蜜罐', stage: '呼嚕的冬天小窩', bg: 'art/bg_hulu.webp', default: 'art/hulu_default.webp', happy: 'art/hulu_happy.webp', worried: 'art/hulu_worried.webp' },
+  mimi: { name: '米米', item: '瓜子', store: '倉庫', stage: '米米的瓜子倉庫', id: 'mimi', bg: 'art/bg_mimi.webp', wide: 'art/bg_mimi_wide.webp', default: 'art/mimi_default.webp', happy: 'art/mimi_happy.webp', worried: 'art/mimi_worried.webp' },
+  gaga: { name: '嘎嘎', item: '瓜子', store: '倉庫', stage: '嘎嘎的號外印刷', id: 'gaga', bg: 'art/bg_gaga.webp', wide: 'art/bg_gaga_wide.webp', default: 'art/gaga_default.webp', happy: 'art/gaga_happy.webp', worried: 'art/gaga_worried.webp' },
+  hulu: { name: '呼嚕', item: '蜂蜜', store: '蜜罐', stage: '呼嚕的冬天小窩', id: 'hulu', bg: 'art/bg_hulu.webp', wide: 'art/bg_hulu_wide.webp', default: 'art/hulu_default.webp', happy: 'art/hulu_happy.webp', worried: 'art/hulu_worried.webp' },
 };
 const friendOf = (data) => FRIENDS[data?.friend] || FRIENDS.mimi;
 for (const f of Object.values(FRIENDS)) for (const k of ['default', 'happy', 'worried', 'bg']) new Image().src = f[k];
 // 每位朋友的場景背景；轉場遮住畫面時才換，玩家看不到跳圖
 function setScene(f) {
-  const bg = stage.querySelector('.bg');
-  if (bg.getAttribute('src') !== f.bg) bg.src = f.bg;
+  sceneNow = f;
+  const bg = stage.querySelector('.bg'), src = WIDE ? f.wide : f.bg;
+  if (bg.getAttribute('src') !== src) {
+    bg.onerror = () => { bg.onerror = null; bg.src = f.bg; };   // 寬版背景抓不到就用直的那張
+    bg.src = src;
+  }
   $('viewport').style.setProperty('--scene', `url(${f.bg})`);
-} // 預先載入，換表情不閃
+  setBuddy('stand', f);
+  // 標題的大合照：輪到誰的房間，誰就站到沙沙旁邊
+  for (const im of document.querySelectorAll('#title-cast img[data-who]')) im.classList.toggle('host', FRIENDS[im.dataset.who] === f);
+}
+// 寬版左邊站著的朋友：stand 平常、cheer 開心、sad 卡關。直版沒有這一塊（CSS 藏起來），舊網頁沒有這個元素就跳過
+function setBuddy(pose, f = sceneNow, bounce = 0) {
+  const el = $('buddy'); if (!el || !f) return;
+  const src = `art/${f.id}_${pose}.webp`;
+  if (el.getAttribute('src') !== src) el.src = src;
+  el.alt = f.name;
+  if (bounce && WIDE) bounceEl(el, bounce);
+}
+// 預先載入，換表情不閃
 function showMimi(text, intro, face = 'default') {
   const m = $('mimi');
   $('mimi-text').textContent = text;
@@ -1008,11 +1043,13 @@ function showMimi(text, intro, face = 'default') {
   m.classList.remove('hidden');
   m.classList.toggle('intro', !!intro);
   mimiShown = true;
+  setBuddy(face === 'worried' ? 'sad' : face === 'happy' ? 'cheer' : 'stand', f, 1.1);
   tween(0.38, Ease.outBack, (k) => { m.style.transform = `scale(${k})`; m.style.opacity = Math.min(1, k * 4); });
 }
 function hideMimi() {
   if (!mimiShown) return;
   mimiShown = false;
+  setBuddy('stand');
   const m = $('mimi');
   tween(0.2, Ease.inBack, (k) => { m.style.transform = `scale(${1 - k})`; }).then(() => { if (!mimiShown) m.classList.add('hidden'); });
 }
@@ -1043,7 +1080,7 @@ function enterLevel(index) {
   $('lv-id').textContent = G.data.id;
   $('lv-title').textContent = G.data.title;
   $('panel').classList.add('hidden');
-  $('screen-title').classList.add('hidden');
+  $('screen-title').classList.add('hidden'); stage.classList.remove('titling');
   $('screen-game').classList.remove('hidden');
   updateHud(true);
   G.appear = 0;
@@ -1065,7 +1102,7 @@ function showTitle() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, board.width, board.height);
   fxCtx.setTransform(1, 0, 0, 1, 0, 0); fxCtx.clearRect(0, 0, fx.width, fx.height);
   $('screen-game').classList.add('hidden');
-  $('screen-title').classList.remove('hidden');
+  $('screen-title').classList.remove('hidden'); stage.classList.add('titling');
   renderLevelGrid();
 }
 
@@ -1119,6 +1156,8 @@ addEventListener('keydown', (e) => {
 
 // 標題：沙沙的頭輕輕呼吸、點他會開心
 const titleSasa = $('title-sasa');
+// 寬版的沙沙是全身照：點他也會開心、跟著呼吸
+const castSasa = $('cast-sasa');
 const breath = new Spring(1, 120, 6);
 let breathT = 0, happyUntil = 0;
 (function titleLoop(now) {
@@ -1128,13 +1167,15 @@ let breathT = 0, happyUntil = 0;
     breath.step(1 / 60);
     const sy = breath.value;
     titleSasa.style.transform = `scale(${1 / Math.sqrt(sy)}, ${sy})`;
-    if (happyUntil && now > happyUntil) { titleSasa.src = 'art/sasa_front.webp'; happyUntil = 0; }
+    if (castSasa) castSasa.style.transform = titleSasa.style.transform;
+    if (happyUntil && now > happyUntil) { titleSasa.src = 'art/sasa_front.webp'; if (castSasa) castSasa.src = 'art/sasa_stand.webp'; happyUntil = 0; }
   }
   requestAnimationFrame(titleLoop);
 })(0);
-titleSasa.addEventListener('pointerdown', () => {
+for (const el of [titleSasa, castSasa]) if (el) el.addEventListener('pointerdown', () => {
   sfx.unlock(); sfx.play('pop');
-  titleSasa.src = 'art/sasa_happy.webp'; happyUntil = performance.now() + 900;
+  titleSasa.src = 'art/sasa_happy.webp'; if (castSasa) castSasa.src = 'art/sasa_cheer.webp';
+  happyUntil = performance.now() + 900;
   breath.kick(-2.5);
 });
 
@@ -1154,6 +1195,7 @@ window.__sasa = {
   },
   speed: (s) => { timeScale = s; },
   wipeBusy: () => wipe.busy,
+  get stageW() { return W; },   // 舞台寬：直版 720，寬版跟著螢幕變
 };
 
 showTitle();
