@@ -347,3 +347,55 @@ button { font-family: inherit; color: inherit; }
   #hud.nocmd ~ #touchbar { bottom: calc(122px + env(safe-area-inset-bottom)); }
 }
 #codex { z-index: 40; }
+
+/* 2026-12-31 標題：拿掉大卡片，分沙漏與四個小國直接當畫面，英雄站在前面的沙地上。
+ * 橫式：招牌左上、按鈕一排在下面；直式：招牌在天空、按鈕兩排。「怎麼玩」改成蓋在上面的一張紙，點旁邊就關。 */
+#title { padding: 0; overflow: hidden; background: #e9b878 url(art/title_wide.webp) center 45% / cover no-repeat; }
+#title .card { position: absolute; inset: 0; width: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+#title .logo { position: absolute; left: 4vw; top: 4.5vh; text-align: center; }
+#title .logo .kicker { display: inline-block; padding: 3px 14px; border: 2.5px solid var(--ink); border-radius: 999px; background: var(--cream); font-size: clamp(13px, 1.9vh, 20px); }
+#title .logo h1 { margin: 6px 0 0; font-size: min(15vh, 8.4vw); -webkit-text-stroke-width: 8px; color: #ffd566; white-space: nowrap; }
+#title .logo .sub { margin-top: 1.6vh; font-size: clamp(15px, 2.4vh, 26px); }
+#title .cast { position: absolute; left: 50%; bottom: 23.5vh; transform: translateX(-50%); height: auto; margin: 0; }
+#title .cast img { height: 21vh; margin: 0 -.4vw; filter: drop-shadow(0 5px 0 rgba(90, 55, 25, .3)); }
+#title .cast img.lead { height: 28vh; }
+#title .lead-t { display: none; }
+#title .modes { position: absolute; left: 50%; bottom: 3.5vh; transform: translateX(-50%); width: min(1500px, 92vw); margin: 0; grid-template-columns: repeat(4, 1fr); gap: 1.1vw; }
+#title .mode { height: 17vh; justify-content: center; padding: 6px; }
+#title .mode img { height: 7.4vh; }
+#title .mode b { font-size: clamp(16px, 2.8vh, 28px); }
+#title .mode small { font-size: clamp(11px, 1.7vh, 17px); }
+#title #m-camp { background: linear-gradient(#ffdf85, #f6b545); }
+#title .how { position: absolute; right: 2.5vw; top: 3.5vh; margin: 0; z-index: 3; }
+#title .how summary { position: relative; list-style: none; padding: 7px 20px; border: 3px solid var(--ink); border-radius: 999px; background: var(--cream); box-shadow: 0 3px 0 rgba(61, 43, 34, .55); font-size: clamp(15px, 2.1vh, 21px); }
+#title .how summary::-webkit-details-marker { display: none; }
+#title .how[open] summary::before { content: ''; position: fixed; inset: 0; background: rgba(43, 34, 48, .55); }
+#title .how[open] ul { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 92vw); max-height: 84vh; overflow: auto; margin: 0; padding: 18px 24px 18px 40px; background: var(--cream); border: 3.5px solid var(--ink); border-radius: 22px; font-size: 15px; }
+#title #promo { position: absolute; right: 2.5vw; top: calc(3.5vh + 58px); margin: 0; }
+#title .best { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); margin: 0; min-height: 0; color: var(--ink); white-space: nowrap; line-height: 3vh; }
+@media (max-aspect-ratio: 1/1) {
+  #title { background-image: url(art/title_tall.webp); background-position: center top; }
+  #title .logo { left: 0; right: 0; top: max(14px, 2.6vh); }
+  #title .logo h1 { font-size: min(17vw, 9vh); }
+  #title .logo .sub { display: none; }
+  #title .cast { bottom: calc(38vh + 8px); }
+  #title .cast img { height: min(11vh, 23vw); margin: 0 -1.4vw; }
+  #title .cast img.lead { height: min(15vh, 31vw); }
+  #title .modes { bottom: 13.5vh; grid-template-columns: 1fr 1fr; gap: 10px; width: min(520px, 92vw); }
+  #title .mode { height: 10.5vh; flex-direction: row; gap: 8px; }
+  #title .mode img { height: 6vh; }
+  #title .mode b { font-size: clamp(17px, 4.8vw, 28px); }
+  #title .mode small { display: none; }
+  #title .how { right: auto; left: 12px; top: auto; bottom: 4.6vh; }
+  #title #promo { right: 12px; top: auto; bottom: 4.4vh; }
+  #title #promo .sasa-line { margin: 0; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #title .logo .kicker { display: none; }
+  #title .logo h1 { font-size: 62px; margin: 0; }
+  #title .mode small { display: none; }
+  #title .mode { flex-direction: row; gap: 8px; height: 56px; }
+  #title .mode img { height: 40px; }
+  #title .cast { bottom: 80px; }
+  #title #promo { top: calc(3.5vh + 46px); }
+}
