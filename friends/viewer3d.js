@@ -1,7 +1,7 @@
 // 3D 檢視：借用麵包坊的模型和卡通材質（bakery/models、bakery/js/friends3d.js），那邊換新模型這裡就跟著新。
 import * as THREE from 'three';
 import { GLTFLoader } from '../bakery/vendor/GLTFLoader.js';
-import { Friend3D, setSkinnedOutlineResolution } from '../bakery/js/friends3d.js';
+import { Friend3D, setSkinnedOutlineResolution, MODEL_VER } from '../bakery/js/friends3d.js?v=20261230';
 
 export async function createViewer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
@@ -59,7 +59,7 @@ export async function createViewer(canvas) {
   return {
     async load(url) {
       if (!cache.has(url)) {
-        const p = new GLTFLoader().loadAsync(url).then((gltf) => new Friend3D(gltf, { height: 1.6 }));
+        const p = new GLTFLoader().loadAsync(url + '?v=' + MODEL_VER).then((gltf) => new Friend3D(gltf, { height: 1.6 }));
         cache.set(url, p); p.catch(() => cache.delete(url)); // 失敗的不留，下次按可以重試
       }
       const next = await cache.get(url);

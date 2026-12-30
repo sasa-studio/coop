@@ -1,5 +1,5 @@
 // 角色：沙沙 2026-12-30 起也用會動的綁骨 3D（老闆同意）；模型讀不到時才退回「預先拍好的 3D」16 方向圖集；
-// 朋友用定案的 Tripo 綁骨 3D（老闆 12/16 定案，跟小鎮同一套模型與外框，會走路、跳、揮手；models/<id>.glb，copy_assets.py 產生）；
+// 朋友用定案的 Tripo 綁骨 3D（跟小鎮同一套模型與外框；呼嚕、石石、呱滴、嘎嘎、噹噹 12/30 換成重做版，會走路、跳、揮手；models/<id>.glb，copy_assets.py 產生）；
 // 模型讀不到時才退回 2.5D 紙偶（原立繪整張，不分件），遊戲照常
 // 動作一律用彈簧／緩動：走路彈跳＋左右搖擺、轉身彈簧、衝刺拉長、被撞轉圈圈、揉麵上下壓、拿東西 Q 彈
 import * as THREE from 'three';
@@ -18,9 +18,9 @@ export const ROSTER = [
   { id: 'guadi', name: '呱滴', art: 'art/guadi.webp', color: '#6cc08b', rig: 1.31 },
   { id: 'shaishai', name: '曬曬', art: 'art/shaishai.webp', color: '#e9a25f', rig: 1.43 },
   { id: 'hulu', name: '呼嚕', art: 'art/hulu.webp', color: '#7d6b5d', rig: 1.55 },
-  { id: 'gaga', name: '嘎嘎', art: 'art/gaga.webp', color: '#4f8fd6', rig: 1.37 },
-  { id: 'shishi', name: '石石', art: 'art/shishi.webp', color: '#c8a26b', rig: 1.43 },
-  { id: 'dangdang', name: '噹噹', art: 'art/dangdang.webp', color: '#5b5b6b', rig: 1.43 },
+  { id: 'gaga', name: '嘎嘎', art: 'art/gaga.webp', color: '#4f8fd6', rig: 1.37, hold: [0.48, 0.4] },
+  { id: 'shishi', name: '石石', art: 'art/shishi.webp', color: '#c8a26b', rig: 1.43, hold: [0.48, 0.4] },
+  { id: 'dangdang', name: '噹噹', art: 'art/dangdang.webp', color: '#5b5b6b', rig: 1.43, hold: [0.48, 0.4] },
   { id: 'lili', name: '栗栗', art: 'art/lili.webp', color: '#b07a4f', rig: 1.31 },
   { id: 'mianmian', name: '棉棉', art: 'art/mianmian.webp', color: '#9ec9ef', rig: 1.43 },
 ];
@@ -90,7 +90,7 @@ export class Character {
     if (this.rig) {
       // 綁骨 3D 朋友：模型面向 +z，跟著 yawG 轉；身體的壓扁拉長、搖擺照舊疊在骨架動作上
       this.body.add(this.rig.root);
-      [this.handY, this.handZ] = r.hold || [r.rig * 0.42, 0.34]; // hold：肚子圓的（沙沙）東西要拿前面一點，才不會陷進肚子
+      [this.handY, this.handZ] = r.hold || [r.rig * 0.42, 0.34]; // hold：[高度, 前後]。肚子圓的要拿前面一點才不會陷進去，頭大身體短的要拿低一點才不會遮住嘴
       this.top = Math.max(1.42, r.rig + 0.12); // 名牌高度：比頭高一點
     } else if (cache.dirs.has(id)) {
       // 預先拍好的 3D：16 個方向的圖集，永遠正對鏡頭，依角色朝向換格
