@@ -48,3 +48,4 @@ h1 { font-weight: 400; text-align: center; line-height: 1.06; paint-order: strok
 @media (max-aspect-ratio: 1/1) { #kings { flex-direction: column; gap: 14px; width: min(400px, 100%); } .king { width: 100%; padding: 10px 14px 12px 10px; gap: 14px; } .king canvas { width: 52%; height: auto; margin: 0; } .king span { flex: 1; text-align: center; } }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { #levels { gap: 8px; } .king { width: 236px; } .king canvas { width: 100%; height: auto; } }
 [hidden] { display: none !important; }
+@media (min-aspect-ratio: 1/1) and (max-width: 1000px) { #kings { flex-wrap: nowrap; gap: 14px; } .king { width: 32%; min-width: 0; padding: 10px 10px 12px; } .king b { font-size: 19px; } }
