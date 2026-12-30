@@ -12,7 +12,7 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380, festival: 460, amber: 900, mirror: 820, thunder: 340, aurora: 640 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5, festival: 0.6, amber: 1.4, mirror: 1.2, thunder: 0.7, aurora: 1 }[k] || 0.35; } // 雨聲換成風聲
+let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380, festival: 460, amber: 900, mirror: 820, thunder: 340, dawn: 1050, aurora: 640 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5, festival: 0.6, amber: 1.4, mirror: 1.2, thunder: 0.7, aurora: 1 }[k] || 0.35; } // 雨聲換成風聲
 export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
 export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? (SONG[mood]?.sync ? 0.18 : 0.07) : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
 function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
@@ -34,6 +34,8 @@ const FX = {
   // 存聲音：泛音往上收；唱回去：直線一個長音、V 兩個音、W 四個音
   listen: (t, i = 0) => { [[523], [523, 784], [523, 784, 659, 1047]][i || 0].forEach((f, k) => { T(f, t + k * 0.09, 0.5, { v: 0.1, type: 'triangle' }); T(f * 2, t + k * 0.09, 0.4, { v: 0.04 }); }); H(t, 0.3, { f: 900, to: 3600, q: 3, v: 0.12, a: 0.1 }); },
   sing: (t, i = 0) => { [[784], [784, 1175], [784, 1175, 988, 1568]][i || 0].forEach((f, k) => { for (const m of [0.5, 1, 1.5]) T(f * m, t + k * 0.08, 0.9, { v: 0.09, type: 'triangle' }); }); T(98, t, 0.5, { to: 60, v: 0.35 }); H(t, 0.6, { f: 700, to: 3000, q: 1.2, v: 0.25, a: 0.12 }); },
+  orb: (t, n = 1) => { const f = [523, 659, 784, 1047][n - 1] || 523; [1, 2, 3].forEach((m, k) => T(f * m, t + k * 0.03, 0.7, { v: 0.12 / m, type: 'triangle' })); H(t, 0.25, { f: 5200, v: 0.05 }); },
+  rainbow: (t) => { [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568].forEach((f, k) => { T(f, t + k * 0.055, 0.8, { v: 0.12, type: 'triangle' }); T(f * 2, t + k * 0.055, 0.5, { v: 0.04 }); }); H(t, 0.9, { f: 700, to: 6500, q: 1.1, v: 0.22, a: 0.3 }); T(131, t, 1, { v: 0.26, type: 'triangle' }); },
   // 太鼓：每一拍一聲；大王戰更低更重。準拍是兩聲清脆的木邊加上往上爬的音
   don: (t, big) => { T(big ? 118 : 140, t, 0.26, { to: big ? 44 : 60, v: big ? 0.42 : 0.3 }); H(t, 0.05, { f: 900, v: 0.12 }); },
   ontime: (t, n = 1) => { const f = PEN[Math.min(12, 3 + n)]; H(t, 0.04, { f: 3200, q: 2, v: 0.3 }); H(t + 0.07, 0.04, { f: 3800, q: 2, v: 0.22 }); [1, 1.5, 2].forEach((m, k) => T(f * m, t + k * 0.05, 0.34, { v: 0.11, type: 'triangle' })); },
@@ -88,6 +90,8 @@ const SONG = {
   // 虎王：由遊戲的拍子推著走（sync），不是照固定速度放
   wavetiger: { bpm: 104, sync: 1, ch: [[147, 220, 294, 349], [131, 196, 262, 330], [147, 220, 294, 349], [175, 262, 349, 440]], mel: [5, -1, 5, 7, 8, -1, 7, -1, 5, -1, 4, 5, 2, -1, 4, -1], bass: 1, hat: 1 },
   bosstiger: { bpm: 104, sync: 1, ch: [[147, 220, 294, 349], [117, 175, 233, 294], [131, 196, 262, 330], [110, 165, 220, 277]], mel: [7, 7, 5, 7, 8, -1, 7, 5, 4, 4, 5, 4, 2, -1, 4, 5], bass: 1, drum: 1, hat: 1 },
+  wavedragon: { bpm: 104, sync: 1, ch: [[131, 196, 262, 330], [147, 220, 294, 349], [175, 262, 349, 440], [196, 247, 294, 392]], mel: [7, -1, 5, 4, 5, -1, 7, 8, 9, -1, 8, 7, 5, -1, 7, -1], bass: 1, hat: 1 },
+  bossdragon: { bpm: 104, sync: 1, ch: [[165, 247, 330, 392], [131, 196, 262, 330], [147, 220, 294, 370], [175, 262, 349, 440]], mel: [9, 8, 7, 5, 7, -1, 8, 9, 10, 9, 8, 7, 5, 7, 4, 5], bass: 1, drum: 1, hat: 1 },
   wavepeacock: { bpm: 108, ch: [[165, 247, 330, 392], [147, 220, 294, 370], [131, 196, 262, 330], [123, 185, 247, 311]], mel: [7, -1, 5, -1, 4, 5, -1, 7, 8, -1, 7, -1, 5, 4, -1, -1], bass: 1, hat: 1 },
   bosspeacock: { bpm: 150, ch: [[165, 247, 330, 392], [156, 233, 311, 370], [147, 220, 294, 349], [185, 247, 311, 440]], mel: [7, 8, 7, 5, -1, 4, 5, 7, 8, 7, 5, 4, -1, 2, 4, -1], bass: 1, drum: 1, hat: 1 },
   wavebear: { bpm: 116, ch: [[131, 196, 262, 330], [175, 262, 349, 440], [147, 220, 294, 349], [196, 247, 294, 392]], mel: [4, -1, 5, 7, -1, 5, 4, -1, 2, -1, 4, 5, -1, 4, 2, -1], bass: 1, hat: 1 },
