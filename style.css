@@ -316,3 +316,8 @@ body.touch .screen, body.touch .screen * { touch-action: pan-y; }
   #screen-title #world-tabs .wt { padding: 2px 8px; }
 }
 #screen-title .lv.locked .bt { opacity: .4; }
+
+/* 標題畫面：通往全部作品 */
+#all-link { align-self: center; padding: 12px 4px; font-size: 16px; white-space: nowrap; color: var(--line); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 720px), (max-height: 460px) { #all-link { font-size: 14px; } }
+@media (max-width: 480px) { #screen-title .start-row { flex-wrap: wrap; justify-content: center; row-gap: 2px; } #all-link { flex-basis: 100%; text-align: center; } }
