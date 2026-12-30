@@ -1,14 +1,14 @@
 // 流程：載入、操作、慢動作、事件變成畫面與聲音、介面。規則在 sim.js、畫面在 render.js。
-import { makeGame, readStroke } from './sim.js?v=6';
-import { makeShapes } from './shapes.js?v=6';
-import { makeRender, C, starPath } from './render.js?v=6';
-import { play, music, unlock, setSound, soundOn, rain, hush, air } from './audio.js?v=6';
-import { tr, apply, isEn, setLang } from './i18n.js?v=6';
+import { makeGame, readStroke } from './sim.js?v=7';
+import { makeShapes } from './shapes.js?v=7';
+import { makeRender, C, starPath } from './render.js?v=7';
+import { play, music, unlock, setSound, soundOn, rain, hush, air } from './audio.js?v=7';
+import { tr, apply, isEn, setLang } from './i18n.js?v=7';
 const $ = (s) => document.querySelector(s), T = new URLSearchParams(location.search), TEST = T.has('test'), touchDev = matchMedia('(pointer: coarse)').matches;
 const KEY = 'sasa-return-v1'; let sv = { best: 0, wins: 0, shake: true, easy: false }; try { sv = { ...sv, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壞檔當沒玩過 */ } const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { /* 無痕 */ } };
 let count = () => {}; if (!TEST) import('../../js/shop_count.js?v=1').then((m) => { count = m.hit; }).catch(() => {});
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = u; });
-const V = '?v=6'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0 }, told = {}, cheer = 0;
+const V = '?v=7'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0 }, told = {}, cheer = 0;
 const cv = $('#cv'), keys = new Set(), ptr = { x: 0, y: 0 };
 
 async function boot() {
@@ -21,7 +21,7 @@ const art = (n, k = n) => (IM[k] ? Promise.resolve() : load(`assets/${n}.webp${V
 const need = (lv) => (wait[lv] ||= Promise.all(ART[lv].map((a) => art(...a))).catch((e) => { wait[lv] = null; throw e; }));
 function setLevel(lv) { if (lv === level) return; level = lv; R.level(D.levels[lv]); arena = wantArena(); R.resize(innerWidth, innerHeight, D.arenas[D.levels[lv].arena + arena]); R.warm(); }
 const wantArena = () => (innerHeight > innerWidth * 1.05 ? 'tall' : 'wide');
-function size() {
+function size() { if (!R) return; // 還在載入時轉螢幕，等載完再排版
   const a = wantArena(), w = innerWidth, h = innerHeight; if (a !== arena || !G) { arena = a; if (G && G.over !== 'win' && mode !== 'title') { const o = G, back = { ups: o.ups, stage: o.stage, assist: deaths }; if (o.pick) back.stage = o.stage; G = makeGame(D, { arena, level, seed: Date.now() & 0xffff, ...back }); G.hero.hp = Math.max(4, o.hero.hp); G.charge = o.charge; stroke = null; } else if (!G || mode === 'title') demo(); else return R.resize(w, h, G.A); }
   R.resize(w, h, D.arenas[D.levels[level].arena + arena]);
 }
@@ -65,10 +65,10 @@ function ups() { const e = $('#ups'); e.innerHTML = ''; for (const id in G.ups) 
 // ── 事件 → 畫面、聲音 ──
 const ON = {
   capture(e) { const big = e.n >= 8 || e.big; play('capture', e.n); R.flash(e.pts, C.mint, e.n); R.burst(e.cx, e.cy, 6 + Math.min(8, e.n), C.gold, { v: 360, up: 60 }); { let x0 = 1e9, y0 = 1e9; for (const p of e.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); } if (!e.turned && e.n > (e.ices || 0)) R.text(e.big ? tr('包起來，丟回去！') : `×${e.n}`, x0 + 6, Math.max(y0 - 4, 96), { size: e.big ? 40 : Math.min(58, 36 + e.n * 1.2), col: e.n >= 8 ? C.gold : '#eafffa' }); } if (big) { stop = 0.07; R.shake(5); } if (navigator.vibrate && ptype !== 'mouse') navigator.vibrate(big ? 26 : 12); if (G.st.id === 'intro' && level !== 'walrus') { if (G.caps === 1) say(level === 'fox' ? '就是這樣！再一次' : '接得好！再一次', 2.6); else say(ptype === 'mouse' && !touchDev ? 'WASD 走路，空白鍵翻滾' : '點一下地面，翻滾躲開', 3.4); } },
-  lane() { play('chain'); once('lane', '快圈住路上的冰球，變成冰柱！', 3.4); }, pillar(e) { play('wall'); R.ring(e.x, e.y, C.mint, 10, 90, 0.35, 9); R.burst(e.x, e.y - 40, 9, '#c9fff0', { v: 230, up: 110 }); }, ram(e) { play('ram'); R.shake(7); },
+  lane() { play('chain'); once('lane', '快圈住路上的冰球，變成冰柱！', 3.4); }, pillar(e) { play('wall'); const h = G.hero; R.zap(e.x, e.y - 60, C.mint, [h.x + h.face * 58, h.y - 74]); R.ring(e.x, e.y, C.mint, 10, 90, 0.35, 9); R.burst(e.x, e.y - 40, 9, '#c9fff0', { v: 230, up: 110 }); }, ram(e) { play('ram'); R.shake(7); },
   skate(e) { if (Math.random() < 0.55) R.burst(e.x, e.y, 2, '#e9f8ff', { v: 190, up: 90, s: 'puff', r: 0.5, l: 0.7 }); R.shake(3); }, skid(e) { play('hail'); R.shake(8); R.burst(e.x, e.y, 14, '#e9f8ff', { v: 380, up: 120, s: 'puff', r: 0.6 }); }, shatter(e) { R.burst(e.x, e.y, 7, '#bfe6fa', { v: 220 }); },
-  smash(e) { play('smash'); R.shake(20); R.white(0.35); stop = 0.16; R.burst(e.x, e.y - 70, 30, '#8ff0d8', { v: 620, up: 160, r: 1.4 }); R.burst(e.x, e.y - 70, 18, C.gold, { v: 520, up: 140 }); R.ring(e.x, e.y - 60, '#fff3c4', 30, 220, 0.4, 14, 1); R.text(tr('撞到了！'), e.x, e.y - 170, { size: 46, col: C.gold }); if (G.st.id === 'intro' && G.caps === 1) say('就是這樣！再一次', 2.6); else if (G.st.id === 'boss') once('smash', '暈了！快打', 2.2); },
-  chain() { play('chain'); }, reverse(e) { play('reverse', e.n); stop = Math.max(stop, 0.1); R.shake(6); R.ring(e.x, e.y, C.gold, 20, 150, 0.4, 11, 1); R.text(tr('整串還你！'), e.x, e.y - 70, { size: 40, col: C.gold }); }, spin(e) { play('dizzy'); R.shake(10); R.burst(e.x, e.y, 22, '#f3d3a0', { v: 460, up: 120, s: 'puff', r: 0.7 }); },
+  smash(e) { play('smash'); R.shake(20); R.white(0.35); stop = 0.16; R.burst(e.x, e.y - 70, 30, '#8ff0d8', { v: 620, up: 160, r: 1.4 }); R.burst(e.x, e.y - 70, 18, C.gold, { v: 520, up: 140 }); R.ring(e.x, e.y - 60, '#fff3c4', 30, 220, 0.4, 14, 1); R.text(tr('撞到了！'), e.x, e.y - 300, { size: 46, col: C.gold }); if (G.st.id === 'intro' && G.caps === 1) say('就是這樣！再一次', 2.6); else if (G.st.id === 'boss') once('smash', '暈了！快打', 2.2); },
+  chain() { play('chain'); }, reverse(e) { play('reverse', e.n); stop = Math.max(stop, 0.1); R.shake(6); R.text(tr('整串還你！'), e.x, e.y - 118, { size: 38, col: C.gold }); }, spin(e) { play('dizzy'); R.shake(10); R.burst(e.x, e.y, 22, '#f3d3a0', { v: 460, up: 120, s: 'puff', r: 0.7 }); },
   puff(e) { for (const [x, y] of e.list.slice(0, 10)) R.burst(x, y, 3, '#f3d3a0', { v: 150 }); if (e.only && (told.lead = (told.lead || 0) + 1) < 4) say('要圈到最前面、有風車的那顆', 3.4); },
   empty(e) { play('empty'); R.flash(e.pts, C.mint, 0); }, nope(e) { play('nope'); say('紫色的收不了，畫一條線擋住'); }, dazed(e) { R.burst(e.x, e.y - 40, 5, C.gold, { v: 160 }); },
   hit(e) { play(e.big ? 'bighit' : 'hit', e.i); R.burst(e.x, e.y, e.big ? 26 : 5, C.gold, { v: e.big ? 520 : 250 }); if (e.big) { R.ring(e.x, e.y, '#fff3c4', 20, 130, 0.32, 9, 1); R.shake(e.boss ? 13 : 7); stop = 0.09; } else { R.ring(e.x, e.y, C.gold, 6, 46, 0.22, 7, 1); R.shake(2.4); } if (e.boss) R.text(String(e.dmg), G.boss.x + 20, G.boss.y - 175, { key: 'boss', n: e.dmg, size: 38, col: C.gold }); else R.text(String(e.dmg), e.x, e.y - 60, { key: 'm' + Math.round(e.x / 90), n: e.dmg, size: 32, col: C.gold }); },
