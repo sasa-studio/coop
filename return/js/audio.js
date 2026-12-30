@@ -12,9 +12,9 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380, festival: 460, amber: 900, mirror: 820, aurora: 640 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5, festival: 0.6, amber: 1.4, mirror: 1.2, aurora: 1 }[k] || 0.35; } // 雨聲換成風聲
+let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380, festival: 460, amber: 900, mirror: 820, thunder: 340, aurora: 640 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5, festival: 0.6, amber: 1.4, mirror: 1.2, thunder: 0.7, aurora: 1 }[k] || 0.35; } // 雨聲換成風聲
 export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
-export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? 0.07 : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
+export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? (SONG[mood]?.sync ? 0.18 : 0.07) : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
 function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
 function H(t, d, { f = 1000, to = 0, q = 0.8, v = 0.2, type = 'bandpass', a = 0.01, dst = out } = {}) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(dst); s.start(t, Math.random()); s.stop(t + d + 0.02); }
 const PEN = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637]; // 五聲音階：連續命中一路往上爬
@@ -34,6 +34,10 @@ const FX = {
   // 存聲音：泛音往上收；唱回去：直線一個長音、V 兩個音、W 四個音
   listen: (t, i = 0) => { [[523], [523, 784], [523, 784, 659, 1047]][i || 0].forEach((f, k) => { T(f, t + k * 0.09, 0.5, { v: 0.1, type: 'triangle' }); T(f * 2, t + k * 0.09, 0.4, { v: 0.04 }); }); H(t, 0.3, { f: 900, to: 3600, q: 3, v: 0.12, a: 0.1 }); },
   sing: (t, i = 0) => { [[784], [784, 1175], [784, 1175, 988, 1568]][i || 0].forEach((f, k) => { for (const m of [0.5, 1, 1.5]) T(f * m, t + k * 0.08, 0.9, { v: 0.09, type: 'triangle' }); }); T(98, t, 0.5, { to: 60, v: 0.35 }); H(t, 0.6, { f: 700, to: 3000, q: 1.2, v: 0.25, a: 0.12 }); },
+  // 太鼓：每一拍一聲；大王戰更低更重。準拍是兩聲清脆的木邊加上往上爬的音
+  don: (t, big) => { T(big ? 118 : 140, t, 0.26, { to: big ? 44 : 60, v: big ? 0.42 : 0.3 }); H(t, 0.05, { f: 900, v: 0.12 }); },
+  ontime: (t, n = 1) => { const f = PEN[Math.min(12, 3 + n)]; H(t, 0.04, { f: 3200, q: 2, v: 0.3 }); H(t + 0.07, 0.04, { f: 3800, q: 2, v: 0.22 }); [1, 1.5, 2].forEach((m, k) => T(f * m, t + k * 0.05, 0.34, { v: 0.11, type: 'triangle' })); },
+  encore: (t) => { [0, 0.09, 0.18, 0.24, 0.3].forEach((d, k) => { T(150 + k * 14, t + d, 0.16, { to: 60, v: 0.34 }); H(t + d, 0.04, { f: 1200, v: 0.14 }); }); [784, 1047, 1319, 1568].forEach((f, k) => T(f, t + 0.3 + k * 0.05, 0.5, { v: 0.1, type: 'triangle' })); },
   both: (t) => { [784, 988, 1175, 1568].forEach((f, k) => { T(f, t + k * 0.055, 0.32, { v: 0.11, type: 'triangle' }); T(f * 2.01, t + k * 0.055, 0.22, { v: 0.045 }); }); },
   swap: (t) => { for (let k = 0; k < 7; k++) T(2400 - k * 210, t + k * 0.035, 0.16, { v: 0.055, type: 'triangle' }); H(t, 0.4, { f: 6200, to: 2400, q: 1.6, v: 0.1 }); T(330, t + 0.1, 0.22, { to: 660, v: 0.12 }); },
   store: (t, n = 3) => { const f = 300 * 1.05 ** Math.min(14, n); T(f, t, 0.13, { to: f * 1.9, v: 0.17 }); T(f * 1.5, t + 0.07, 0.12, { to: f * 2.4, v: 0.11 }); H(t, 0.12, { f: 700, to: 1500, q: 1.4, v: 0.08 }); },
@@ -81,6 +85,9 @@ const SONG = {
   wavebat: { bpm: 96, ch: [[139, 208, 277, 330], [110, 165, 220, 277], [123, 185, 247, 311], [139, 208, 277, 415]], mel: [7, -1, -1, 7, 5, -1, -1, 5, 4, -1, 5, -1, 2, -1, -1, 4], pen: 1, bass: 1, hat: 1 },
   bossbat: { bpm: 142, ch: [[139, 208, 277, 330], [123, 185, 247, 311], [110, 165, 220, 277], [104, 156, 208, 262]], mel: [7, 5, 7, -1, 7, 5, 4, -1, 5, 4, 5, -1, 4, 2, 4, 5], bass: 1, drum: 1, hat: 1 },
   // 企鵝王：發電站的電子拍，大王戰紅藍兩段音階輪流
+  // 虎王：由遊戲的拍子推著走（sync），不是照固定速度放
+  wavetiger: { bpm: 104, sync: 1, ch: [[147, 220, 294, 349], [131, 196, 262, 330], [147, 220, 294, 349], [175, 262, 349, 440]], mel: [5, -1, 5, 7, 8, -1, 7, -1, 5, -1, 4, 5, 2, -1, 4, -1], bass: 1, hat: 1 },
+  bosstiger: { bpm: 104, sync: 1, ch: [[147, 220, 294, 349], [117, 175, 233, 294], [131, 196, 262, 330], [110, 165, 220, 277]], mel: [7, 7, 5, 7, 8, -1, 7, 5, 4, 4, 5, 4, 2, -1, 4, 5], bass: 1, drum: 1, hat: 1 },
   wavepeacock: { bpm: 108, ch: [[165, 247, 330, 392], [147, 220, 294, 370], [131, 196, 262, 330], [123, 185, 247, 311]], mel: [7, -1, 5, -1, 4, 5, -1, 7, 8, -1, 7, -1, 5, 4, -1, -1], bass: 1, hat: 1 },
   bosspeacock: { bpm: 150, ch: [[165, 247, 330, 392], [156, 233, 311, 370], [147, 220, 294, 349], [185, 247, 311, 440]], mel: [7, 8, 7, 5, -1, 4, 5, 7, 8, 7, 5, 4, -1, 2, 4, -1], bass: 1, drum: 1, hat: 1 },
   wavebear: { bpm: 116, ch: [[131, 196, 262, 330], [175, 262, 349, 440], [147, 220, 294, 349], [196, 247, 294, 392]], mel: [4, -1, 5, 7, -1, 5, 4, -1, 2, -1, 4, 5, -1, 4, 2, -1], bass: 1, hat: 1 },
@@ -96,14 +103,15 @@ const SONG = {
 };
 export function music(m) { if (m !== mood) { mood = m; n = 0; } }
 function tick() {
-  if (!ac || ac.state !== 'running' || document.hidden || !mood) { nextT = 0; return; } const S = SONG[mood]; if (!S) return; if (!nextT || nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.05;
+  if (!ac || ac.state !== 'running' || document.hidden || !mood) { nextT = 0; return; } const S = SONG[mood]; if (!S || (S.sync && ac.currentTime - pulsed < 1.4)) { nextT = 0; return; } if (!nextT || nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.05;
+  while (nextT < ac.currentTime + 0.2) { const s = 60 / S.bpm / 2; note(S, nextT, s, n); nextT += s; n++; }
+}
+let pulsed = -9; export function pulse(i, s) { const S = SONG[mood]; if (!ac || ac.state !== 'running' || !S?.sync) return; pulsed = ac.currentTime; n = i + 1; note(S, pulsed + 0.005, s, i); }
+function note(S, nextT, s, n) {
   const box = (f, t, d, v) => { T(f, t, d, { dst: mus, v, type: 'triangle' }); T(f * 3, t, d * 0.4, { dst: mus, v: v * 0.18 }); };
-  while (nextT < ac.currentTime + 0.2) {
-    const s = 60 / S.bpm / 2, b = n % 16, bar = Math.floor(n / 16), c = S.ch[bar % 4], pat = [0, 2, 1, 3, 2, 1, 3, 2];
-    box(c[pat[b % 8]], nextT, s * 2.6, 0.2); const m = S.mel[(b + (bar % 2) * 5) % 16]; if (m >= 0 && bar % 8 !== 7) box((S.pen ? PHR : PEN)[m] * (mood.startsWith('boss') ? 1 : 1.5), nextT, s * 3, 0.3);
-    if (S.bass && (b % 8 === 0 || b % 8 === 3 || b % 8 === 6)) T(c[0] / 2, nextT, s * 1.7, { dst: mus, v: 0.6, type: 'triangle', a: 0.01 });
-    if (S.hat && b % 2) H(nextT, 0.04, { f: 7000, v: 0.09, dst: mus });
-    if (S.drum) { if (b % 4 === 0) T(130, nextT, 0.15, { to: 42, dst: mus, v: 1 }); if (b % 8 === 4) H(nextT, 0.12, { f: 1900, v: 0.5, dst: mus }); }
-    nextT += s; n++;
-  }
+  const b = n % 16, bar = Math.floor(n / 16), c = S.ch[bar % 4], pat = [0, 2, 1, 3, 2, 1, 3, 2];
+  box(c[pat[b % 8]], nextT, s * 2.6, 0.2); const m = S.mel[(b + (bar % 2) * 5) % 16]; if (m >= 0 && bar % 8 !== 7) box((S.pen ? PHR : PEN)[m] * (mood.startsWith('boss') ? 1 : 1.5), nextT, s * 3, 0.3);
+  if (S.bass && (b % 8 === 0 || b % 8 === 3 || b % 8 === 6)) T(c[0] / 2, nextT, s * 1.7, { dst: mus, v: 0.6, type: 'triangle', a: 0.01 });
+  if (S.hat && b % 2) H(nextT, 0.04, { f: 7000, v: 0.09, dst: mus });
+  if (S.drum) { if (b % 4 === 0) T(130, nextT, 0.15, { to: 42, dst: mus, v: 1 }); if (b % 8 === 4) H(nextT, 0.12, { f: 1900, v: 0.5, dst: mus }); }
 }
