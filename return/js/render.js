@@ -1,9 +1,9 @@
 // 畫面：雨夜山城。背景、角色是圖；水滴、魔法線、光、雨、水面都用程式畫，放大不糊、跟著規則動。
-import { nearPath, inPoly, TUNES } from './sim.js?v=22';
+import { nearPath, inPoly, TUNES } from './sim.js?v=23';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a);
 const back = (u) => 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2; // 彈出來
 const out3 = (u) => 1 - (1 - u) ** 3;
-import { DROP } from './book.js?v=22';
+import { DROP } from './book.js?v=23';
 export const C = { ink: '#2b1d26', mint: '#67E6D3', red: '#FF665D', gold: '#FFC85A', vio: '#B59BEC', cream: '#FFF3D9', deep: '#162D40' };
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }

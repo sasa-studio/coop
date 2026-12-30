@@ -15,6 +15,6 @@ xargs -P 3 -L 1 bash -c 'shot "$@"' _ <<'T'
 07 penguin 4 195.8 2.4 rain 430 215
 04 owl 4 106.0 2.4 moon 430 215
 12 dragon 1 225.8 4 mint 420 130
-11 tanuki 4 78.4 3.2 fest 350 215
+11 tanuki 4 78.4 3.2 fest 350 110
 T
 node tools/cut.cjs $O/$L tools/trailer_$L.json $O/trailer_$L.mp4
