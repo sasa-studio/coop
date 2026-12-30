@@ -206,5 +206,7 @@
 
 <script type="module" src="js/main.js?v=20261222b"></script>
 <script src="../js/line_promo.js?v=20261218" data-into="#promo" data-compact></script>
+<!-- 遊戲計數：幾個人打開、幾個人開始玩（只加總數，不記是誰） -->
+<script type="module">import('../js/play_count.js?v=1').then((m) => m.watch('rts', '#hud:not([hidden])')).catch(() => {});</script>
 </body>
 </html>
