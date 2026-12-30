@@ -21,3 +21,4 @@ jobs:
           node-version: 22
       - run: node return/tests/sim_test.mjs 6
       - run: node return/tests/trial_test.mjs 4
+      - run: node return/tests/book_test.mjs

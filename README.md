@@ -87,6 +87,9 @@
 - 挑戰關（24 個，每位大王兩個）：資料在 `game.json` 的 `trials`，GPT 出題、Claude 調成跑得動的數值。限制有 `time` 秒數、`rings` 圈數、`min` 一圈至少幾顆、`hp`、`noWall`、`ink`；任務 `job`＝哪個事件（`on`）達到條件（`min`／`max`／`is`）算一次，`by`＋`each` 是每一種都要做到，`reset` 發生就歸零、`minus` 少算一次。金牌條件 `gold`：`t` 秒內、`rings` 圈內、`best` 一圈收到幾顆、`hits` 被打幾次以內。過關存 `sv.trials`。打贏那位大王才解鎖，`free` 的不用。
 - 每日挑戰：`js/daily.js` 用日期當種子，全世界同一天同一題（大王輪流，一條限制＋兩個強化），連續天數存 `sv.daily`。改了大王名單或強化，過去的題目會跟著變。計數代號 returntrial、returntrialend、returndaily、returndailyend。
 - 測挑戰關：`node return/tests/trial_test.mjs 4`（六種玩家、每日挑戰連跑 60 天，過不了會失敗）；真的瀏覽器 `TRIAL=whale1 node return/tests/playtest.cjs desk whale`；畫面 `node return/tests/look_trials.cjs phone`。
+- 收藏本（`js/book.js`＋`game.json` 的 `lore`、`feats`、`wands`，文案 GPT 寫）：大王圖鑑、24 個成就、8 支魔杖。做到沒一律從存檔數字算（`tally`），
+  `sv.ach` 只記通知過哪些。累計數字：`sv.back` 丟回去、`sv.most` 一圈最多、`sv.dayBest` 每日連續。魔杖用「星星＋金牌」解鎖，只改光線顏色和筆尖小圖案、不改強度；
+  金色系的魔杖（`hot`）合拍時改閃薄荷色，免得看不出合拍。測試 `node return/tests/book_test.mjs`，看畫面 `node return/tests/look_book.cjs desk phone small land`。
 - 選單頭像：十二張先烤成 `assets/kings.webp`，打開選單只載這一張（原本要載全部大王約 6 MB）。新增或改大王的圖後要重跑 `node return/tools/bake_kings.cjs`。
 - 難度：每位大王的 `heat`（出手密度）、`tough`（耐打）寫在 `data/game.json`；大王認真版再乘 `hard`，而且每階段直接用下一階段的招式，沒打贏普通版不能玩。
 - 三顆星：打贏、沒輸過、被打 3 次以內，存在 `sv.stars`（位元 1、2、4；認真版的鍵多一個 `!`）。大王連戰：打贏三位解鎖，每位只打最後階段，愛心和強化帶著走。計數代號 returnhard、returnrush、returnrushend。
