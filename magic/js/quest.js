@@ -1,9 +1,9 @@
 // 冒險的畫面與流程：開場、對話、任務目標、村民、機關、傳送石、光點，還有「天氣停住了」的夜色和霧。任務規則在 story.js，圖在 places.js。
 import { Ease, Spring } from '../../js/feel.js';
-import { createStory } from './story.js?v=3';
-import { PLACE, drawPond } from './places.js?v=3';
-import { LAIR, CAMP, regionAt } from './world.js?v=3';
-import { wear, sigil, glow, starPath, COL, ELEM, INK, TAU } from './art.js?v=3';
+import { createStory } from './story.js?v=4';
+import { PLACE, drawPond } from './places.js?v=4';
+import { LAIR, CAMP, regionAt } from './world.js?v=4';
+import { wear, sigil, glow, starPath, COL, ELEM, INK, TAU } from './art.js?v=4';
 const $ = (s) => document.querySelector(s), hyp = Math.hypot, LIT = '#ffd98a';
 export function createQuest(K) {
   const { D, W, fx, play, big, feed, FACES } = K, h = K.H.h, st = createStory(D, h), M = D.story, sq = {}, age = {}, mood = { night: 0, fog: 0, sun: 0 }; let near = null, lines = null, li = 0, after = null, clock = 0, intro = null, typed = 0, puff = null, dark = null, hush = 0, fresh = true;

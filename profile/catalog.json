@@ -24,7 +24,7 @@
         "lord_kcloud": { "name": "第一次打倒烏雲王", "coin": 50, "max": 1, "trait": "brave" },
         "world_typhoon": { "name": "第一次打倒颱風眼", "coin": 200, "max": 1, "trait": "luck" },
         "level": { "name": "升級", "coin": 5, "max": 30, "trait": "vigor", "per": 7 },
-        "sigils": { "name": "收集不同的魔法陣圖", "coin": 10, "max": 26, "trait": "nimble", "per": 4 },
+        "sigils": { "name": "收集不同的魔法陣圖", "coin": 10, "max": 30, "trait": "nimble", "per": 4 },
         "elite": { "name": "打倒菁英怪", "coin": 1, "max": 100, "trait": "luck", "per": 30 }
       }
     }

@@ -8,7 +8,7 @@ export function makeGrammar(sigils, shapesOf) {
     know(ids) { known = new Set(ids); known.add('bolt'); },
     // seq：已經畫好的形狀。回傳 { type: 'cast'|'step'|'locked'|'no', shape, sigil, p }
     read(seq, stroke, len) {
-      const p = { ...shapesOf(stroke) }; if (seq.length) { const f = shapesOf(stroke.map(([x, y]) => [x, -y])); p.triangle = p.tridown = Math.max(p.triangle, f.triangle); } // 六芒星：三角形正著畫、倒著畫都算，兩筆就好
+      const p = { ...shapesOf(stroke) }; if (seq.length && p.heart < 0.6) { const f = shapesOf(stroke.map(([x, y]) => [x, -y])); p.triangle = p.tridown = Math.max(p.triangle, f.triangle); } // 六芒星：三角形正著畫、倒著畫都算，兩筆就好。愛心倒過來像三角形，先認得是愛心就不翻
       const can = nexts(seq, (g) => known.has(g.id)), all = nexts(seq, () => true);
       const top = (m) => Object.keys(m).map((k) => [k, p[k]]).sort((a, b) => b[1] - a[1])[0];
       const a = top(can), b = top(all), full = Object.entries(p).sort((x, y) => y[1] - x[1])[0];
