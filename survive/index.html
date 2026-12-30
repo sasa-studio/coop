@@ -40,6 +40,7 @@ button{font-family:var(--font);color:var(--plum);cursor:pointer}
 #btnDome{--p:0;position:absolute;right:calc(124px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;border:4px solid var(--plum);padding:0;font-size:15px;line-height:1.15;font-weight:700;display:none;z-index:5;box-shadow:0 4px 0 var(--plum);color:#D8DEF2;background:radial-gradient(circle,#4A5788 0 57%,transparent 58%),conic-gradient(#FFE58A calc(var(--p)*1%),#2F3860 0)}
 #btnDome.ready{color:var(--plum);background:radial-gradient(circle,#FFF3BE 0 57%,transparent 58%),conic-gradient(#FFD34D 100%,#2F3860 0);animation:domeReady .9s cubic-bezier(.45,0,.55,1) infinite}
 @keyframes domeReady{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.btn.go{background:linear-gradient(#FFE58F,#FFBE5C);box-shadow:0 5px 0 var(--plum),inset 0 3px 0 rgba(255,255,255,.65)}
 .btn.xmas{background:linear-gradient(#33437E,#222C5C);color:#FFF1BF;text-shadow:0 2px 0 rgba(20,16,40,.6)}
 .scene{width:100%;display:block;border-radius:16px;border:3px solid var(--plum)}
 .wxline{background:#E7EEFB;border:3px solid var(--plum);border-radius:16px;padding:8px 12px;font-size:15px;line-height:1.5;display:flex;gap:10px;align-items:center;margin:10px 0}
@@ -158,7 +159,7 @@ table.res td:last-child{text-align:right;font-weight:700}
  #screen.title .menuBtns .wide{grid-column:1/4}
  #screen.title .menuBtns .btn{min-height:40px;padding:6px 10px;font-size:16px}
  #screen.title .menuBtns .btn.big{min-height:46px;font-size:20px}
- #screen.title .hint{margin-bottom:6px !important}
+ #screen.title .hint{margin-bottom:4px !important}
  /* 進關後的畫面（12/23 實際用手機橫拿走一遍才看到）：暫停要往下捲才有「繼續」、選隊員一次只露出半排 */
  .panel{padding:12px 14px}
  .panel h2{font-size:21px;margin-bottom:6px}
@@ -204,6 +205,31 @@ table.res td:last-child{text-align:right;font-weight:700}
  .tile{padding:8px 6px}
  .tile .ds{font-size:13px}
 }
+#screen.title .logo .t2{text-shadow:none;-webkit-text-stroke:5px var(--plum);paint-order:stroke fill}
+/* 標題：寬螢幕招牌和角色在左、選單在右；直拿招牌在上、角色在中間、選單在下 */
+.ttlL{width:100%}.ttlR{width:100%}
+.ttlL .bubble{margin-top:12px;margin-bottom:0}
+.logo .t1{background:linear-gradient(#FFFDF4 30%,#FFE3A0 78%,#FFC978);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;line-height:1.12;-webkit-text-stroke:0;filter:drop-shadow(0 3px 0 var(--plum)) drop-shadow(0 -2px 0 var(--plum)) drop-shadow(3px 0 0 var(--plum)) drop-shadow(-3px 0 0 var(--plum)) drop-shadow(0 6px 10px rgba(30,20,50,.35))}
+@media (min-width:760px) and (orientation:landscape),(max-height:500px) and (orientation:landscape){
+ #screen.title{flex-direction:row;align-items:center;justify-content:space-between;gap:16px;padding:12px max(5vw,20px) 12px}
+ #screen.title .ttlL{flex:1 1 0;min-width:0;align-self:flex-start;padding-top:min(7vh,56px)}
+ #screen.title .ttlR{flex:0 0 min(400px,42vw);padding-top:44px}
+ #screen.title .menuBtns{width:100%}
+ #screen.title .logo{margin-top:0}
+ #screen.title .logo .t1{font-size:clamp(38px,7.4vw,104px)}
+}
+@media (max-height:500px) and (orientation:landscape){
+ #screen.title{overflow-y:auto;gap:12px;padding:6px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))}
+ #screen.title .ttlL{padding-top:34px}
+ #screen.title .ttlR{flex-basis:46vw;padding-top:50px;align-self:flex-start}
+ #screen.title .menuBtns{grid-template-columns:repeat(2,1fr);gap:6px}
+ #screen.title .menuBtns .wide{grid-column:1/3}
+ #screen.title .menuBtns .btn{min-height:42px;padding:4px 8px;font-size:15px}
+ #screen.title .menuBtns .btn.big{min-height:44px;font-size:18px}
+ #screen.title .ttlL .bubble{margin-top:6px;margin-bottom:0;padding:2px 10px 2px 4px;font-size:13px}
+ #screen.title .topbar{left:14px;right:14px}
+ #screen.title .topbar{top:calc(4px + env(safe-area-inset-top))}
+}
 </style>
 </head>
 <body>
@@ -221,6 +247,7 @@ table.res td:last-child{text-align:right;font-weight:700}
 <div id="modal" class="overlay dim"></div>
 <canvas id="wipe"></canvas>
 </div>
+<script src="js/scene.js"></script>
 <script type="module">
 // 沙沙頭像轉場：跟沙沙拔拔樂共用 web/js/transition.js（試玩頁單獨發布時放在 ./js/）
 const load = () => import('../js/transition.js').catch(() => import('./js/transition.js'));
@@ -2066,6 +2093,7 @@ function update(dt) {
 // =====================================================================
 // 繪製：背景區塊快取
 // =====================================================================
+const SCN = window.SurviveScene || null; // 沒載到就用原本的畫法
 const chunkCache = new Map(), CHUNK = 256;
 function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function chunkRes() { return Math.min(2, Math.max(1, G.Z * G.dpr)); }
@@ -2078,6 +2106,8 @@ function getChunk(stage, cx, cy) {
   const rnd = mulberry((cx * 73856093) ^ (cy * 19349663) ^ (stage.length * 83492791));
   const st = CFG.stages[stage], glows = [];
   c.fillStyle = st.bg; c.fillRect(0, 0, CHUNK, CHUNK);
+  const sc = SCN && SCN.paintChunk(c, stage, cx, cy, CHUNK, () => artTile(c, stage, cx, cy)); // 場景美術（js/scene.js）
+  if (sc) { ch = { cv: cvs, glows: sc.glows, props: sc.props, res }; chunkCache.set(key, ch); return ch; }
   if (stage === 'xmas') { // 雪夜街道：地面圖上再放幾串彩色燈泡（位置固定、每塊不同），燈泡會微微發亮
     artTile(c, stage, cx, cy) || [0, 1, 2, 3, 4].forEach(() => ell(c, 40 + rnd() * 176, 40 + rnd() * 176, 20 + rnd() * 20, 10 + rnd() * 12, 0, st.bg2));
     if (rnd() < 0.42) {
@@ -2139,19 +2169,22 @@ function getChunk(stage, cx, cy) {
 }
 function drawBG(c, stage, camx, camy, hw, hh, t) {
   const x0 = Math.floor((camx - hw) / CHUNK), x1 = Math.floor((camx + hw) / CHUNK), y0 = Math.floor((camy - hh) / CHUNK), y1 = Math.floor((camy + hh) / CHUNK);
-  const glowList = [];
+  const glowList = [], seen = [];
   for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
-    const ch = getChunk(stage, cx, cy); c.drawImage(ch.cv, cx * CHUNK, cy * CHUNK, CHUNK + 0.7, CHUNK + 0.7);
+    const ch = getChunk(stage, cx, cy); c.drawImage(ch.cv, cx * CHUNK, cy * CHUNK, CHUNK + 0.7, CHUNK + 0.7); seen.push(ch);
     for (const g of ch.glows) glowList.push(g);
   }
   // 地面提亮（12/11 稽查 P2-07：場景太暗、手機上找不到自己）：用 screen 混色蓋一層，不改原圖
-  const lift = { forest: 0.3, trail: 0.18, roof: 0.15, coast: 0.15 }[stage] || 0;   // 12/12 第二期再提亮一級
+  const fancy = !!(SCN && SCN.LOOK[stage]), me = run && G.state !== 'menu' ? run.p : { x: camx, y: camy };
+  if (fancy) { SCN.groundLight(c, stage, camx, camy, hw, hh, me.x, me.y, t); }
+  const lift = fancy ? 0 : { forest: 0.3, trail: 0.18, roof: 0.15, coast: 0.15 }[stage] || 0;   // 12/12 第二期再提亮一級
   if (lift) { c.save(); c.globalCompositeOperation = 'screen'; c.fillStyle = `rgba(120,140,125,${lift})`; c.fillRect(camx - hw - 2, camy - hh - 2, hw * 2 + 4, hh * 2 + 4); c.restore(); }
   if (glowList.length) {
     c.save(); c.globalCompositeOperation = 'lighter';
-    for (const g of glowList) { c.globalAlpha = 0.22 + 0.14 * Math.sin(t * 1.7 + g.ph); const s = tintGlow(g.col); c.drawImage(s, g.x - g.r, g.y - g.r, g.r * 2, g.r * 2); }
+    for (const g of glowList) { c.globalAlpha = g.a ? g.a * (1 + 0.22 * Math.sin(t * 1.7 + g.ph)) : 0.22 + 0.14 * Math.sin(t * 1.7 + g.ph); const s = tintGlow(g.col); c.drawImage(s, g.x - g.r, g.y - g.r, g.r * 2, g.r * 2); }
     c.restore();
   }
+  if (fancy) SCN.drawProps(c, seen, t, run && G.state !== 'menu' ? run.players.filter(P => !P.gone) : [], chunkRes() >= 1.5 ? 2 : 1.35, [camx - hw, camy - hh, camx + hw, camy + hh]);
 }
 // 小圖快取
 const ICONC = {};
@@ -2162,9 +2195,9 @@ function iconCanvas(id, size) {
 }
 const GEMSPR = [];
 function gemSprite(tier) {
-  if (GEMSPR[tier]) return GEMSPR[tier]; const s = [7, 9, 12][tier], col = ['#7FE0E8', '#8EE08E', '#F4A7D2'][tier];
+  if (GEMSPR[tier]) return GEMSPR[tier]; const s = [8.6, 11, 14][tier], col = ['#7FE0E8', '#8EE08E', '#F4A7D2'][tier];
   const cvs = document.createElement('canvas'); const px = Math.ceil((s * 2 + 6) * 2); cvs.width = cvs.height = px; const c = cvs.getContext('2d'); c.scale(2, 2); c.translate(s + 3, s + 3);
-  if (artDraw(c, 'pickup_gem' + (tier + 1), 0, 0, s * 2 + 4)) return GEMSPR[tier] = { cv: cvs, half: s + 3 };
+  if (artDraw(c, 'pickup_gem' + (tier + 1), 0, 0, s * 2 + 4) && (tier || (c.globalCompositeOperation = 'source-atop', c.fillStyle = 'rgba(30,236,255,.42)', c.beginPath(), c.moveTo(0, -s * 0.76), c.lineTo(s * 0.56, 0), c.lineTo(0, s * 0.76), c.lineTo(-s * 0.56, 0), c.fill(), 1))) return GEMSPR[tier] = { cv: cvs, half: s + 3 };
   c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.75, 0); c.lineTo(0, s); c.lineTo(-s * 0.75, 0); c.closePath(); fillStroke(c, col, 1.6);
   c.beginPath(); c.moveTo(0, -s); c.lineTo(-s * 0.75, 0); c.lineTo(0, 0); c.closePath(); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill();
   return GEMSPR[tier] = { cv: cvs, half: s + 3 };
@@ -2200,34 +2233,50 @@ function drawGame(c, dtReal) {
   const shadow = 'rgba(30,20,35,.22)';
   c.fillStyle = shadow;
   for (const e of run.enemies) { if (e.boss || Math.abs(e.x - camx) > hw + 60 || Math.abs(e.y - camy) > hh + 60) continue; c.beginPath(); c.ellipse(e.x, e.y + e.r * 0.85, e.r * 0.8, e.r * 0.3, 0, 0, TAU); c.fill(); }
-  for (const e of run.enemies) { if (e.boss || Math.abs(e.x - camx) > hw + 60 || Math.abs(e.y - camy) > hh + 60) continue; drawEnemy(c, e, t); }
+  // 站得越下面越後畫：怪物、隊友、自己有前後，不會疊成一片
+  const row = run.enemies.filter(e => !e.boss && Math.abs(e.x - camx) <= hw + 60 && Math.abs(e.y - camy) <= hh + 60);
+  row.sort((a, b) => a.y + a.r - b.y - b.r);
+  for (const e of row) drawEnemy(c, e, t);
   // 玩家
   for (const o of run.pickups) if (o.k === 'heal') drawPickup(c, o, t); // 回血道具畫在精靈上面，被圍住也找得到
+  // 自己人的招式先畫、角色後畫：光束和橡實再多也不會把角色蓋掉
+  for (const o of run.projs) drawProj(c, o);
+  for (const f of run.fx) drawFx(c, f, t);
+  // 傷害數字：蓋在怪物上、角色底下
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  const many = run.texts.length > 26, near = new Set(); // 數字很多時縮小，同一小格只留最新的一個，才不會糊成一片
+  for (let i = run.texts.length - 1; i >= 0; i--) {
+    const o = run.texts[i]; if (many) { const k = Math.round(o.x / 30) + ',' + Math.round(o.y / 22); if (near.has(k)) continue; near.add(k); }
+    const sc = o.big ? 1.25 : 1; c.globalAlpha = (o.t > 0.45 ? (0.65 - o.t) / 0.2 : 1) * (many ? 0.9 : 1);
+    c.font = `bold ${Math.round((many ? 11 : 13) * sc / Math.min(1, Z) )}px ${FONT}`; c.lineWidth = 3; c.strokeStyle = PLUM; c.strokeText(o.v, o.x, o.y); c.fillStyle = o.col; c.fillText(o.v, o.x, o.y);
+  }
+  c.globalAlpha = 1;
   for (const P of run.players) if (!P.gone && P !== p) drawPlayer(c, P, t);
+  // 被圍住時身邊暗下來一圈（貼上來的怪物變淡），自己才跳得出來；人少時不出現
+  if (!p.gone && !p.down) {
+    let k = 0; for (const e of row) if (Math.hypot(e.x - p.x, e.y - p.y) < p.r * 3.4) k++;
+    G.crowd = (G.crowd || 0) + (Math.min(1, k / 7) - (G.crowd || 0)) * Math.min(1, dtReal * 6);
+    if (G.crowd > 0.04) { const R = p.r * 3.1, cy = p.y - p.r * 0.1, gr = c.createRadialGradient(p.x, cy, p.r * 0.7, p.x, cy, R); gr.addColorStop(0, `rgba(30,30,54,${0.88 * G.crowd})`); gr.addColorStop(0.5, `rgba(30,30,54,${0.68 * G.crowd})`); gr.addColorStop(1, 'rgba(30,30,54,0)'); c.fillStyle = gr; c.beginPath(); c.arc(p.x, cy, R, 0, TAU); c.fill(); }
+  }
   // 自己腳下一圈暖光：一眼找到自己
-  if (!p.gone) { const gr = c.createRadialGradient(p.x, p.y + p.r * 0.6, 4, p.x, p.y + p.r * 0.6, p.r * 3.2); gr.addColorStop(0, 'rgba(255,236,170,.38)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = gr; c.beginPath(); c.ellipse(p.x, p.y + p.r * 0.6, p.r * 3.2, p.r * 1.6, 0, 0, TAU); c.fill(); }
+  if (!p.gone) { const gr = c.createRadialGradient(p.x, p.y + p.r * 0.6, 4, p.x, p.y + p.r * 0.6, p.r * 3.2); gr.addColorStop(0, 'rgba(255,236,170,.38)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = gr; c.beginPath(); c.ellipse(p.x, p.y + p.r * 0.6, p.r * 3.2, p.r * 1.6, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(40,26,50,.45)'; c.lineWidth = 6; c.beginPath(); c.ellipse(p.x, p.y + p.r * 0.95, p.r * 1.45, p.r * 0.62, 0, 0, TAU); c.stroke(); c.strokeStyle = '#FFE9A0'; c.lineWidth = 3; c.stroke(); }
   if (!p.gone) drawPlayer(c, p, t);
   // 頭目
   if (run.mid && !run.mid.dead) drawMonkeyBoss(c, run.mid, t);
   if (run.boss && !run.boss.dead) (run.boss.type === 'frost' ? drawFrost : drawEye)(c, run.boss, t);
   // 葉刃
   for (const P of run.players) { if (P.gone || P.down) continue; for (const w of P.weapons) if (w.id === 'leaf' && (w.act > 0 || w.evo)) drawLeaves(c, w, t, P); }
-  // 投射物
-  for (const o of run.projs) drawProj(c, o);
-  for (const b of run.eprojs) drawEBullet(c, b, t);
-  for (const f of run.fx) drawFx(c, f, t);
+  // 敵人的子彈（自己的招式畫在自己腳下，見上面）
+  if (!p.gone && !p.down) drawMeMark(c, p, t);
+  // 剛被打到的無敵時間裡，貼在身上的子彈傷不到人，畫淡一點、不要遮住自己
+  for (const b of run.eprojs) { const safe = p.iframe > 0 && Math.hypot(b.x - p.x, b.y - p.y) < p.r * 2.2; drawEBullet(c, b, t, safe ? 0.3 : 1); }
+
   // 粒子
-  for (const o of run.parts) { c.globalAlpha = Math.min(1, o.life / o.max * 1.5); c.fillStyle = o.col; const s = o.size * (0.5 + 0.5 * o.life / o.max); c.fillRect(o.x - s / 2, o.y - s / 2, s, s); }
-  c.globalAlpha = 1;
-  // 傷害數字
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  for (const o of run.texts) {
-    const sc = o.big ? 1.25 : 1; c.globalAlpha = o.t > 0.45 ? (0.65 - o.t) / 0.2 : 1;
-    c.font = `bold ${Math.round(13 * sc / Math.min(1, Z) )}px ${FONT}`; c.lineWidth = 3; c.strokeStyle = PLUM; c.strokeText(o.v, o.x, o.y); c.fillStyle = o.col; c.fillText(o.v, o.x, o.y);
-  }
+  for (const o of run.parts) { c.globalAlpha = Math.min(1, o.life / o.max * 1.5); c.fillStyle = o.col; const s = o.size * (0.2 + 0.5 * Math.sqrt(o.life / o.max)); c.beginPath(); c.arc(o.x, o.y, s, 0, TAU); c.fill(); }
   c.globalAlpha = 1;
   // 螢幕空間
   c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+  if (SCN) SCN.airLight(c, run.stage, G.W, G.H, t);
   drawWeather(c, dtReal);
   drawOffscreenArrows(c, camx, camy);
   if (G.hurtFlash > 0) { c.fillStyle = `rgba(217,83,79,${G.hurtFlash * 0.8})`; vignette(c, '217,83,79', G.hurtFlash * 1.6); }
@@ -2426,7 +2475,7 @@ function drawPlayer(c, p, t) {
   const r = p.r, jump = p.jump > 0 ? Math.sin((0.45 - p.jump) / 0.45 * Math.PI) * 26 : 0;
   c.fillStyle = 'rgba(30,20,35,.28)'; c.beginPath(); c.ellipse(p.x, p.y + r * 1.0, r * 0.95 * (1 - jump / 80), r * 0.32, 0, 0, TAU); c.fill();
   // 拾取範圍提示（淡）
-  if (p.iframe > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0 && p.iframe < 2) c.globalAlpha = 0.45;
+  if (p.iframe > 0 && p.dashT <= 0 && Math.floor(t * 20) % 2 === 0 && p.iframe < 2) c.globalAlpha = 0.72;
   c.save(); c.translate(p.x, p.y - jump); c.scale(p.face, 1);
   p.blinkT -= 1 / 60; const blink = p.blinkT < 0.12; if (p.blinkT < 0) p.blinkT = rand(2, 4);
   const f = CHAR_DRAW[p.char];
@@ -2445,6 +2494,11 @@ function drawPlayer(c, p, t) {
   c.fillStyle = hp > 0.5 ? '#8EE08E' : hp > 0.25 ? '#F2D16B' : '#F26B6B'; if (hp > 0) { rrect(c, p.x - w / 2, p.y + r + 11, w * hp, 4, 2); c.fill(); }
   // 衝刺冷卻
   if (p.dashCd > 0) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y + r + 13, w / 2 + 6, Math.PI * 0.25, Math.PI * 0.25 + Math.PI * 0.5 * (1 - p.dashCd / p.stats.dashCd)); c.stroke(); }
+}
+// 自己頭上的小三角：怪物圍上來、招式疊在一起時還是一眼找得到
+function drawMeMark(c, p, t) {
+  const q = p.r * 0.5, y = p.y - p.r * (run.players.length > 1 ? 2.75 : 1.95) - Math.abs(Math.sin(t * 3)) * 3.5;
+  c.lineJoin = 'round'; c.beginPath(); c.moveTo(p.x - q, y - q * 0.9); c.lineTo(p.x + q, y - q * 0.9); c.lineTo(p.x, y + q * 0.35); c.closePath(); c.strokeStyle = '#39283B'; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#FFE36B'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#FFE36B'; c.fill();
 }
 function drawLeaves(c, w, t, p) {
   const st = wStat(w), s = p.stats, n = st.n + (s.amount || 0), r = st.r * s.area * (w.evo ? 1 + 0.22 * Math.sin(run.time * 2.2) : 1), L = 12 * Math.sqrt(s.area);
@@ -2465,10 +2519,14 @@ function drawProj(c, o) {
   else { c.rotate(o.rot); c.fillStyle = '#E8F6FC'; c.strokeStyle = PLUM; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -o.r); c.lineTo(o.r * 0.6, 0); c.lineTo(0, o.r); c.lineTo(-o.r * 0.6, 0); c.closePath(); c.fill(); c.stroke(); }
   c.restore();
 }
-function drawEBullet(c, b, t) {
-  c.save(); c.translate(b.x, b.y);
+const EB_GLOW = { bolt: '#FF5CC8', acorn: '#FF9A5C', wind: '#FF8FA8', hailB: '#FF8FA8' };
+function drawEBullet(c, b, t, al = 1) {
+  c.save(); c.translate(b.x, b.y); c.globalAlpha = al;
   const bs = 'ebullet_' + (b.k === 'hailB' ? 'hail' : b.k);
-  if (ART.imgs[bs]) { artDraw(c, bs, 0, 0, b.r * 2.8); c.restore(); return; }
+  if (ART.imgs[bs]) { // 畫得比判定大一點、底下墊一圈亮光：滿場怪物時也看得到（判定沒變）
+    const q = b.r * (2.9 + 0.25 * Math.sin(t * 14 + b.x * 0.05)); c.drawImage(tintGlow(EB_GLOW[b.k] || '#FF6FD0'), -q, -q, q * 2, q * 2);
+    artDraw(c, bs, 0, 0, b.r * 3.8); c.restore(); return;
+  }
   if (b.k === 'acorn') { c.rotate(b.rot); drawAcorn(c, 7, 1.6); }
   else if (b.k === 'wind') { c.drawImage(tintGlow('#B9DDE8'), -16, -16, 32, 32); circ(c, 0, 0, b.r, '#DDF2FB', 2); c.strokeStyle = '#6FA3B8'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, b.r * 0.5, b.rot, b.rot + 3.5); c.stroke(); }
   else if (b.k === 'hailB') { circ(c, 0, 0, b.r, '#F3FAFF', 2); circ(c, -b.r * 0.3, -b.r * 0.3, b.r * 0.3, '#fff'); }
@@ -2480,8 +2538,8 @@ function drawFx(c, f, t) {
   switch (f.k) {
     case 'ring': c.globalAlpha = Math.max(0, 1 - k); c.strokeStyle = f.col; c.lineWidth = (f.thick || 6) * (1 - k * 0.6); c.beginPath(); c.arc(f.x, f.y, Math.max(1, f.r * (0.25 + 0.75 * Math.sqrt(k))), 0, TAU); c.stroke(); c.globalAlpha = 1; break;
     case 'beam': {
-      const a = Math.max(0, 1 - Math.pow(k, 3)), x2 = f.x + Math.cos(f.ang) * f.len, y2 = f.y + Math.sin(f.ang) * f.len;
-      c.lineCap = 'round'; c.globalAlpha = a * 0.45; c.strokeStyle = '#F2D16B'; c.lineWidth = f.w * 1.9; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(x2, y2); c.stroke();
+      const a = Math.max(0, 1 - Math.pow(k, 3)), x2 = f.x + Math.cos(f.ang) * f.len, y2 = f.y + Math.sin(f.ang) * f.len, x1 = f.x + Math.cos(f.ang) * 24, y1 = f.y + Math.sin(f.ang) * 24; // 從身體外緣射出（判定不變）
+      c.lineCap = 'round'; c.globalAlpha = a * 0.45; c.strokeStyle = '#F2D16B'; c.lineWidth = f.w * 1.9; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
       c.globalAlpha = a; c.strokeStyle = '#FFF3B0'; c.lineWidth = f.w; c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = f.w * 0.4; c.stroke(); c.globalAlpha = 1; break;
     }
     case 'bolt': {
@@ -2507,7 +2565,7 @@ function drawWeather(c, dt) {
   const T = run.time;
   if (run.stage === 'forest') {
     c.fillStyle = '#E8FFF6';
-    for (const s of spores) { s.y -= dt * 0.012 * s.s; if (s.y < 0) s.y += 1; const x = ((s.x + Math.sin(T * 0.5 + s.ph) * 0.02) % 1) * W, y = s.y * H; c.globalAlpha = 0.35 + 0.3 * Math.sin(T * 2 + s.ph); c.fillRect(x, y, 2.5 * s.s + 1, 2.5 * s.s + 1); }
+    for (const s of spores) { s.y -= dt * 0.012 * s.s; if (s.y < 0) s.y += 1; const x = ((s.x + Math.sin(T * 0.5 + s.ph) * 0.02) % 1) * W, y = s.y * H; c.globalAlpha = 0.35 + 0.3 * Math.sin(T * 2 + s.ph); c.beginPath(); c.arc(x, y, 1.3 * s.s + 0.5, 0, TAU); c.fill(); }
     c.globalAlpha = 1;
   }
   if (st.rain) {
@@ -2524,7 +2582,7 @@ function drawWeather(c, dt) {
   }
   if (st.fog) {
     const R1 = 150 * G.Z, R2 = Math.max(360 * G.Z, Math.min(W, H) * 0.55); const px = W / 2 + (run.p.x - G.cam.x) * G.Z, py = H / 2 + (run.p.y - G.cam.y) * G.Z;
-    const g = c.createRadialGradient(px, py, R1, px, py, R2); g.addColorStop(0, 'rgba(225,232,238,0)'); g.addColorStop(1, 'rgba(225,232,238,.78)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const g = c.createRadialGradient(px, py, R1, px, py, R2); g.addColorStop(0, 'rgba(199,217,223,0)'); g.addColorStop(1, 'rgba(199,217,223,.56)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   }
   if (st.wind) {
     const w = run.wind; const a = w.t > 0 ? Math.min(1, w.t, 3.2 - w.t) : 0.15;
@@ -2549,28 +2607,28 @@ function hudText(c, s, x, y, size, col, align) {
 }
 function drawHUD(c) {
   const W = G.W, p = run.p, small = W < 600;
-  // 經驗條
-  const need = CFG.xpNeed(run.lvl), f = Math.min(1, run.xp / need);
-  c.fillStyle = PLUM; c.fillRect(0, 0, W, 14); c.fillStyle = '#3B2D3E'; c.fillRect(2, 2, W - 4, 10);
-  const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#7FE0E8'); g.addColorStop(1, '#8EE08E'); c.fillStyle = g; c.fillRect(2, 2, (W - 4) * f, 10);
-  // 等級
-  c.fillStyle = '#FFE9A8'; rrect(c, 8, 20, 62, 28, 12); c.fill(); c.strokeStyle = PLUM; c.lineWidth = 3; c.stroke();
-  c.font = `bold 17px ${FONT}`; c.fillStyle = PLUM; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Lv ' + run.lvl, 39, 35);
-  // 時間
-  hudText(c, fmtTime(run.time), W / 2, 34, small ? 26 : 30, '#fff', 'center');
-  hudText(c, '擊敗 ' + run.kills, W / 2, 58, 14, '#F6EBDD', 'center');
+  const pill = (x, y, w, h) => { c.fillStyle = 'rgba(30,22,46,.62)'; rrect(c, x, y, w, h, h / 2); c.fill(); c.strokeStyle = 'rgba(255,240,214,.5)'; c.lineWidth = 1.5; c.stroke(); };
+  // 經驗條：滿的那頭有亮點，快升級時整條會呼吸
+  const need = CFG.xpNeed(run.lvl), f = Math.min(1, run.xp / need), bx0 = 74, bw0 = W - bx0 - (small ? 66 : 76), xw = Math.max(9, bw0 * f);
+  c.fillStyle = 'rgba(30,22,46,.72)'; rrect(c, bx0 - 12, 10, bw0 + 15, 15, 7.5); c.fill(); c.strokeStyle = 'rgba(255,240,214,.55)'; c.lineWidth = 1.5; c.stroke();
+  if (f > 0.005) { const g = c.createLinearGradient(bx0, 0, bx0 + bw0, 0); g.addColorStop(0, '#62CFE6'); g.addColorStop(1, '#A6EE8E'); c.fillStyle = g; rrect(c, bx0, 13, xw, 9, 4.5); c.fill(); c.fillStyle = `rgba(255,255,255,${f > 0.85 ? 0.4 + 0.2 * Math.sin(run.time * 7) : 0.38})`; rrect(c, bx0 + 3, 14.5, Math.max(3, xw - 6), 2.6, 1.3); c.fill(); }
+  // 等級徽章
+  c.fillStyle = '#FFE08A'; c.beginPath(); c.arc(36, 30, 24, 0, TAU); c.fill(); c.strokeStyle = PLUM; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#FFF6D2'; c.lineWidth = 2; c.beginPath(); c.arc(36, 30, 20.5, 3.4, 5.4); c.stroke();
+  c.fillStyle = PLUM; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold 11px ${FONT}`; c.fillText('等級', 36, 19); c.font = `bold ${run.lvl > 99 ? 17 : 21}px ${FONT}`; c.fillText(run.lvl, 36, 36);
+  // 時間與擊敗數
+  const cw = small ? 104 : 124; pill(W / 2 - cw / 2, 32, cw, 50); hudText(c, fmtTime(run.time), W / 2, 50, small ? 23 : 26, '#fff', 'center');
+  c.font = `bold 13px ${FONT}`; c.fillStyle = '#F6E3C4'; c.fillText('擊敗 ' + run.kills, W / 2, 71);
   // 橡實
-  const ax = W - 68 - (small ? 0 : 10);
-  c.save(); c.translate(ax - 52, 35); drawAcorn(c, 9, 2); c.restore(); hudText(c, String(run.acorns), ax - 38, 35, 18, '#FFE9A8', 'left');
+  c.font = `bold 17px ${FONT}`; const aw = 40 + c.measureText(run.acorns).width, ax = W - (small ? 66 : 76) - aw + 3; pill(ax, 32, aw, 28); c.save(); c.translate(ax + 16, 46); drawAcorn(c, 8.5, 2); c.restore(); c.font = `bold 17px ${FONT}`; c.fillStyle = '#FFE9A8'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(run.acorns, ax + 29, 47);
   // 武器/被動圖示
-  let x = 8, y = 56; const sz = small ? 24 : 28;
-  for (const w of run.weapons) { drawSlot(c, w.id, x, y, sz, w.evo ? 6 : w.lvl, w.evo); x += sz + 4; }
-  x = 8; y += sz + 8;
-  for (const id in run.passives) { drawSlot(c, id, x, y, sz, run.passives[id], false); x += sz + 4; }
+  let x = 10, y = 62; const sz = small ? 26 : 32;
+  for (const w of run.weapons) { drawSlot(c, w.id, x, y, sz, w.evo ? 6 : w.lvl, w.evo); x += sz + 5; }
+  x = 10; y += sz + 7; const ps = sz - 5;
+  for (const id in run.passives) { drawSlot(c, id, x, y, ps, run.passives[id], false); x += ps + 4; }
   // 頭目血條
   const b = (run.boss && !run.boss.dead) ? run.boss : (run.mid && !run.mid.dead) ? run.mid : null;
   if (b) {
-    const bw = Math.min(440, W - 96), bx = (W - bw) / 2 + 16, by = small ? 128 : 78; const def = CFG.enemies[b.type];
+    const bw = Math.min(440, W - 96), bx = (W - bw) / 2 + 16, by = small ? 134 : 100; const def = CFG.enemies[b.type];
     c.fillStyle = PLUM; rrect(c, bx - 3, by - 3, bw + 6, 20, 9); c.fill(); c.fillStyle = '#3B2D3E'; rrect(c, bx, by, bw, 14, 7); c.fill();
     const now = performance.now(), hdt = Math.min(0.05, ((now - (b._hudAt || now)) / 1000)), frac = Math.max(0, b.hp / b.maxHp);
     if (b._hudAt === undefined) { b._hudBorn = now; b._trail = frac; b._trailV = 0; b._pop = 0; b._popV = 0; b._lastHp = b.hp; }
@@ -2606,8 +2664,27 @@ function drawSlot(c, id, x, y, sz, lv, evo) {
 }
 // 主選單背景：微光菇森與角色散步
 const menuWalkers = [];
+// 標題大圖的角色站哪裡：讓開招牌和選單（寬螢幕選單在右、直拿選單在下）
+function titleBox() {
+  const a = document.querySelector('#screen.title .ttlL'), b = document.querySelector('#screen.title .ttlR'), W = G.W, H = G.H;
+  if (!a || !b) return { cx: W / 2, foot: H * 0.86, w: Math.min(W * 0.8, 640), h: Math.min(H * 0.3, 210) };
+  const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), side = B.left > W * 0.42, x0 = 14, x1 = side ? B.left - 14 : W - 14, bot = side ? H - Math.max(24, H * 0.075) : B.top - 14;
+  const h = Math.max(60, Math.min((bot - A.bottom) * 0.86, (x1 - x0) * 0.44, 270)), w = Math.min(x1 - x0, h * 2.5);
+  return { cx: (x0 + x1) / 2, foot: bot - h * 0.06, w, h };
+}
 function drawMenuBG(c, dt) {
   G.menuT += 0; const t = G.menuT, Z = G.Z;
+  if (SCN && SCN.titleArt) {
+    if (screenEl.dataset.scr === 'title' || !G.ttlBox) G.ttlBox = titleBox();
+    c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+    const ids = CFG.charOrder, on = !screenEl.dataset.scr || screenEl.dataset.scr === 'title', types = ['cloud', 'swirl', 'slime', 'heat'];
+    SCN.titleArt(c, G.W, G.H, G.dpr, t, G.ttlBox, ids.length, tintGlow, (i, x, y, h) => {
+      if (!on) return; // 開了別的面板：大圖只留風景，角色不從面板後面露半張臉
+      const r = h / 2.7; c.fillStyle = 'rgba(16,30,40,.34)'; c.beginPath(); c.ellipse(x, y, h * 0.34, h * 0.085, 0, 0, TAU); c.fill();
+      c.save(); c.translate(x, y - r * 1.3); CHAR_DRAW[ids[i]](c, r, { t: t + i * 0.7, blink: Math.sin(t * 2 + i * 3) > 0.97 }); c.restore();
+    }, (i, x, y, h) => { const s = getSprite(types[i]); c.globalAlpha = 0.95; c.drawImage(s.cv, x - h / 2, y - h / 2, h, h); c.globalAlpha = 1; });
+    return;
+  }
   const camx = t * 18, camy = Math.sin(t * 0.1) * 40;
   setWorld(c, camx, camy);
   drawBG(c, 'forest', camx, camy, G.W / 2 / Z + 20, G.H / 2 / Z + 20, t);
@@ -3312,8 +3389,15 @@ function paintStage(cv, stage) {
   if (stage === 'xmas') { cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; paintScene(cv); return; }
   cv.width = w * dpr; cv.height = h * dpr; cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; cv.style.aspectRatio = w + '/' + h; cv.style.height = 'auto';
   const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  if (SCN && SCN.drawProps) { // 縮小版的真實場景：地面、小路、擺設都跟關卡裡一樣
+    const k = 0.6, [ox, oy] = { forest: [330, 130], trail: [380, 170], roof: [150, 330], coast: [300, 150] }[stage] || [330, 130], vw = w / k, vh = h / k, chs = [];
+    c.save(); c.scale(k, k); c.translate(-ox, -oy);
+    for (let gx = Math.floor(ox / CHUNK); gx * CHUNK < ox + vw; gx++) for (let gy = Math.floor(oy / CHUNK); gy * CHUNK < oy + vh + 100; gy++) { const q = getChunk(stage, gx, gy); c.drawImage(q.cv, gx * CHUNK, gy * CHUNK, CHUNK + 0.5, CHUNK + 0.5); chs.push(q); }
+    SCN.drawProps(c, chs, 0, [], 2, [ox, oy, ox + vw, oy + vh]); c.restore();
+  } else {
   const ch = getChunk(stage, 3, 5), ch2 = getChunk(stage, 4, 5);
   c.drawImage(ch.cv, 0, 0, 256, 256 * 1, 0, -40, 256 * 0.95, 256 * 0.95); c.drawImage(ch2.cv, 0, 0, 256, 256, 243, -40, 243, 243);
+  }
   const types = { forest: ['slime', 'heat'], trail: ['fog', 'slime'], roof: ['swirl', 'hail'], coast: ['cloud', 'slime'], xmas: ['cloud', 'hail'] }[stage] || ['slime', 'heat'];
   types.forEach((tp, i) => { const s = getSprite(tp); c.drawImage(s.cv, w * (0.62 + i * 0.2) - s.half, h * 0.5 - s.half, s.half * 2, s.half * 2); });
   if (stage === 'trail') { const g = c.createRadialGradient(w * 0.3, h * 0.55, 20, w * 0.3, h * 0.55, w * 0.6); g.addColorStop(0, 'rgba(225,232,238,0)'); g.addColorStop(1, 'rgba(225,232,238,.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
@@ -3373,12 +3457,12 @@ function goTitle() {
   const l = LINES.menu[(Math.random() * LINES.menu.length) | 0];
   show(screenEl, `
   <div class="topbar"><span class="acornTag">${acornSvg(20)} ${save.acorns}</span><button class="btn gray" data-act="settings" style="min-height:44px;padding:6px 14px;font-size:16px">設定</button></div>
-  <div class="logo"><div class="t1">沙沙生存</div><div class="t2">氣象站守護隊・微光菇森的天氣大作戰</div></div>
-  <div style="width:100%">
-    <div class="bubble">${portrait(l[0], 52)}<div><b>${esc(NAMES[l[0]])}</b>：${esc(l[1])}</div></div>
+  <div class="ttlL"><div class="logo"><div class="t1">沙沙生存</div><div class="t2">氣象站守護隊・微光菇森的天氣大作戰</div></div>
+    <div class="bubble">${portrait(l[0], 52)}<div><b>${esc(NAMES[l[0]])}</b>：${esc(l[1])}</div></div></div>
+  <div class="ttlR">
     <div class="menuBtns">
       ${eventOn() ? `<button class="btn big xmas wide" data-act="event">限時活動：平安夜大決戰</button>` : ''}
-      <button class="btn big green wide" data-act="prep">出發巡邏！</button>
+      <button class="btn big go wide" data-act="prep">出發巡邏！</button>
       <button class="btn blue" data-act="online">線上合作</button>
       <button class="btn" data-act="lb">排行榜</button>
       <button class="btn blue" data-act="shop">永久升級</button>
@@ -3387,7 +3471,7 @@ function goTitle() {
       <button class="btn gray" data-act="help">玩法說明</button>
     </div>
     ${storageOK ? '' : '<div class="hint" style="color:#fff">（此環境無法存檔，進度只會保留到關閉頁面）</div>'}
-    <div class="hint" style="color:#fff;opacity:.8;font-size:12px;margin-bottom:22px">線上合作與排行榜都不用登入；進度存在這台裝置的瀏覽器裡。</div>
+    <div class="hint" style="color:#fff;opacity:.8;font-size:12px;margin-bottom:12px">線上合作與排行榜都不用登入；進度存在這台裝置的瀏覽器裡。</div>
   </div>`, 'title');
   screenEl.dataset.scr = 'title';
 }
