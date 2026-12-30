@@ -1,4 +1,5 @@
 // 沙沙麵包坊：主程式（畫面流程、固定 60 格規則、本機多人、線上房號、介面）
+import { layoutTags } from './tags.js';
 import { BakerySim, DT, packInput, BTN } from './sim.js';
 import { RECIPES, ITEMS } from './rules.js';
 import { World } from './world.js';
@@ -583,24 +584,42 @@ function updateHud(S, dt, locals) {
     el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
   }
   for (const [i, el] of G.markEls) if (!used.has(i)) { el.remove(); G.markEls.delete(i); }
-  // 名牌（本機玩家）＋對話泡泡。兩個人站很近時名牌左右讓開（最多半個名牌寬），慢慢滑過去不要跳
+  // 名牌（本機玩家）＋對話泡泡。會避開食材、烤箱標示、別人的臉（tags.js），讓開時拉一條短線指回自己
   const tags = S.p.map((p, i) => {
     let tag = G.markEls.get('n' + i);
-    if (!tag) { tag = document.createElement('div'); tag.className = 'mk nametag'; tag.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(tag); G.markEls.set('n' + i, tag); tag.off = 0; }
+    if (!tag) { tag = document.createElement('div'); tag.className = 'mk nametag'; tag.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(tag); G.markEls.set('n' + i, tag); tag.off = 0; tag.k = 0; }
     const text = `${i + 1}P ${charName(G.chars[i])}` + (G.solo && i === G.soloActive ? ' ◀' : '');
     if (tag.textContent !== text) { tag.textContent = text; tag.w = 0; }
     if (!tag.w) { tag.w = tag.offsetWidth || 70; tag.h = tag.offsetHeight || 22; }
     const pp = world.project(p[0], (world.chars[i] && world.chars[i].top) || 1.42, p[1]);
     tag.style.opacity = G.solo && i !== G.soloActive ? 0.55 : 1;
-    return { tag, x: pp.x, y: pp.y, i, want: 0 };
+    return { tag, x: pp.x, y: pp.y, w: tag.w, h: tag.h, k: tag.k };
   });
-  for (let a = 0; a < tags.length; a++) for (let b = a + 1; b < tags.length; b++) {
-    const A = tags[a], B = tags[b], need = (A.tag.w + B.tag.w) / 2 + 4, dx = B.x - A.x;
-    if (Math.abs(dx) >= need || Math.abs(B.y - A.y) >= A.tag.h) continue;
-    const push = Math.min((need - Math.abs(dx)) / 2, need / 2), dir = dx >= 0 ? 1 : -1;
-    A.want -= push * dir; B.want += push * dir;
+  G.tagT = (G.tagT || 0) - dt;
+  if (G.tagT <= 0 || G.tagN !== tags.length) { // 一秒重排八次就夠
+    G.tagT = 0.12; G.tagN = tags.length;
+    const box = (x, y, z, hw, up, own) => { const a = world.project(x - hw, y, z), b = world.project(x + hw, y + up, z); return { x0: a.x, x1: b.x, y0: b.y, y1: a.y, own }; };
+    const blocks = S.p.map((p, i) => { const top = (world.chars[i] && world.chars[i].top) || 1.42; return box(p[0], top - 0.75, p[1], 0.36, 0.7, i); });
+    if (world.kitchen) world.kitchen.stations.forEach((st, i) => {
+      const x = i % W + 0.5, z = Math.floor(i / W) + 0.5;
+      if (st && st.type === 'crate') blocks.push(box(x, 0.8, z, 0.36, 0.55));
+    });
+    for (const [i, el] of G.markEls) if (typeof i === 'number') { const x = parseFloat(el.style.left), y = parseFloat(el.style.top), r = el.classList.contains('prog') ? 27 : 21; blocks.push({ x0: x - r, x1: x + r, y0: y - (r === 27 ? 12 : 42), y1: y }); }
+    layoutTags(tags, blocks, innerWidth).forEach((k, i) => { tags[i].tag.k = k; });
   }
-  for (const t of tags) { const lim = t.tag.w * 0.5; t.tag.off += (Math.max(-lim, Math.min(lim, t.want)) - t.tag.off) * (1 - Math.exp(-dt * 12)); t.tag.style.left = t.x + t.tag.off + 'px'; t.tag.style.top = t.y + 'px'; }
+  for (const t of tags) {
+    const el = t.tag;
+    el.off += (el.k * t.w - el.off) * (1 - Math.exp(-dt * 12));
+    el.style.left = t.x + el.off + 'px'; el.style.top = t.y + 'px';
+    const far = Math.abs(el.off) > t.w * 0.45;
+    if (el.far !== far) { el.far = far; el.classList.toggle('far', far); }
+    if (far) { // 從名牌靠近自己的那一角，拉到頭頂
+      const s = Math.sign(el.off), dx = Math.abs(el.off) - t.w / 2 + t.h * 0.3, dy = t.h * 0.8;
+      el.style.setProperty('--tx', (s > 0 ? t.h * 0.3 : t.w - t.h * 0.3) + 'px');
+      el.style.setProperty('--len', Math.hypot(dx, dy).toFixed(1) + 'px');
+      el.style.setProperty('--ang', Math.atan2(dy, -s * dx).toFixed(3) + 'rad');
+    }
+  }
   updateGuide(S, dt);
   for (const b of [...G.bubbles]) {
     b.t += dt;

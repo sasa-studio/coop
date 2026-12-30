@@ -12,7 +12,7 @@ export const COUNTER_H = 0.92;
 const WALL_H = 1.3;
 // 每個主題一組顏色：櫃子是主色，牆與地板讓路；地板用中間調，灰、咖啡、橘、綠、白的角色站上去都分得出來
 const DAY = {
-  sunPatch: 'rgba(255,226,150,0.17)',
+  sunPatch: 'rgba(255,226,150,0.14)',
   under: '#9b663f',
   brush: 'rgba(255,255,255,0.09)',
   grout: '#c9a27c', plank: ['#b98455', '#b07b4d', '#c08c5d', '#a97447'], plankLine: 'rgba(84,48,24,0.42)', ao: 'rgba(92,50,28,0.62)', wood: '#b9783f',
