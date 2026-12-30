@@ -49,6 +49,16 @@
 - 測試：`node moba/tests/test.mjs`（規則＋電腦互打）；`node moba/tests/ai_metrics.mjs 8 normal`（電腦互打統計：衝塔送死、發呆、掉頭次數，調電腦或數值後拿來前後對照）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node moba/tests/playtest.cjs`（瀏覽器用真人手速點商店與背包、手機橫拿）。
 - 網址參數：`?play&hero=mimi&diff=easy&size=3` 直接開打、`?nocd` 練習、`?touch` 手機介面、`?local` 同台兩分頁測連線、`#room=房號` 邀請連結。
 
+## 沙沙魔法陣（magic/，試玩版）
+網址 https://sasa-games.web.app/magic/ 。用手指畫魔法陣打怪的俯視角冒險遊戲：一張 4800×4800 的自由地圖、四區大王＋世界王、16 種魔法陣、技能樹、裝備、最多 4 人連線。正本就在這裡，先設 `noindex`、不進首頁與 `sitemap.xml`。
+- 形狀辨識 `js/shapes.js`：13 KB 的小型神經網路，在手機上算、不連網。訓練程式 `tools/train_shapes.py`（只要 numpy，資料是 Google Quick, Draw!，CC BY 4.0，不進 git）。`tests/heldout.json` 是沒參加訓練的真人手繪，每種 100 筆；愛心那份資料沒有，是模擬的。
+- 魔法陣的畫法是 `data/game.json` 每張 `seq` 的形狀順序。加新陣圖時，不可以讓一張是另一張的開頭（測試會擋），這樣畫完就能馬上放、不用等。
+- 規則 `js/sim.js`（不碰畫面、支援多位玩家）、成長與掉寶 `js/hero.js`、地圖 `js/world.js`（固定種子）、數值全部在 `data/game.json`（改超過 2 倍要在 PR 列出）。
+- 連線 `js/net.js`：PeerJS，房主算怪和傷害，客人自己算走路；掉寶和等級各自一份。房主離開時客人原地變成單人。同一台電腦測試加 `?net=local`。
+- 角色、怪、地板圖直接用 `survive/assets/` 的，改那邊的檔名會影響這裡。障礙物、魔杖、帽子、披風用程式畫（`js/art.js`）。
+- 測試：`node magic/tests/shapes_test.mjs`、`sim_test.mjs`（六種玩家代打）、`playtest.cjs phone|small|land|desk`、`net_playtest.cjs`（三人連線）、`look.cjs`（拍各種畫面）。
+- 計數代號：magicv 進站、magic 開始、magicend 打倒世界王。
+
 ## 沙沙寫天氣（skywrite/，試玩版）
 網址 https://sasa-games.web.app/skywrite/ 。在起霧的玻璃上寫「火日雨雷風冰」，寫什麼就來什麼天氣，八波打到颱風眼。單人、免登入、手機直拿橫拿都可以。正本就在這裡。試玩版先不給搜尋引擎收錄（`noindex`），正式推出時拿掉並加進 `sitemap.xml`。
 - 辨識：`skywrite/js/recognize.js`，在手機上比對筆畫，不連網、不用 AI。`js/decide.js` 決定直接放、讓玩家二選一、還是請他重寫，以及停筆多久算寫完。加新字：把筆畫放進 `data/glyphs.json`（來自 npm `hanzi-writer-data` 的 medians，y 要改成 900−y），再跑辨識測試看會不會跟別的字搞混。

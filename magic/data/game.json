@@ -1,0 +1,89 @@
+{
+ "player": { "hp": 100, "hpLv": 11, "atk": 10, "atkLv": 1.15, "speed": 178, "r": 17, "crit": 0.05,
+  "dodge": { "time": 0.26, "speed": 560, "safe": 0.34, "cd": 0.95 }, "potions": 3, "potionHeal": 0.35, "regenCamp": 0.12, "hurtSafe": 0.55, "xp": [34, 1.72], "maxLv": 30 },
+ "drawSlow": 0.6,
+ "enemyLv": { "hp": 0.36, "dmg": 0.17, "xp": 0.2 },
+ "sigils": [
+  { "id": "bolt", "name": "光彈", "tier": 0, "elem": "light", "seq": ["line"], "cd": 0, "mult": 0.8, "desc": "隨手一揮就射出去。快，但是只打一隻" },
+  { "id": "fire1", "name": "火球", "tier": 1, "elem": "fire", "seq": ["caret"], "cd": 0.9, "mult": 2.1, "r": 66, "desc": "打中會炸開一小圈" },
+  { "id": "ice1", "name": "冰錐", "tier": 1, "elem": "ice", "seq": ["vee"], "cd": 0.9, "mult": 1.7, "desc": "一直線穿過去，被打到會變慢" },
+  { "id": "zap1", "name": "閃電", "tier": 1, "elem": "zap", "seq": ["zigzag"], "cd": 1.1, "mult": 1.5, "chain": 3, "desc": "在三隻怪之間跳" },
+  { "id": "wind1", "name": "旋風", "tier": 1, "elem": "wind", "seq": ["spiral"], "cd": 2.4, "mult": 1.5, "r": 135, "desc": "把身邊的怪和子彈都吹開" },
+  { "id": "heal1", "name": "治癒", "tier": 1, "elem": "life", "seq": ["heart"], "cd": 11, "heal": 0.24, "desc": "自己回血" },
+  { "id": "fire2", "name": "火焰陣", "tier": 2, "elem": "fire", "seq": ["ring", "caret"], "cd": 6, "mult": 0.95, "r": 125, "dur": 3.2, "tick": 0.4, "desc": "地上燒一圈火" },
+  { "id": "ice2", "name": "冰凍陣", "tier": 2, "elem": "ice", "seq": ["ring", "vee"], "cd": 8, "mult": 3.2, "r": 135, "freeze": 2.2, "desc": "整圈的怪都凍住" },
+  { "id": "zap2", "name": "落雷陣", "tier": 2, "elem": "zap", "seq": ["ring", "zigzag"], "cd": 7, "mult": 2.6, "r": 155, "hits": 6, "desc": "圈裡連續打六道雷" },
+  { "id": "wind2", "name": "龍捲風", "tier": 2, "elem": "wind", "seq": ["ring", "spiral"], "cd": 9, "mult": 0.62, "r": 105, "dur": 4.8, "tick": 0.3, "desc": "會自己追怪，把怪捲在一起" },
+  { "id": "ward", "name": "守護結界", "tier": 2, "elem": "light", "seq": ["ring", "triangle"], "cd": 15, "shield": 0.4, "r": 150, "desc": "給自己和身邊的隊友一層護盾" },
+  { "id": "heal2", "name": "治癒圈", "tier": 2, "elem": "life", "seq": ["ring", "heart"], "cd": 20, "heal": 0.075, "r": 140, "dur": 4.2, "tick": 0.6, "desc": "站在圈裡一直回血，隊友也有" },
+  { "id": "storm3", "name": "雷神陣", "tier": 3, "elem": "zap", "seq": ["ring", "square", "zigzag"], "cd": 17, "mult": 3.3, "r": 240, "hits": 12, "desc": "一大片落雷" },
+  { "id": "ice3", "name": "暴風雪", "tier": 3, "elem": "ice", "seq": ["ring", "line", "line", "line"], "cd": 18, "mult": 1.75, "r": 270, "dur": 6, "tick": 0.5, "desc": "雪花畫三條線，大範圍又冷又痛" },
+  { "id": "meteor", "name": "隕石", "tier": 3, "elem": "fire", "seq": ["ring", "ring", "triangle"], "cd": 18, "mult": 20, "r": 230, "delay": 1.1, "desc": "兩圈加三角形，砸一顆大的" },
+  { "id": "star3", "name": "流星雨", "tier": 3, "elem": "light", "seq": ["ring", "star"], "cd": 22, "mult": 3, "r": 310, "hits": 18, "desc": "圈裡一筆畫星星，整個畫面都在下流星" }
+ ],
+ "sigilUp": 0.16, "sigilMax": 5,
+ "enemies": {
+  "slime": { "name": "水滴怪", "art": "slime", "hp": 32, "dmg": 13, "speed": 62, "r": 20, "size": 62, "xp": 5, "ai": "melee", "range": 62, "wind": 0.62, "rest": 1.3, "lunge": 250 },
+  "heat": { "name": "小火苗", "art": "heat", "hp": 28, "dmg": 16, "speed": 108, "r": 18, "size": 60, "xp": 6, "ai": "melee", "range": 66, "wind": 0.46, "rest": 1.0, "lunge": 330 },
+  "swirl": { "name": "小旋風", "art": "swirl", "hp": 42, "dmg": 19, "speed": 84, "r": 19, "size": 64, "xp": 8, "ai": "charge", "range": 230, "wind": 0.75, "rest": 1.7, "lunge": 560 },
+  "thief": { "name": "松果猴", "art": "thief", "hp": 40, "dmg": 16, "speed": 92, "r": 18, "size": 62, "xp": 8, "ai": "ranged", "range": 260, "keep": 170, "wind": 0.6, "rest": 1.8, "shot": "acorn", "shotV": 215, "n": 1 },
+  "fog": { "name": "霧氣鬼", "art": "fog", "hp": 50, "dmg": 19, "speed": 66, "r": 20, "size": 66, "xp": 10, "ai": "ranged", "range": 290, "keep": 200, "wind": 0.7, "rest": 2.0, "shot": "wind", "shotV": 175, "n": 3, "spread": 0.32 },
+  "hail": { "name": "冰塊怪", "art": "hail", "hp": 92, "dmg": 23, "speed": 46, "r": 24, "size": 70, "xp": 13, "ai": "slam", "range": 105, "wind": 0.85, "rest": 1.7, "aoe": 105 },
+  "cloud": { "name": "烏雲怪", "art": "cloud", "hp": 60, "dmg": 23, "speed": 58, "r": 22, "size": 70, "xp": 13, "ai": "marks", "range": 320, "keep": 210, "wind": 0.35, "rest": 2.4, "aoe": 58, "n": 2 }
+ },
+ "lords": {
+  "kslime": { "name": "水滴王", "art": "elite_slime", "lv": 4, "hp": 780, "dmg": 18, "speed": 70, "r": 44, "size": 150, "xp": 72, "rest": 1.5, "moves": ["slam", "fan", "charge"], "shot": "hail", "minion": "slime", "loot": "fire2" },
+  "monkey": { "name": "山大王", "art": "boss_monkey", "lv": 7, "hp": 1292, "dmg": 19, "speed": 96, "r": 42, "size": 165, "xp": 120, "rest": 1.25, "moves": ["fan", "charge", "marks", "summon"], "shot": "acorn", "minion": "thief", "loot": "wind2" },
+  "frost": { "name": "冰霜巨怪", "art": "boss_frost", "lv": 10, "hp": 1944, "dmg": 20, "speed": 62, "r": 52, "size": 190, "xp": 184, "rest": 1.3, "moves": ["slam", "ring", "marks", "charge"], "shot": "hail", "minion": "hail", "loot": "ice2" },
+  "kcloud": { "name": "烏雲王", "art": "elite_cloud", "lv": 13, "hp": 2242, "dmg": 22, "speed": 84, "r": 46, "size": 170, "xp": 256, "rest": 1.1, "moves": ["marks", "ring", "fan", "summon"], "shot": "bolt", "minion": "cloud", "loot": "storm3" },
+  "typhoon": { "name": "颱風眼", "art": "boss_eye", "lv": 16, "hp": 6800, "dmg": 23, "speed": 70, "r": 70, "size": 290, "xp": 720, "rest": 0.95, "moves": ["ring", "marks", "spin", "slam", "summon", "charge"], "shot": "wind", "minion": "swirl", "loot": "star3", "world": true }
+ },
+ "lordRespawn": 90, "worldRespawn": 180, "packRespawn": 32,
+ "eliteChance": 0.11, "elite": { "hp": 3.6, "dmg": 1.25, "xp": 4.5, "size": 1.35 },
+ "regions": [
+  { "id": "forest", "name": "微光森林", "tile": "forest", "lv": [1, 4], "packs": 15, "mob": ["slime", "slime", "heat"], "sigils": ["fire1", "zap1", "heal1"], "col": "#7fd6a8" },
+  { "id": "trail", "name": "雲霧步道", "tile": "trail", "lv": [4, 7], "packs": 14, "mob": ["swirl", "thief", "fog", "heat"], "sigils": ["ice1", "wind1", "ward"], "col": "#a8d8c8" },
+  { "id": "coast", "name": "碎石海岸", "tile": "coast", "lv": [7, 10], "packs": 14, "mob": ["hail", "slime", "fog", "thief"], "sigils": ["zap2", "heal2", "ice3"], "col": "#9ec8d8" },
+  { "id": "roof", "name": "城市屋頂", "tile": "roof", "lv": [10, 13], "packs": 14, "mob": ["cloud", "swirl", "hail", "heat"], "sigils": ["meteor", "ice3", "zap2"], "col": "#b8b6e8" }
+ ],
+ "loot": { "heal": 0.15, "coin": 0.55, "gear": 0.09, "sigil": 0.05, "pity": 13 },
+ "rarity": [ { "name": "普通", "col": "#cfc6b8", "mul": 1, "aff": 0 }, { "name": "精良", "col": "#6fcf7f", "mul": 1.2, "aff": 1 }, { "name": "稀有", "col": "#5fb4f0", "mul": 1.45, "aff": 2 }, { "name": "傳說", "col": "#ffb43c", "mul": 1.8, "aff": 3 } ],
+ "gear": {
+  "wand": [ { "id": "twig", "name": "樹枝魔杖", "elem": null }, { "id": "ember", "name": "火苗魔杖", "elem": "fire" }, { "id": "icicle", "name": "冰晶魔杖", "elem": "ice" }, { "id": "bolt", "name": "閃電魔杖", "elem": "zap" }, { "id": "feather", "name": "藍羽魔杖", "elem": "wind" }, { "id": "star", "name": "星星魔杖", "elem": "light" }, { "id": "shell", "name": "貝殼魔杖", "elem": "life" } ],
+  "hat": [ { "id": "leaf", "name": "葉子帽" }, { "id": "wizard", "name": "尖尖帽" }, { "id": "rain", "name": "雨帽" } ],
+  "cape": [ { "id": "red", "name": "紅披風" }, { "id": "blue", "name": "藍披風" }, { "id": "moss", "name": "青苔披風" } ],
+  "charm": [ { "id": "clover", "name": "幸運草" }, { "id": "feather", "name": "羽毛護符" }, { "id": "shell", "name": "貝殼護符" } ]
+ },
+ "affix": { "crit": [0.03, "爆擊率"], "area": [0.05, "魔法陣範圍"], "cd": [0.04, "充能速度"], "speed": [0.03, "走路速度"], "vamp": [0.008, "擊倒回血"], "elem": [0.07, "全部元素傷害"], "hp": [0.06, "血量"] },
+ "gearBase": { "wand": ["atk", 1.5, 0.75], "hat": ["hp", 8, 3.2], "cape": ["def", 0.02, 0.0035], "charm": ["luck", 0.05, 0.006] },
+ "skills": [
+  { "id": "bolt", "branch": 0, "name": "用力揮", "max": 5, "v": 0.14, "desc": "光彈傷害 +14%" },
+  { "id": "multi", "branch": 0, "name": "分岔彈", "max": 2, "v": 1, "desc": "光彈多射一發" },
+  { "id": "pierce", "branch": 0, "name": "穿透彈", "max": 2, "v": 1, "desc": "光彈多穿過一隻" },
+  { "id": "crit", "branch": 0, "name": "看準弱點", "max": 5, "v": 0.05, "desc": "爆擊率 +5%" },
+  { "id": "fire", "branch": 1, "name": "火氣", "max": 5, "v": 0.12, "desc": "火系傷害 +12%" },
+  { "id": "ice", "branch": 1, "name": "寒氣", "max": 5, "v": 0.12, "desc": "冰系傷害 +12%，凍更久" },
+  { "id": "zap", "branch": 1, "name": "靜電", "max": 5, "v": 0.12, "desc": "雷系傷害 +12%" },
+  { "id": "wind", "branch": 1, "name": "順風", "max": 5, "v": 0.12, "desc": "風系傷害 +12%" },
+  { "id": "area", "branch": 2, "name": "大圓圈", "max": 4, "v": 0.08, "desc": "魔法陣範圍 +8%" },
+  { "id": "cd", "branch": 2, "name": "快速充能", "max": 5, "v": 0.07, "desc": "充能快 7%" },
+  { "id": "neat", "branch": 2, "name": "畫得漂亮", "max": 3, "v": 0.1, "desc": "畫得準的時候，傷害再 +10%" },
+  { "id": "echo", "branch": 2, "name": "殘影陣", "max": 3, "v": 0.1, "desc": "10% 機率再放一次" },
+  { "id": "hp", "branch": 3, "name": "吃飽飽", "max": 5, "v": 0.09, "desc": "血量 +9%" },
+  { "id": "dodge", "branch": 3, "name": "滾得快", "max": 3, "v": 0.13, "desc": "閃躲冷卻少 13%" },
+  { "id": "vamp", "branch": 3, "name": "戰勝點心", "max": 3, "v": 0.012, "desc": "打倒怪回 1.2% 血" },
+  { "id": "luck", "branch": 3, "name": "好運氣", "max": 3, "v": 0.12, "desc": "掉寶機率 +12%" }
+ ],
+ "branches": ["揮擊", "元素", "魔法陣", "身體"],
+ "goals": [
+  { "id": "kill", "n": 3, "text": "在畫面上揮一下，打倒 3 隻怪" },
+  { "id": "sigil", "want": "fire1", "text": "畫一個尖角 ∧，放出火球" },
+  { "id": "level", "n": 3, "text": "升到 3 級，去技能樹點技能" },
+  { "id": "lord", "want": "kslime", "text": "打倒微光森林的水滴王" },
+  { "id": "sigil", "want": "fire2", "text": "先畫圓圈，再在裡面畫 ∧" },
+  { "id": "lord", "want": "monkey", "text": "打倒雲霧步道的山大王" },
+  { "id": "lord", "want": "frost", "text": "打倒碎石海岸的冰霜巨怪" },
+  { "id": "lord", "want": "kcloud", "text": "打倒城市屋頂的烏雲王" },
+  { "id": "lord", "want": "typhoon", "text": "挑戰世界王：颱風眼" }
+ ]
+}
