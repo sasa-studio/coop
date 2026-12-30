@@ -140,4 +140,7 @@ SasaI18n.add({
   '© 2026 沙漏工作室': '© 2026 Sasa Studio',
   '接案': 'Commissions',
   '小檢定': 'Quizzes',
+  '格鬥': 'Fighting game',
+  'Ren\'Py 教學（英文）': 'Ren\'Py tutorials',
+  '隱私權': 'Privacy',
 });
