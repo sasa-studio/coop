@@ -1,8 +1,8 @@
 // 在畫面上畫魔法陣：手指／滑鼠的筆跡、辨識後「吸」成漂亮的形狀、圈圈先畫先等。只管畫面座標。
 import { Ease } from '../../js/feel.js';
-import { align, box } from './shapes.js?v=5';
-import { COL, TAU, glow, sigil, layout, path } from './art.js?v=5';
-import { play } from './audio.js?v=5';
+import { align, box } from './shapes.js?v=6';
+import { COL, TAU, glow, sigil, layout, path } from './art.js?v=6';
+import { play } from './audio.js?v=6';
 export function createPad(grammar, on) {
   let cur = null, comp = null, trails = [], demo = null, t = 0, hold = null, col = COL.light; const HOLD = 3.4, told = new Set();
   const len = (s) => { let L = 0; for (let i = 1; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); return L; };
@@ -31,7 +31,7 @@ export function createPad(grammar, on) {
   }
   return {
     get drawing() { return !!cur || !!comp; }, get comp() { return comp; }, get stroke() { return cur; }, get demo() { return demo; },
-    down(p) { cur = [p]; if (comp) comp.t = 0; }, move(p) { if (!cur) return; const q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5) return; cur.push(p); if (cur.length % 9 === 0) play('draw', Math.floor(cur.length / 9)); if (cur.length > 900) finish(); }, up() { finish(); }, clear,
+    down(p) { cur = [p]; if (comp) comp.t = 0; }, move(p) { if (!cur) return; const q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5) return; cur.push(p); if (cur.length % 9 === 0) play('draw', Math.floor(cur.length / 9)); if (cur.length > 900) finish(); }, up() { finish(); }, drop() { cur = null; if (comp) comp.t = 0; }, clear, // drop：這一筆被系統打斷，不算數，畫好的圈留著
     teach(g, x, y, R) { demo = g && { g, x, y, R, t: 0 }; }, moveDemo(x, y, R) { if (demo) Object.assign(demo, { x, y, R }); },
     step(dt) { t += dt; if (comp && !cur) { comp.t += dt; if (comp.hold && comp.t > 0.8) release(); else if (comp.t > HOLD) fizz(); } if (comp) for (const p of comp.parts) p.t += dt; for (const q of trails) { q.t += dt; if (q.comp) for (const p of q.comp.parts) p.t += dt; } trails = trails.filter((q) => q.t < q.d); if (demo) demo.t += dt; },
     draw(c) {

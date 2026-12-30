@@ -1,5 +1,5 @@
 // 戰鬥規則：不碰畫面、不碰存檔。玩家可以有好幾位（連線時由房主算）。發生的事放進 ev，畫面和掉寶自己去讀。
-import { LAIR, CAMP, SIZE } from './world.js?v=5';
+import { LAIR, CAMP, SIZE } from './world.js?v=6';
 const hyp = Math.hypot, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createSim(D, W, R = Math.random) {
   const S = { t: 0, players: new Map(), enemies: [], shots: [], bolts: [], fields: [], timers: [], ev: [] };

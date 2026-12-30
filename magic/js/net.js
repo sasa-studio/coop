@@ -1,6 +1,6 @@
 // 連線一起打：最多 4 人，免登入房號。房主算怪和傷害，客人自己算走路（所以不會卡），掉寶每個人各自一份。
 // 傳輸：PeerJS＋js/net_config.js 的中繼；網址加 ?net=local 用同一台電腦的分頁互連（測試用）。
-import { CAMP } from './world.js?v=5';
+import { CAMP } from './world.js?v=6';
 const QS = new URLSearchParams(location.search), MAX = 4, HZ = 0.1, r1 = Math.round, r2 = (v) => Math.round(v * 100) / 100, hyp = Math.hypot;
 function script(src) { return new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(!!window.Peer); s.onerror = () => ok(false); document.head.append(s); }); }
 async function peer(id) {
