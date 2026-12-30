@@ -43,6 +43,14 @@ export class World {
     if (this.level) this.fitCamera();
   }
 
+  // 自動降載的一級（quality.js）：解析度、影子大小、影子幾格更新一次
+  setQuality(q) {
+    this.quality = q; this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, q.ratio));
+    const sh = this.sun.shadow; sh.mapSize.set(q.shadow, q.shadow); if (sh.map) { sh.map.dispose(); sh.map = null; }
+    this.renderer.shadowMap.autoUpdate = q.every === 1; this.renderer.shadowMap.needsUpdate = true;
+    this.resize();
+  }
+
   clear() {
     if (this.kitchen) { this.scene.remove(this.kitchen.root); if (this.kitchen.dispose) this.kitchen.dispose(); }
     // 遊行隊伍、警示格、目標亮框也要收：以前沒收，玩過夜市再進別關，牆邊會留著燈籠、地上會留著一條淡淡的格子
@@ -306,6 +314,7 @@ export class World {
     });
     this.fx.update(dt, this.camera);
     this.placeCamera(dt);
+    if (this.quality && this.quality.every > 1 && (this.qFrame = (this.qFrame || 0) + 1) % this.quality.every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     this.drawCalls = this.renderer.info.render.calls; this.tris = this.renderer.info.render.triangles;
   }

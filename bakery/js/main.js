@@ -2,6 +2,7 @@
 import { BakerySim, DT, packInput, BTN } from './sim.js';
 import { RECIPES, ITEMS } from './rules.js';
 import { World } from './world.js';
+import { Quality, LEVELS as QUALITY } from './quality.js';
 import { Input, KEYSETS, setupTouch } from './input.js';
 import { Sfx } from './audio.js';
 import { ROSTER, PLAYER_COLORS, preloadChars, has3D } from './chars.js';
@@ -361,8 +362,13 @@ function localInputs() {
 }
 
 // ---------- 每幀 ----------
+const quality = new Quality(); let rafAt = 0;
 function frame(now) {
   G.lastRaf = performance.now();
+  // 只在真的開始玩之後量（倒數、暫停、結算都不算）；?test、?demo 不啟用，自動測試的畫面才會固定
+  const playing = G.mode === 'play' && !G.paused && !G.ended && G.countdown <= 0 && !Q.has('test') && !Q.has('demo');
+  const lv = playing && rafAt ? quality.feed(now - rafAt) : -1; rafAt = now;
+  if (lv >= 0) world.setQuality(QUALITY[lv]);
   step(now);
   requestAnimationFrame(frame);
 }
@@ -736,7 +742,7 @@ const rotateTip = () => {
 $('rt-skip').addEventListener('click', () => { try { sessionStorage.setItem('sasa-bakery-portrait', '1'); } catch (e) { /* 無妨 */ } unlockAudio(); sfx.play('ui'); rotateTip(); });
 addEventListener('resize', rotateTip); addEventListener('orientationchange', rotateTip);
 rotateTip();
-if (Q.has('test')) { window.__G = G; window.__world = world; }
+if (Q.has('test')) { window.__G = G; window.__world = world; window.__quality = (k) => world.setQuality(QUALITY[k]); }
 // 測試用：?shot&level=1-2&players=sasa,hulu&t=秒 直接進關並快轉（電腦玩家代打）
 if (Q.has('demo')) {
   window.__demo = (levelId, chars, seconds) => {
