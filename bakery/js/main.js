@@ -551,40 +551,56 @@ function updateHud(S, dt, locals) {
   $('hud-score').textContent = S.s;
   $('hud-combo').textContent = S.cb > 1 ? `連擊 ×${S.cb}` : '';
   // 站台進度：揉麵、洗碗、烤箱
-  const W = world.W, used = new Set();
-  for (const c of S.c) {
+  const W = world.W, used = new Set(S.p.map((_, i) => 'n' + i)); // 名牌不要每一格都砍掉重做
+  const cells = new Map(S.c.map((c) => [c[0], c]));
+  // 空的烤箱也要有標示：最前排的磚窯只看得到背面，會被當成擺飾
+  const ovens = world.kitchen ? world.kitchen.stations.flatMap((st, i) => (st && st.type === 'oven' && !cells.has(i) ? [[i, '', 0, 0, '', 0]] : [])) : [];
+  const breadImg = `<img src="${G.icons.roll}" alt="">`;
+  for (const c of [...S.c, ...ovens]) {
     const [i, item, prog, fire, oven, ovenT] = c;
+    const isOven = world.kitchen && world.kitchen.stations[i] && world.kitchen.stations[i].type === 'oven';
     const x = i % W + 0.5, z = Math.floor(i / W) + 0.5;
     let html = null, cls = '';
     if (prog > 0) { html = `<i style="width:${(prog * 100).toFixed(0)}%"></i>`; cls = 'prog'; }
     if (oven && fire <= 0) {
       const O = TUNING.oven;
       if (oven === 'burnt') { html = '<b>焦</b>'; cls = 'ring warn'; }
-      else if (ovenT < O.bake) { html = ''; cls = 'ring'; }
-      else if (ovenT < O.bake + O.warn * 0.4) { html = '<b>✓</b>'; cls = 'ring done'; }
+      else if (ovenT < O.bake) { html = breadImg; cls = 'ring'; }
+      else if (ovenT < O.bake + O.warn * 0.4) { html = breadImg + '<b class="ok">✓</b>'; cls = 'ring done'; }
       else { html = '<b>!</b>'; cls = 'ring warn'; }
     }
+    if (isOven && !oven && fire <= 0) { html = breadImg; cls = 'ring idle'; }
     if (html === null) continue;
     used.add(i);
     let el = G.markEls.get(i);
     if (!el) { el = document.createElement('div'); $('marks').appendChild(el); G.markEls.set(i, el); }
     if (el.dataset.c !== cls) { el.className = 'mk ' + cls; el.dataset.c = cls; }
-    if (el.innerHTML !== html && !(cls === 'prog')) el.innerHTML = html;
+    if (cls !== 'prog' && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
     if (cls === 'prog') { if (!el.firstChild) el.innerHTML = html; el.firstChild.style.width = (prog * 100).toFixed(0) + '%'; }
     if (cls.startsWith('ring')) el.style.setProperty('--p', Math.min(1, ovenT / TUNING.oven.bake).toFixed(3));
-    const pp = world.project(x, oven ? 1.55 : 1.35, z);
+    // 最前排的磚窯標在窯身上，不擋後面的角色；其他的標在上面
+    const pp = isOven && z > world.H - 1 ? world.project(x, 0.82, z + 0.42) : world.project(x, isOven ? 1.62 : 1.35, z);
     el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
   }
   for (const [i, el] of G.markEls) if (!used.has(i)) { el.remove(); G.markEls.delete(i); }
-  // 名牌（本機玩家）＋對話泡泡
-  S.p.forEach((p, i) => {
+  // 名牌（本機玩家）＋對話泡泡。兩個人站很近時名牌左右讓開（最多半個名牌寬），慢慢滑過去不要跳
+  const tags = S.p.map((p, i) => {
     let tag = G.markEls.get('n' + i);
-    if (!tag) { tag = document.createElement('div'); tag.className = 'mk nametag'; tag.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(tag); G.markEls.set('n' + i, tag); }
-    tag.textContent = `${i + 1}P ${charName(G.chars[i])}` + (G.solo && i === G.soloActive ? ' ◀' : '');
+    if (!tag) { tag = document.createElement('div'); tag.className = 'mk nametag'; tag.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(tag); G.markEls.set('n' + i, tag); tag.off = 0; }
+    const text = `${i + 1}P ${charName(G.chars[i])}` + (G.solo && i === G.soloActive ? ' ◀' : '');
+    if (tag.textContent !== text) { tag.textContent = text; tag.w = 0; }
+    if (!tag.w) { tag.w = tag.offsetWidth || 70; tag.h = tag.offsetHeight || 22; }
     const pp = world.project(p[0], (world.chars[i] && world.chars[i].top) || 1.42, p[1]);
-    tag.style.left = pp.x + 'px'; tag.style.top = pp.y + 'px';
     tag.style.opacity = G.solo && i !== G.soloActive ? 0.55 : 1;
+    return { tag, x: pp.x, y: pp.y, i, want: 0 };
   });
+  for (let a = 0; a < tags.length; a++) for (let b = a + 1; b < tags.length; b++) {
+    const A = tags[a], B = tags[b], need = (A.tag.w + B.tag.w) / 2 + 4, dx = B.x - A.x;
+    if (Math.abs(dx) >= need || Math.abs(B.y - A.y) >= A.tag.h) continue;
+    const push = Math.min((need - Math.abs(dx)) / 2, need / 2), dir = dx >= 0 ? 1 : -1;
+    A.want -= push * dir; B.want += push * dir;
+  }
+  for (const t of tags) { const lim = t.tag.w * 0.5; t.tag.off += (Math.max(-lim, Math.min(lim, t.want)) - t.tag.off) * (1 - Math.exp(-dt * 12)); t.tag.style.left = t.x + t.tag.off + 'px'; t.tag.style.top = t.y + 'px'; }
   updateGuide(S, dt);
   for (const b of [...G.bubbles]) {
     b.t += dt;

@@ -78,7 +78,7 @@ export class World {
     // 夜市：加幾盞暖色點光（燈籠）
     if (this.lanternLights) for (const l of this.lanternLights) this.scene.remove(l);
     this.lanternLights = [];
-    if (lv.theme === 'night') for (const x of [0.2, 0.5, 0.8]) { const l = new THREE.PointLight('#ffb36b', 6, 7, 1.6); l.position.set(this.W * x, 3.2, 0.4); this.scene.add(l); this.lanternLights.push(l); }
+    if (lv.theme === 'night') for (const x of [0.2, 0.5, 0.8]) { const l = new THREE.PointLight('#ffb36b', 7, 8, 1.5); l.position.set(this.W * x, 3.0, 1.6); this.scene.add(l); this.lanternLights.push(l); }
     this.chars = charIds.map((id, i) => { const c = new Character(id, i); this.scene.add(c.root); return c; });
     this.highlights = charIds.map((_, i) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.0, depthWrite: false }));
