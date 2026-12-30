@@ -67,6 +67,13 @@
 - 計數代號：skywritev 進站、skywrite 開始、skywriteend 破關、skywriteshare 分享。
 - 授權：字形資料衍生自 Make Me a Hanzi／Arphic，授權全文 `skywrite/data/ARPHICPL.TXT` 要一起放著；測試用的 `tests/kanjivg_strokes.json` 取自 KanjiVG（CC BY-SA 3.0，Ulrich Apel），只取六個字並重新取樣，不會上線。
 
+## 跨遊戲共用的角色存檔（profile/）
+同一個角色帶著造型、沙幣、素質去玩每一款沙沙遊戲。規格與理由在 sasa-game `docs/共用角色存檔規格.md`。
+- `profile/profile.js` 是唯一可以讀寫 `sasa-profile` 的程式，各遊戲不要自己碰那個鍵。遊戲自己的進度（等級、背包、關卡）照舊存自己的。
+- 用法：`const p = openProfile(await (await fetch('../profile/catalog.json')).json())`。回報用「到目前為止總共幾次」：`p.report('magic', { elite: 31 })`；撿到裝扮 `p.gain('hat.wizard')`；素質倍率 `p.boost('brave')`（1.00～1.10，對戰和排行榜不可以用）；沙幣 `p.coins`；造型 `p.look`、`p.wear`、`p.name`。
+- `profile/catalog.json`：事蹟給多少沙幣與素質、有哪些裝扮。只准新增或調高，不准刪除或調低。遊戲新增帽子、披風、魔杖時要一起加進來（測試會擋）。
+- 測試：`node --test profile/tests/profile_test.mjs`。
+
 ## 共用設定（所有遊戲同一套，不用登入）
 - `js/net_config.js`：TURN 中繼（Metered 免費方案）。
 - `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。
