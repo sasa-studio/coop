@@ -39,9 +39,9 @@ export const IDEAL = {
   spiral: curve(60, (u) => [Math.cos(u * T * 2.4) * (0.06 + 0.72 * u), Math.sin(u * T * 2.4) * (0.06 + 0.72 * u)]),
   heart: curve(48, (u) => { const t = u * T; return [Math.sin(t) ** 3 * 0.78, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 * 0.78]; }),
   ring: curve(48, (u) => [Math.sin(u * T) * 1, -Math.cos(u * T) * 1]),
-  triangle: poly([0, -0.95], [0.83, 0.5], [-0.83, 0.5], [0, -0.95]), square: poly([-0.68, -0.68], [0.68, -0.68], [0.68, 0.68], [-0.68, 0.68], [-0.68, -0.68]), star,
+  triangle: poly([0, -0.95], [0.83, 0.5], [-0.83, 0.5], [0, -0.95]), tridown: poly([0, 0.95], [0.83, -0.5], [-0.83, -0.5], [0, 0.95]), square: poly([-0.68, -0.68], [0.68, -0.68], [0.68, 0.68], [-0.68, 0.68], [-0.68, -0.68]), star,
 };
-const CLOSED = new Set(['ring', 'triangle', 'square', 'star', 'heart']);
+const CLOSED = new Set(['ring', 'triangle', 'tridown', 'square', 'star', 'heart']);
 // 找出最像的起點與方向，回傳 { d 平均差距, pts 對齊好的標準形狀（跟 stroke 一樣大、同一個位置）, from 重新取樣的筆跡 }
 export function align(stroke, shape, n = 40) {
   const a = resample(stroke, n), b = box(a), k = b.m || 1, u = a.map((q) => [(q[0] - b.x) / k, (q[1] - b.y) / k]);

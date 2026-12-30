@@ -1,19 +1,21 @@
 // 在畫面上畫魔法陣：手指／滑鼠的筆跡、辨識後「吸」成漂亮的形狀、圈圈先畫先等。只管畫面座標。
 import { Ease } from '../../js/feel.js';
-import { align, box } from './shapes.js';
-import { COL, TAU, glow, sigil, layout, path } from './art.js';
-import { play } from './audio.js';
+import { align, box } from './shapes.js?v=2';
+import { COL, TAU, glow, sigil, layout, path } from './art.js?v=2';
+import { play } from './audio.js?v=2';
 export function createPad(grammar, on) {
   let cur = null, comp = null, trails = [], demo = null, t = 0, hold = null, col = COL.light; const HOLD = 3.4, told = new Set();
   const len = (s) => { let L = 0; for (let i = 1; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); return L; };
   const clear = () => { cur = null; comp = null; };
   function fizz(msg) { if (comp) trails.push({ comp, t: 0, d: 0.35, bad: true }); comp = null; play('fizz'); if (msg) on.msg(msg); }
+  function release() { const c = comp; comp = null; c.col = COL[c.hold.elem]; c.done = c.hold; trails.push({ comp: c, t: 0, d: 0.42 }); on.cast(c.hold, { q: c.qs.reduce((x, y) => x + y, 0) / c.qs.length, at: [c.cx, c.cy], R: c.R }); }
   function finish() {
     const s = cur; cur = null; if (!s) return; const L = len(s), seq = comp ? comp.seq : [], b = box(s), dx = s[s.length - 1][0] - s[0][0], dy = s[s.length - 1][1] - s[0][1];
-    if (L < 12) { if (comp) return; on.tap(s[0]); return; } // 點一下：往那邊射
+    if (L < 12) { if (comp) { if (comp.hold) release(); return; } on.tap(s[0]); return; } // 點一下：往那邊射
     const r = grammar.read(seq, s, L);
     if (comp) on.read(r.type !== 'no');
     if (r.type === 'locked' && !comp) { trails.push({ raw: s, t: 0, d: 0.22, col: COL.light }); on.cast(grammar.bolt, { q: 0.5, dx, dy }); if (!told.has(r.sigil.id)) { told.add(r.sigil.id); on.msg(`畫出「${r.sigil.name}」的形狀了，拿到陣圖就能放`); } return; }
+    if (comp && comp.hold && (r.type === 'locked' || r.type === 'no')) { trails.push({ raw: s, t: 0, d: 0.3, bad: true }); return release(); }
     if (r.type === 'locked') { trails.push({ raw: s, t: 0, d: 0.35, bad: true }); fizz(`「${r.sigil.name}」的陣圖還沒拿到`); return; }
     if (r.type === 'no') { trails.push({ raw: s, t: 0, d: 0.35, bad: true }); play('fizz'); comp.miss++; comp.t = 0; if (comp.miss > 2) fizz('這個圈散掉了，再畫一次'); else on.msg('圈圈裡這一筆看不出來，再畫一次就好'); return; }
     if (r.sigil && r.sigil.id === 'bolt') { trails.push({ raw: s, t: 0, d: 0.22, col: COL.light }); on.cast(r.sigil, { q: 0.5, dx, dy }); return; }
@@ -22,7 +24,7 @@ export function createPad(grammar, on) {
     if (comp) { // 圈圈裡的一筆：吸到圈的正中央
       const nseq = comp.seq.concat(r.shape), k = layout(nseq)[nseq.length - 1].pts, kb = box(k), want = r.shape === 'line' ? comp.R * 1.76 / b.m : comp.R * kb.m / b.m, ab = box(al.pts), ox = comp.cx + (r.shape === 'line' ? 0 : kb.x * comp.R), oy = comp.cy + (r.shape === 'line' ? 0 : kb.y * comp.R);
       comp.parts.push({ from: al.from, to: al.pts.map((p) => [ox + (p[0] - ab.x) * want, oy + (p[1] - ab.y) * want]), t: 0 }); comp.qs.push(q); comp.t = 0;
-      if (r.type === 'step') { comp.seq = r.seq; play('snap', comp.seq.length - 1); on.step(comp.seq); return; }
+      if (r.type === 'step') { comp.seq = r.seq; comp.hold = r.hold; comp.miss = 0; play('snap', comp.seq.length - 1); on.step(comp.seq); return; }
       const c = comp; comp = null; c.col = COL[r.sigil.elem]; c.done = r.sigil; trails.push({ comp: c, t: 0, d: 0.42 }); on.cast(r.sigil, { q: c.qs.reduce((x, y) => x + y, 0) / c.qs.length, at: [c.cx, c.cy], R: c.R }); return;
     }
     trails.push({ morph: { from: al.from, to: al.pts }, t: 0, d: 0.36, col: COL[r.sigil.elem] }); on.cast(r.sigil, { q, dx, dy, at: [b.x, b.y] });
@@ -31,7 +33,7 @@ export function createPad(grammar, on) {
     get drawing() { return !!cur || !!comp; }, get comp() { return comp; }, get stroke() { return cur; }, get demo() { return demo; },
     down(p) { cur = [p]; if (comp) comp.t = 0; }, move(p) { if (!cur) return; const q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5) return; cur.push(p); if (cur.length % 9 === 0) play('draw', Math.floor(cur.length / 9)); if (cur.length > 900) finish(); }, up() { finish(); }, clear,
     teach(g, x, y, R) { demo = g && { g, x, y, R, t: 0 }; }, moveDemo(x, y, R) { if (demo) Object.assign(demo, { x, y, R }); },
-    step(dt) { t += dt; if (comp && !cur) { comp.t += dt; if (comp.t > HOLD) fizz(); } if (comp) for (const p of comp.parts) p.t += dt; for (const q of trails) { q.t += dt; if (q.comp) for (const p of q.comp.parts) p.t += dt; } trails = trails.filter((q) => q.t < q.d); if (demo) demo.t += dt; },
+    step(dt) { t += dt; if (comp && !cur) { comp.t += dt; if (comp.hold && comp.t > 0.8) release(); else if (comp.t > HOLD) fizz(); } if (comp) for (const p of comp.parts) p.t += dt; for (const q of trails) { q.t += dt; if (q.comp) for (const p of q.comp.parts) p.t += dt; } trails = trails.filter((q) => q.t < q.d); if (demo) demo.t += dt; },
     draw(c) {
       c.lineCap = c.lineJoin = 'round';
       const stroke = (pts, w, s, a = 1) => { if (pts.length < 2) return; c.globalAlpha = a; c.lineWidth = w; c.strokeStyle = s; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) c.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); c.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); c.stroke(); c.globalAlpha = 1; };

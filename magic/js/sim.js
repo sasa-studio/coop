@@ -1,34 +1,58 @@
 // 戰鬥規則：不碰畫面、不碰存檔。玩家可以有好幾位（連線時由房主算）。發生的事放進 ev，畫面和掉寶自己去讀。
-import { LAIR, CAMP, SIZE } from './world.js';
+import { LAIR, CAMP, SIZE } from './world.js?v=2';
 const hyp = Math.hypot, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createSim(D, W, R = Math.random) {
   const S = { t: 0, players: new Map(), enemies: [], shots: [], bolts: [], fields: [], timers: [], ev: [] };
   let uid = 1; const packs = W.packs.map((p) => ({ ...p, alive: 0, wait: 0 })), lords = Object.keys(D.lords).map((k) => ({ k, alive: false, wait: 0 }));
   const emit = (type, o) => S.ev.push({ type, ...o }), P = D.player, SG = Object.fromEntries(D.sigils.map((s) => [s.id, s]));
-  const lvK = (lv, k) => 1 + D.enemyLv[k] * (lv - 1), live = () => [...S.players.values()].filter((p) => p.hp > 0);
+  const lvK = (lv, k) => (1 + D.enemyLv[k] * (lv - 1)) * ((D.enemyEarly[k] || [])[lv - 1] || 1), live = () => [...S.players.values()].filter((p) => p.hp > 0);
   const later = (s, f) => S.timers.push({ t: s, f });
 
-  function addPlayer(id, st, at) { const p = { id, x: (at || CAMP).x, y: (at || CAMP).y + (at ? 0 : 95), hp: st.maxhp, st, mx: 0, my: 0, fx: 0, fy: 1, dodge: 0, safe: 0, cd: 0, shield: 0, shieldT: 0, dead: 0, remote: false }; S.players.set(id, p); return p; }
+  function addPlayer(id, st, at) { const p = { id, x: (at || CAMP).x, y: (at || CAMP).y + (at ? 0 : 95), hp: st.maxhp, st, mx: 0, my: 0, fx: 0, fy: 1, dodge: 0, safe: 0, cd: 0, shield: 0, shieldT: 0, dead: 0, remote: false, ult: 0, boost: 0, haste: 0, swings: 0, leech: 0 }; S.players.set(id, p); return p; }
   function setStats(id, st) { const p = S.players.get(id); if (!p) return; const k = p.hp / p.st.maxhp; p.st = st; p.hp = p.hp <= 0 ? 0 : Math.max(1, k * st.maxhp); }
-  function dodge(id) { const p = S.players.get(id); if (!p || p.hp <= 0 || p.cd > 0) return false; const m = hyp(p.mx, p.my); if (m > 0.1) { p.fx = p.mx / m; p.fy = p.my / m; } p.dodge = P.dodge.time; p.safe = Math.max(p.safe, P.dodge.safe); p.cd = P.dodge.cd * p.st.dodgeCd; emit('dodge', { id, x: p.x, y: p.y }); return true; }
+  function dodge(id) { const p = S.players.get(id); if (!p || p.hp <= 0 || p.cd > 0) return false; const m = hyp(p.mx, p.my); if (m > 0.1) { p.fx = p.mx / m; p.fy = p.my / m; } p.dodge = P.dodge.time; p.safe = Math.max(p.safe, P.dodge.safe); p.cd = P.dodge.cd * p.st.dodgeCd; emit('dodge', { id, x: p.x, y: p.y });
+    if (p.st.face === 'gaga') { p.haste = 1.4; shock(p, 105, p.st.atk * tv(p), 'wind', 520); } return true; }
+  // 角色特色：數值在 game.json 的 chars，程式只管「什麼時候發動」
+  const C = (p) => D.chars[p.st.face] || D.chars.sasa, tv = (p) => C(p).trait.v * p.st.trait;
+  function shock(p, r, pow, elem, kick, o = {}) { emit('shock', { id: p.id, x: p.x, y: p.y, r, elem }); for (const e of inR(p.x, p.y, r)) { const a = Math.atan2(e.y - p.y, e.x - p.x); hurtEnemy(e, pow, p.id, { elem, kx: Math.cos(a) * kick, ky: Math.sin(a) * kick, ...o }); } }
+  function ult(id) {
+    const p = S.players.get(id); if (!p || p.hp <= 0 || p.ult < D.ultNeed) return false; const u = C(p).ult, el = C(p).elem, k = u.v * p.st.ult, pow = p.st.atk * k * (1 + (p.st.elem[el] || 0)), F = p.st.face; p.ult = 0; p.safe = Math.max(p.safe, 0.9); emit('ult', { id, face: F });
+    const mates = live().filter((q) => hyp(q.x - p.x, q.y - p.y) < 720), alive = () => S.players.get(id) === p && p.hp > 0;
+    if (F === 'sasa') for (let w = 0; w < 7; w++) later(0.45 + w * 0.26, () => alive() && shock(p, 215 * p.st.area, pow, el, 60, { ult: true }));
+    if (F === 'shaishai') S.fields.push({ id: uid++, k: 'sun', x: p.x, y: p.y, r: 165 * p.st.area, t: 0, next: 0.4, tick: 0.4, dur: 6.4, pid: id, pow, elem: el, follow: id, ult: true });
+    if (F === 'shishi') { p.safe = Math.max(p.safe, 1.9); for (let w = 0; w < 10; w++) later(0.45 + w * 0.13, () => { if (!alive()) return; const L = inR(p.x, p.y, 430); if (!L.length) return; const e = L[Math.floor(R() * L.length)]; emit('strike', { x: e.x, y: e.y, big: true }); for (const q of inR(e.x, e.y, 58)) hurtEnemy(q, pow, id, { elem: el, ult: true }); }); }
+    if (F === 'gaga') for (let w = 0; w < 3; w++) { const a = w / 3 * TAU; S.fields.push({ id: uid++, k: 'wind', x: p.x + Math.cos(a) * 90, y: p.y + Math.sin(a) * 90, r: 95 * p.st.area, t: 0, next: 0.3, tick: 0.3, dur: 5, move: 165, pid: id, pow, elem: el, ult: true }); }
+    if (F === 'hulu') { later(0.35, () => { if (!alive()) return; shock(p, 235, pow, el, 260, { stun: 1.6, ult: true }); for (const e of inR(p.x, p.y, 420)) e.aggro = id; }); for (const q of mates) { q.shield = p.st.maxhp * 0.4 * p.st.ult; q.shieldT = 10; emit('shield', { id: q.id }); } }
+    if (F === 'mimi') { for (const q of mates) heal(q, q.st.maxhp * 0.45 * p.st.ult * p.st.heal); later(0.35, () => alive() && shock(p, 205, pow, el, 160, { ult: true })); S.fields.push({ id: uid++, k: 'heal', x: p.x, y: p.y, r: 150, t: 0, next: 0.6, tick: 0.6, dur: 5, pid: id, pow: 0.03 * p.st.heal, elem: el }); }
+    if (F === 'guadi') { for (const q of mates) q.boost = 9; later(0.35, () => { if (alive()) { shock(p, 250, pow, el, 0, { freeze: 2.4, ult: true }); emit('boom', { x: p.x, y: p.y, r: 250, elem: 'ice' }); } }); }
+    return true;
+  }
   function heal(p, n) { if (p.hp <= 0) return; const v = Math.min(p.st.maxhp - p.hp, n); p.hp += v; if (v >= 1) emit('heal', { id: p.id, n: Math.round(v) }); }
 
   // ───── 怪 ─────
   function spawn(kind, lv, x, y, o = {}) {
-    const lord = !!D.lords[kind], b = lord ? D.lords[kind] : D.enemies[kind], el = o.elite ? D.elite : { hp: 1, dmg: 1, xp: 1, size: 1 }, mp = lord ? 1 + 0.65 * (Math.max(1, S.players.size) - 1) : 1;
-    const e = { id: uid++, kind, lv, x, y, hx: x, hy: y, vx: 0, vy: 0, r: b.r * (o.elite ? 1.25 : 1), size: b.size * el.size, hp: 0, max: 0, dmg: b.dmg * lvK(lv, 'dmg') * el.dmg, xp: b.xp * lvK(lv, 'xp') * el.xp, b, elite: !!o.elite, lord, world: !!b.world, pack: o.pack ?? -1, st: 'idle', tm: R() * 2, cool: 0.6 + R(), aggro: null, slow: 0, freeze: 0, burn: 0, flash: 0, dir: 1, phase: 0, hitBy: new Set(), mv: 0, ph: R() * 9 };
+    const lord = !!D.lords[kind], b = lord ? D.lords[kind] : D.enemies[kind], el = o.elite ? D.elite : o.tiny ? D.tiny : { hp: 1, dmg: 1, xp: 1, size: 1 }, mp = lord ? 1 + 0.65 * (Math.max(1, S.players.size) - 1) : 1;
+    const e = { id: uid++, kind, lv, x, y, hx: x, hy: y, vx: 0, vy: 0, r: b.r * (o.elite ? 1.25 : o.tiny ? 0.8 : 1), size: b.size * el.size, hp: 0, max: 0, dmg: b.dmg * lvK(lv, 'dmg') * el.dmg, xp: b.xp * lvK(lv, 'xp') * el.xp, b, elite: !!o.elite, tiny: !!o.tiny, stun: 0, dotT: 0, dotP: 0, lord, world: !!b.world, pack: o.pack ?? -1, st: 'idle', tm: R() * 2, cool: 0.6 + R(), aggro: null, slow: 0, freeze: 0, burn: 0, flash: 0, dir: 1, phase: 0, hitBy: new Set(), mv: 0, ph: R() * 9 };
     e.max = e.hp = b.hp * lvK(lv, 'hp') * el.hp * mp; S.enemies.push(e); emit('spawn', { e }); return e;
   }
   function hurtEnemy(e, n, pid, o = {}) {
-    if (e.hp <= 0 || e.st === 'home') return; const p = S.players.get(pid), crit = !o.dot && p && R() < p.st.crit + (o.crit || 0); if (crit) n *= 1.8; if (e.freeze > 0 && !o.dot) n *= 1.15;
+    if (e.hp <= 0 || e.st === 'home') return; const p = S.players.get(pid), crit = !o.dot && p && R() < p.st.crit + (o.crit || 0); if (crit) n *= 1.8; const wk = o.elem && e.b.weak === o.elem ? 1 : o.elem && e.b.res === o.elem ? -1 : 0; n *= wk > 0 ? D.weakK : wk < 0 ? D.resK : 1; if (p) n *= 1 + cheer(p); if (e.freeze > 0 && !o.dot) n *= 1.15;
     e.hp -= n; e.flash = 0.12; e.hitBy.add(pid); if (!e.aggro && p) wake(e, pid);
-    emit('hit', { e, n: Math.max(1, Math.round(n)), crit, elem: o.elem, dot: o.dot });
+    emit('hit', { e, n: Math.max(1, Math.round(n)), crit, elem: o.elem, dot: o.dot, wk });
+    if (p && p.hp > 0) {
+      if (!o.ult) p.ult = Math.min(D.ultNeed, p.ult + (o.dot ? 0.3 : 1.3) * p.st.charge * (e.lord ? 1.25 : 1)); const F = p.st.face;
+      if (F === 'mimi' && !o.burn) { let q = p, b = p.hp / p.st.maxhp; for (const m of live()) if (hyp(m.x - p.x, m.y - p.y) < 520 && m.hp / m.st.maxhp < b) { b = m.hp / m.st.maxhp; q = m; } p.leech = Math.min(q.st.maxhp * 0.05, p.leech + n * tv(p) * p.st.heal); if (p.leech >= Math.max(1, q.st.maxhp * 0.012) && b < 1 && p.leechT <= 0) { heal(q, p.leech); p.leech = 0; p.leechT = 0.7; } }
+      if (F === 'shaishai' && o.elem === 'fire' && !o.burn) { e.dotT = 3; e.dotP = Math.max(e.dotP * (e.dotT > 0 ? 1 : 0), n * (crit ? 0.6 : 1) * tv(p) / 5); e.dotBy = pid; }
+      if (F === 'shishi' && crit && !o.jump) { const q = near(e.x, e.y, 180, new Set([e.id])); if (q) { emit('zap', { x: e.x, y: e.y - e.size * 0.4, x2: q.x, y2: q.y - q.size * 0.4 }); hurtEnemy(q, n / 1.8 * tv(p), pid, { elem: 'zap', jump: true, dot: true }); } }
+    }
     if (o.kx !== undefined && !e.lord) { const k = e.elite ? 0.4 : 1; e.vx += o.kx * k; e.vy += o.ky * k; }
-    if (o.slow) e.slow = Math.max(e.slow, o.slow); if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.lord ? 0.3 : e.elite ? 0.6 : 1));
+    if (o.stun && !e.lord) { e.stun = Math.max(e.stun, o.stun); if (e.st === 'wind' || e.st === 'dash') { e.st = 'chase'; e.cool = 0.8; } } if (o.slow) e.slow = Math.max(e.slow, o.slow); if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.lord ? 0.3 : e.elite ? 0.6 : 1));
     if (e.hp <= 0) { emit('kill', { e, by: pid, x: e.x, y: e.y }); for (const q of live()) if (q.st.vamp && hyp(q.x - e.x, q.y - e.y) < 600) heal(q, q.st.maxhp * q.st.vamp * (e.lord ? 6 : 1)); }
   }
   function wake(e, pid) { e.aggro = pid; e.st = 'chase'; e.cool = Math.max(e.cool, 0.35); if (e.lord) emit('lordWake', { e }); for (const f of S.enemies) if (f !== e && f.pack === e.pack && e.pack >= 0 && !f.aggro && f.hp > 0) { f.aggro = pid; f.st = 'chase'; f.cool = 0.3 + R() * 1.2; } }
+  const cheer = (p) => { let k = p.boost > 0 ? 0.3 : 0; for (const q of S.players.values()) if (q.hp > 0 && q.st.face === 'guadi' && hyp(q.x - p.x, q.y - p.y) < 360) { k += tv(q); break; } return k; };
   function hurtPlayer(p, n, from) {
+    if (p.st.face === 'hulu' && p.hp > 0 && p.safe <= 0 && !(p.shockT > 0)) { p.shockT = 0.8; later(0.02, () => p.hp > 0 && shock(p, 118, p.st.atk * tv(p), 'earth', 420)); }
     if (p.hp <= 0) return false; if (p.safe > 0) { if (p.dodge > 0 || p.safe > P.dodge.safe * 0.2) { if (!p.near) emit('evade', { id: p.id, x: p.x, y: p.y }); p.near = 0.4; } return false; }
     n *= 1 - p.st.def; if (p.shield > 0) { const a = Math.min(p.shield, n); p.shield -= a; n -= a; emit('block', { id: p.id }); if (n <= 0) { p.safe = 0.25; return true; } }
     p.hp -= n; p.safe = P.hurtSafe; emit('ouch', { id: p.id, n: Math.round(n), x: from ? from.x : p.x, y: from ? from.y : p.y });
@@ -56,6 +80,8 @@ export function createSim(D, W, R = Math.random) {
   function stepEnemy(e, dt) {
     e.flash -= dt; e.tm -= dt; e.slow -= dt; if (e.burn > 0) e.burn -= dt;
     const drag = Math.exp(-dt * 5); e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= drag; e.vy *= drag;
+    if (e.dotT > 0) { e.dotT -= dt; e.burn = Math.max(e.burn, 0.2); e.dotN = (e.dotN || 0) - dt; if (e.dotN <= 0) { e.dotN = 0.6; hurtEnemy(e, e.dotP, e.dotBy, { elem: 'fire', dot: true, burn: true }); if (e.hp <= 0) return; } }
+    if (e.stun > 0) { e.stun -= dt; W.collide(e, e.r); return; }
     if (e.freeze > 0) { e.freeze -= dt; if (e.st === 'wind') e.st = 'chase'; W.collide(e, e.r); return; }
     const k = (e.slow > 0 ? 0.5 : 1), b = e.b, home = hyp(e.x - e.hx, e.y - e.hy);
     if (e.st === 'home') { const a = Math.atan2(e.hy - e.y, e.hx - e.x); e.x += Math.cos(a) * 260 * dt; e.y += Math.sin(a) * 260 * dt; if (home < 30) { e.st = 'idle'; e.hp = e.max; e.phase = 0; e.mv = 0; e.hitBy.clear(); } return; }
@@ -64,6 +90,7 @@ export function createSim(D, W, R = Math.random) {
       if (e.tm < 0) { e.tm = 1.5 + R() * 2.5; const a = R() * TAU, far = home > 90; e.wx = far ? Math.sign(e.hx - e.x) * 0.5 : Math.cos(a) * 0.35 * (R() > 0.4); e.wy = far ? Math.sign(e.hy - e.y) * 0.5 : Math.sin(a) * 0.35 * (R() > 0.4); }
       e.x += (e.wx || 0) * b.speed * dt; e.y += (e.wy || 0) * b.speed * dt; if (e.wx) e.dir = Math.sign(e.wx); W.collide(e, e.r); return;
     }
+    if (S.players.size > 1 && R() < dt * 0.5) for (const q of live()) if (q.st.face === 'hulu' && e.aggro !== q.id && hyp(q.x - e.x, q.y - e.y) < 300) e.aggro = q.id; // 呼嚕幫大家擋
     const p = target(e); if (!p || home > (e.lord ? 720 : 780) || (hyp(p.x - CAMP.x, p.y - CAMP.y) < CAMP.r && !e.own)) { if (e.own) { e.hp = 0; e.gone = true; return; } e.st = 'home'; e.aggro = null; emit('leash', { e }); return; }
     const dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy) || 1, ux = dx / d, uy = dy / d; e.cool -= dt * k;
     if (e.st === 'dash') { e.x += e.dx * dt; e.y += e.dy * dt; for (const q of live()) if (!e.did.has(q.id) && hyp(q.x - e.x, q.y - e.y) < e.r + P.r + 4) { e.did.add(q.id); hurtPlayer(q, e.dmg * (e.lord ? 1.3 : 1), e); } if (e.tm < 0) { e.st = 'chase'; e.cool = e.lord ? b.rest : b.rest; } if (!e.lord) W.collide(e, e.r); return; }
@@ -91,33 +118,40 @@ export function createSim(D, W, R = Math.random) {
 
   // ───── 玩家的魔法 ─────
   const inR = (x, y, r) => S.enemies.filter((e) => e.hp > 0 && e.st !== 'home' && hyp(e.x - x, (e.y - e.size * 0.15) - y) < r + e.r);
-  const near = (x, y, r, not) => { let b = null, bd = r; for (const e of S.enemies) { if (e.hp <= 0 || e.st === 'home' || (not && not.has(e.id))) continue; const d = hyp(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e; } } return b; };
+  function near(x, y, r, not) { let b = null, bd = r; for (const e of S.enemies) { if (e.hp <= 0 || e.st === 'home' || (not && not.has(e.id))) continue; const d = hyp(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e; } } return b; }
   // c：{ q 準度 0～1, dx, dy 揮的方向, x, y 圈圈在世界的位置 }
   function cast(pid, id, c, again) {
     const p = S.players.get(pid), g = SG[id]; if (!p || p.hp <= 0 || !g) return; const st = p.st, up = 1 + D.sigilUp * ((st.sigils && st.sigils[id] || 1) - 1);
-    const pow = st.atk * (g.mult || 0) * up * (1 + (st.elem[g.elem] || 0)) * (0.9 + 0.2 * c.q) * (c.q > 0.72 ? 1 + st.neat : 1) * (again ? 0.6 : 1), rad = (g.r || 0) * st.area * (1 + 0.03 * ((st.sigils && st.sigils[id] || 1) - 1));
+    const pow = st.atk * (g.mult || 0) * up * (1 + (st.elem[id === 'bolt' ? C(p).elem : g.elem] || 0)) * (0.9 + 0.2 * c.q) * (c.q > 0.72 ? 1 + st.neat : 1) * (again ? 0.6 : 1), rad = (g.r || 0) * st.area * (1 + D.areaUp * ((st.sigils && st.sigils[id] || 1) - 1));
     let aim = near(p.x, p.y, 470), x = p.x, y = p.y; const opt = { elem: g.elem };
-    if (g.tier >= 2) { const t = c.x !== undefined ? near(c.x, c.y, 190) : null; if (t) { x = t.x; y = t.y; } else if (aim) { x = aim.x; y = aim.y; } else if (c.x !== undefined) { const d = hyp(c.x - p.x, c.y - p.y), k = Math.min(1, 380 / (d || 1)); x = p.x + (c.x - p.x) * k; y = p.y + (c.y - p.y) * k; } if (g.tier === 3 && t && c.x !== undefined) { x = (x + c.x) / 2; y = (y + c.y) / 2; } }
+    if (g.tier >= 2) { const t = c.x !== undefined ? near(c.x, c.y, 190) : null; if (t) { x = t.x; y = t.y; } else if (aim) { x = aim.x; y = aim.y; } else if (c.x !== undefined) { const d = hyp(c.x - p.x, c.y - p.y), k = Math.min(1, 380 / (d || 1)); x = p.x + (c.x - p.x) * k; y = p.y + (c.y - p.y) * k; } if (g.tier >= 3 && t && c.x !== undefined) { x = (x + c.x) / 2; y = (y + c.y) / 2; } }
     if (g.heal || g.shield) { x = p.x; y = p.y; }
+    // 小法：往揮的方向找怪，那邊沒有怪才打最近的
+    if (g.size === 0 && id !== 'bolt' && (c.dx || c.dy)) { const w = Math.atan2(c.dy, c.dx); let bs = 9; for (const e of S.enemies) { if (e.hp <= 0 || e.st === 'home') continue; const d = hyp(e.x - p.x, e.y - p.y); if (d > 450) continue; const q = Math.atan2(e.y - p.y, e.x - p.x), da = Math.abs(Math.atan2(Math.sin(q - w), Math.cos(q - w))); if (da < 1.15 && da * 0.6 + d / 450 < bs) { bs = da * 0.6 + d / 450; aim = e; } } }
     const ang = aim ? Math.atan2(aim.y - aim.size * 0.2 - p.y + 14, aim.x - p.x) : Math.atan2(p.fy, p.fx);
     emit('cast', { id: pid, sigil: id, x, y, r: rad, q: c.q, again: !!again });
     const field = (o) => S.fields.push({ id: uid++, x, y, r: rad, t: 0, next: 0, pid, pow, elem: g.elem, tick: g.tick, dur: g.dur, ...o }), fly = (a, o) => S.bolts.push({ id: uid++, x: p.x + Math.cos(a) * 18, y: p.y - 14 + Math.sin(a) * 18, vx: Math.cos(a) * o.v, vy: Math.sin(a) * o.v, pid, pow, elem: g.elem, r: 10, life: 0.75, hit: new Set(), pierce: 0, ...o });
     switch (id) {
-      case 'bolt': { let a = ang; if (c.dx !== undefined && (c.dx || c.dy)) { const w = Math.atan2(c.dy, c.dx); let b = null, bs = 9; for (const e of S.enemies) { if (e.hp <= 0 || e.st === 'home') continue; const d = hyp(e.x - p.x, e.y - p.y); if (d > 480) continue; const t = Math.atan2(e.y - e.size * 0.2 - p.y + 14, e.x - p.x), da = Math.abs(Math.atan2(Math.sin(t - w), Math.cos(t - w))); if (da < 0.85 && da + d / 500 < bs) { bs = da + d / 500; b = t; } } a = b ?? (aim ? ang : w); } const n = 1 + st.multi; for (let i = 0; i < n; i++) fly(a + (i - (n - 1) / 2) * 0.17, { v: 640, k: 'bolt', pow: pow * st.bolt * (i ? 0.75 : 1), pierce: st.pierce, life: 0.8 }); break; }
+      case 'bolt': { let a = ang; if (c.dx !== undefined && (c.dx || c.dy)) { const w = Math.atan2(c.dy, c.dx); let b = null, bs = 9; for (const e of S.enemies) { if (e.hp <= 0 || e.st === 'home') continue; const d = hyp(e.x - p.x, e.y - p.y); if (d > 480) continue; const t = Math.atan2(e.y - e.size * 0.2 - p.y + 14, e.x - p.x), da = Math.abs(Math.atan2(Math.sin(t - w), Math.cos(t - w))); if (da < 0.85 && da + d / 500 < bs) { bs = da + d / 500; b = t; } } a = b ?? (aim ? ang : w); } const n = 1 + st.multi; for (let i = 0; i < n; i++) fly(a + (i - (n - 1) / 2) * 0.17, { v: 640, k: 'bolt', elem: C(p).elem, pow: pow * st.bolt * (i ? 0.75 : 1), pierce: st.pierce, life: 0.8 }); if (st.face === 'sasa' && ++p.swings % 5 === 0) fly(a, { v: 560, k: 'star', elem: 'light', pow: pow * st.bolt * tv(p), boom: 72 * st.area, r: 15, life: 0.85 }); break; }
       case 'fire1': fly(ang, { v: 470, k: 'fire', boom: rad, r: 14, life: 1 }); break;
       case 'ice1': fly(ang, { v: 720, k: 'ice', pierce: 99, r: 15, slow: 2.4, life: 0.75 }); break;
-      case 'zap1': { const done = new Set(); let fx = p.x, fy = p.y - 16, from = { x: p.x, y: p.y }, n = 0; for (; n < g.chain + (st.sigils && st.sigils[id] > 2 ? 1 : 0); n++) { const e = near(from.x, from.y, n ? 210 : 420, done); if (!e) break; done.add(e.id); const ey = e.y - e.size * 0.4; emit('zap', { x: fx, y: fy, x2: e.x, y2: ey }); fx = e.x; fy = ey; from = e; hurtEnemy(e, pow * (1 - n * 0.12), pid, opt); } if (!n) emit('zap', { x: fx, y: fy, x2: fx + p.fx * 150, y2: fy + p.fy * 150 }); break; }
+      case 'zap1': { const done = new Set(); let fx = p.x, fy = p.y - 16, from = { x: p.x, y: p.y }, n = 0; for (; n < g.chain + (st.sigils && st.sigils[id] > 2 ? 1 : 0); n++) { const e = !n && aim ? aim : near(from.x, from.y, n ? 210 : 420, done); if (!e) break; done.add(e.id); const ey = e.y - e.size * 0.4; emit('zap', { x: fx, y: fy, x2: e.x, y2: ey }); fx = e.x; fy = ey; from = e; hurtEnemy(e, pow * (1 - n * 0.12), pid, opt); } if (!n) emit('zap', { x: fx, y: fy, x2: fx + p.fx * 150, y2: fy + p.fy * 150 }); break; }
       case 'wind1': for (const e of inR(p.x, p.y, rad)) { const a = Math.atan2(e.y - p.y, e.x - p.x); hurtEnemy(e, pow, pid, { ...opt, kx: Math.cos(a) * 620, ky: Math.sin(a) * 620 }); if (e.st === 'wind' && !e.lord) { e.st = 'chase'; e.cool = 1; } } S.shots = S.shots.filter((s) => hyp(s.x - p.x, s.y - p.y) > rad); break;
-      case 'heal1': heal(p, st.maxhp * g.heal * up); break;
+      case 'heal1': heal(p, st.maxhp * g.heal * up * st.heal); for (const q of live()) if (q !== p && hyp(q.x - p.x, q.y - p.y) < 260) heal(q, q.st.maxhp * g.heal * up * st.heal * 0.6); break;
+      case 'earth1': shock(p, rad, pow, 'earth', 380); p.shield = Math.max(p.shield, st.maxhp * g.shield * up); p.shieldT = 4; emit('shield', { id: p.id }); break;
+      case 'earth2': case 'earth3': for (let i = 0; i < g.hits; i++) later(0.2 + i * 0.32, () => { emit('quake', { x, y, r: rad }); for (const e of inR(x, y, rad)) hurtEnemy(e, pow, pid, { ...opt, stun: g.stun }); }); break;
+      case 'light1': for (let i = 0; i < g.n; i++) fly(ang + (i - (g.n - 1) / 2) * 0.3, { v: 470, k: 'star', boom: rad, r: 11, life: 0.7 }); break;
       case 'fire2': field({ k: 'fire' }); break;
+      case 'hexfire': later(g.delay, () => { emit('boom', { x, y, r: rad, elem: 'fire', big: true, grand: true }); for (const e of inR(x, y, rad)) hurtEnemy(e, pow, pid, opt); field({ k: 'fire', pow: pow * 0.05 }); }); break;
+      case 'hexice': later(0.5, () => { for (const e of inR(x, y, rad)) hurtEnemy(e, pow * 0.15, pid, { ...opt, freeze: g.freeze }); emit('boom', { x, y, r: rad, elem: 'ice' }); }); later(2.3, () => { emit('boom', { x, y, r: rad, elem: 'ice', big: true, grand: true }); for (const e of inR(x, y, rad)) hurtEnemy(e, pow * 0.85, pid, opt); }); break;
       case 'ice2': later(0.25, () => { for (const e of inR(x, y, rad)) hurtEnemy(e, pow, pid, { ...opt, freeze: g.freeze * (1 + (st.elem.ice || 0) * 0.5) }); emit('boom', { x, y, r: rad, elem: 'ice' }); }); break;
-      case 'zap2': case 'storm3': for (let i = 0; i < g.hits; i++) later(0.2 + i * (id === 'storm3' ? 0.13 : 0.16), () => { const L = inR(x, y, rad), e = L[Math.floor(R() * L.length)], a = R() * TAU, d = Math.sqrt(R()) * rad, bx = e ? e.x : x + Math.cos(a) * d, by = e ? e.y : y + Math.sin(a) * d; emit('strike', { x: bx, y: by, big: id === 'storm3' }); for (const q of inR(bx, by, id === 'storm3' ? 62 : 44)) hurtEnemy(q, pow, pid, opt); }); break;
-      case 'wind2': field({ k: 'wind', move: 130 }); break;
-      case 'ward': for (const q of live()) if (hyp(q.x - p.x, q.y - p.y) < rad) { q.shield = p.st.maxhp * g.shield * up; q.shieldT = 9; emit('shield', { id: q.id }); } break;
-      case 'heal2': field({ k: 'heal', pow: g.heal * up }); break;
+      case 'zap2': case 'storm3': case 'hexzap': for (let i = 0; i < g.hits; i++) later(0.2 + i * (id === 'zap2' ? 0.16 : 0.13), () => { const L = inR(x, y, rad), e = L[Math.floor(R() * L.length)], a = R() * TAU, d = Math.sqrt(R()) * rad, bx = e ? e.x : x + Math.cos(a) * d, by = e ? e.y : y + Math.sin(a) * d; emit('strike', { x: bx, y: by, big: id !== 'zap2' }); for (const q of inR(bx, by, id === 'zap2' ? 44 : id === 'hexzap' ? 78 : 62)) hurtEnemy(q, pow, pid, opt); }); break;
+      case 'wind2': case 'wind3': field({ k: 'wind', move: 130 }); break;
+      case 'ward': for (const q of live()) if (hyp(q.x - p.x, q.y - p.y) < rad) { q.shield = p.st.maxhp * g.shield * up * st.heal; q.shieldT = 9; emit('shield', { id: q.id }); } break;
+      case 'heal2': field({ k: 'heal', pow: g.heal * up * st.heal }); break;
       case 'ice3': field({ k: 'blizzard' }); break;
       case 'meteor': later(g.delay, () => { emit('boom', { x, y, r: rad, elem: 'fire', big: true }); for (const e of inR(x, y, rad)) { const d = hyp(e.x - x, e.y - y), a = Math.atan2(e.y - y, e.x - x); hurtEnemy(e, pow * (d < rad * 0.5 ? 1 : 0.65), pid, { ...opt, kx: Math.cos(a) * 480, ky: Math.sin(a) * 480 }); } }); break;
-      case 'star3': for (let i = 0; i < g.hits; i++) later(0.3 + i * 0.14, () => { const L = inR(x, y, rad), e = L.length && R() < 0.8 ? L[Math.floor(R() * L.length)] : null, a = R() * TAU, d = Math.sqrt(R()) * rad, bx = e ? e.x : x + Math.cos(a) * d, by = e ? e.y : y + Math.sin(a) * d; emit('star', { x: bx, y: by }); later(0.32, () => { emit('boom', { x: bx, y: by, r: 66, elem: 'light', small: true }); for (const q of inR(bx, by, 66)) hurtEnemy(q, pow, pid, opt); }); }); break;
+      case 'light2': case 'star3': case 'grand': if (id === 'grand') later(5, () => { emit('boom', { x, y, r: rad, elem: 'light', big: true, grand: true }); for (const e of inR(x, y, rad)) hurtEnemy(e, pow * 4, pid, opt); }); for (let i = 0; i < g.hits; i++) later(0.3 + i * 0.14, () => { const L = inR(x, y, rad), e = L.length && R() < 0.8 ? L[Math.floor(R() * L.length)] : null, a = R() * TAU, d = Math.sqrt(R()) * rad, bx = e ? e.x : x + Math.cos(a) * d, by = e ? e.y : y + Math.sin(a) * d; emit('star', { x: bx, y: by }); later(0.32, () => { emit('boom', { x: bx, y: by, r: 66, elem: 'light', small: true }); for (const q of inR(bx, by, 66)) hurtEnemy(q, pow, pid, opt); }); }); break;
     }
     if (!again && g.tier && st.echo && R() < st.echo) later(0.45, () => cast(pid, id, c, true));
   }
@@ -126,17 +160,17 @@ export function createSim(D, W, R = Math.random) {
     S.t += dt; const L = live();
     for (const t of S.timers.slice()) { t.t -= dt; if (t.t <= 0) { t.t = 1e9; t.f(); } } S.timers = S.timers.filter((t) => t.t < 1e8);
     for (const p of S.players.values()) {
-      p.cd -= dt; p.safe -= dt; if (p.near) p.near = Math.max(0, p.near - dt); if (p.shieldT > 0) { p.shieldT -= dt; if (p.shieldT <= 0) p.shield = 0; }
+      p.cd -= dt; p.safe -= dt; p.boost -= dt; p.haste -= dt; p.shockT = (p.shockT || 0) - dt; p.leechT = (p.leechT || 0) - dt; if (p.near) p.near = Math.max(0, p.near - dt); if (p.shieldT > 0) { p.shieldT -= dt; if (p.shieldT <= 0) p.shield = 0; }
       if (p.hp <= 0) { p.dead -= dt; if (p.dead <= 0) { p.x = CAMP.x; p.y = CAMP.y + 95; p.hp = p.st.maxhp; p.safe = 2; emit('back', { id: p.id }); } continue; }
       if (p.remote) { if (p.dodge > 0) p.dodge -= dt; }
       else if (p.dodge > 0) { p.dodge -= dt; p.x += p.fx * P.dodge.speed * dt; p.y += p.fy * P.dodge.speed * dt; W.collide(p, P.r * 0.7); }
-      else { const m = hyp(p.mx, p.my); if (m > 0.05) { const k = Math.min(1, m) / m; p.x += p.mx * k * P.speed * p.st.speed * dt; p.y += p.my * k * P.speed * p.st.speed * dt; p.fx = p.mx / m; p.fy = p.my / m; W.collide(p, P.r); } }
+      else { const m = hyp(p.mx, p.my); if (m > 0.05) { const k = Math.min(1, m) / m * P.speed * p.st.speed * (p.haste > 0 ? 1.25 : 1); p.x += p.mx * k * dt; p.y += p.my * k * dt; p.fx = p.mx / m; p.fy = p.my / m; W.collide(p, P.r); } }
       if (hyp(p.x - CAMP.x, p.y - CAMP.y) < CAMP.r && p.hp < p.st.maxhp) p.hp = Math.min(p.st.maxhp, p.hp + p.st.maxhp * P.regenCamp * dt);
     }
     // 出怪：有人靠近才生，沒人就收起來
     for (const k of packs) {
       const d = Math.min(9999, ...L.map((p) => hyp(p.x - k.x, p.y - k.y))); if (k.wait > 0) k.wait -= dt;
-      if (!k.alive && k.wait <= 0 && d < 950 && (d > 420 || S.t < 3)) { const rare = k.rare < D.eliteChance * 2; for (let i = 0; i < k.n; i++) { const a = i / k.n * TAU + k.id, o = 26 + 34 * (i % 2); spawn(k.mob[i], k.lv, k.x + Math.cos(a) * o, k.y + Math.sin(a) * o, { pack: k.id, elite: rare && i === 0 }); k.alive++; } }
+      if (!k.alive && k.wait <= 0 && d < 950 && (d > 420 || S.t < 3)) { const rare = k.rare < D.eliteChance * 2; for (let i = 0; i < k.n; i++) { const a = i / k.n * TAU + k.id, o = 26 + 34 * (i % 2); spawn(k.mob[i], k.lv, k.x + Math.cos(a) * o, k.y + Math.sin(a) * o, { pack: k.id, elite: rare && i === 0, tiny: k.tiny }); k.alive++; } }
       if (k.alive && d > 1250) { S.enemies = S.enemies.filter((e) => e.pack !== k.id); k.alive = 0; }
     }
     for (const l of lords) { if (l.wait > 0) l.wait -= dt; const h = LAIR[l.k], d = Math.min(9999, ...L.map((p) => hyp(p.x - h.x, p.y - h.y))); if (!l.alive && l.wait <= 0 && d < 1000) { const e = spawn(l.k, D.lords[l.k].lv, h.x, h.y); l.alive = e.id; if (e.world) emit('worldUp', { e }); } }
@@ -152,10 +186,10 @@ export function createSim(D, W, R = Math.random) {
     for (const f of S.fields) {
       f.t += dt;
       if (f.k === 'warn') { if (f.own) { const e = S.enemies.find((q) => q.id === f.own); if (!e || (e.freeze > 0 && !e.lord)) { f.t = 99; continue; } } if (f.t >= f.dur) { emit(f.bolt ? 'strike' : 'slam', { x: f.x, y: f.y, r: f.r, foe: true }); for (const p of L) if (p.hp > 0 && hyp(p.x - f.x, p.y - f.y) < f.r + P.r * 0.4) hurtPlayer(p, f.dmg, f); } continue; }
-      if (f.k === 'line') continue;
+      if (f.k === 'line') continue; if (f.follow) { const p = S.players.get(f.follow); if (!p || p.hp <= 0) { f.t = 99; continue; } f.x = p.x; f.y = p.y; }
       if (f.k === 'wind') { const e = near(f.x, f.y, 420); if (e) { const d = hyp(e.x - f.x, e.y - f.y) || 1, m = Math.min(d, f.move * dt); f.x += (e.x - f.x) / d * m; f.y += (e.y - f.y) / d * m; } for (const q of inR(f.x, f.y, f.r * 1.5)) if (!q.lord) { const d = hyp(f.x - q.x, f.y - q.y) || 1; q.x += (f.x - q.x) / d * 95 * dt; q.y += (f.y - q.y) / d * 95 * dt; } }
-      if (f.t >= f.next) { f.next += f.tick; if (f.k === 'heal') { for (const p of L) if (hyp(p.x - f.x, p.y - f.y) < f.r) heal(p, p.st.maxhp * f.pow); } else for (const e of inR(f.x, f.y, f.r)) { hurtEnemy(e, f.pow, f.pid, { elem: f.elem, dot: true, slow: f.k === 'blizzard' ? 1 : 0 }); if (f.k === 'fire') e.burn = 1; } }
+      if (f.t >= f.next) { f.next += f.tick; if (f.k === 'heal') { for (const p of L) if (hyp(p.x - f.x, p.y - f.y) < f.r) heal(p, p.st.maxhp * f.pow); } else for (const e of inR(f.x, f.y, f.r)) { hurtEnemy(e, f.pow, f.pid, { elem: f.elem, dot: true, ult: f.ult, slow: f.k === 'blizzard' ? 1 : 0 }); if (f.k === 'fire') e.burn = 1; } }
     } S.fields = S.fields.filter((f) => f.t < f.dur);
   }
-  return { S, addPlayer, removePlayer: (id) => S.players.delete(id), setStats, dodge, cast, step, spawn, heal: (id, n) => { const p = S.players.get(id); if (p) heal(p, n); }, near, hurtPlayer, drain: () => S.ev.splice(0), lordWait: (k) => lords.find((l) => l.k === k).wait, lords, packs };
+  return { S, ult, addPlayer, removePlayer: (id) => S.players.delete(id), setStats, dodge, cast, step, spawn, heal: (id, n) => { const p = S.players.get(id); if (p) heal(p, n); }, near, hurtPlayer, drain: () => S.ev.splice(0), lordWait: (k) => lords.find((l) => l.k === k).wait, lords, packs };
 }
