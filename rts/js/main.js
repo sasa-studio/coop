@@ -19,7 +19,7 @@ const tapWord = (t) => (isTouch ? t.replace(/右鍵點/g, '再點').replace(/按
 
 // 數值與規則的版本：改了 tuning 或規則就要換（index.html 的兩個 ?v= 也要一起換）。
 // 連線對戰兩邊要一樣，不然兩台算出來的戰場會不同
-const VER = '20261222b';
+const VER = '20261231';
 const tuning = expandTuning(await fetch('data/tuning.json?v=' + VER).then((r) => r.json()));
 const art = await loadArt();
 const T = tuning.map.tile;
@@ -882,7 +882,7 @@ let last = performance.now(), miniT = 0, uiT = 0, pingT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (state === 'title' || (!G && preview)) {
-    if (preview) {
+    if (preview && $('#title').hidden) {   // 標題是一整張場景圖蓋住，後面的地圖不用跑
       step(preview, dt);
       preview.events.length = 0;
       V.x += dt * 9; V.y -= dt * 4;
