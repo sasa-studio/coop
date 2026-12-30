@@ -19,7 +19,6 @@
 <meta name="theme-color" content="#0f2036">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="preload" as="image" href="assets/key.webp?v=1">
 <link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
@@ -37,7 +36,7 @@
 <div id="big" aria-live="polite"></div>
 
 <section id="title" class="sheet on">
-  <div class="art"><img src="assets/key.webp?v=1" alt=""></div>
+  <picture class="art"><source media="(max-aspect-ratio: 1/1)" srcset="assets/key_tall.webp?v=1"><img src="assets/key.webp?v=1" alt=""></picture>
   <div class="tw">
     <h1><span data-t="沙沙魔法陣">沙沙魔法陣</span><b data-t="這招還你！">這招還你！</b></h1>
     <div class="menu">
@@ -67,13 +66,13 @@
   <button id="b-again" class="btn go"></button>
   <button class="btn b-wish" data-t="上市時通知我">上市時通知我</button>
   <div class="row"><button id="b-share" class="link" data-t="分享給朋友">分享給朋友</button><button id="b-title2" class="link" data-t="回標題">回標題</button></div>
-  <div class="line-slot"></div>
 </div></section>
 
 <div id="wish" hidden><div class="box"><h2 data-t="Steam 版製作中">Steam 版製作中</h2><p data-t="追蹤沙沙的 Threads，開賣那天會在那裡公告。不用留信箱。">追蹤沙沙的 Threads，開賣那天會在那裡公告。不用留信箱。</p><a class="btn go" href="https://www.threads.com/@sasa.and.friends" target="_blank" rel="noopener" data-t="去追蹤">去追蹤</a><button id="b-wishx" class="link" data-t="關閉">關閉</button></div></div>
 
 <script type="module" src="js/main.js?v=1"></script>
 <script type="module">if (!new URLSearchParams(location.search).has('test')) import('../mini/visit.js').then((m) => m.countVisit('return')).catch(() => {});</script>
+<script>try { const l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('sasa-return-lang'); if (l ? l === 'en' : !/^zh/i.test(navigator.language || 'zh')) window.SasaI18n = window.SasaI18n || { lang: 'en' }; } catch { /* 無痕 */ }</script>
 <script src="../js/line_promo.js" data-into="#title .line-slot" data-compact></script>
 </body>
 </html>

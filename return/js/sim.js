@@ -85,7 +85,7 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
     const T = e.T, a = aim(e.x, e.y - 30), y = e.y - 30;
     if (T.kind === 'fan') for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed * (0.92 + rnd() * 0.16));
     if (T.kind === 'hail') { for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed, 'purple', 15); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.3, T.speed * 0.72); }
-    if (T.kind === 'bolt') { boltAt(S.hero.x, S.hero.y, 1.0, 84); boltAt(S.hero.x + (rnd() - 0.5) * 380, S.hero.y + (rnd() - 0.5) * 240, 1.2, 84); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.4, T.speed); }
+    if (T.kind === 'bolt') { boltAt(S.hero.x, S.hero.y, 1.2, 80); boltAt(S.hero.x + (rnd() - 0.5) * 380, S.hero.y + (rnd() - 0.5) * 240, 1.4, 80); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.4, T.speed); }
     ev('fire', { x: e.x, y, kind: T.kind });
   }
   // ── 大王 ──
@@ -97,14 +97,14 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
     if (!b.on) return;
     if (b.dizzy > 0) { b.dizzy -= dt; b.pose = 'dizzy'; b.act = null; if (b.dizzy <= 0) { b.pose = 'idle'; b.rest = 0.8; ev('wake', { x: b.x, y: b.y }); } return; }
     if (!b.act) {
-      b.pose = 'idle'; if (Math.abs(S.hero.x - b.x) > 90) b.face = S.hero.x > b.x ? 1 : -1; b.rest -= dt; if (b.rest > 0) return;
+      b.hold = (b.hold || 0) - dt; if (b.hold <= 0) b.pose = 'idle'; if (Math.abs(S.hero.x - b.x) > 90) b.face = S.hero.x > b.x ? 1 : -1; b.rest -= dt; if (b.rest > 0) return;
       const seq = st.id === 'intro' ? ['lesson'] : st.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
     }
     const c = b.act, sp = st.phase != null ? B.phaseSpeed[st.phase] : 1; c.t += dt; if (c.t < 0) return;
     if (!c.n) { c.a = aim(...mouth(b)); c.dir = rnd() < 0.5 ? 1 : -1; }
-    b.pose = c.name === 'bolts' ? 'charge' : 'spit'; const [mx, my] = mouth(b), end = (r = B.rest) => { b.act = null; b.rest = r; b.spot = (b.spot + 1) % A.boss.length; if (st.id === 'boss' && b.i % 2 === 0) [b.hx, b.hy] = A.boss[b.spot]; };
+    b.pose = c.name === 'bolts' ? 'charge' : 'spit'; const [mx, my] = mouth(b), end = (r = B.rest) => { b.act = null; b.hold = 0.3; b.rest = r; b.spot = (b.spot + 1) % A.boss.length; if (st.id === 'boss' && b.i % 2 === 0) [b.hx, b.hy] = A.boss[b.spot]; };
     const fire = () => ev('fire', { x: mx, y: my, kind: c.name });
-    if (c.name === 'lesson') { while (c.n < 9 && c.t >= c.n * 0.16) { shoot(mx, my, c.a + (c.n / 8 - 0.5) * 0.5, 185); c.n++; fire(); } if (c.n >= 9) end(1.9); }
+    if (c.name === 'lesson') { while (c.n < 9 && c.t >= c.n * 0.2) { shoot(mx, my, c.a + Math.sin(c.n * 0.9) * 0.3, 190); c.n++; fire(); } if (c.n >= 9) end(1.9); }
     else if (c.name === 'fan') { const P = B.fan; while (c.n < P.times && c.t >= c.n * P.gap) { const a = aim(mx, my), m = P.n - (c.n % 2); for (let i = 0; i < m; i++) shoot(mx, my, a + (i / (m - 1) - 0.5) * P.spread, P.speed * sp); c.n++; fire(); } if (c.n >= P.times) end(); }
     else if (c.name === 'stream') { const P = B.stream; while (c.n < P.n && c.t >= c.n * P.gap) { const a = aim(mx, my) * 0.35 + c.a * 0.65; shoot(mx, my, a + Math.sin(c.n / P.n * TAU) * P.sweep / 2 * c.dir, P.speed * sp); c.n++; if (c.n % 2) fire(); } if (c.n >= P.n) end(); }
     else if (c.name === 'ring') { const P = B.ring; while (c.n < P.times && c.t >= c.n * P.gap) { for (let i = 0; i < P.n; i++) shoot(b.x, b.y + 60, (i + (c.n % 2) / 2) / P.n * TAU, P.speed * sp); c.n++; fire(); } if (c.n >= P.times) end(); }
