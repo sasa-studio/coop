@@ -78,7 +78,7 @@
 - 內容全在 `friends/members.json`：`members`（介紹、代表色、口頭禪、生日星座、3D 模型、出現在哪些遊戲）、`bonds`（誰跟誰要好，一對只寫一次，兩邊都會出現）、`games`。版面會自己排，加人不用改程式。
 - 加新成員：`python3 friends/tests/add_member.py ../sasa-studio <id>`（圖從 sasa-studio 的角色庫做出來，資料先照 `character.json` 寫草稿），補好介紹、`color`／`sand`、`games` 和至少一筆 `bonds`，把 `members.json`、`friends.js`、`friends.css` 的 `?v=` 換新，再重做分享圖 `node friends/tests/make_og.cjs`。
 - `character.json` 的 `public` 是 false 就是還沒登場，工具會擋下來。這個 repo 是公開的，圖和名字都不要先放進來。
-- 3D 按了才下載，模型和材質直接用 `bakery/models/`、`bakery/js/friends3d.js`；`model` 是 null 就不出現 3D 按鈕（沙沙目前沒有）。
+- 3D 按了才下載，模型和材質直接用 `bakery/models/`、`bakery/js/friends3d.js`；`model` 是 null 就不出現 3D 按鈕。
 - 測試：`node friends/tests/check.mjs`（資料、圖、字的對比、生日對星座）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node friends/tests/playtest.cjs`（六種螢幕，每一位都走一遍，約 20 秒）。
 
 ## 沙沙小檢定（mini/）

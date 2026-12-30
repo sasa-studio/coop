@@ -1,4 +1,4 @@
-// （跟小鎮 town3d-web/js/friends3d.js 同一份，只差外框後推 uPush；改一邊要同步另一邊）
+// （跟小鎮 town3d-web/js/friends3d.js 同一份，只差外框後推 uPush 與名單；改一邊要同步另一邊）
 // 3D 朋友（綁好骨的 GLB，tools/blender/rig_friend.py 產生）：卡通三階光影＋會跟著骨架動的外框＋動作切換
 // 動作：Idle（待機呼吸）、Walk（搖擺小跳步；呱滴是青蛙跳）、Jump（預備壓扁→拉長→落地壓扁回彈）、Wave（揮手）
 // 骨頭名稱跟密室人型骨架同一套（Hips/Spine/Chest/Neck/Head/Left*/Right*），另有 Root、Tail*、*Ear。
@@ -21,10 +21,17 @@ export function setSkinnedOutlineResolution(w, h, dpr) {
   outlineUniforms.uRes.value.set(w * dpr, h * dpr);
   outlineUniforms.uWidth.value = 2.6 * dpr;
 }
-let outlineMat = null;
-function skinnedOutline() {
-  if (outlineMat) return outlineMat;
-  outlineMat = new THREE.ShaderMaterial({
+// 線條感（老闆 12/30：3D 角色有線條感，單張圖就正常）有三個來源，一起處理：
+// 1. 外框固定 2.6 像素，角色在畫面裡只有一百多像素高，線就顯得很粗 → 線寬最多是身體的一小部分（MAX_WORLD），遠了跟著變細。
+// 2. 外框殼從毛的凹處穿出來，變成身上一段一段的黑線 → 模板緩衝：先畫身體並蓋上自己的編號，外框不畫在自己身上，只剩最外圈。
+//    （renderer 要開 stencil: true；沒開的話退回原本的樣子，不會壞。）
+// 3. 著色器漏了轉色域，深咖啡線被畫成近乎全黑 → 補 colorspace_fragment。
+const MAX_WORLD = 0.02;
+let nextRef = 0;
+function skinnedOutline(ref) {
+  return new THREE.ShaderMaterial({
+    stencilWrite: true, stencilRef: ref, stencilFunc: THREE.NotEqualStencilFunc,
+    stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp,
     uniforms: { ...outlineUniforms, uColor: { value: INK } },
     side: THREE.BackSide,
     vertexShader: /* glsl */`
@@ -44,14 +51,17 @@ function skinnedOutline() {
         vec2 dir = (projectionMatrix * vec4(n, 0.0)).xy;
         float len = length(dir);
         if (len > 1e-5) dir /= len;
-        clip.xy += dir * uWidth * clip.w * 2.0 / uRes;
+        float pxPerUnit = uRes.y * 0.5 * projectionMatrix[1][1] / clip.w; // 這個距離下，一個世界單位是幾像素
+        float px = clamp(float(${MAX_WORLD}) * pxPerUnit, uWidth * 0.4, uWidth);
+        clip.xy += dir * px * clip.w * 2.0 / uRes;
         gl_Position = clip;
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uColor;
-      void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+      void main() { gl_FragColor = vec4(uColor, 1.0);
+        #include <colorspace_fragment>
+      }`,
   });
-  return outlineMat;
 }
 
 // 朋友的貼圖本身已經帶一點 AI 打的明暗，再套 150/214/255 三階會整隻偏暗（黃變芥末、藍變深藍）→ 朋友用亮一點的三階
@@ -69,14 +79,17 @@ function friendGradient() {
 export function toonify(root) {
   const skins = [];
   root.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); });
+  const ref = (nextRef++ % 255) + 1; // 每一位一個編號：前面那位的外框照樣畫在後面那位身上
   for (const o of skins) {
     const map = o.material.map || null;
     if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
     o.material = toon('#ffffff', { map, gradientMap: friendGradient() }, 0.7);
+    Object.assign(o.material, { stencilWrite: true, stencilRef: ref, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
     o.castShadow = true; o.receiveShadow = false; // 角色不接收陰影（貼紙感）
     o.frustumCulled = false; // 跳起來時包圍盒會跑掉
-    const ol = new THREE.SkinnedMesh(o.geometry, skinnedOutline());
-    ol.name = 'outline'; ol.frustumCulled = false; ol.raycast = () => {};
+    const ol = new THREE.SkinnedMesh(o.geometry, skinnedOutline(ref));
+    ol.name = 'outline'; ol.renderOrder = 1; // 等大家的身體都畫完、編號都蓋好才畫外框
+    ol.frustumCulled = false; ol.raycast = () => {};
     ol.bind(o.skeleton, o.bindMatrix);
     o.parent.add(ol);
   }

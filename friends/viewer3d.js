@@ -4,7 +4,7 @@ import { GLTFLoader } from '../bakery/vendor/GLTFLoader.js';
 import { Friend3D, setSkinnedOutlineResolution } from '../bakery/js/friends3d.js';
 
 export async function createViewer(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, .1, 50);
