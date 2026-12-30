@@ -189,6 +189,7 @@
 ## 遊戲計數（js/play_count.js）
 - 跟上面同一套匿名計數，每支裝置每天每種只記一次，`?staff=1` 開過的裝置不算。2026-12-30 起才有數字。
 - `<遊戲>v` 打開遊戲頁、`<遊戲>` 真的開始玩（單人、開房間、被朋友邀請都算）。代號：`sand`（一起搬金沙）、`baba`、`bakery`、`fight`、`match3`、`moba`、`rts`、`survive`、`typhoon`、`desk`。
+- `lumen`＝寄光沖印社的網頁試玩 `lumenstub/37/`（另一個品牌，不放進沙沙的目錄頁）。整個資料夾由 sasa-studio 的 `products/lumenstub/host_demo.py` 產生，不要在這裡手改。
 - `magic`、`skywrite`、小檢定、開冷門用自己的計數：打開也是每台每天一次，但「開始玩」是按幾次算幾次，不能跟上面的人數直接比。
 - 只看畫面狀態（`watch` 的第二個參數），不碰遊戲程式。新遊戲在頁尾加一行就好；改了遊玩畫面的 id 或 class 要一起改那一行。
 - 測試：`node js/tests/play_count_test.cjs [代號]`。
