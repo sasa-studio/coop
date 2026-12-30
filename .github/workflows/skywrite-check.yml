@@ -1,0 +1,24 @@
+# 沙沙寫天氣（skywrite/）的 PR 自動檢查：手寫辨識與規則、六種玩家代打。不開瀏覽器，不到一分鐘。
+name: 沙沙寫天氣檢查
+on:
+  pull_request:
+    paths:
+      - 'skywrite/**'
+      - 'js/feel.js'
+      - '.github/workflows/skywrite-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: skywrite-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node skywrite/tests/recognize_test.mjs
+      - run: node skywrite/tests/sim_test.mjs

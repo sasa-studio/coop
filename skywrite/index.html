@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>沙沙寫天氣｜寫字放魔法</title>
+<meta name="description" content="在起霧的玻璃上寫「雨」就下雨，寫「雷」就打雷。免費網頁遊戲，手機打開就能玩。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sasa-games.web.app/skywrite/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="沙沙與朋友們">
+<meta property="og:title" content="沙沙寫天氣｜寫字放魔法">
+<meta property="og:description" content="在起霧的玻璃上寫「雨」就下雨，寫「雷」就打雷。">
+<meta property="og:url" content="https://sasa-games.web.app/skywrite/">
+<meta property="og:image" content="https://sasa-games.web.app/skywrite/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2b3f4a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="遊戲畫面"></canvas>
+  <div id="hud" hidden>
+    <div id="hearts" aria-label="血量"></div>
+    <div id="wave"></div>
+    <button id="btn-pause" class="ico" aria-label="暫停"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+  </div>
+  <div id="bosshp" hidden><b></b><i><s></s></i></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="pad-ui" hidden>
+    <p id="tip"></p>
+    <div id="chips"></div>
+    <button id="btn-wipe">擦掉</button>
+    <div id="ask" hidden><p>你寫的是</p><div></div></div>
+  </div>
+</div>
+
+<section id="title" class="sheet on">
+  <div class="wrap">
+    <img class="hero" src="art/sasa_hi2.webp" alt="沙沙">
+    <h1>沙沙寫天氣</h1>
+    <p class="lead">天氣怪跑進巷子了。<br>在起霧的玻璃上寫字，寫什麼就來什麼。</p>
+    <div id="demo"><canvas width="600" height="220"></canvas></div>
+    <button id="btn-start" class="big">開始寫</button>
+    <p class="small">用手指或滑鼠寫，筆順不對也沒關係。約 4 分鐘。</p>
+    <div class="line-slot"></div>
+  </div>
+</section>
+
+<section id="pause" class="sheet"><div class="wrap card">
+  <h2>休息一下</h2>
+  <div id="book"></div>
+  <button id="btn-resume" class="big">繼續</button>
+  <div class="row"><button id="btn-sound">聲音：開</button><button id="btn-quit">回到開頭</button></div>
+</div></section>
+
+<section id="lose" class="sheet"><div class="wrap card">
+  <img class="hero" src="art/sasa_cry2.webp" alt="沙沙淋濕了">
+  <h2>被天氣打敗了</h2>
+  <p id="lose-tip"></p>
+  <button id="btn-retry" class="big">從這一波再來</button>
+  <div class="row"><button id="btn-lose-quit">回到開頭</button></div>
+</div></section>
+
+<section id="result" class="sheet"><div class="wrap">
+  <img id="card" alt="你寫的天氣">
+  <p id="res-line" class="lead"></p>
+  <div id="share"></div>
+  <div class="row"><button id="btn-again" class="big">再寫一次</button></div>
+  <div class="line-slot"></div>
+</div></section>
+<script type="module" src="js/main.js?v=1"></script>
+<script src="../js/line_promo.js" data-into=".sheet.on .line-slot"></script>
+</body>
+</html>
