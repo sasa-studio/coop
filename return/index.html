@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>沙沙魔法陣：這招還你！｜畫圈把大王的攻擊丟回去</title>
+<meta name="description" content="畫一個圈，把大王的攻擊圈住，丟回去。五分鐘打倒雲鯨大王，免費試玩，電腦手機都能玩。">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://sasa-games.web.app/return/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="沙沙與朋友們">
+<meta property="og:title" content="沙沙魔法陣：這招還你！">
+<meta property="og:description" content="畫一個圈，把大王的攻擊圈住，丟回去。">
+<meta property="og:url" content="https://sasa-games.web.app/return/">
+<meta property="og:image" content="https://sasa-games.web.app/return/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f2036">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="preload" as="image" href="assets/key.webp?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="ht" d="M16 27C4 18 2 12 2 8.5a6.8 6.8 0 0 1 14-2 6.8 6.8 0 0 1 14 2c0 3.5-2 9.5-14 18.5z"/><linearGradient id="hf"><stop offset=".5" stop-color="#ff6f78"/><stop offset=".5" stop-color="#3c4a62"/></linearGradient></defs></svg>
+<canvas id="cv" aria-label="遊戲畫面"></canvas>
+<div id="hurt"></div>
+<div id="hud">
+  <div id="me"><canvas id="face" width="96" height="96"></canvas><div><div id="hp"></div><div id="ch"><i></i><i></i><i></i></div></div></div>
+  <div id="boss"><div><b></b><em><i></i><i></i><i></i></em></div><p><u></u><s></s></p></div>
+  <button id="b-pause" data-a="休息一下"><svg viewBox="0 0 32 32"><path d="M11 8v16M21 8v16"/></svg></button>
+  <div id="ups"></div>
+  <div id="fo"></div>
+</div>
+<div id="say" role="status"></div>
+<div id="big" aria-live="polite"></div>
+
+<section id="title" class="sheet on">
+  <div class="art"><img src="assets/key.webp?v=1" alt=""></div>
+  <div class="tw">
+    <h1><span data-t="沙沙魔法陣">沙沙魔法陣</span><b data-t="這招還你！">這招還你！</b></h1>
+    <div class="menu">
+      <p class="lead" data-t="畫一個圈，把大王的攻擊圈住，丟回去。">畫一個圈，把大王的攻擊圈住，丟回去。</p>
+      <button id="b-start" class="btn go" data-t="開始" disabled>開始</button>
+      <p id="how" data-t=""></p>
+      <div class="row"><button class="link b-wish" data-t="上市時通知我">上市時通知我</button><button id="b-lang" class="link b-lang">English</button><span id="best"></span></div>
+      <div class="line-slot"></div>
+    </div>
+  </div>
+</section>
+
+<section id="pick" class="sheet"><h2 data-t="選一個帶走">選一個帶走</h2><div id="cards"></div></section>
+
+<section id="pause" class="sheet"><div class="box">
+  <h2 data-t="休息一下">休息一下</h2>
+  <button id="s-sound" class="set"><span data-t="聲音">聲音</span><b></b></button>
+  <button id="s-shake" class="set"><span data-t="畫面震動">畫面震動</span><b></b></button>
+  <button id="s-easy" class="set"><span data-t="點一下就畫圈">點一下就畫圈</span><b></b></button>
+  <button id="b-resume" class="btn go" data-t="繼續">繼續</button>
+  <div class="row"><button id="b-restart" class="link" data-t="重新開始">重新開始</button><button id="b-title" class="link" data-t="回標題">回標題</button></div>
+</div></section>
+
+<section id="end" class="sheet"><div class="box">
+  <h2></h2><p class="sub"></p>
+  <div id="stats"></div>
+  <button id="b-again" class="btn go"></button>
+  <button class="btn b-wish" data-t="上市時通知我">上市時通知我</button>
+  <div class="row"><button id="b-share" class="link" data-t="分享給朋友">分享給朋友</button><button id="b-title2" class="link" data-t="回標題">回標題</button></div>
+  <div class="line-slot"></div>
+</div></section>
+
+<div id="wish" hidden><div class="box"><h2 data-t="Steam 版製作中">Steam 版製作中</h2><p data-t="追蹤沙沙的 Threads，開賣那天會在那裡公告。不用留信箱。">追蹤沙沙的 Threads，開賣那天會在那裡公告。不用留信箱。</p><a class="btn go" href="https://www.threads.com/@sasa.and.friends" target="_blank" rel="noopener" data-t="去追蹤">去追蹤</a><button id="b-wishx" class="link" data-t="關閉">關閉</button></div></div>
+
+<script type="module" src="js/main.js?v=1"></script>
+<script type="module">if (!new URLSearchParams(location.search).has('test')) import('../mini/visit.js').then((m) => m.countVisit('return')).catch(() => {});</script>
+<script src="../js/line_promo.js" data-into="#title .line-slot" data-compact></script>
+</body>
+</html>

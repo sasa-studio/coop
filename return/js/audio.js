@@ -1,0 +1,60 @@
+// 音效與配樂：全部用程式合成，不載音檔。
+let ac = null, out, mus, amb, noise, on = true, vol = 1, nextT = 0, n = 0, mood = 'title', step = 0;
+try { on = localStorage.getItem('sasa-return-sound') !== '0'; } catch { /* 無痕 */ }
+export const soundOn = () => on;
+export function setSound(v) { on = v; if (out) out.gain.setTargetAtTime(v ? 0.8 : 0, ac.currentTime, 0.03); try { localStorage.setItem('sasa-return-sound', v ? '1' : '0'); } catch { /* 無痕 */ } }
+export function unlock() {
+  if (!ac) {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = on ? 0.8 : 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); mus = ac.createGain(); mus.gain.value = 0.22; mus.connect(out);
+    noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(); amb = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.35; amb.gain.value = 0.028; s.connect(f); f.connect(amb); amb.connect(out); s.start(); // 雨聲
+    setInterval(tick, 60);
+  }
+  if (ac.state === 'suspended') ac.resume();
+}
+export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
+export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? 0.07 : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
+function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
+function H(t, d, { f = 1000, to = 0, q = 0.8, v = 0.2, type = 'bandpass', a = 0.01, dst = out } = {}) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(dst); s.start(t, Math.random()); s.stop(t + d + 0.02); }
+const PEN = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637]; // 五聲音階：連續命中一路往上爬
+const FX = {
+  pen: (t, i = 0) => T(PEN[i % 10] * 1.5, t, 0.12, { v: 0.028, type: 'triangle' }),
+  capture: (t, i = 1) => { H(t, 0.32, { f: 500, to: 3200, q: 1.6, v: 0.24, a: 0.1 }); for (let k = 0; k < Math.min(5, 2 + i / 4); k++) T(PEN[4 + k * 2], t + k * 0.035, 0.4, { v: 0.09, type: 'triangle' }); },
+  empty: (t) => T(330, t, 0.16, { to: 250, v: 0.07 }),
+  hit: (t, i = 0) => { T(PEN[Math.min(14, i)], t, 0.2, { v: 0.12, type: 'triangle' }); H(t, 0.05, { f: 1700, v: 0.14 }); T(180, t, 0.08, { to: 80, v: 0.16 }); },
+  bighit: (t) => { H(t, 0.7, { f: 300, to: 50, v: 0.9, type: 'lowpass' }); T(110, t, 0.6, { to: 34, v: 0.5 }); [784, 1047, 1568].forEach((f, k) => T(f, t + k * 0.06, 0.5, { v: 0.1, type: 'triangle' })); },
+  wall: (t) => { [1047, 1568, 2093].forEach((f, k) => T(f, t + k * 0.03, 0.35, { v: 0.07 })); H(t, 0.2, { f: 5000, v: 0.05 }); },
+  block: (t) => { T(1568, t, 0.12, { to: 1000, v: 0.09, type: 'triangle' }); H(t, 0.06, { f: 4200, v: 0.1 }); },
+  dash: (t) => H(t, 0.22, { f: 600, to: 2400, q: 1.4, v: 0.2 }), evade: (t) => [1319, 1760].forEach((f, k) => T(f, t + k * 0.05, 0.2, { v: 0.09 })),
+  fire: (t) => { T(300 + Math.random() * 60, t, 0.13, { to: 150, v: 0.1 }); H(t, 0.09, { f: 700, v: 0.12 }); },
+  hail: (t) => { H(t, 0.14, { f: 3800, to: 1500, v: 0.16 }); T(1200, t, 0.1, { to: 700, v: 0.06, type: 'square' }); },
+  wind: (t) => { T(90, t, 0.6, { to: 190, v: 0.16, type: 'triangle', a: 0.3 }); H(t, 0.6, { f: 300, to: 900, v: 0.14, a: 0.4 }); },
+  bigshot: (t) => { T(80, t, 0.7, { to: 150, v: 0.4 }); H(t, 0.6, { f: 240, to: 700, v: 0.4 }); },
+  bolt: (t) => { H(t, 0.1, { f: 3400, v: 0.45, q: 0.4 }); H(t + 0.02, 0.6, { f: 240, to: 60, v: 0.6, type: 'lowpass' }); }, strike: (t) => { H(t, 0.12, { f: 4000, v: 0.4, q: 0.3 }); T(1000, t, 0.2, { to: 130, v: 0.14, type: 'sawtooth' }); },
+  ouch: (t) => { T(420, t, 0.25, { to: 130, v: 0.24, type: 'triangle' }); H(t, 0.14, { f: 500, v: 0.3 }); }, heal: (t) => [659, 880, 1319].forEach((f, k) => T(f, t + k * 0.07, 0.4, { v: 0.11 })),
+  die: (t) => { T(500, t, 0.18, { to: 1300, v: 0.12 }); H(t, 0.16, { f: 900, v: 0.14 }); }, dizzy: (t) => [880, 784, 880, 698, 784].forEach((f, k) => T(f, t + k * 0.1, 0.18, { v: 0.09 })),
+  charged: (t) => [784, 1175, 1568].forEach((f, k) => T(f, t + k * 0.05, 0.4, { v: 0.08 })), tap: (t) => T(660, t, 0.08, { to: 990, v: 0.1 }), pick: (t) => [523, 659, 784, 1047, 1319].forEach((f, k) => T(f, t + k * 0.06, 0.45, { v: 0.11, type: 'triangle' })), whoosh: (t) => H(t, 0.45, { f: 400, to: 1600, q: 1, v: 0.14, a: 0.15 }),
+  roar: (t) => { T(130, t, 0.9, { to: 62, v: 0.4, type: 'triangle' }); T(196, t, 0.9, { to: 98, v: 0.16, type: 'sawtooth' }); H(t, 0.8, { f: 300, v: 0.3 }); }, clear: (t) => [523, 659, 784, 1047].forEach((f, k) => T(f, t + k * 0.08, 0.5, { v: 0.12, type: 'triangle' })),
+  win: (t) => [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, k) => T(f, t + k * 0.13, 0.8, { v: 0.14, type: 'triangle' })), lose: (t) => [523, 466, 392, 311].forEach((f, k) => T(f, t + k * 0.18, 0.5, { v: 0.13 })), nope: (t) => T(240, t, 0.12, { to: 200, v: 0.08, type: 'square' }),
+};
+const last = {};
+export function play(k, i) { if (!ac || !on || !FX[k]) return; const t = ac.currentTime, gap = { hit: 0.035, fire: 0.09, pen: 0.05, block: 0.05, die: 0.05 }[k] || 0.03; if (t - (last[k] || -1) < gap) return; last[k] = t; try { FX[k](t + 0.005, i); } catch { /* 太多聲音就跳過 */ } }
+// 配樂：雨夜音樂盒。標題只有音樂盒，小怪加低音，大王加鼓、加快
+const SONG = {
+  title: { bpm: 76, ch: [[196, 294, 392, 494], [165, 247, 330, 494], [131, 196, 330, 392], [147, 220, 294, 440]], mel: [7, -1, 5, -1, 4, 5, -1, 2, 4, -1, 5, 7, -1, 5, 4, -1] },
+  wave: { bpm: 104, ch: [[165, 247, 330, 392], [131, 196, 330, 392], [196, 247, 294, 392], [147, 220, 294, 370]], mel: [4, -1, 5, 7, -1, 5, 4, 2, -1, 4, 5, -1, 2, -1, 1, 2], bass: 1, hat: 1 },
+  boss: { bpm: 138, ch: [[165, 247, 330, 392], [156, 247, 311, 370], [131, 196, 262, 330], [123, 185, 247, 311]], mel: [4, 4, -1, 7, 5, -1, 4, 5, 8, -1, 7, 5, -1, 4, 2, 4], bass: 1, drum: 1, hat: 1 },
+};
+export function music(m) { if (m !== mood) { mood = m; n = 0; } }
+function tick() {
+  if (!ac || ac.state !== 'running' || document.hidden || !mood) { nextT = 0; return; } const S = SONG[mood]; if (!S) return; if (!nextT || nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.05;
+  const box = (f, t, d, v) => { T(f, t, d, { dst: mus, v, type: 'triangle' }); T(f * 3, t, d * 0.4, { dst: mus, v: v * 0.18 }); };
+  while (nextT < ac.currentTime + 0.2) {
+    const s = 60 / S.bpm / 2, b = n % 16, bar = Math.floor(n / 16), c = S.ch[bar % 4], pat = [0, 2, 1, 3, 2, 1, 3, 2];
+    box(c[pat[b % 8]], nextT, s * 2.6, 0.2); const m = S.mel[(b + (bar % 2) * 5) % 16]; if (m >= 0 && bar % 8 !== 7) box(PEN[m] * (mood === 'boss' ? 1 : 1.5), nextT, s * 3, 0.3);
+    if (S.bass && (b % 8 === 0 || b % 8 === 3 || b % 8 === 6)) T(c[0] / 2, nextT, s * 1.7, { dst: mus, v: 0.6, type: 'triangle', a: 0.01 });
+    if (S.hat && b % 2) H(nextT, 0.04, { f: 7000, v: 0.09, dst: mus });
+    if (S.drum) { if (b % 4 === 0) T(130, nextT, 0.15, { to: 42, dst: mus, v: 1 }); if (b % 8 === 4) H(nextT, 0.12, { f: 1900, v: 0.5, dst: mus }); }
+    nextT += s; n++;
+  }
+}

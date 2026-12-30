@@ -1,0 +1,170 @@
+// 規則：不碰畫面，單機可重播（固定亂數種子），測試直接跑這一支。
+// 座標是「場地座標」（橫式 1600×900、直式 900×1600），y 越大離鏡頭越近。
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hyp = Math.hypot;
+export function inPoly(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; }
+function nearSeg(x, y, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1); return [a[0] + dx * t, a[1] + dy * t]; }
+export function nearPath(x, y, pts) { let best = 1e9; for (let i = 1; i < pts.length; i++) { const q = nearSeg(x, y, pts[i - 1], pts[i]); best = Math.min(best, hyp(q[0] - x, q[1] - y)); } return best; }
+
+// 看懂一筆：圈得起來就是「收」，開口的就是「牆」；圈起來又像三角形，再加一道雷。沒有「畫錯」這回事。
+export function readStroke(pts, D, shapes) {
+  if (pts.length < 2) return { kind: 'tap' };
+  let L = 0, a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (let i = 0; i < pts.length; i++) { const [x, y] = pts[i]; a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); if (i) L += hyp(x - pts[i - 1][0], y - pts[i - 1][1]); }
+  const size = Math.max(c - a, d - b); if (size < D.minSize) return { kind: 'tap' };
+  // 重新取樣後算總共轉了多少角度
+  const n = 28, q = [pts[0]]; let acc = 0, k = 1; for (let i = 1; i < pts.length && k < n; i++) { const l = hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); while (l && acc + l >= L * k / (n - 1) && k < n) { const u = (L * k / (n - 1) - acc) / l; q.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u]); k++; } acc += l; }
+  let turn = 0, prev = null; for (let i = 1; i < q.length; i++) { const g = Math.atan2(q[i][1] - q[i - 1][1], q[i][0] - q[i - 1][0]); if (prev != null) turn += ((g - prev + Math.PI * 3) % TAU) - Math.PI; prev = g; }
+  const gap = hyp(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]), fat = Math.min(c - a, d - b) / size;
+  const closed = L > size * 1.9 && fat > 0.13 && (gap < size * D.closeGap || Math.abs(turn) > D.closeTurn);
+  if (!closed) return { kind: 'line', pts: q };
+  let tri = false; if (shapes) { const s = shapes(pts); tri = s.triangle > 0.8; }
+  return { kind: 'loop', pts, tri };
+}
+
+export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, assist = 0 } = {}) {
+  let rs = seed >>> 0; const rnd = () => { rs = (rs + 0x6d2b79f5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const A = D.arenas[arena], H = D.hero; let uid = 1;
+  const S = { t: 0, A, arena, stage: -1, st: null, hero: { x: A.hero[0], y: A.hero[1], vx: 0, vy: 0, hp: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, max: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, inv: 0, dash: 0, cd: 0, to: null, dx: 1, dy: 0, face: 1, back: false, cast: 0, hurt: 0 }, bullets: [], golds: [], enemies: [], bolts: [], drops: [], walls: [], boss: null, charge: 0, ups: { ...ups }, assist, ev: [], wait: 0, kills: 0, caught: 0, best: 0, over: null, pick: null, caps: 0, chill: 0, chillAt: null, wallCd: 0 };
+  const ev = (k, o = {}) => S.ev.push({ k, ...o });
+  const ease = () => 1 - Math.min(D.assist.max, S.assist) * D.assist.step; // 輸過幾次，攻擊就悄悄放慢一點
+  const inside = (o) => { if (inPoly(o.x, o.y, A.poly)) return; let bx, by, bd = 1e9; for (let i = 0; i < A.poly.length; i++) { const q = nearSeg(o.x, o.y, A.poly[i], A.poly[(i + 1) % A.poly.length]), d = hyp(q[0] - o.x, q[1] - o.y); if (d < bd) { bd = d; [bx, by] = q; } } o.x = bx; o.y = by; };
+  const shoot = (x, y, a, sp, kind = 'red', r = 13) => { const s = sp * ease(); S.bullets.push({ id: uid++, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.9, r, kind, age: 0 }); };
+  const aim = (x, y) => Math.atan2(S.hero.y - y, S.hero.x - x);
+  const targets = () => { const l = S.enemies.filter((e) => e.in >= 1 && e.hp > 0); if (S.boss && S.boss.hp > 0 && S.boss.on) l.push(S.boss); return l; };
+  const center = (e) => (e === S.boss ? [e.x, e.y - 10] : [e.x, e.y - 34]);
+
+  function hurtEnemy(e, dmg, x, y, i = 0, big = false) {
+    if (e.hp <= 0) return; if (e === S.boss && e.dizzy > 0) dmg *= 1.35;
+    dmg = Math.round(dmg); e.hp -= dmg; e.flash = 0.12; e.kick = 1; ev('hit', { x, y, dmg, i, big, boss: e === S.boss });
+    if (e.hp > 0) return;
+    if (e === S.boss) { e.hp = 0; e.on = false; S.bullets.length = 0; S.bolts.length = 0; ev('bossdown', { x: e.x, y: e.y, last: S.st.phase === 2 }); S.wait = S.st.phase === 2 ? 3.2 : 1.8; S.done = true; } else {
+      S.kills++; ev('die', { x: e.x, y: e.y, type: e.type }); if (S.kills % D.drop.every === 0) S.drops.push({ x: e.x, y: e.y, t: 0 });
+    }
+  }
+  function gold(x, y, cx, cy, dmg, i, n, big = false) { S.golds.push({ x, y, sx: x, sy: y, cx, cy, t: -i * Math.min(0.022, 0.5 / n), dmg, i, n, big, vx: 0, vy: 0, a: Math.atan2(y - cy, x - cx), d: hyp(x - cx, y - cy), hit: 0 }); }
+
+  S.capture = (pts, tri = false) => {
+    let cx = 0, cy = 0; for (const p of pts) { cx += p[0]; cy += p[1]; } cx /= pts.length; cy /= pts.length;
+    const h = S.hero, got = S.bullets.filter((b) => b.kind !== 'purple' && inPoly(b.x, b.y, pts) && (b.kind !== 'big' || Array.from({ length: 8 }, (_, i) => i * TAU / 8).filter((a) => inPoly(b.x + Math.cos(a) * b.r * 0.6, b.y + Math.sin(a) * b.r * 0.6, pts)).length >= 7));
+    const n = got.length; h.cast = 0.45; if (cx !== h.x) h.face = cx > h.x ? 1 : -1; S.caps += n ? 1 : 0; S.caught += n; S.best = Math.max(S.best, n);
+    const mul = 1 + Math.min(D.shot.maxBonus, Math.max(0, n - 1) * D.shot.perExtra); let k = 0;
+    const ids = new Set(got.map((b) => b.id)); S.bullets = S.bullets.filter((b) => !ids.has(b.id));
+    got.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    for (const b of got) { const near = S.ups.close && hyp(b.x - h.x, b.y - h.y) < 190 ? 2 : 1; gold(b.x, b.y, cx, cy, (b.kind === 'big' ? D.shot.bigDmg : D.shot.dmg * mul) * near, k++, n, b.kind === 'big'); }
+    if (S.ups.extra) for (let i = 0; i < Math.floor(n / 3); i++) gold(cx + (rnd() - 0.5) * 60, cy + (rnd() - 0.5) * 60, cx, cy, D.shot.dmg * mul, k++, n);
+    const c0 = Math.floor(S.charge); S.charge = Math.min(D.charge.max, S.charge + n / D.charge.need); if (Math.floor(S.charge) > c0) ev('charged', { c: Math.floor(S.charge) });
+    ev(n ? 'capture' : 'empty', { n, cx, cy, pts, big: got.some((b) => b.kind === 'big') });
+    if (S.bullets.some((b) => b.kind === 'purple' && inPoly(b.x, b.y, pts))) ev('nope', { x: cx, y: cy });
+    for (const e of S.enemies) if (inPoly(e.x, e.y - 20, pts)) { e.stun = Math.max(e.stun, 0.9); ev('dazed', { x: e.x, y: e.y }); }
+    if (S.ups.chain && n >= 8) thunder(1);
+    if (S.ups.chill && n) { S.chill = 2; S.chillAt = [cx, cy]; ev('chill', { x: cx, y: cy }); }
+    if (tri && S.charge >= 1) { S.charge -= 1; ev('thunder', { x: cx, y: cy }); thunder(D.charge.bolts); }
+    return n;
+  };
+  function thunder(n) { const l = targets(); if (!l.length) return; for (let i = 0; i < n; i++) { const e = l[i % l.length], [x, y] = center(e); ev('strike', { x: x + (rnd() - 0.5) * 60, y: y + (rnd() - 0.5) * 30, d: i * 0.12 }); hurtEnemy(e, D.charge.dmg * (e === S.boss && e.dizzy > 0 ? D.charge.dizzyMul : 1), x, y, i, true); if (e !== S.boss) e.stun = D.charge.stun; } }
+  S.wall = (pts) => { if (S.wallCd > 0) return false; let L = 0; const q = [pts[0]]; for (let i = 1; i < pts.length; i++) { const l = hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (L + l > D.wall.max) break; L += l; q.push(pts[i]); } if (q.length < 2) return false; S.walls = [{ pts: q, t: 0, hits: 0 }]; S.wallCd = D.wall.cd; S.hero.cast = 0.35; ev('wall', { pts: q }); return true; };
+  S.dash = (dx, dy, dist = 0) => { const h = S.hero; if (h.cd > 0 || S.over) return false; const m = hyp(dx, dy); if (m < 0.01) { dx = h.face; dy = 0; } else { dx /= m; dy /= m; } h.dash = dist ? clamp(dist / H.dashSpeed, 0.12, H.dash) : H.dash; h.dx = dx; h.dy = dy; h.cd = H.dashCd; h.inv = Math.max(h.inv, H.dashInv); if (Math.abs(dx) > 0.1) h.face = dx > 0 ? 1 : -1; ev('dash', { x: h.x, y: h.y }); return true; };
+  S.goTo = (x, y) => { const h = S.hero, o = { x, y }; inside(o); const dx = o.x - h.x, dy = o.y - h.y, d = hyp(dx, dy); if (d < 24) return; h.to = d > 60 ? o : null; h.toT = 0; S.dash(dx, dy, d); };
+  function hit(n, x, y) { const h = S.hero; if (h.inv > 0 || S.over || S.done || S.safe) return; h.hp -= S.assist > 2 ? 1 : n; h.inv = H.inv; h.hurt = 0.45; S.hits = (S.hits || 0) + 1; const m = H.mercy; S.bullets = S.bullets.filter((b) => b.kind === 'big' ? true : hyp(b.x - h.x, b.y - h.y) > m); ev('ouch', { x: h.x, y: h.y, hp: h.hp }); if (S.st.id === 'intro') h.hp = Math.max(h.hp, 4); if (h.hp <= 0) { h.hp = 0; S.over = 'lose'; ev('lose'); } }
+
+  // ── 關卡流程 ──
+  S.go = (i) => {
+    S.stage = i; const st = (S.st = D.stages[i]); S.done = false; S.wait = 0; S.group = 0; S.enemies.length = 0; S.walls.length = 0; S.st0 = S.t;
+    if (st.id === 'pick') { const l = D.upgrades.filter((u) => !S.ups[u.id]); for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; } S.pick = l.slice(0, 3); S.bullets.length = 0; ev('pick', { list: S.pick }); return; }
+    if (st.id === 'end') { S.over = 'win'; if (S.boss) S.boss.pose = 'idle'; ev('win'); return; }
+    if (st.id === 'intro' || st.id === 'boss') { const [x, y] = A.boss[0]; const old = S.boss; S.boss = { x: old && st.phase ? old.x : x, y: old && st.phase ? old.y : y - 500, hx: x, hy: y, hp: st.hp || 1e9, max: st.hp || 1e9, on: false, t: 0, pose: 'idle', face: -1, i: 0, act: null, rest: st.id === 'intro' ? 1.4 : 1.6, dizzy: 0, spot: 0, r: D.boss.r, flash: 0, kick: 0 }; } else if (st.groups) S.boss = null;
+    ev('stage', { st });
+  };
+  S.choose = (id) => { S.ups[id] = 1; S.pick = null; S.hero.hp = Math.min(S.hero.max, S.hero.hp + 2); ev('chose', { id }); S.go(S.stage + 1); };
+  const spawn = (list) => { const sp = A.spawn.slice(); const flip = rnd() < 0.5; list.forEach((type, i) => { const p = sp[(i + (flip ? 1 : 0)) % sp.length], T = D.enemies[type]; S.enemies.push({ id: uid++, type, T, x: p[0], y: p[1], hx: p[0], hy: p[1], hp: T.hp, max: T.hp, in: -i * 0.25, t: rnd() * 6, fire: 0.9 + i * 0.7, stun: 0, wind: 0, flash: 0, kick: 0, r: T.r }); }); ev('spawn', { n: list.length }); };
+
+  function boltAt(x, y, warn, r) { const o = { x, y }; inside(o); S.bolts.push({ x: o.x, y: o.y, t: 0, warn, r, done: false }); }
+  function enemyFire(e) {
+    const T = e.T, a = aim(e.x, e.y - 30), y = e.y - 30;
+    if (T.kind === 'fan') for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed * (0.92 + rnd() * 0.16));
+    if (T.kind === 'hail') { for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed, 'purple', 15); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.3, T.speed * 0.72); }
+    if (T.kind === 'bolt') { boltAt(S.hero.x, S.hero.y, 1.0, 84); boltAt(S.hero.x + (rnd() - 0.5) * 380, S.hero.y + (rnd() - 0.5) * 240, 1.2, 84); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.4, T.speed); }
+    ev('fire', { x: e.x, y, kind: T.kind });
+  }
+  // ── 大王 ──
+  const mouth = (b) => [b.x + b.face * 150, b.y + 30];
+  function bossStep(dt) {
+    const b = S.boss, B = D.boss, st = S.st; b.t += dt; b.flash = Math.max(0, b.flash - dt); b.kick *= Math.exp(-dt * 9);
+    if (S.done) { b.pose = 'dizzy'; return; }
+    const k = 1 - Math.exp(-dt * (b.on ? 1.7 : 3.2)); b.x += (b.hx - b.x) * k; b.y += (b.hy - b.y) * k; if (!b.on && Math.abs(b.y - b.hy) < 30) { b.on = true; ev('arrive', { x: b.x, y: b.y }); }
+    if (!b.on) return;
+    if (b.dizzy > 0) { b.dizzy -= dt; b.pose = 'dizzy'; b.act = null; if (b.dizzy <= 0) { b.pose = 'idle'; b.rest = 0.8; ev('wake', { x: b.x, y: b.y }); } return; }
+    if (!b.act) {
+      b.pose = 'idle'; if (Math.abs(S.hero.x - b.x) > 90) b.face = S.hero.x > b.x ? 1 : -1; b.rest -= dt; if (b.rest > 0) return;
+      const seq = st.id === 'intro' ? ['lesson'] : st.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
+    }
+    const c = b.act, sp = st.phase != null ? B.phaseSpeed[st.phase] : 1; c.t += dt; if (c.t < 0) return;
+    if (!c.n) { c.a = aim(...mouth(b)); c.dir = rnd() < 0.5 ? 1 : -1; }
+    b.pose = c.name === 'bolts' ? 'charge' : 'spit'; const [mx, my] = mouth(b), end = (r = B.rest) => { b.act = null; b.rest = r; b.spot = (b.spot + 1) % A.boss.length; if (st.id === 'boss' && b.i % 2 === 0) [b.hx, b.hy] = A.boss[b.spot]; };
+    const fire = () => ev('fire', { x: mx, y: my, kind: c.name });
+    if (c.name === 'lesson') { while (c.n < 9 && c.t >= c.n * 0.16) { shoot(mx, my, c.a + (c.n / 8 - 0.5) * 0.5, 185); c.n++; fire(); } if (c.n >= 9) end(1.9); }
+    else if (c.name === 'fan') { const P = B.fan; while (c.n < P.times && c.t >= c.n * P.gap) { const a = aim(mx, my), m = P.n - (c.n % 2); for (let i = 0; i < m; i++) shoot(mx, my, a + (i / (m - 1) - 0.5) * P.spread, P.speed * sp); c.n++; fire(); } if (c.n >= P.times) end(); }
+    else if (c.name === 'stream') { const P = B.stream; while (c.n < P.n && c.t >= c.n * P.gap) { const a = aim(mx, my) * 0.35 + c.a * 0.65; shoot(mx, my, a + Math.sin(c.n / P.n * TAU) * P.sweep / 2 * c.dir, P.speed * sp); c.n++; if (c.n % 2) fire(); } if (c.n >= P.n) end(); }
+    else if (c.name === 'ring') { const P = B.ring; while (c.n < P.times && c.t >= c.n * P.gap) { for (let i = 0; i < P.n; i++) shoot(b.x, b.y + 60, (i + (c.n % 2) / 2) / P.n * TAU, P.speed * sp); c.n++; fire(); } if (c.n >= P.times) end(); }
+    else if (c.name === 'spiral') { const P = B.spiral; while (c.n < P.n && c.t >= c.n * P.gap) { const a = c.a + Math.sin(c.n * 0.21) * 1.0 * c.dir + (c.n % 2 ? P.turn : -P.turn); shoot(mx, my, a, P.speed * sp); c.n++; if (c.n % 3 === 0) fire(); } if (c.n >= P.n) end(1.1); }
+    else if (c.name === 'hailrow') { const P = B.hailrow; while (c.n < P.times && c.t >= c.n * P.gap) { const a = aim(mx, my), hole = 1 + Math.floor(rnd() * (P.n - 2)); for (let i = 0; i < P.n; i++) if (i !== hole) shoot(mx, my, a + (i / (P.n - 1) - 0.5) * P.spread, P.speed * sp, 'purple', 15); for (let i = 0; i < P.reds; i++) shoot(mx, my, a + (i / (P.reds - 1) - 0.5) * P.spread * 1.2, P.speed * 0.7 * sp); c.n++; fire(); } if (c.n >= P.times) end(1.1); }
+    else if (c.name === 'bolts') { const P = B.bolts; while (c.n < P.n && c.t >= c.n * P.gap) { const h = S.hero, lead = c.n % 2 ? 0.45 : 0; boltAt(h.x + h.vx * lead + (c.n > 2 ? (rnd() - 0.5) * 300 : 0), h.y + h.vy * lead + (c.n > 2 ? (rnd() - 0.5) * 200 : 0), P.warn, P.r); c.n++; } if (c.n >= P.n) { for (let i = 0; i < P.reds; i++) shoot(mx, my, c.a + (i / (P.reds - 1) - 0.5) * 1.3, 190); fire(); end(1.2); } }
+    else if (c.name === 'big') { if (!c.n) { const a = aim(mx, my); S.bullets.push({ id: uid++, x: mx, y: my, vx: Math.cos(a) * B.bigSpeed * ease(), vy: Math.sin(a) * B.bigSpeed * ease(), r: B.bigR, kind: 'big', age: 0 }); c.n = 1; ev('bigshot', { x: mx, y: my }); } if (c.t > 1.3) end(1.6); }
+  }
+
+  S.step = (dt, inp = {}) => {
+    S.t += dt; const h = S.hero; if (S.pick || S.over === 'win') return;
+    // 沙沙
+    h.inv = Math.max(0, h.inv - dt); h.cd = Math.max(0, h.cd - dt); h.cast = Math.max(0, h.cast - dt); h.hurt = Math.max(0, h.hurt - dt); S.wallCd = Math.max(0, S.wallCd - dt); S.chill = Math.max(0, S.chill - dt);
+    if (S.over) { h.vx = h.vy = 0; return; }
+    let mx = inp.mx || 0, my = inp.my || 0; let m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; m = 1; }
+    if (m > 0.05) h.to = null; else if (h.to) { const dx = h.to.x - h.x, dy = h.to.y - h.y, d = hyp(dx, dy); h.toT += dt; if (d < 18 || h.toT > 3) h.to = null; else { mx = dx / d; my = dy / d; m = 1; } }
+    if (h.dash > 0) { h.dash -= dt; h.vx = h.dx * H.dashSpeed; h.vy = h.dy * H.dashSpeed * 0.82; } else { const k = 1 - Math.exp(-dt * (m > 0.05 ? 16 : 11)); h.vx += (mx * H.speed - h.vx) * k; h.vy += (my * H.speed * 0.82 - h.vy) * k; if (Math.abs(mx) > 0.15) h.face = mx > 0 ? 1 : -1; if (m > 0.05) h.back = my < -0.35; }
+    h.x += h.vx * dt; h.y += h.vy * dt; inside(h);
+    // 子彈
+    for (const b of S.bullets) {
+      const sl = S.chill > 0 && hyp(b.x - S.chillAt[0], b.y - S.chillAt[1]) < 420 ? 0.45 : 1; b.age += dt * sl;
+      if (b.kind === 'big') { const a = aim(b.x, b.y), v = hyp(b.vx, b.vy), g = Math.atan2(b.vy, b.vx), t = clamp(((a - g + Math.PI * 3) % TAU) - Math.PI, -0.5 * dt, 0.5 * dt); b.vx = Math.cos(g + t) * v; b.vy = Math.sin(g + t) * v; if (b.age > 9) b.dead = true; }
+      b.x += b.vx * dt * sl; b.y += b.vy * dt * sl;
+      if (b.x < -80 || b.x > A.w + 80 || b.y < -120 || b.y > A.h + 80) { b.dead = true; continue; }
+      for (const w of S.walls) if (b.kind !== 'big' && nearPath(b.x, b.y, w.pts) < b.r + 12) { b.dead = true; w.hits++; ev('block', { x: b.x, y: b.y, kind: b.kind }); if (S.ups.mirror) gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); }
+      if (b.dead) continue;
+      const d = hyp(b.x - h.x, (b.y - (h.y - 26)) * 0.95);
+      if (h.dash > 0 && S.ups.comet && b.kind === 'red' && d < 75) { b.dead = true; gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); ev('snag', { x: b.x, y: b.y }); continue; }
+      if (d < b.r * 0.72 + H.r && b.age > 0.05) { if (h.inv <= 0) { b.dead = b.kind !== 'big'; hit(b.kind === 'big' ? 3 : 2, b.x, b.y); break; } else if (h.dash > 0 && !b.graze) { b.graze = 1; ev('evade', { x: h.x, y: h.y }); } }
+    }
+    S.bullets = S.bullets.filter((b) => !b.dead);
+    for (const w of S.walls) w.t += dt; S.walls = S.walls.filter((w) => w.t < D.wall.life);
+    // 金色：先往圈中心捲，再追著目標飛
+    for (const g of S.golds) {
+      g.t += dt; const G = D.shot.gather; if (g.t < 0) continue;
+      if (g.t < G) { const u = g.t / G, e = u * u * (3 - 2 * u), a = g.a + e * 2.2, d = g.d * (1 - e * 0.72); g.x = g.cx + Math.cos(a) * d; g.y = g.cy + Math.sin(a) * d; g.vx = Math.cos(a) * 260; g.vy = Math.sin(a) * 260 - 120; continue; }
+      if (!g.to || g.to.hp <= 0) { const l = targets(); if (!l.length) { if (S.st.id === 'intro' && S.boss) g.to = S.boss; else { g.vx *= Math.exp(-dt * 2); g.vy *= Math.exp(-dt * 2); g.x += g.vx * dt; g.y += g.vy * dt; g.fade = (g.fade || 0) + dt; if (g.fade > 1.2) g.dead = true; continue; } } else g.to = g.big && S.boss ? S.boss : l[g.i % l.length]; }
+      const [tx, ty] = center(g.to), dx = tx - g.x, dy = ty - g.y, d = hyp(dx, dy) || 1, v = D.shot.speed + (g.t - G) * D.shot.accel, k = 1 - Math.exp(-dt * (5 + (g.t - G) * 22)); g.vx += (dx / d * v - g.vx) * k; g.vy += (dy / d * v - g.vy) * k; g.x += g.vx * dt; g.y += g.vy * dt;
+      if (d < Math.max(34, v * dt * 1.2, g.to.r * 0.55)) { g.dead = true; hurtEnemy(g.to, g.dmg, g.x, g.y, g.i, g.big); if (g.big && g.to === S.boss && S.boss.hp > 0) { S.boss.dizzy = D.boss.dizzy; S.bullets.length = 0; ev('dizzy', { x: S.boss.x, y: S.boss.y }); } if (S.st.id === 'intro') S.boss.hp = 1e9; }
+      if (g.t > 4) g.dead = true;
+    }
+    S.golds = S.golds.filter((g) => !g.dead);
+    // 落雷預告
+    for (const b of S.bolts) { b.t += dt; if (!b.done && b.t >= b.warn) { b.done = true; ev('bolt', { x: b.x, y: b.y, r: b.r }); if (hyp(b.x - h.x, (b.y - h.y) / 0.62) < b.r) hit(2, b.x, b.y); } }
+    S.bolts = S.bolts.filter((b) => b.t < b.warn + 0.35);
+    // 小怪
+    for (const e of S.enemies) {
+      if (e.hp <= 0) continue; e.flash = Math.max(0, e.flash - dt); e.kick *= Math.exp(-dt * 9); if (e.in < 1) { e.in = Math.min(1, e.in + dt * 1.8); continue; }
+      e.t += dt; if (e.stun > 0) { e.stun -= dt; e.wind = 0; continue; }
+      e.x += (e.hx + Math.sin(e.t * 0.7) * 95 - e.x) * dt * 1.4; e.y += (e.hy + Math.sin(e.t * 1.1) * 38 - e.y) * dt * 1.4; inside(e);
+      e.fire -= dt; e.wind = clamp(1 - e.fire / 0.6, 0, 1); if (e.fire <= 0) { enemyFire(e); e.fire = e.T.fire * (0.9 + rnd() * 0.25); e.wind = 0; }
+    }
+    S.enemies = S.enemies.filter((e) => e.hp > 0);
+    for (const d of S.drops) { d.t += dt; if (hyp(d.x - h.x, d.y - h.y) < 62) { d.dead = true; h.hp = Math.min(h.max, h.hp + D.drop.heal); ev('heal', { x: d.x, y: d.y }); } else if (hyp(d.x - h.x, d.y - h.y) < 150) { d.x += (h.x - d.x) * dt * 5; d.y += (h.y - d.y) * dt * 5; } else if (d.t > D.drop.life) d.dead = true; } S.drops = S.drops.filter((d) => !d.dead);
+    if (S.boss) bossStep(dt);
+    // 過關
+    const st = S.st; if (!st) return;
+    if (st.groups && !S.enemies.length && !S.done) { if (S.group < st.groups.length) { S.wait -= dt; if (S.wait <= 0) { spawn(st.groups[S.group++]); S.wait = 0.7; } } else { S.done = true; S.wait = 1.3; S.bullets.length = 0; S.bolts.length = 0; ev('clear'); } }
+    if (st.id === 'intro' && !S.done && S.caps >= st.need && !S.golds.length) { S.done = true; S.wait = 2.2; S.bullets.length = 0; S.boss.hy = -420; S.boss.on = false; ev('flee'); }
+    if (S.done) { if (st.id === 'intro') { const b = S.boss; b.y += (-500 - b.y) * dt * 1.4; } S.wait -= dt; if (S.wait <= 0) S.go(S.stage + 1); }
+  };
+  S.go(stage); return S;
+}
