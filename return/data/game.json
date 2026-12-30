@@ -22,7 +22,7 @@
   },
   "enemies": {
     "snow": { "hp": 110, "r": 44, "fire": 2.6, "kind": "fan", "n": 5, "spread": 0.7, "speed": 165 },
-    "otter": {"hp": 130, "r": 44, "fire": 3.4, "kind": "bub", "n": 3, "spread": 0.7, "speed": 230, "m": 1, "pct": 0.75}, "chirp": {"hp": 130, "r": 44, "fire": 3.6, "kind": "note", "n": 3, "spread": 0.5, "speed": 145, "pct": 0.8}, "cuckoo": { "hp": 130, "r": 44, "fire": 3.2, "kind": "gear", "n": 4, "spread": 0.6, "speed": 150, "gear": 0.8 }, "dust": { "hp": 130, "r": 44, "fire": 3.4, "kind": "snake", "n": 5, "speed": 165, "chain": 0.62 },
+    "otter": {"hp": 130, "r": 44, "fire": 3.4, "kind": "bub", "n": 3, "spread": 0.7, "speed": 230, "m": 1.7, "pct": 0.75}, "chirp": {"hp": 130, "r": 44, "fire": 3.6, "kind": "note", "n": 3, "spread": 0.5, "speed": 145, "pct": 0.8}, "cuckoo": { "hp": 130, "r": 44, "fire": 3.2, "kind": "gear", "n": 4, "spread": 0.6, "speed": 150, "gear": 0.8 }, "dust": { "hp": 130, "r": 44, "fire": 3.4, "kind": "snake", "n": 5, "speed": 165, "chain": 0.62 },
     "puff": { "hp": 110, "r": 44, "fire": 2.5, "kind": "fan", "n": 4, "spread": 0.5, "speed": 170 },
     "hail": { "hp": 150, "r": 44, "fire": 3.1, "kind": "hail", "n": 3, "spread": 0.55, "speed": 190, "reds": 3 },
     "thunder": { "hp": 190, "r": 48, "fire": 5, "kind": "bolt", "n": 2, "speed": 165, "reds": 5 }
@@ -94,7 +94,7 @@
     { "id": "intro", "need": 2, "say": "把泡泡圈在一起，越併越大！" },
     { "id": "wave1", "name": "泡泡小水獺", "groups": [["otter","otter"],["otter","otter","otter"]] },
     { "id": "pick" },
-    { "id": "wave2", "name": "市集好熱鬧", "tip": "purple", "groups": [["otter","otter","hail"],["otter","puff","otter"],["otter","hail","otter","puff"]] },
+    { "id": "wave2", "name": "市集好熱鬧", "tip": "purple", "groups": [["otter", "puff"],["otter","otter"],["otter","otter","hail"]] },
     { "id": "pick" },
     { "id": "boss", "phase": 0, "name": "泡泡河馬王", "hp": 2400, "bub": 0.105, "seq": ["bubbles","fan","bubfan"] },
     { "id": "pick" },
