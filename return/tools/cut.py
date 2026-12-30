@@ -45,6 +45,6 @@ pack(cut('sA', ['idle', 'run1', 'run2', 'cast', 'throw', 'roll'], 3, 0.72) + cut
 pack(cut('whale', ['idle', 'spit', 'charge', 'dizzy'], 2, 1), 'whale', A['whale'])
 if os.path.exists(f'{src}/mob_k.png'): pack(cut('mob', ['puff', 'hail', 'thunder', 'puff_a', 'hail_a', 'thunder_a'], 3, 0.6, [0, 555, 1066, 1672]), 'mobs', A['mobs'])
 json.dump(A, open(f'{out}/atlas.json', 'w'))
-for n, q in (('bg_wide', 86), ('bg_tall', 86), ('key', 84), ('key_tall', 84)):
+for n, q in (('bg_tall', 86), ('key', 84), ('key_tall', 84)):
     if os.path.exists(f'{src}/{n}.png'): Image.open(f'{src}/{n}.png').convert('RGB').save(f'{out}/{n}.webp', quality=q, method=6); print(n, os.path.getsize(f'{out}/{n}.webp') // 1024, 'KB')
 print(A)
