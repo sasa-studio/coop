@@ -54,7 +54,7 @@
 - 形狀辨識 `js/shapes.js`：13 KB 的小型神經網路，在手機上算、不連網。訓練程式 `tools/train_shapes.py`（只要 numpy，資料是 Google Quick, Draw!，CC BY 4.0，不進 git）。`tests/heldout.json` 是沒參加訓練的真人手繪，每種 100 筆；愛心那份資料沒有，是模擬的。
 - 魔法陣的畫法是 `data/game.json` 每張 `seq` 的形狀順序。階級規則：小＝一筆直的或尖角、中＝一筆彎的、大＝一圈＋圖案、特大＝兩圈＋圖案、究極＝六芒星（三角形＋倒三角形）＋圖案。加新陣圖時，不可以讓一張是另一張的開頭（測試會擋），這樣畫完就能馬上放；唯一例外是「守護結界」可以接著畫成六芒星，所以會等 0.8 秒。
 - 角色在 `data/game.json` 的 `chars`：`mod` 體質、`trait` 特色、`ult` 絕招、`tree` 專屬技能樹；特色與絕招何時發動寫在 `js/sim.js`。角色圖是 `assets/hero_*.webp`，一條四張表情（平常、放招、嚇到、難過），來自私人 repo 的 `expressions/`。
-- 存檔 `sasa-magic-v1` 分兩塊：`shared`（角色、松果、等級，之後跟其他沙沙遊戲共用）與 `game`（這款自己的進度）。
+- 這款自己的進度存在 `sasa-magic-v1`；大王、等級、陣圖、菁英數、撿到的外型在存檔時回報給 `profile/`（`js/main.js` 的 `share()`），素質倍率只在一個人的數值上加成。網址有 `?test` 時不回報、不加成。
 - 改 `js/` 時，`index.html` 與各檔 import 的 `?v=` 要一起加 1，避免新舊檔混用。
 - 規則 `js/sim.js`（不碰畫面、支援多位玩家）、成長與掉寶 `js/hero.js`、地圖 `js/world.js`（固定種子）、數值全部在 `data/game.json`（改超過 2 倍要在 PR 列出）。
 - 連線 `js/net.js`：PeerJS，房主算怪和傷害，客人自己算走路；掉寶和等級各自一份。房主離開時客人原地變成單人。同一台電腦測試加 `?net=local`。

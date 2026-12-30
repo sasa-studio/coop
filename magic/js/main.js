@@ -5,7 +5,7 @@ import { makeShapes } from './shapes.js?v=2';
 import { makeGrammar } from './grammar.js?v=2';
 import { makeWorld, regionAt, LAIR, CAMP, SIZE } from './world.js?v=2';
 import { createSim } from './sim.js?v=2';
-import { createHero, newHero, packSave, openSave } from './hero.js?v=2';
+import { createHero, newHero } from './hero.js?v=2';
 import { createPad } from './pad.js?v=2';
 import { createFx } from './fx.js?v=2';
 import { createGround, drawProp, glow, sigil, sigilIcon, starPath, wand, hat, cape, gearArt, COL, INK, TAU } from './art.js?v=2';
@@ -26,8 +26,10 @@ const SG = {}, P = () => sim.S.players.get(me);
 function resize() { vw = innerWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); const z = clamp(Math.sqrt(vw * vh) / 730, 0.72, 1.5); if (!ground || Math.abs(z - Z) > 0.05) ground = createGround(ART, D, z * dpr); Z = z; if (pad) pad.moveDemo(...demoSpot()); }
 const demoSpot = () => [vw * (vw > vh ? 0.62 : 0.55), vh * (vw > vh ? 0.5 : 0.52), Math.min(vw, vh) * 0.19];
 const toWorld = (x, y) => [cam.x + (x - vw / 2) / Z, cam.y + (y - vh / 2) / Z];
-function save() { if (mode === 'title' || !H) return; try { H.h.potions = Math.max(0, H.h.potions); localStorage.setItem(SAVE, JSON.stringify(packSave(H.h))); } catch { /* 無痕模式 */ } }
-function load() { try { return openSave(JSON.parse(localStorage.getItem(SAVE))); } catch { return null; } }
+function save() { if (mode === 'title' || !H) return; try { H.h.potions = Math.max(0, H.h.potions); localStorage.setItem(SAVE, JSON.stringify(H.h)); } catch { /* 無痕模式 */ } share(); }
+// 跨遊戲共用的角色：只回報「總共幾次」，沙幣和素質由 profile/ 算。讀不到就照常玩
+let prof = null; function share() { if (!prof || QS.has('test')) return; const h = H.h, t = { level: h.lv, sigils: Object.keys(h.sigils).length, elite: h.elite }; for (const k in h.lords) t[(D.lords[k].world ? 'world_' : 'lord_') + k] = 1; prof.report('magic', t); if (prof.friend !== h.face) prof.setFriend(h.face); for (const it of [...Object.values(h.wear), ...h.bag]) { const id = `${it.slot}.${it.id}`; if (it.slot !== 'charm' && !prof.has(id)) prof.gain(id); } }
+function load() { try { const h = JSON.parse(localStorage.getItem(SAVE)); return h && h.v === 1 ? { ...newHero(), ...h } : null; } catch { return null; } }
 function msg(t) { const e = $('#msg'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 function big(t, s = '') { const e = $('#big'); e.children[0].textContent = t; e.children[1].textContent = s; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 function feed(t) { const d = document.createElement('div'); d.textContent = t; $('#feed').prepend(d); setTimeout(() => d.remove(), 3000); while ($('#feed').children.length > 4) $('#feed').lastChild.remove(); }
@@ -241,7 +243,8 @@ async function boot() {
   const get = (p) => fetch(here(p)).then((r) => r.json()), [d, net] = await Promise.all([get('../data/game.json?v=2'), get('../data/shapes.json?v=1')]); D = d; for (const g of D.sigils) SG[g.id] = g; W = makeWorld(D);
   const names = [ ...['slime', 'heat', 'swirl', 'thief', 'fog', 'hail', 'cloud'].map((n) => `enemy_${n}_v2`), ...['slime', 'heat', 'swirl', 'fog', 'hail', 'cloud'].map((n) => `elite_${n}_v2`), 'boss_frost', 'boss_eye_v2', 'boss_monkey_v2', ...['acorn', 'bolt', 'hail', 'wind'].map((n) => 'ebullet_' + n), 'pickup_acorn', 'pickup_heal', 'pickup_chest', 'icon_clover', 'icon_feather', 'icon_shell', ...D.regions.map((r) => 'tile_' + r.tile)];
   const img = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART[n.replace('_v2', '')] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../../survive/assets/${n}.webp`); }); const heroes = Object.keys(FACES).map((f) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART['hero_' + f] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../assets/hero_${f}.webp`); })), all = Promise.all([...names.map(img), ...heroes]);
-  H = createHero(D, load() || newHero()); grammar = makeGrammar(D.sigils, makeShapes(net)); pad = createPad(grammar, { cast: tryCast, tap: (p) => { const q = P(), w = toWorld(...p); tryCast(SG.bolt, { q: 0.5, dx: w[0] - q.x, dy: w[1] - q.y }); }, msg, step: () => {}, read: (ok) => { H.h.drawn = (H.h.drawn || 0) + 1; if (ok) H.h.drawnOk = (H.h.drawnOk || 0) + 1; } });
+  try { const [m, cat] = await Promise.all([import('../../profile/profile.js'), get('../../profile/catalog.json')]); prof = m.openProfile(cat); } catch { /* 沒有共用存檔也能玩 */ }
+  const boosts = prof && !QS.has('test'); H = createHero(D, load() || newHero(), Math.random, (k) => (boosts ? prof.boost(k) : 1)); grammar = makeGrammar(D.sigils, makeShapes(net)); pad = createPad(grammar, { cast: tryCast, tap: (p) => { const q = P(), w = toWorld(...p); tryCast(SG.bolt, { q: 0.5, dx: w[0] - q.x, dy: w[1] - q.y }); }, msg, step: () => {}, read: (ok) => { H.h.drawn = (H.h.drawn || 0) + 1; if (ok) H.h.drawnOk = (H.h.drawnOk || 0) + 1; } });
   ui = createUi({ D, W, SG, ART, FACES, hero: () => H, sim: () => sim, me: () => me, refresh, play, save, feed, show, mode: (m) => { if (m) { mode = m; last = 0; } return mode; }, teach: (g) => { pad.teach(g, ...demoSpot()); }, demo: () => pad.demo, home: () => { const p = P(); if (p.hp <= 0) return; p.x = CAMP.x; p.y = CAMP.y + 60; fx.ring(p.x, p.y, 90, '#ffe48a'); closePanel(); }, room: () => room, face: (f) => { const p = P(); if (p && sim.S.enemies.some((e) => e.aggro && hyp(e.x - p.x, e.y - p.y) < 600)) return msg('打完眼前的怪再換'); H.face(f); if (p) { p.ult = 0; fx.burst(p.x, p.y - 30, 16, 230, { k: 'star', s: 9, col: COL[D.chars[f].elem] }); } refresh(); play('sigil'); }, wipe: () => { try { localStorage.removeItem(SAVE); } catch { /* 無痕 */ } mode = 'title'; location.reload(); } });
   await all; ART.elite_thief = ART.enemy_thief; sim = createSim(D, W); cam.x = 1700; cam.y = 3300; resize(); $('#how').textContent = touch ? '左邊拖著走，右邊用手指畫。會自動存檔。' : 'WASD 走路，滑鼠畫魔法陣，空白鍵閃躲，B 打開背包。會自動存檔。'; ui.title(); requestAnimationFrame(frame); document.body.dataset.ready = '1';
   const code = (/room=([A-Za-z0-9]{4})/.exec(location.hash + location.search) || [])[1]; if (code) ui.room('join', code);
