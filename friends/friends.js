@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const FACES = [['normal', '平常'], ['laugh', '大笑'], ['sad', '難過'], ['surprised', '嚇到']];
 
-const { members, bonds, games } = await (await fetch('members.json?v=1')).json();
+const { members, bonds, games } = await (await fetch('members.json?v=2')).json();
 const byId = new Map(members.map((m) => [m.id, m]));
 const art = (m, face) => `art/${m.id}/${face}.webp`;
 let now = null, face = 'normal', lineNo = 0;
@@ -124,7 +124,7 @@ async function open3d() {
   if (three || btn.disabled) return;
   btn.disabled = true; btn.textContent = '讀取中';
   try {
-    viewer ||= await (await import('./viewer3d.js?v=1')).createViewer($('view'));
+    viewer ||= await (await import('./viewer3d.js?v=2')).createViewer($('view'));
     await viewer.load(m.model);
     if (now !== m) return;
     three = m;

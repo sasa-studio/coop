@@ -1,4 +1,4 @@
-// 角色：沙沙用「預先拍好的 3D」（定案模型從遊戲鏡頭俯角拍 16 個方向，跟定案版同一套材質與外框）；
+// 角色：沙沙 2026-12-30 起也用會動的綁骨 3D（老闆同意）；模型讀不到時才退回「預先拍好的 3D」16 方向圖集；
 // 朋友用定案的 Tripo 綁骨 3D（老闆 12/16 定案，跟小鎮同一套模型與外框，會走路、跳、揮手；models/<id>.glb，copy_assets.py 產生）；
 // 模型讀不到時才退回 2.5D 紙偶（原立繪整張，不分件），遊戲照常
 // 動作一律用彈簧／緩動：走路彈跳＋左右搖擺、轉身彈簧、衝刺拉長、被撞轉圈圈、揉麵上下壓、拿東西 Q 彈
@@ -10,7 +10,7 @@ import { Friend3D, loadFriendGLB } from './friends3d.js';
 import { pickAnim } from './anim_rules.js';
 
 export const ROSTER = [
-  { id: 'sasa', name: '沙沙', dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.8356,
+  { id: 'sasa', name: '沙沙', rig: 1.5, hold: [0.5, 0.56], dirs: { src: 'models/sasa_dirs.webp', n: 16, cols: 4, size: 1.774, anchor: 0.8356,
     // 每格最低的不透明像素（從上緣算）：20 度俯角拍的前腳尖畫在 anchor 下面，直立板子會插進地板 → 換格時抬到最低點貼地（老闆 12/11）
     bottoms: [0.8906, 0.9089, 0.9167, 0.9167, 0.9062, 0.888, 0.8698, 0.875, 0.8854, 0.8828, 0.8724, 0.8698, 0.888, 0.8984, 0.9036, 0.901] }, art: 'art/sasa.webp', color: '#f08a7e' },
   // rig＝身高（世界單位，沙沙約 1.4；跟小鎮同比例 ×0.66：再矮會被前排櫃檯擋住，小鎮 data/town.json）
@@ -41,8 +41,9 @@ export async function preloadChars(ids, onProgress) {
   for (const id of ids) {
     const r = ROSTER.find((x) => x.id === id); if (!r) continue;
     if (r.model && !cache.glb.has(id)) all.push(loadModel(loader, r.model).then((g) => cache.glb.set(id, g.scene)).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
-    if (r.rig && !cache.rig.has(id)) all.push(loadFriendGLB(id, 'models').then((g) => cache.rig.set(id, g)).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
-    if (r.dirs && !cache.dirs.has(id)) all.push(tl.loadAsync(r.dirs.src).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.dirs.set(id, t); }).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
+    const loadDirs = () => tl.loadAsync(r.dirs.src).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.dirs.set(id, t); });
+    if (r.rig && !cache.rig.has(id)) all.push(loadFriendGLB(id, 'models').then((g) => cache.rig.set(id, g)).catch(() => (r.dirs ? loadDirs() : null)).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
+    if (r.dirs && !r.rig && !cache.dirs.has(id)) all.push(loadDirs().catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
     if (!cache.tex.has(id)) all.push(tl.loadAsync(r.art).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.tex.set(id, t); }).catch(() => {}).finally(() => onProgress && onProgress(++done / all.length)));
   }
   await Promise.all(all);
@@ -89,7 +90,7 @@ export class Character {
     if (this.rig) {
       // 綁骨 3D 朋友：模型面向 +z，跟著 yawG 轉；身體的壓扁拉長、搖擺照舊疊在骨架動作上
       this.body.add(this.rig.root);
-      this.handY = r.rig * 0.42; this.handZ = 0.34;
+      [this.handY, this.handZ] = r.hold || [r.rig * 0.42, 0.34]; // hold：肚子圓的（沙沙）東西要拿前面一點，才不會陷進肚子
       this.top = Math.max(1.42, r.rig + 0.12); // 名牌高度：比頭高一點
     } else if (cache.dirs.has(id)) {
       // 預先拍好的 3D：16 個方向的圖集，永遠正對鏡頭，依角色朝向換格
