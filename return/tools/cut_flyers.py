@@ -1,5 +1,5 @@
 """會飛的大王：發條鐘鴞王、回音蝠王。四個姿勢＋零件＋小怪（黑底、白底各一張截圖）切成 webp，更新 atlas.json。
-用法：python3 cut_flyers.py owl|bat|hippo|penguin|tanuki 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
+用法：python3 cut_flyers.py owl|bat|hippo|penguin|tanuki|bear 工作資料夾（idle、spit、charge、dizzy、pa、pb 各有 _k、_w）。piv＝身體中心，四個姿勢用它對齊。"""
 import sys, json, os
 import numpy as np
 from PIL import Image
@@ -30,6 +30,8 @@ CFG = {
                 'parts': [('magR', 'pa', (222, 30, 548, 345), 0.5), ('magB', 'pa', (685, 30, 1012, 345), 0.5), ('red', 'pa', (48, 358, 372, 686), 0.42), ('blue', 'pa', (453, 358, 778, 686), 0.42), ('mgold', 'pa', (856, 358, 1182, 686), 0.42)], 'mobs': ('seals', [('seal', (90, 165, 555, 565)), ('seal_a', (705, 165, 1175, 565))], 0.56)},
     'tanuki': {'pose': {n: (420, 668, 20, 930) for n in ('idle', 'spit', 'charge', 'dizzy')}, 'top': 20, 'bot': 692,
                'parts': [('fw0', 'pa', (165, 68, 372, 325), 0.5), ('fw1', 'pa', (500, 0, 728, 325), 0.5), ('fwg', 'pa', (795, 68, 1072, 325), 0.5), ('bl1', 'pa', (175, 330, 560, 690), 0.8), ('bl2', 'pa', (665, 330, 1060, 690), 0.8)], 'mid': {'fw0': (268, 226), 'fw1': (601, 226), 'fwg': (935, 226)}, 'mobs': ('cubs', [('cub', (0, 110, 590, 612)), ('cub_a', (640, 110, 1205, 612))], 0.48)},
+    'bear': {'pose': {n: (415, 668, 15, 830) for n in ('idle', 'spit', 'charge', 'dizzy')}, 'top': 2, 'bot': 692,
+             'parts': [('honey', 'pa', (90, 70, 322, 306), 0.5), ('pot0', 'pa', (50, 335, 380, 670), 0.5), ('pot1', 'pa', (445, 335, 772, 670), 0.5), ('pot2', 'pa', (838, 325, 1182, 670), 0.5), ('jar', 'pa', (340, 50, 812, 310), 0.62), ('goo', 'pa', (830, 100, 1204, 280), 0.56)], 'mid': {'honey': (205, 188), 'jar': (688, 180), 'pot0': (214, 520), 'pot1': (609, 520), 'pot2': (1010, 520)}, 'mobs': ('bees', [('bee', (90, 130, 590, 625)), ('bee_a', (670, 80, 1180, 625))], 0.5)},
 }[who]
 fr, meta = [], {}
 for n, (px, py, x0, x1) in CFG['pose'].items():
