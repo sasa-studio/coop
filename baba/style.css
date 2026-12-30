@@ -129,3 +129,71 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 #rotate-tip .rt-phone i { position: absolute; right: 6px; top: 50%; width: 4px; height: 12px; margin-top: -6px; border-radius: 2px; background: var(--line); }
 @keyframes rt-turn { 0%, 25% { transform: rotate(0deg); } 55%, 85% { transform: rotate(90deg); } 100% { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: reduce) { #rotate-tip .rt-phone { animation: none; transform: rotate(90deg); } }
+
+/* ───────── 寬螢幕（電腦、平板橫放）：盤面放中間變大，朋友站左邊，步數與目標放右邊 ───────── */
+#title-cast, #buddy { display: none; }
+#stage.wide { box-shadow: none; }
+/* 房間退到後面：進關時牆面壓暗一階，盤面（同樣是米白色）才跳得出來；標題則把房間失焦，招牌與大合照在前面 */
+#stage.wide::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 90% at 50% 46%, rgba(116, 66, 30, .17) 40%, rgba(74, 40, 20, .40) 100%); }
+#stage.wide.titling::before { background: radial-gradient(ellipse 62% 74% at 42% 40%, rgba(255, 246, 222, .34), rgba(255, 246, 222, 0) 70%), radial-gradient(ellipse 84% 92% at 50% 46%, rgba(74, 40, 20, 0) 55%, rgba(74, 40, 20, .34) 100%); }
+.wide .bg { z-index: -1; }   /* 讓上面那層壓暗蓋在房間上、盤面下 */
+.wide.titling .bg { filter: blur(7px); scale: 1.03; }
+
+/* 標題：左邊招牌與大合照，右邊選關 */
+.wide #screen-title { display: grid; grid-template-columns: minmax(0, 1fr) 860px; grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: start; column-gap: 40px; padding: 124px 110px 0 80px; }
+.wide .title-head { display: none; }
+.wide .logo { grid-column: 1; grid-row: 1; font-size: calc(158px * min(1, var(--k) * 1.12)); gap: 14px; white-space: nowrap; }
+.wide .logo span { -webkit-text-stroke-width: .127em; text-shadow: 0 13px 0 var(--line); }
+.wide .subtitle { grid-column: 1; grid-row: 2; font-size: 38px; margin: 26px 0 0; padding: 10px 34px; }
+.wide #title-cast { grid-column: 1; grid-row: 3 / 5; align-self: end; display: flex; align-items: flex-end; justify-content: center; position: relative; width: 100%; height: 760px; padding-bottom: 60px; }
+.wide #title-cast::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: 34px; height: 66px; border-radius: 50%; background: radial-gradient(ellipse closest-side, rgba(74, 40, 18, .42), rgba(74, 40, 18, 0)); }
+.wide #title-cast img { position: relative; height: calc(430px * var(--k)); flex: none; margin: 0 calc(-34px * var(--k)); transform-origin: 50% 100%; filter: drop-shadow(0 6px 0 rgba(58, 42, 30, .18)); }
+.wide #title-cast img[data-who="gaga"] { order: 1; height: calc(370px * var(--k)); }
+.wide #title-cast img[data-who="mimi"] { order: 3; height: calc(380px * var(--k)); z-index: 2; }
+.wide #title-cast img[data-who="hulu"] { order: 4; height: calc(600px * var(--k)); margin-left: calc(-70px * var(--k)); }
+.wide #cast-sasa { order: 2; z-index: 3; height: calc(520px * var(--k)) !important; pointer-events: auto; cursor: pointer; }
+.wide #level-grid { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 30px 0 0; grid-template-columns: repeat(5, 134px); gap: 36px 22px; padding: 62px 44px 56px; background: rgba(255, 250, 240, .93); border: 7px solid var(--line); border-radius: 56px; box-shadow: 0 0 0 8px #fff, 0 14px 0 8px var(--line), 0 34px 60px rgba(58, 30, 12, .35); }
+.wide .lv { height: 164px; font-size: 42px; border-radius: 34px; }
+.wide .lv .st i { width: 27px; height: 27px; }
+.wide #board, .wide #fx { width: 100%; }
+.wide .lv-face { width: 96px; height: 96px; left: -34px; top: -46px; }
+.wide #btn-start { grid-column: 2; grid-row: 4; margin: 44px 0 74px; font-size: 56px; padding: 28px 130px; }
+.wide .proto-note { display: none; }
+.wide .mute { right: 48px; bottom: 48px; width: 92px; height: 92px; border-radius: 28px; }
+.wide .mute svg { width: 50px; height: 50px; }
+
+/* 關卡：左欄 */
+.wide .hud { top: 52px; left: 48px; right: 48px; gap: 22px; pointer-events: none; }
+.wide .hud > * { pointer-events: auto; }
+.wide .hud .icon-btn { width: 104px; height: 104px; border-radius: 32px; }
+.wide .hud .icon-btn svg { width: 56px; height: 56px; }
+.wide .level-chip { flex: 0 1 auto; max-width: calc(var(--side) + 40px); height: 104px; font-size: 38px; margin-right: auto; padding: 0 34px 0 26px; }
+.wide .level-chip b { font-size: 34px; padding: 6px 18px 8px; }
+.wide #buddy { display: block; position: absolute; left: calc(48px + var(--side) / 2); bottom: 56px; height: 460px; transform-origin: 50% 100%; margin-left: -190px; filter: drop-shadow(0 7px 0 rgba(58, 42, 30, .2)); pointer-events: none; }
+.wide #mimi, .wide #mimi.intro { left: 48px; right: auto; top: auto; bottom: 556px; margin: 0; width: var(--side); display: block; transform-origin: 50% 100%; }
+.wide #mimi img { display: none; }
+.wide .bubble, .wide #mimi.intro .bubble { max-width: none; margin: 0; font-size: 38px; line-height: 1.45; padding: 26px 34px; text-align: left; border-width: 6px; border-radius: 40px; }
+.wide .bubble::before, .wide #mimi.intro .bubble::before { left: 46%; bottom: -18px; width: 28px; height: 28px; border-width: 6px; margin: 0; transform: rotate(-45deg); }
+
+/* 關卡：右欄 */
+.wide .moves { top: 204px; left: auto; right: 48px; width: var(--side); justify-content: flex-end; flex-wrap: wrap; gap: 18px; font-size: 34px; }
+.wide .moves > span { padding: 10px 26px; border-width: 5px; }
+.wide .moves b { font-size: 42px; }
+.wide #goalbar { left: auto; right: 54px; bottom: auto; top: 330px; width: calc(var(--side) - 12px); max-width: 480px; height: auto; flex-wrap: wrap; gap: 22px; padding: 30px 34px 34px; border-radius: 44px; border-width: 6px; }
+.wide #goalbar .seed-icon { scale: 1.45; margin: 12px 14px 12px 10px; }
+.wide .goal-text { font-size: 76px; flex: 1; }
+.wide .goal-text span { font-size: 46px; }
+.wide .goal-track { flex: 0 0 100%; height: 44px; border-width: 5px; }
+.wide .sand-rule { flex: 0 0 100%; font-size: 32px; text-align: center; padding: 8px 14px; }
+
+/* 過關卡：寬版放大一點 */
+.wide .card { scale: 1.35; }
+.snug .level-chip { font-size: 32px; max-width: calc(var(--side) + 30px); padding: 0 26px 0 18px; gap: 10px; }
+.snug .level-chip b { font-size: 28px; padding: 5px 13px 7px; }
+.snug .moves { font-size: 27px; flex-wrap: nowrap; gap: 12px; }
+.snug .moves > span { padding: 8px 18px; white-space: nowrap; }
+.snug .moves b { font-size: 33px; }
+.snug #goalbar { top: 310px; }
+.snug .sand-rule { font-size: 28px; }
+.snug .bubble, .snug #mimi.intro .bubble { font-size: 34px; padding: 22px 28px; }
+.snug #screen-title { padding-left: 60px; padding-right: 70px; column-gap: 30px; }
