@@ -66,7 +66,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
   S.fits = (b, turn) => (b.kind === 'mag' ? S.assist > 2 || !b.own || b.own.hp <= 0 || b.pole === b.own.pole : b.kind !== 'gear' || b.dir === turn || S.assist > 2); // 輸過三次，畫哪個方向都算
   // ── 磁鐵企鵝王：磁力彈分兩極（pole 1＝紅＋、-1＝藍−）。圈一下就換極：跟丟的人不同極，就被吸回去打牠；
   //    本來就不同極的，飛出去會自己繞回去，圈了反而變同極、彈向玩家 ──
-  function mags(x, y, a, P, pole, own, pct) { for (let i = 0; i < P.n; i++) { shoot(x, y, a + (P.n > 1 ? i / (P.n - 1) - 0.5 : 0) * P.spread, P.speed * (1 - 0.1 * (i % 2)), 'mag', 21); Object.assign(S.bullets.at(-1), { pole, own, pct }); } }
+  function mags(x, y, a, P, pole, own, pct) { for (let i = 0; i < P.n; i++) { shoot(x, y, a + (P.n > 1 ? i / (P.n - 1) - 0.5 : 0) * (P.spread || 0), P.speed * (1 - 0.1 * (i % 2)), 'mag', 21); Object.assign(S.bullets.at(-1), { pole, own, pct }); } }
   function flipPole(b) { b.pole = -b.pole; ev('pole', { x: b.x, y: b.y, pole: b.pole, boss: b === S.boss }); }
   // ── 回音蝠王：音泡圈起來，聲音存進魔杖；再照著樣子畫一次，變成金色音波還回去。畫錯只是走音，聲音還在 ──
   function notes(x, y, a, P, tune, own, pct) { const vol = (S.vol = (S.vol || 0) + 1); for (let i = 0; i < P.n; i++) { shoot(x, y, a + (P.n > 1 ? i / (P.n - 1) - 0.5 : 0) * P.spread, P.speed * (1 - 0.12 * (i % 2)), 'note', 24); Object.assign(S.bullets.at(-1), { tune, own, vol, pct }); } }
