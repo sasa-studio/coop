@@ -12,7 +12,7 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380, festival: 460, aurora: 640 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5, festival: 0.6, aurora: 1 }[k] || 0.35; } // 雨聲換成風聲
+let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760, dusk: 520, cave: 300, market: 380, festival: 460, amber: 900, aurora: 640 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8, dusk: 0.7, cave: 0.8, market: 0.5, festival: 0.6, amber: 1.4, aurora: 1 }[k] || 0.35; } // 雨聲換成風聲
 export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
 export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? 0.07 : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
 function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
@@ -34,6 +34,10 @@ const FX = {
   // 存聲音：泛音往上收；唱回去：直線一個長音、V 兩個音、W 四個音
   listen: (t, i = 0) => { [[523], [523, 784], [523, 784, 659, 1047]][i || 0].forEach((f, k) => { T(f, t + k * 0.09, 0.5, { v: 0.1, type: 'triangle' }); T(f * 2, t + k * 0.09, 0.4, { v: 0.04 }); }); H(t, 0.3, { f: 900, to: 3600, q: 3, v: 0.12, a: 0.1 }); },
   sing: (t, i = 0) => { [[784], [784, 1175], [784, 1175, 988, 1568]][i || 0].forEach((f, k) => { for (const m of [0.5, 1, 1.5]) T(f * m, t + k * 0.08, 0.9, { v: 0.09, type: 'triangle' }); }); T(98, t, 0.5, { to: 60, v: 0.35 }); H(t, 0.6, { f: 700, to: 3000, q: 1.2, v: 0.25, a: 0.12 }); },
+  store: (t, n = 3) => { const f = 300 * 1.05 ** Math.min(14, n); T(f, t, 0.13, { to: f * 1.9, v: 0.17 }); T(f * 1.5, t + 0.07, 0.12, { to: f * 2.4, v: 0.11 }); H(t, 0.12, { f: 700, to: 1500, q: 1.4, v: 0.08 }); },
+  pour: (t, n = 6) => { H(t, 0.5, { f: 420, to: 1500, q: 0.8, v: 0.24 }); for (let k = 0; k < 4; k++) T(230 * 1.26 ** k, t + k * 0.05, 0.16, { to: 330 * 1.26 ** k, v: 0.1 + n * 0.006, type: 'triangle' }); },
+  glop: (t, n = 6) => { H(t, 0.34, { f: 260, to: 90, v: 0.42, type: 'lowpass' }); T(190, t, 0.3, { to: 62, v: 0.3 }); for (let k = 0; k < 3; k++) T(420 - k * 70, t + 0.08 + k * 0.07, 0.12, { to: 640 - k * 90, v: 0.12 }); if (n > 9) T(784, t + 0.1, 0.5, { v: 0.1, type: 'triangle' }); },
+  splat: (t) => { H(t, 0.14, { f: 520, to: 180, v: 0.09, type: 'lowpass' }); T(250, t, 0.12, { to: 130, v: 0.07 }); },
   fuse: (t) => { H(t, 0.5, { f: 5200, to: 7400, q: 1.6, v: 0.13 }); T(1500, t, 0.05, { to: 2300, v: 0.09, type: 'triangle' }); },
   huddle: (t, n = 3) => { for (let k = 0; k < Math.min(6, n); k++) T(330 * 1.12 ** k, t + k * 0.045, 0.1, { to: 250 * 1.12 ** k, v: 0.15, type: 'triangle' }); },
   whistle: (t, i = 0) => { const f = 620 * 1.0595 ** [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, i)]; T(f, t, 0.2, { to: f * 2.1, v: 0.12 }); T(f / 2, t, 0.09, { v: 0.12, type: 'triangle' }); },
@@ -75,6 +79,8 @@ const SONG = {
   wavebat: { bpm: 96, ch: [[139, 208, 277, 330], [110, 165, 220, 277], [123, 185, 247, 311], [139, 208, 277, 415]], mel: [7, -1, -1, 7, 5, -1, -1, 5, 4, -1, 5, -1, 2, -1, -1, 4], pen: 1, bass: 1, hat: 1 },
   bossbat: { bpm: 142, ch: [[139, 208, 277, 330], [123, 185, 247, 311], [110, 165, 220, 277], [104, 156, 208, 262]], mel: [7, 5, 7, -1, 7, 5, 4, -1, 5, 4, 5, -1, 4, 2, 4, 5], bass: 1, drum: 1, hat: 1 },
   // 企鵝王：發電站的電子拍，大王戰紅藍兩段音階輪流
+  wavebear: { bpm: 116, ch: [[131, 196, 262, 330], [175, 262, 349, 440], [147, 220, 294, 349], [196, 247, 294, 392]], mel: [4, -1, 5, 7, -1, 5, 4, -1, 2, -1, 4, 5, -1, 4, 2, -1], bass: 1, hat: 1 },
+  bossbear: { bpm: 146, ch: [[131, 196, 262, 311], [117, 175, 233, 294], [104, 156, 208, 262], [147, 196, 247, 349]], mel: [7, -1, 7, 5, 4, -1, 5, -1, 4, 4, 2, -1, 4, 5, 2, -1], bass: 1, drum: 1, hat: 1 },
   wavetanuki: { bpm: 126, ch: [[147, 220, 294, 440], [165, 247, 330, 494], [196, 294, 392, 494], [147, 220, 294, 370]], mel: [5, 5, -1, 4, 5, -1, 7, 8, -1, 7, 5, -1, 4, 2, 4, -1], bass: 1, hat: 1 },
   bosstanuki: { bpm: 156, ch: [[147, 220, 294, 349], [131, 196, 262, 330], [117, 175, 233, 349], [165, 247, 330, 415]], mel: [7, 7, 8, 7, -1, 5, 4, -1, 5, 5, 7, 5, -1, 4, 2, -1], bass: 1, drum: 1, hat: 1 },
   wavepenguin: { bpm: 120, ch: [[165, 247, 330, 494], [139, 208, 277, 415], [110, 165, 220, 330], [123, 185, 247, 370]], mel: [7, -1, 5, 7, -1, -1, 5, 4, -1, 5, -1, 7, 8, -1, 7, -1], bass: 1, hat: 1 },

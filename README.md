@@ -80,6 +80,7 @@
 - 泡泡河馬王（水上市集）：泡泡有分量（`m`），圈在一起會合併（`merge`）；總分量到 `bub.need`（5）就變金色自己飛回去，越大越痛，到 10 會讓大王暈。不夠就留在場上、外圈金色弧線畫出還差多少；放 8.5 秒會破成四顆水滴。切圖用 `tools/cut_flyers.py hippo`（piv＝肚子底下）。
 - 磁鐵企鵝王（極光發電站）：磁力彈有紅＋、藍－兩極（`pole`），大王頭上的磁鐵也是。圈「跟牠同色」的會換極、變金色被吸回去；不同色的自己會飛回去，圈了反而彈開（`magPush`）。牠會換極（`flipPole`）；一口氣吸回 7 顆（`jam`）會讓牠暈。能圈的有白框、不能圈的變淡加虛線，不只靠顏色。切圖用 `tools/cut_flyers.py penguin`（`hat`＝磁鐵放的位置）。
 - 煙火狸王（夏夜祭典河堤）：煙火球（`fw`）停在地上。圈沒點火的＝聚成一堆（`gather`）；圈點著的＝它先飛，`fw.reach` 距離內的一顆接一顆連鎖（`fwLink`／`ignite`），越後面越痛，連 7 顆大王會暈。引信燒完會爆成六顆水滴，還會點著旁邊的。金色虛線就是會被牽動的範圍。切圖用 `tools/cut_flyers.py tanuki`（`mid`＝球心）。
+- 蜂蜜熊王（琥珀蜂巢森林）：蜂蜜球（`honey`）圈到＝存進沙沙的罐子（`S.pot`），朝大王畫一條線＝整罐潑回去（`S.aimed`／`pour`），存越多每滴越痛，10 滴以上大王會暈。罐子滿（大王戰 14、小怪波 8）會自己噴，只會畫圈的人也能過關。被打到灑一半；落地變蜂蜜灘，踩到走不快。線不是朝大王畫的，仍然是擋牆。
 - 難度：每位大王的 `heat`（出手密度）、`tough`（耐打）寫在 `data/game.json`；大王認真版再乘 `hard`，而且每階段直接用下一階段的招式，沒打贏普通版不能玩。
 - 三顆星：打贏、沒輸過、被打 3 次以內，存在 `sv.stars`（位元 1、2、4；認真版的鍵多一個 `!`）。大王連戰：打贏三位解鎖，每位只打最後階段，愛心和強化帶著走。計數代號 returnhard、returnrush、returnrushend。
 - 圖用 `tools/cut_fox.py`、`cut_dunes.py`、`cut_walrus.py`、`cut_flyers.py`（會飛的大王）切。計數代號多了 returnfox、returnwalrus、returnowl（開打），returnfoxend、returnwalrusend、returnowlend（打贏）。
