@@ -1,6 +1,6 @@
 // 用程式畫的美術：魔法陣、障礙物、魔杖與裝備、地板。線條顏色跟沙沙的貼紙畫風一致。
-import { IDEAL } from './shapes.js?v=2';
-import { SIZE, CAMP, ARENA, LAIR, regionAt } from './world.js?v=2';
+import { IDEAL } from './shapes.js?v=3';
+import { SIZE, CAMP, ARENA, LAIR, regionAt } from './world.js?v=3';
 export const INK = '#3b2a20', TAU = Math.PI * 2;
 export const COL = { light: '#ffe48a', fire: '#ff8a4c', ice: '#8fdcff', zap: '#ffd84a', wind: '#8ff0c8', life: '#ff9fb8', earth: '#e2b878' };
 export const ELEM = { light: '光', fire: '火', ice: '冰', zap: '雷', wind: '風', life: '生命', earth: '岩' };
@@ -38,11 +38,11 @@ export function glow(c, x, y, r, col, a = 1) { let g = glows.get(col); if (!g) {
 
 // ───── 障礙物 ─────
 const blob = (c, x, y, w, h, n, seed, j = 0.12) => { const P = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, k = 1 + Math.sin(seed * 7 + i * 2.7) * j; P.push([x + Math.cos(a) * w * k, y + Math.sin(a) * h * k]); } c.beginPath(); for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; i ? c.quadraticCurveTo(a[0], a[1], m[0], m[1]) : c.moveTo((P[n - 1][0] + a[0]) / 2, (P[n - 1][1] + a[1]) / 2); if (!i) c.quadraticCurveTo(a[0], a[1], m[0], m[1]); } c.closePath(); };
-function shaded(c, shape, base, dark, light, lx, ly) { c.fillStyle = base; shape(); c.fill(); c.save(); shape(); c.clip(); c.fillStyle = dark; c.translate(lx, ly); c.beginPath(); c.rect(-300, -300, 600, 600); shape(true); c.fill('evenodd'); c.translate(-lx, -ly); c.restore(); if (light) { c.save(); shape(); c.clip(); c.strokeStyle = light; c.lineWidth = 5; c.translate(2.5, 3.5); shape(); c.stroke(); c.restore(); } c.lineWidth = 3.4; c.strokeStyle = INK; c.lineJoin = 'round'; shape(); c.stroke(); }
+export function shaded(c, shape, base, dark, light, lx, ly) { c.fillStyle = base; shape(); c.fill(); c.save(); shape(); c.clip(); c.fillStyle = dark; c.translate(lx, ly); c.beginPath(); c.rect(-300, -300, 600, 600); shape(true); c.fill('evenodd'); c.translate(-lx, -ly); c.restore(); if (light) { c.save(); shape(); c.clip(); c.strokeStyle = light; c.lineWidth = 5; c.translate(2.5, 3.5); shape(); c.stroke(); c.restore(); } c.lineWidth = 3.4; c.strokeStyle = INK; c.lineJoin = 'round'; shape(); c.stroke(); }
 // shape(true) 時不要 beginPath，才能做出「扣掉」的陰影
-const S = (c, f) => (keep) => { if (!keep) c.beginPath(); f(c); };
+export const S = (c, f) => (keep) => { if (!keep) c.beginPath(); f(c); };
 const lumps = (L) => (c) => { for (const [x, y, r] of L) { c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); } };
-function cluster(c, L, base, dark, light) { // 一團一團的樹葉
+export function cluster(c, L, base, dark, light) { // 一團一團的樹葉
   c.fillStyle = INK; for (const [x, y, r] of L) { c.beginPath(); c.arc(x, y, r + 3.2, 0, TAU); c.fill(); } c.fillStyle = dark; for (const [x, y, r] of L) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
   c.save(); c.beginPath(); lumps(L)(c); c.clip(); c.fillStyle = base; for (const [x, y, r] of L) { c.beginPath(); c.arc(x - r * 0.12, y - r * 0.24, r * 0.94, 0, TAU); c.fill(); } c.fillStyle = light; for (const [x, y, r] of L) { c.beginPath(); c.ellipse(x - r * 0.3, y - r * 0.52, r * 0.42, r * 0.24, -0.5, 0, TAU); c.fill(); } c.restore();
 }
@@ -66,7 +66,7 @@ export function prop(k, v = 0) { const key = k + v; let s = cache.get(key); if (
 export function drawProp(c, k, v, x, y, s) { c.drawImage(prop(k, v), x - 75 * s, y - 130 * s, 150 * s, 150 * s); }
 
 // ───── 裝備 ─────
-const P2 = (c, col, f, w = 2.6) => { c.beginPath(); f(c); c.fillStyle = col; c.fill(); c.lineWidth = w; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round'; c.stroke(); };
+export const P2 = (c, col, f, w = 2.6) => { c.beginPath(); f(c); c.fillStyle = col; c.fill(); c.lineWidth = w; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round'; c.stroke(); };
 export function starPath(c, x, y, r, n = 5, k = 0.48, a0 = -Math.PI / 2) { for (let i = 0; i < n * 2; i++) { const a = a0 + i * Math.PI / n, q = i % 2 ? r * k : r; i ? c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : c.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); }
 // 魔杖：握把在 (0,0)，往上 44 單位是頂端
 export function wand(c, id, rar = 0) {
@@ -82,13 +82,37 @@ export function wand(c, id, rar = 0) {
   if (id === 'pebble') { P2(c, '#b9ab98', (q) => { q.moveTo(-11, -30); q.lineTo(-13, -43); q.lineTo(-4, -56); q.lineTo(9, -53); q.lineTo(14, -39); q.lineTo(6, -28); q.closePath(); }); c.strokeStyle = '#ece2d2'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-8, -42); c.lineTo(-2, -51); c.stroke(); P2(c, '#74bf6a', (q) => q.ellipse(6, -33, 6, 3.4, -0.4, 0, TAU), 1.8); }
   if (rar > 1) { c.fillStyle = rar > 2 ? '#ffb43c' : '#5fb4f0'; c.strokeStyle = INK; c.lineWidth = 1.8; c.beginPath(); c.arc(0, -24, 4, 0, TAU); c.fill(); c.stroke(); }
 }
-export function hat(c, id) { // 帽底中心在 (0,0)，寬約 40
-  if (id === 'leaf') { P2(c, '#6fbf5f', (q) => { q.moveTo(-23, 3); q.quadraticCurveTo(-16, -17, 6, -17); q.quadraticCurveTo(22, -14, 25, 1); q.quadraticCurveTo(0, 9, -23, 3); }); c.strokeStyle = '#437f45'; c.lineWidth = 2; c.beginPath(); c.moveTo(-17, 1); c.quadraticCurveTo(2, -8, 21, -1); c.stroke(); P2(c, '#8a5f3f', (q) => { q.moveTo(4, -16); q.lineTo(7, -25); q.lineTo(11, -23); q.lineTo(9, -15); q.closePath(); }, 2); }
-  if (id === 'wizard') { P2(c, '#5a4a9c', (q) => { q.moveTo(-15, -2); q.quadraticCurveTo(-7, -26, 9, -40); q.quadraticCurveTo(8, -26, 15, -2); q.closePath(); }); P2(c, '#6d5bb8', (q) => q.ellipse(0, 0, 25, 6.5, 0, 0, TAU)); P2(c, '#ffd24a', (q) => { q.moveTo(-14, -5); q.quadraticCurveTo(0, 1, 14, -5); q.lineTo(12.5, -10); q.quadraticCurveTo(0, -5, -12.5, -10); q.closePath(); }, 2); c.fillStyle = '#ffe48a'; c.beginPath(); starPath(c, 3, -20, 5); c.fill(); }
-  if (id === 'rain') { P2(c, '#ffd04a', (q) => { q.moveTo(-18, 0); q.quadraticCurveTo(-17, -23, 0, -23); q.quadraticCurveTo(17, -23, 18, 0); q.closePath(); }); P2(c, '#ffdf7a', (q) => { q.moveTo(-26, 4); q.quadraticCurveTo(0, -8, 26, 4); q.quadraticCurveTo(0, 11, -26, 4); }); }
+export function hat(c, id) { // 帽簷中心在 (0,0)，帽簷半寬 25；角色圖面向左，所以帽尖往右後方倒
+  if (id === 'leaf') { shaded(c, S(c, (q) => { q.moveTo(-26, 1); q.quadraticCurveTo(-20, -20, 0, -22); q.quadraticCurveTo(20, -20, 26, 1); q.quadraticCurveTo(13, 9, 0, 8); q.quadraticCurveTo(-13, 9, -26, 1); }), '#74c264', '#529a50', '#b5e59a', -5, -4); c.strokeStyle = '#437f45'; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -19); c.quadraticCurveTo(-1, -6, 0, 5); for (const s of [-1, 1]) { c.moveTo(0, -11); c.quadraticCurveTo(s * 9, -9, s * 15, -2); } c.stroke(); P2(c, '#8a5f3f', (q) => { q.moveTo(-3, -20); q.quadraticCurveTo(0, -29, 7, -31); q.lineTo(10, -27); q.quadraticCurveTo(4, -25, 3, -20); q.closePath(); }, 2); }
+  if (id === 'wizard') { shaded(c, S(c, (q) => { q.moveTo(-16, -1); q.quadraticCurveTo(-11, -22, -2, -35); q.quadraticCurveTo(4, -43, 17, -38); q.quadraticCurveTo(9, -34, 10, -26); q.quadraticCurveTo(13, -14, 16, -1); q.closePath(); }), '#6a58b4', '#4b3d8c', '#9c8be0', -4, 0); shaded(c, S(c, (q) => q.ellipse(0, 1, 26, 7, 0, 0, TAU)), '#7a68c6', '#5747a0', '#ab9bec', 0, -3); P2(c, '#ffd24a', (q) => { q.moveTo(-15.5, -3); q.quadraticCurveTo(0, 4, 15.5, -3); q.lineTo(14, -9); q.quadraticCurveTo(0, -3, -14, -9); q.closePath(); }, 2); P2(c, '#fff3b8', (q) => starPath(q, 0, -4, 5), 1.6); c.fillStyle = '#ffe48a'; c.beginPath(); starPath(c, -3, -20, 4); c.fill(); }
+  if (id === 'rain') { shaded(c, S(c, (q) => { q.moveTo(-18, 0); q.quadraticCurveTo(-18, -24, 0, -24); q.quadraticCurveTo(18, -24, 18, 0); q.closePath(); }), '#ffd04a', '#e3a92c', '#fff0ae', -5, 0); c.strokeStyle = '#cf9726'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, -23); c.quadraticCurveTo(-1, -12, 0, -2); c.stroke(); shaded(c, S(c, (q) => { q.moveTo(-26, 3); q.quadraticCurveTo(0, -9, 26, 3); q.quadraticCurveTo(0, 13, -26, 3); }), '#ffdc70', '#e8b43c', '#fff4c0', 0, -3); }
 }
-export const CAPE = { red: ['#e4573d', '#b83c2a'], blue: ['#4a8fd6', '#2f68a8'], moss: ['#6aa85c', '#477d43'] };
-export function cape(c, id, sway) { const [a, b] = CAPE[id]; P2(c, a, (q) => { q.moveTo(-11, -30); q.quadraticCurveTo(-26 + sway, -12, -23 + sway * 1.6, 2); q.quadraticCurveTo(sway, -5, 23 + sway * 1.6, 2); q.quadraticCurveTo(26 + sway, -12, 11, -30); q.closePath(); }); c.strokeStyle = b; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-5, -24); c.quadraticCurveTo(-9 + sway, -10, -9 + sway * 1.5, -4); c.moveTo(5, -24); c.quadraticCurveTo(9 + sway, -10, 9 + sway * 1.5, -4); c.stroke(); }
+export const CAPE = { red: ['#e4573d', '#b83c2a', '#f58a70'], blue: ['#4a8fd6', '#2f68a8', '#86bdf0'], moss: ['#6aa85c', '#477d43', '#a0d68c'] };
+// 披風：脖子在 (0,0)，w 是肩膀半寬，h 是到下襬的長度，單位跟角色圖一樣（240）
+function mantle(c, id, w, h, sway, e = w + 34) { const [a, b, l] = CAPE[id]; shaded(c, S(c, (q) => { q.moveTo(-w * 0.8, -4); q.quadraticCurveTo(-e + sway * 0.4, h * 0.45, -e + sway, h * 0.94); q.quadraticCurveTo(-e * 0.62 + sway, h * 1.05, -e * 0.34 + sway, h * 0.95); q.quadraticCurveTo(sway, h * 1.06, e * 0.34 + sway, h * 0.95); q.quadraticCurveTo(e * 0.62 + sway, h * 1.05, e + sway, h * 0.94); q.quadraticCurveTo(e + sway * 0.4, h * 0.45, w * 0.8, -4); q.closePath(); }), a, b, l, 10, 0); }
+function collar(c, id, w) { const [a, b, l] = CAPE[id]; c.lineWidth = 8; shaded(c, S(c, (q) => { q.moveTo(-w, -9); q.quadraticCurveTo(0, 15, w, -9); q.quadraticCurveTo(w + 5, 0, w - 2, 7); q.quadraticCurveTo(0, 30, -w + 2, 7); q.quadraticCurveTo(-w - 5, 0, -w, -9); }), a, b, null, 0, -4); P2(c, '#ffd24a', (q) => q.arc(0, 13, 8.5, 0, TAU), 3.4); c.fillStyle = '#fff3b8'; c.beginPath(); c.arc(-2.5, 10.5, 2.6, 0, TAU); c.fill(); }
+export function cape(c, id) { c.save(); c.translate(0, -30); c.scale(0.24, 0.24); mantle(c, id, 46, 130, 0); collar(c, id, 46); c.restore(); }
+// 每隻角色的配戴點（角色圖 240×240 的座標，四個表情各一組）：hat 帽簷中心、hw 帽簷半寬、rot 歪頭角度、neck 脖子與半寬、hand 前面那隻手
+const same = (x, y) => [[x, y], [x, y], [x, y], [x, y]];
+export const RIG = {
+  sasa: { hat: [[103, 36], [105, 36], [105, 37], [104, 37]], hw: 47, neck: [[104, 131], [104, 131], [105, 133], [104, 131]], nw: 47, cw: 100, hand: [[78, 172], [22, 70], [81, 178], [78, 174]], tilt: [0.95, 0.1, 0.95, 1.1], paw: '#f7cdd0' },
+  shaishai: { hat: [[117, 11], [115, 11], [114, 11], [115, 14]], hw: 50, neck: [[119, 99], [118, 100], [118, 99], [118, 99]], nw: 28, cw: 78, hand: [[67, 149], [40, 58], [63, 150], [73, 158]], tilt: [0.5, 0.1, 0.5, 0.9], paw: '#ffe23d' },
+  shishi: { hat: same(119, 22), hw: 43, neck: same(119, 120), nw: 35, cw: 84, hand: [[79, 144], [64, 106], [77, 144], [75, 172]], tilt: [0.75, 0.3, 0.75, 0.9], paw: '#f3a64c' },
+  gaga: { hat: [[91, 22], [94, 22], [91, 22], [91, 23]], hw: 46, rot: -0.07, neck: [[92, 105], [99, 105], [93, 105], [93, 105]], nw: 39, cw: 90, hand: [[41, 136], [24, 66], [41, 138], [41, 138]], tilt: [0.45, 0.1, 0.45, 0.8], paw: '#5a93e0' },
+  hulu: { hat: same(122, 24), hw: 48, neck: same(122, 109), nw: 47, cw: 104, hand: [[46, 176], [36, 88], [67, 132], [48, 176]], tilt: [0.4, 0.1, 0.4, 0.8], paw: '#544847' },
+  mimi: { hat: [[117, 43], [118, 43], [118, 43], [118, 44]], hw: 46, neck: same(117, 133), nw: 40, cw: 92, open: [1, 0, 0, 1], hand: [[104, 156], [82, 124], [83, 126], [101, 154]], tilt: [1, 0.75, 0.75, 1.1], paw: '#f8c6b8', bow: [0, 1, 0, 2] },
+  guadi: { hat: [[120, 29], [120, 28], [120, 31], [120, 32]], hw: 33, neck: same(120, 116), nw: 40, cw: 120, open: [1, 1, 0, 1], hand: [[96, 176], [36, 74], [66, 86], [94, 194]], tilt: [1, 0.1, 0.3, 1.15], paw: '#f4a5a3' },
+};
+const BOW = [[118, 22], [128, 15], [143, 18], [151, 32], [181, 34], [180, 53], [168, 65], [156, 58], [143, 46], [122, 47], [116, 37]];
+// 畫一隻穿戴好的角色：腳在 (0,0)、寬 w、面向左（要面向右由外面翻面）。o.sway 披風擺動、o.nod 帽子晃、o.swing 揮杖角度、o.glow 杖頭發光
+export function wear(c, im, face, i, w, L, o = {}) {
+  const G = RIG[face] || RIG.sasa, k = w / 240; c.save(); c.scale(k, k); c.translate(-120, -240); const [nx, ny] = G.neck[i];
+  if (L.cape) { c.save(); c.translate(nx, ny); mantle(c, L.cape, G.nw, 228 - ny, o.sway || 0, G.cw); c.restore(); } if (im) c.drawImage(im, i * 240, 0, 240, 240, 0, 0, 240, 240);
+  if (L.cape && (!G.open || G.open[i])) { c.save(); c.translate(nx, ny); collar(c, L.cape, G.nw); c.restore(); }
+  if (L.hat) { const [x, y] = G.hat[i], z = G.hw / 25; c.save(); c.translate(x, y); c.rotate((G.rot || 0) + (o.nod || 0)); c.scale(z, z); hat(c, L.hat); c.restore(); if (G.bow && im) { const d = G.bow[i]; c.save(); c.beginPath(); BOW.forEach(([a, b], n) => (n ? c.lineTo(a + d, b) : c.moveTo(a + d, b))); c.closePath(); c.clip(); c.drawImage(im, i * 240, 0, 240, 240, 0, 0, 240, 240); c.restore(); } }
+  if (L.wand) { const [x, y] = G.hand[i]; c.save(); c.translate(x, y); c.save(); c.rotate(-(G.tilt[i] + (o.swing || 0))); c.scale(-2.55, 2.55); wand(c, L.wand[0], L.wand[1]); if (o.glow) glow(c, 0, -44, 26 * o.glow, o.col || COL.light, 0.9); c.restore(); P2(c, G.paw, (q) => q.ellipse(0, 0, 13, 11, -0.3, 0, TAU), 6); c.restore(); }
+  c.restore();
+}
 export function gearArt(c, it, px, ART) { // 畫在 (0,0) 為中心、寬 px 的格子裡
   c.save(); const k = px / 74; c.scale(k, k);
   if (it.slot === 'wand') { c.rotate(0.6); c.translate(0, 23); wand(c, it.id, it.rar); } else if (it.slot === 'hat') { c.translate(0, 11); c.scale(1.25, 1.25); hat(c, it.id); } else if (it.slot === 'cape') { c.translate(0, 20); c.scale(1.15, 1.15); cape(c, it.id, 0); } else { const im = ART['icon_' + it.id]; if (im) c.drawImage(im, -30, -30, 60, 60); }

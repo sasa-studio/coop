@@ -1,5 +1,5 @@
 // 戰鬥規則：不碰畫面、不碰存檔。玩家可以有好幾位（連線時由房主算）。發生的事放進 ev，畫面和掉寶自己去讀。
-import { LAIR, CAMP, SIZE } from './world.js?v=2';
+import { LAIR, CAMP, SIZE } from './world.js?v=3';
 const hyp = Math.hypot, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createSim(D, W, R = Math.random) {
   const S = { t: 0, players: new Map(), enemies: [], shots: [], bolts: [], fields: [], timers: [], ev: [] };
@@ -33,10 +33,12 @@ export function createSim(D, W, R = Math.random) {
   function spawn(kind, lv, x, y, o = {}) {
     const lord = !!D.lords[kind], b = lord ? D.lords[kind] : D.enemies[kind], el = o.elite ? D.elite : o.tiny ? D.tiny : { hp: 1, dmg: 1, xp: 1, size: 1 }, mp = lord ? 1 + 0.65 * (Math.max(1, S.players.size) - 1) : 1;
     const e = { id: uid++, kind, lv, x, y, hx: x, hy: y, vx: 0, vy: 0, r: b.r * (o.elite ? 1.25 : o.tiny ? 0.8 : 1), size: b.size * el.size, hp: 0, max: 0, dmg: b.dmg * lvK(lv, 'dmg') * el.dmg, xp: b.xp * lvK(lv, 'xp') * el.xp, b, elite: !!o.elite, tiny: !!o.tiny, stun: 0, dotT: 0, dotP: 0, lord, world: !!b.world, pack: o.pack ?? -1, st: 'idle', tm: R() * 2, cool: 0.6 + R(), aggro: null, slow: 0, freeze: 0, burn: 0, flash: 0, dir: 1, phase: 0, hitBy: new Set(), mv: 0, ph: R() * 9 };
-    e.max = e.hp = b.hp * lvK(lv, 'hp') * el.hp * mp; S.enemies.push(e); emit('spawn', { e }); return e;
+    if (o.elite) { e.aff = o.aff || Object.keys(D.affixes)[Math.floor(R() * Object.keys(D.affixes).length)]; }
+    e.max = e.hp = b.hp * lvK(lv, 'hp') * el.hp * mp; if (e.aff === 'armor') e.guard = e.gmax = e.max * D.affixes.armor.v; S.enemies.push(e); emit('spawn', { e }); return e;
   }
   function hurtEnemy(e, n, pid, o = {}) {
     if (e.hp <= 0 || e.st === 'home') return; const p = S.players.get(pid), crit = !o.dot && p && R() < p.st.crit + (o.crit || 0); if (crit) n *= 1.8; const wk = o.elem && e.b.weak === o.elem ? 1 : o.elem && e.b.res === o.elem ? -1 : 0; n *= wk > 0 ? D.weakK : wk < 0 ? D.resK : 1; if (p) n *= 1 + cheer(p); if (e.freeze > 0 && !o.dot) n *= 1.15;
+    if (e.guard > 0) { const g = n * (wk > 0 ? 2.4 : 1); e.guard -= g; if (e.guard <= 0) { e.guard = 0; e.stun = Math.max(e.stun, 1.8); e.st = 'chase'; emit('break', { e }); } n *= 0.25; }
     e.hp -= n; e.flash = 0.12; e.hitBy.add(pid); if (!e.aggro && p) wake(e, pid);
     emit('hit', { e, n: Math.max(1, Math.round(n)), crit, elem: o.elem, dot: o.dot, wk });
     if (p && p.hp > 0) {
@@ -47,7 +49,7 @@ export function createSim(D, W, R = Math.random) {
     }
     if (o.kx !== undefined && !e.lord) { const k = e.elite ? 0.4 : 1; e.vx += o.kx * k; e.vy += o.ky * k; }
     if (o.stun && !e.lord) { e.stun = Math.max(e.stun, o.stun); if (e.st === 'wind' || e.st === 'dash') { e.st = 'chase'; e.cool = 0.8; } } if (o.slow) e.slow = Math.max(e.slow, o.slow); if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.lord ? 0.3 : e.elite ? 0.6 : 1));
-    if (e.hp <= 0) { emit('kill', { e, by: pid, x: e.x, y: e.y }); for (const q of live()) if (q.st.vamp && hyp(q.x - e.x, q.y - e.y) < 600) heal(q, q.st.maxhp * q.st.vamp * (e.lord ? 6 : 1)); }
+    if (e.hp <= 0) { if (e.aff === 'split') for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, m = spawn(e.kind, e.lv, e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 30, { tiny: true }); m.aggro = pid; m.st = 'chase'; m.own = e.id; m.noLoot = true; } emit('kill', { e, by: pid, x: e.x, y: e.y }); for (const q of live()) if (q.st.vamp && hyp(q.x - e.x, q.y - e.y) < 600) heal(q, q.st.maxhp * q.st.vamp * (e.lord ? 6 : 1)); }
   }
   function wake(e, pid) { e.aggro = pid; e.st = 'chase'; e.cool = Math.max(e.cool, 0.35); if (e.lord) emit('lordWake', { e }); for (const f of S.enemies) if (f !== e && f.pack === e.pack && e.pack >= 0 && !f.aggro && f.hp > 0) { f.aggro = pid; f.st = 'chase'; f.cool = 0.3 + R() * 1.2; } }
   const cheer = (p) => { let k = p.boost > 0 ? 0.3 : 0; for (const q of S.players.values()) if (q.hp > 0 && q.st.face === 'guadi' && hyp(q.x - p.x, q.y - p.y) < 360) { k += tv(q); break; } return k; };
@@ -83,7 +85,7 @@ export function createSim(D, W, R = Math.random) {
     if (e.dotT > 0) { e.dotT -= dt; e.burn = Math.max(e.burn, 0.2); e.dotN = (e.dotN || 0) - dt; if (e.dotN <= 0) { e.dotN = 0.6; hurtEnemy(e, e.dotP, e.dotBy, { elem: 'fire', dot: true, burn: true }); if (e.hp <= 0) return; } }
     if (e.stun > 0) { e.stun -= dt; W.collide(e, e.r); return; }
     if (e.freeze > 0) { e.freeze -= dt; if (e.st === 'wind') e.st = 'chase'; W.collide(e, e.r); return; }
-    const k = (e.slow > 0 ? 0.5 : 1), b = e.b, home = hyp(e.x - e.hx, e.y - e.hy);
+    const rage = e.aff === 'rage' && e.hp < e.max * 0.6 ? 1.55 : 1, k = (e.slow > 0 ? 0.5 : 1) * rage, b = e.b, home = hyp(e.x - e.hx, e.y - e.hy);
     if (e.st === 'home') { const a = Math.atan2(e.hy - e.y, e.hx - e.x); e.x += Math.cos(a) * 260 * dt; e.y += Math.sin(a) * 260 * dt; if (home < 30) { e.st = 'idle'; e.hp = e.max; e.phase = 0; e.mv = 0; e.hitBy.clear(); } return; }
     if (e.st === 'idle') {
       for (const p of live()) if (hyp(p.x - e.x, p.y - e.y) < (e.lord ? 330 : 235) && hyp(p.x - CAMP.x, p.y - CAMP.y) > CAMP.r) { wake(e, p.id); return; }
@@ -98,7 +100,7 @@ export function createSim(D, W, R = Math.random) {
       if (e.tm > 0) return; const a = e.aim;
       if (b.ai === 'melee' || b.ai === 'charge') { e.st = 'dash'; const T = b.ai === 'charge' ? 0.42 : 0.24; e.tm = T; e.dx = Math.cos(a) * b.lunge; e.dy = Math.sin(a) * b.lunge; e.did = new Set(); emit('dash', { e }); return; }
       if (b.ai === 'ranged') { for (let i = 0; i < b.n; i++) shoot(e, a + (i - (b.n - 1) / 2) * (b.spread || 0), b.shotV, b.shot); emit('shot', { e }); }
-      e.st = 'chase'; e.cool = b.rest * (0.8 + R() * 0.4); return;
+      if (e.aff === 'echo' && !e.again) { e.again = true; e.tm = 0.3; const q = target(e); if (q) e.aim = Math.atan2(q.y - e.y, q.x - e.x); return; } e.again = false; e.st = 'chase'; e.cool = b.rest * (0.8 + R() * 0.4); return;
     }
     if (e.st === 'busy') { if (e.tm < 0) e.st = 'chase'; return; }
     e.dir = Math.sign(ux) || 1;
@@ -170,7 +172,7 @@ export function createSim(D, W, R = Math.random) {
     // 出怪：有人靠近才生，沒人就收起來
     for (const k of packs) {
       const d = Math.min(9999, ...L.map((p) => hyp(p.x - k.x, p.y - k.y))); if (k.wait > 0) k.wait -= dt;
-      if (!k.alive && k.wait <= 0 && d < 950 && (d > 420 || S.t < 3)) { const rare = k.rare < D.eliteChance * 2; for (let i = 0; i < k.n; i++) { const a = i / k.n * TAU + k.id, o = 26 + 34 * (i % 2); spawn(k.mob[i], k.lv, k.x + Math.cos(a) * o, k.y + Math.sin(a) * o, { pack: k.id, elite: rare && i === 0, tiny: k.tiny }); k.alive++; } }
+      if (!k.alive && k.wait <= 0 && d < 950 && (d > 420 || S.t < 3)) { const rare = k.rare < D.eliteChance * 2; for (let i = 0; i < k.n; i++) { const a = i / k.n * TAU + k.id, o = 26 + 34 * (i % 2); spawn(k.mob[i], k.lv, k.x + Math.cos(a) * o, k.y + Math.sin(a) * o, { pack: k.id, elite: k.camp ? i < 2 : rare && i === 0, tiny: k.tiny }); k.alive++; } }
       if (k.alive && d > 1250) { S.enemies = S.enemies.filter((e) => e.pack !== k.id); k.alive = 0; }
     }
     for (const l of lords) { if (l.wait > 0) l.wait -= dt; const h = LAIR[l.k], d = Math.min(9999, ...L.map((p) => hyp(p.x - h.x, p.y - h.y))); if (!l.alive && l.wait <= 0 && d < 1000) { const e = spawn(l.k, D.lords[l.k].lv, h.x, h.y); l.alive = e.id; if (e.world) emit('worldUp', { e }); } }

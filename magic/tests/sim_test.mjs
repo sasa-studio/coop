@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { makeWorld, LAIR, CAMP, regionAt } from '../js/world.js';
 import { createSim } from '../js/sim.js';
 import { createHero, newHero } from '../js/hero.js';
-const D = JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))), W = makeWorld(D);
+const D = JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))), W = (D.story = JSON.parse(readFileSync(new URL('../data/story.json', import.meta.url))), makeWorld(D));
 const rnd = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 let bad = 0; const ck = (ok, t) => { console.log((ok ? '✓ ' : '✗ ') + t); if (!ok) bad++; };
 // draw：畫一筆要幾秒；err：畫壞的機率；dodge：看到危險會閃的機率；gear：會不會換裝備點技能；rush：幾級就去打大王（相對大王等級）
@@ -41,7 +41,7 @@ const line = (n, r) => console.log(n, '等級', avg(r, (x) => x.lv), '倒下', a
 const won = (r, k) => r.filter((x) => x.lords[k]).length / r.length;
 if (arg !== 'chars') { // 六種玩家
   const sum = {}; for (const [n, c] of Object.entries(TYPES)) { const r = sum[n] = [0, 1, 2, 3].map((i) => play(c, 11 + i * 97, 45, FACES[(i * 2 + n.length) % 7])); line(n, r); }
-  ck(W.packs.length > 50 && W.chests.length === 16, `地圖有 ${W.packs.length} 群怪、${W.chests.length} 個寶箱、${W.props.length} 個障礙物`); ck(Object.values(LAIR).every((l) => !W.props.some((p) => Math.hypot(p.x - l.x, p.y - l.y) < 200)), '大王的場地沒有障礙物');
+  ck(W.packs.length > 50 && W.chests.length === 20 && W.shards.length === 24, `地圖有 ${W.packs.length} 群怪、${W.chests.length} 個寶箱、${W.props.length} 個障礙物`); ck(Object.values(LAIR).every((l) => !W.props.some((p) => Math.hypot(p.x - l.x, p.y - l.y) < 200)), '大王的場地沒有障礙物');
   ck(won(sum['新手'], 'kslime') >= 0.75, '新手 45 分鐘內打得贏水滴王'); ck(won(sum['手機休閒'], 'monkey') >= 0.75, '休閒玩家打得到第二個大王'); ck(won(sum['硬核'], 'typhoon') >= 0.75, '硬核玩家打得贏世界王'); ck(sum['手機休閒'].every((x) => (x.lvAt[3] || 99) < 8), '8 分鐘內升到 3 級');
 }
 if (arg !== 'types') { // 每一隻都要能自己一個人過關

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>沙沙魔法陣｜畫魔法陣打怪的冒險遊戲</title>
-<meta name="description" content="用手指畫魔法陣，火球、落雷、流星雨都自己畫出來。自由走的大地圖、掉寶、技能樹和世界王。免費網頁遊戲，手機打開就能玩。">
+<meta name="description" content="用手指畫魔法陣，火球、落雷、流星雨都自己畫出來。有劇情、有任務的開放世界，掉寶、技能樹和世界王都有。免費網頁遊戲，手機打開就能玩。">
 <link rel="canonical" href="https://sasa-games.web.app/magic/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="沙沙與朋友們">
@@ -18,13 +18,13 @@
 <meta name="theme-color" content="#28233f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="cv" aria-label="遊戲畫面"></canvas>
 <div id="hud" hidden>
   <div id="me"><img id="me-face" alt=""><b id="me-lv"></b><div class="bars"><i class="hp"><s></s><u></u><em></em></i><i class="xp"><s></s></i></div></div>
-  <div id="goal"><span></span></div>
+  <div id="goal"><small></small><span></span></div>
   <div id="sig"></div>
   <div id="right"><canvas id="mini" width="184" height="184" aria-label="小地圖"></canvas><button id="b-menu">背包<i hidden></i></button></div>
   <div id="bosshp" hidden><b></b><i><s></s></i></div>
@@ -32,13 +32,17 @@
   <button id="b-ult" aria-label="絕招"><canvas width="150" height="150"></canvas><span>絕招</span></button>
   <button id="b-pot" aria-label="補血藥水"><svg viewBox="0 0 40 40"><path class="f" d="M16 6h8v8c6 3 9 8 9 12 0 6-5 9-13 9S7 32 7 26c0-4 3-9 9-12z"/><path class="r" d="M9 24c6-3 15 3 22 0 1 6-3 9-11 9S8 30 9 24z"/></svg><span></span></button>
 </div>
+<button id="b-talk" hidden><svg viewBox="0 0 40 40"><path d="M6 8h28v18H20l-8 7v-7H6z"/></svg><span></span></button>
 <div id="msg" aria-live="polite"></div>
 <div id="big" aria-live="polite"><b></b><span></span></div>
 <div id="feed"></div>
 
+<div id="talk" hidden><div class="tk"><canvas width="240" height="240"></canvas><b></b><p></p><i>點一下繼續</i><button id="talk-skip">跳過</button></div></div>
+<div id="intro" hidden><canvas></canvas><p class="on"></p><i>點一下繼續</i><button id="intro-skip">跳過</button></div>
+
 <section id="title" class="sheet on"><div class="wrap">
   <h1>沙沙魔法陣</h1>
-  <p class="lead">揮一下就能攻擊，畫出魔法陣就放大招。</p>
+  <p class="lead">天上的魔法陣碎了，用你的筆把天氣畫回來。</p>
   <canvas id="demo" width="640" height="300"></canvas>
   <div id="faces" aria-label="選角色"></div>
   <p id="who"></p>
@@ -49,7 +53,7 @@
 </div></section>
 
 <section id="panel" class="sheet"><div class="wrap card">
-  <nav><button data-t="hero">角色<i hidden></i></button><button data-t="sigil">陣圖</button><button data-t="skill">技能<i hidden></i></button><button data-t="gear">裝備<i hidden></i></button><button data-t="map">地圖</button></nav>
+  <nav><button data-t="quest">任務</button><button data-t="hero">角色<i hidden></i></button><button data-t="sigil">陣圖</button><button data-t="skill">技能<i hidden></i></button><button data-t="gear">裝備<i hidden></i></button><button data-t="map">地圖</button></nav>
   <div id="body"></div>
   <button id="b-close" class="btn big">回去冒險</button>
 </div></section>
@@ -66,7 +70,7 @@
   <input id="room-in" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4 碼房號" aria-label="房號">
   <button id="room-go" class="btn big"></button><div class="row"><button id="room-copy" class="btn">複製邀請連結</button><button id="room-x" class="btn">關閉</button></div>
 </div></section>
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=3"></script>
 <script src="../js/line_promo.js" data-into=".sheet.on .line-slot"></script>
 </body>
 </html>
