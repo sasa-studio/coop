@@ -7,6 +7,8 @@
   "drop": { "every": 4, "heal": 1, "life": 9 },
   "assist": { "step": 0.09, "max": 4, "hp": 2 },
   "arenas": {
+    "bat_wide": {"w": 1600, "h": 900, "img": [-249, 0, 2098, 900], "poly": [[14, 440], [128, 366], [425, 288], [650, 254], [1003, 226], [1195, 258], [1372, 304], [1550, 366], [1584, 440], [1584, 730], [1500, 796], [1330, 841], [96, 841], [20, 770]], "hero": [430, 640], "boss": [[1180, 350], [800, 310], [1260, 450]], "lamps": [[-8, 241, 260], [401, 225, 110], [661, 196, 100], [1236, 209, 110], [1605, 305, 130], [1700, 180, 220], [1660, 640, 230], [-120, 700, 230]], "spawn": [[1000, 330], [1260, 400], [760, 330], [1130, 520], [880, 440], [560, 380]]},
+    "bat_tall": {"w": 900, "h": 1600, "img": [0, 0, 900, 1600], "poly": [[40, 360], [160, 306], [394, 274], [533, 266], [693, 289], [858, 358], [866, 640], [866, 1260], [800, 1330], [690, 1385], [560, 1425], [330, 1425], [170, 1350], [42, 1270], [36, 640]], "hero": [330, 1130], "boss": [[570, 560], [340, 550], [600, 680]], "lamps": [], "spawn": [[590, 560], [290, 540], [690, 740], [210, 740], [450, 660], [560, 860]]},
     "owl_wide": {"w": 1600, "h": 900, "img": [-249, 0, 2098, 900], "poly": [[36, 400], [200, 335], [380, 300], [590, 264], [800, 246], [1040, 240], [1250, 260], [1444, 304], [1560, 352], [1560, 460], [1560, 660], [1480, 712], [1320, 800], [1240, 841], [205, 841], [90, 770], [24, 690], [14, 560]], "hero": [430, 640], "boss": [[1180, 340], [800, 300], [1260, 440]], "lamps": [[373, 232, 130], [800, 165, 130], [1242, 187, 130], [1587, 270, 130], [118, 825, 160], [1362, 780, 160]], "spawn": [[1000, 330], [1260, 400], [760, 330], [1130, 520], [880, 440], [560, 380]]},
     "owl_tall": {"w": 900, "h": 1600, "img": [0, 0, 900, 1600], "poly": [[40, 360], [160, 306], [394, 274], [533, 266], [693, 289], [858, 358], [866, 640], [866, 1260], [800, 1330], [690, 1385], [560, 1425], [330, 1425], [170, 1350], [42, 1270], [36, 640]], "hero": [330, 1130], "boss": [[570, 560], [340, 550], [600, 680]], "lamps": [[32, 306, 120], [170, 256, 120], [384, 213, 120], [675, 240, 120], [869, 306, 120], [24, 600, 130], [877, 610, 130], [32, 1285, 150], [869, 1285, 150]], "spawn": [[590, 560], [290, 540], [690, 740], [210, 740], [450, 660], [560, 860]]},
     "walrus_wide": {"w": 1600, "h": 900, "img": [-248.6, 0, 2097.4, 900], "poly": [[58, 509], [208, 421], [357, 368], [523, 325], [681, 281], [830, 254], [962, 230], [1085, 237], [1234, 276], [1374, 316], [1558, 368], [1611, 412], [1602, 491], [1576, 570], [1523, 649], [1453, 719], [1330, 789], [1208, 864], [172, 864], [120, 816], [76, 746], [41, 649], [23, 570]], "hero": [430, 660], "boss": [[1180, 330], [830, 300], [1260, 430]], "lamps": [[376, 254, 130], [800, 171, 130], [1243, 193, 130], [1594, 285, 130], [1330, 785, 160], [120, 846, 160]], "spawn": [[1000, 330], [1260, 400], [760, 330], [1130, 520], [880, 440], [560, 380]]},
@@ -18,13 +20,13 @@
   },
   "enemies": {
     "snow": { "hp": 110, "r": 44, "fire": 2.6, "kind": "fan", "n": 5, "spread": 0.7, "speed": 165 },
-    "cuckoo": { "hp": 130, "r": 44, "fire": 3.2, "kind": "gear", "n": 4, "spread": 0.6, "speed": 150, "gear": 0.8 }, "dust": { "hp": 130, "r": 44, "fire": 3.4, "kind": "snake", "n": 5, "speed": 165, "chain": 0.62 },
+    "chirp": {"hp": 130, "r": 44, "fire": 3.6, "kind": "note", "n": 3, "spread": 0.5, "speed": 145, "pct": 0.8}, "cuckoo": { "hp": 130, "r": 44, "fire": 3.2, "kind": "gear", "n": 4, "spread": 0.6, "speed": 150, "gear": 0.8 }, "dust": { "hp": 130, "r": 44, "fire": 3.4, "kind": "snake", "n": 5, "speed": 165, "chain": 0.62 },
     "puff": { "hp": 110, "r": 44, "fire": 2.5, "kind": "fan", "n": 4, "spread": 0.5, "speed": 170 },
     "hail": { "hp": 150, "r": 44, "fire": 3.1, "kind": "hail", "n": 3, "spread": 0.55, "speed": 190, "reds": 3 },
-    "thunder": { "hp": 190, "r": 48, "fire": 4.1, "kind": "bolt", "n": 2, "speed": 165, "reds": 5 }
+    "thunder": { "hp": 190, "r": 48, "fire": 5, "kind": "bolt", "n": 2, "speed": 165, "reds": 5 }
   },
   "levels": {
-    "whale": { "boss": "雲鯨大王", "place": "雨夜山城", "sheet": "whale", "mouth": [150, 30], "arena": "", "theme": "rain", "win": ["雨停了！", "雲鯨大王把雨還給大家了"], "lose": "淋濕了…", "stages": [
+    "whale": { "heat": 0.85, "tough": 0.88, "boss": "雲鯨大王", "place": "雨夜山城", "sheet": "whale", "mouth": [150, 30], "arena": "", "theme": "rain", "win": ["雨停了！", "雲鯨大王把雨還給大家了"], "lose": "淋濕了…", "stages": [
     { "id": "intro", "need": 2, "say": "圈住紅色水滴，丟回去打大王！" },
     { "id": "wave1", "name": "調皮雲寶寶", "groups": [["puff","puff"],["puff","puff","puff"],["puff","puff","puff","puff"]] },
     { "id": "pick" },
@@ -38,7 +40,7 @@
     { "id": "boss", "phase": 2, "name": "最後的大暴雨", "hp": 3700, "seq": ["spiral","bolts","hailrow","big","ring","spiral"] },
     { "id": "end" }
     ] },
-    "fox": { "boss": "風輪狐王", "place": "沙塵風車鎮", "sheet": "fox", "mobs": "dunes", "mouth": [124, 50], "arena": "fox_", "theme": "sand", "win": ["風停了！", "風輪狐王答應好好吹風了"], "lose": "滿臉都是沙…", "stages": [
+    "fox": { "boss": "風輪狐王", "place": "沙塵風車鎮", "sheet": "fox", "heat": 1.15, "tough": 1.2, "mobs": "dunes", "mouth": [124, 50], "arena": "fox_", "theme": "sand", "win": ["風停了！", "風輪狐王答應好好吹風了"], "lose": "滿臉都是沙…", "stages": [
     { "id": "intro", "need": 2, "say": "圈住最前面那顆，整串還給牠！" },
     { "id": "wave1", "name": "調皮沙包包", "groups": [["dust","dust"],["dust","dust","dust"]] },
     { "id": "pick" },
@@ -50,7 +52,7 @@
     { "id": "boss", "phase": 2, "name": "風車暴走", "hp": 3000, "chain": 0.075, "seq": ["mill","twin","hailrow"] },
     { "id": "end" }
     ] },
-    "walrus": { "boss": "破冰海象王", "place": "凍結碼頭", "sheet": "walrus", "mobs": "floes", "mouth": [160, 74], "foot": 122, "arena": "walrus_", "theme": "snow", "win": ["海面開了！", "破冰海象王終於可以睡飽了"], "lose": "凍成冰棒…", "stages": [
+    "walrus": { "boss": "破冰海象王", "place": "凍結碼頭", "sheet": "walrus", "heat": 1.35, "tough": 1.25, "mobs": "floes", "mouth": [160, 74], "foot": 122, "arena": "walrus_", "theme": "snow", "win": ["海面開了！", "破冰海象王終於可以睡飽了"], "lose": "凍成冰棒…", "stages": [
     { "id": "intro", "need": 2, "say": "圈住冰球，在牠的路上立冰柱！" },
     { "id": "wave1", "name": "雪團團", "groups": [["snow","snow"],["snow","snow","snow"]] },
     { "id": "pick" },
@@ -62,7 +64,7 @@
     { "id": "boss", "phase": 2, "name": "暴走破冰船", "hp": 3300, "ram": 0.15, "warn": 1.35, "seq": ["ice7","ram2","fan","ram2","spiral"] },
     { "id": "end" }
     ] },
-    "owl": { "boss": "發條鐘鴞王", "place": "黃昏鐘塔", "sheet": "owl", "mobs": "birds", "mouth": [122, 58], "arena": "owl_", "theme": "dusk", "win": ["鐘又走了！", "發條鐘鴞王答應準時下班了"], "lose": "被時間追上了…", "stages": [
+    "owl": { "boss": "發條鐘鴞王", "place": "黃昏鐘塔", "sheet": "owl", "heat": 1.45, "tough": 1.5, "mobs": "birds", "mouth": [122, 58], "arena": "owl_", "theme": "dusk", "win": ["鐘又走了！", "發條鐘鴞王答應準時下班了"], "lose": "被時間追上了…", "stages": [
     { "id": "intro", "need": 2, "say": "跟著箭頭轉，順著畫就能還！" },
     { "id": "wave1", "name": "咕咕小鳥", "groups": [["cuckoo","cuckoo"],["cuckoo","cuckoo","cuckoo"]] },
     { "id": "pick" },
@@ -72,6 +74,18 @@
     { "id": "pick" },
     { "id": "boss", "phase": 1, "name": "鐘倒著走了", "hp": 3000, "gear": 0.1, "seq": ["gears","clock","gears","hailrow"] },
     { "id": "boss", "phase": 2, "name": "整點大亂轉", "hp": 3700, "gear": 0.08, "seq": ["gearmix","clock","gearmix","gears","hailrow"] },
+    { "id": "end" }
+    ] },
+    "bat": { "boss": "回音蝠王", "place": "水晶洞窟", "sheet": "bat", "heat": 2.0, "tough": 1.9, "mobs": "batlings", "mouth": [70, 34], "arena": "bat_", "theme": "cave", "win": ["餘音繞樑！", "回音蝠王說，下次一起合唱"], "lose": "吵到睡著了…", "stages": [
+    { "id": "intro", "need": 2, "say": "圈住聲音，再照著畫一次！" },
+    { "id": "wave1", "name": "嘰嘰小蝠", "groups": [["chirp"],["chirp","chirp"],["chirp","puff","chirp"]] },
+    { "id": "pick" },
+    { "id": "wave2", "name": "洞裡好多回音", "tip": "purple", "groups": [["chirp","hail"],["chirp","puff","hail"],["chirp","hail","chirp"]] },
+    { "id": "pick" },
+    { "id": "boss", "phase": 0, "name": "回音蝠王", "hp": 2300, "echo": 0.15, "tunes": ["line","V"], "seq": ["song","fan","song"] },
+    { "id": "pick" },
+    { "id": "boss", "phase": 1, "name": "高音來了", "hp": 2900, "echo": 0.115, "tunes": ["V","W","line"], "seq": ["song","sonar","song","hailrow"] },
+    { "id": "boss", "phase": 2, "name": "兩段一起唱", "hp": 3500, "echo": 0.095, "tunes": ["W","V","line"], "seq": ["songmix","sonar","song","songmix","hailrow"] },
     { "id": "end" }
     ] }
   },
@@ -86,7 +100,7 @@
     "spin": 0.8,
     "ice": { "r": 30, "drag": 1.5, "life": 9, "far": [260, 640], "spread": 1.25 },
     "ram": { "speed": 980, "width": 74, "warnIntro": 4.5, "dizzy": 2.1, "crumbs": 9, "pillarLife": 6, "pillarMax": 3, "hero": 92 },
-    "gearStall": 0.45, "lesson3": { "n": 4, "spread": 0.62, "speed": 125 }, "gears": { "n": 6, "spread": 0.95, "speed": 185, "times": 2, "gap": 1.15 }, "gearmix": { "n": 4, "spread": 0.42, "speed": 175, "open": 0.5, "times": 2, "gap": 1.5 }, "clock": { "n": 20, "arms": 3, "speed": 190, "gap": 0.13, "turn": 0.13 }, "lesson2": { "n": 7, "speed": 135, "amp": 34, "wave": 95, "gap": 36 },
+    "echo": {"life": 9, "speed": 420, "sweep": 66, "dizzy": 1.8, "duet": 3.2, "duetMul": 1.3}, "lesson4": {"n": 3, "spread": 0.5, "speed": 125}, "song": {"n": 4, "spread": 0.7, "speed": 165, "times": 4, "gap": 0.85, "reds": 8, "wide": 1.2}, "songmix": {"n": 3, "spread": 0.36, "speed": 155, "open": 0.48}, "sonar": {"n": 24, "speed": 180, "times": 3, "gap": 0.8}, "gearStall": 0.45, "lesson3": { "n": 4, "spread": 0.62, "speed": 125 }, "gears": { "n": 6, "spread": 0.95, "speed": 185, "times": 2, "gap": 1.15 }, "gearmix": { "n": 4, "spread": 0.42, "speed": 175, "open": 0.5, "times": 2, "gap": 1.5 }, "clock": { "n": 20, "arms": 3, "speed": 190, "gap": 0.13, "turn": 0.13 }, "lesson2": { "n": 7, "speed": 135, "amp": 34, "wave": 95, "gap": 36 },
     "snake": { "n": 9, "speed": 170, "amp": 62, "wave": 90, "gap": 34 },
     "twin": { "n": 8, "speed": 190, "amp": 48, "wave": 80, "gap": 34, "open": 0.42 },
     "mill": { "n": 9, "speed": 185, "gap": 34, "times": 3, "every": 0.7, "curl": 0.0021 },
