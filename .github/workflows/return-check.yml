@@ -1,0 +1,22 @@
+# 《這招還你！》（return/）的 PR 自動檢查：看懂手繪筆跡、戰鬥規則、六種玩家代打都要能破關。不開瀏覽器，約十秒。
+name: 這招還你檢查
+on:
+  pull_request:
+    paths:
+      - 'return/**'
+      - '.github/workflows/return-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: return-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node return/tests/sim_test.mjs 6

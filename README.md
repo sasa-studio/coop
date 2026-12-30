@@ -66,6 +66,16 @@
 - 測試：`node magic/tests/shapes_test.mjs`、`sim_test.mjs [types|chars|roles]`（六種玩家代打、七隻角色都要能單人過關、專長有差）、`playtest.cjs phone|small|land|desk`、`net_playtest.cjs`（三人連線）、`look.cjs`、`role_look.cjs`（拍各種畫面）。
 - 計數代號：magicv 進站、magic 開始、magicend 打倒世界王。
 
+## 沙沙魔法陣：這招還你！（return/，試玩版）
+網址 https://sasa-games.web.app/return/ 。預定上 Steam 的第一款遊戲的兩週試玩版：雨夜山城一個場地，三波小怪＋雲鯨大王三段，一場約 4～5 分鐘。畫圈把紅色水滴包住丟回去、畫線擋紫色冰雹、集滿雷畫三角形。繁中與英文。先不給搜尋引擎收錄（`noindex`）。跟 `magic/` 是兩款遊戲，程式分開，只共用形狀辨識（複製一份在 `js/shapes.js`）。
+- 規則 `js/sim.js`（不碰畫面、固定種子可重播）；數值、關卡順序、強化全部在 `data/game.json`（改超過 2 倍要在 PR 列出）；畫面 `js/render.js`；流程與操作 `js/main.js`；中英文字 `js/i18n.js`（加中文句子要一起加英文）。
+- 沙沙沒有補血技能（老闆 12/30 定：補血是米米的），只有小怪偶爾掉一顆小愛心。
+- 圖由 GPT 畫，切圖用 `tools/cut.py`（墊黑底、白底兩張相減取透明度）。橫式與直式是兩張不同的場地圖，走得到的範圍在 `data/game.json` 的 `arenas.*.poly`，換圖要一起改。
+- 輸了會從同一關再來，攻擊放慢一點、愛心多一點（`assist`），強化保留。
+- 改 `js/`、`style.css`、`data/`、`assets/` 後，所有 `?v=` 要一起加一號（`js/main.js` 的 `V` 也要）。
+- 測試：`node return/tests/sim_test.mjs [場數]`（真人手繪辨識＋六種玩家代打）；`node return/tests/playtest.cjs desk|phone|small|land`（真的開網頁打到破關）；`node return/tests/look.cjs`（拍各種畫面）。
+- 計數代號：returnv 進站、return 開始、returnboss 見到大王、returnend 破關、returnagain 再玩一次、returnwish 按上市通知。過關門檻：開始 ≥30%、破關 ≥55%、再玩 ≥35%、上市通知 ≥12%。
+
 ## 沙沙寫天氣（skywrite/，試玩版）
 網址 https://sasa-games.web.app/skywrite/ 。在起霧的玻璃上寫「火日雨雷風冰」，寫什麼就來什麼天氣，八波打到颱風眼。單人、免登入、手機直拿橫拿都可以。正本就在這裡。試玩版先不給搜尋引擎收錄（`noindex`），正式推出時拿掉並加進 `sitemap.xml`。
 - 辨識：`skywrite/js/recognize.js`，在手機上比對筆畫，不連網、不用 AI。`js/decide.js` 決定直接放、讓玩家二選一、還是請他重寫，以及停筆多久算寫完。加新字：把筆畫放進 `data/glyphs.json`（來自 npm `hanzi-writer-data` 的 medians，y 要改成 900−y），再跑辨識測試看會不會跟別的字搞混。

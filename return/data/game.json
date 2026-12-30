@@ -1,0 +1,50 @@
+{
+  "hero": { "hp": 10, "speed": 330, "r": 15, "inv": 1.6, "mercy": 170, "dash": 0.26, "dashSpeed": 980, "dashCd": 0.75, "dashInv": 0.34 },
+  "draw": { "slow": 0.3, "focus": 1.2, "regen": 0.9, "max": 2300, "closeTurn": 3.5, "closeGap": 0.42, "minSize": 46 },
+  "shot": { "dmg": 10, "perExtra": 0.05, "maxBonus": 1.5, "gather": 0.3, "speed": 620, "accel": 2600, "bigDmg": 260 },
+  "charge": { "need": 14, "max": 3, "dmg": 60, "bolts": 3, "stun": 1.2, "dizzyMul": 2 },
+  "wall": { "life": 2.4, "max": 620, "cd": 0.8 },
+  "drop": { "every": 4, "heal": 1, "life": 9 },
+  "assist": { "step": 0.09, "max": 4, "hp": 2 },
+  "arenas": {
+    "wide": { "w": 1600, "h": 900, "poly": [[150,460],[330,385],[670,300],[960,250],[1090,250],[1250,300],[1510,380],[1500,440],[1390,590],[1270,720],[1090,835],[380,835],[200,790],[100,640]], "hero": [420, 640], "boss": [[1180,330],[800,300],[1290,430]], "lamps": [[378,254,130],[800,178,130],[1240,200,130],[1583,286,140],[1317,707,170],[128,826,170]], "spawn": [[1000,330],[1260,400],[760,330],[1130,520],[880,440],[560,380]] },
+    "tall": { "w": 900, "h": 1600, "poly": [[45,400],[200,325],[400,300],[540,290],[690,330],[855,380],[865,1270],[730,1400],[600,1440],[400,1440],[180,1400],[50,1290]], "hero": [330, 1130], "boss": [[560,560],[360,550],[600,680]], "lamps": [[186,256,120],[393,232,120],[686,258,120],[875,311,130],[27,595,130],[872,612,130],[40,1281,160],[858,1283,160]], "spawn": [[590,560],[290,540],[690,740],[210,740],[450,660],[560,860]] }
+  },
+  "enemies": {
+    "puff": { "hp": 110, "r": 44, "fire": 2.5, "kind": "fan", "n": 4, "spread": 0.5, "speed": 170 },
+    "hail": { "hp": 150, "r": 44, "fire": 3.1, "kind": "hail", "n": 3, "spread": 0.55, "speed": 190, "reds": 3 },
+    "thunder": { "hp": 190, "r": 48, "fire": 4.1, "kind": "bolt", "n": 2, "speed": 165, "reds": 5 }
+  },
+  "stages": [
+    { "id": "intro", "need": 2, "say": "雲鯨大王把雨全吞了！畫一個圈，把紅色水滴包起來" },
+    { "id": "wave1", "name": "調皮雲寶寶", "groups": [["puff","puff"],["puff","puff","puff"],["puff","puff","puff","puff"]] },
+    { "id": "pick" },
+    { "id": "wave2", "name": "冰雹刺刺", "tip": "purple", "groups": [["hail","puff"],["hail","puff","puff"],["hail","hail","puff","puff"]] },
+    { "id": "pick" },
+    { "id": "wave3", "name": "打雷雲", "tip": "bolt", "groups": [["thunder","puff"],["thunder","hail","puff"],["thunder","thunder","puff","puff"]] },
+    { "id": "pick" },
+    { "id": "boss", "phase": 0, "name": "雲鯨大王", "hp": 2300, "seq": ["fan","stream","fan","big"] },
+    { "id": "pick" },
+    { "id": "boss", "phase": 1, "name": "雲鯨大王生氣了", "hp": 3000, "seq": ["hailrow","ring","stream","big","bolts","fan"] },
+    { "id": "boss", "phase": 2, "name": "最後的大暴雨", "hp": 3700, "seq": ["spiral","bolts","hailrow","big","ring","spiral"] },
+    { "id": "end" }
+  ],
+  "boss": {
+    "r": 135, "rest": 0.75, "wind": 0.7, "dizzy": 4.2, "bigSpeed": 105, "bigR": 74,
+    "fan": { "n": 9, "spread": 1.15, "speed": 215, "times": 3, "gap": 0.62 },
+    "stream": { "n": 18, "speed": 255, "gap": 0.17, "sweep": 0.9 },
+    "ring": { "n": 20, "speed": 180, "times": 2, "gap": 0.75 },
+    "spiral": { "n": 44, "speed": 185, "gap": 0.075, "turn": 0.42 },
+    "hailrow": { "n": 7, "spread": 1.25, "speed": 200, "times": 2, "gap": 0.9, "reds": 6 },
+    "bolts": { "n": 5, "warn": 0.95, "gap": 0.26, "r": 92, "reds": 9 },
+    "phaseSpeed": [1, 1.06, 1.14]
+  },
+  "upgrades": [
+    { "id": "extra", "name": "買三送一", "text": "每收 3 顆，多丟 1 顆回去" },
+    { "id": "chain", "name": "滿載小雷", "text": "一圈收到 8 顆以上，順便落一道雷" },
+    { "id": "chill", "name": "涼涼圈", "text": "畫完圈，附近的攻擊變慢 2 秒" },
+    { "id": "close", "name": "貼身回敬", "text": "在沙沙身邊收到的，威力變兩倍" },
+    { "id": "mirror", "name": "彈回去牆", "text": "撞到星光牆的，也會變成金色飛回去" },
+    { "id": "comet", "name": "星塵翻滾", "text": "翻滾碰到的水滴，直接變金色" }
+  ]
+}
