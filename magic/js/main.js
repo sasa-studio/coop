@@ -1,19 +1,19 @@
 // 沙沙魔法陣：畫面、操作、流程。戰鬥規則在 sim.js，成長與掉寶在 hero.js，畫陣在 pad.js，數值在 data/game.json。
 import '../../mini/compat.js';
 import { Ease, Spring } from '../../js/feel.js';
-import { makeShapes } from './shapes.js?v=3';
-import { makeGrammar } from './grammar.js?v=3';
-import { makeWorld, regionAt, LAIR, CAMP, SIZE } from './world.js?v=3';
-import { createSim } from './sim.js?v=3';
-import { createHero, newHero } from './hero.js?v=3';
-import { createPad } from './pad.js?v=3';
-import { createFx } from './fx.js?v=3';
-import { createGround, drawProp, glow, sigil, sigilIcon, starPath, wear, gearArt, COL, INK, TAU } from './art.js?v=3';
-import { PLACE } from './places.js?v=3';
-import { play, music, unlock } from './audio.js?v=3';
-import { createUi } from './ui.js?v=3';
-import { hostRoom, joinRoom } from './net.js?v=3';
-import { createQuest } from './quest.js?v=3';
+import { makeShapes } from './shapes.js?v=4';
+import { makeGrammar } from './grammar.js?v=4';
+import { makeWorld, regionAt, LAIR, CAMP, SIZE } from './world.js?v=4';
+import { createSim } from './sim.js?v=4';
+import { createHero, newHero } from './hero.js?v=4';
+import { createPad } from './pad.js?v=4';
+import { createFx } from './fx.js?v=4';
+import { createGround, drawProp, glow, sigil, sigilIcon, starPath, wear, gearArt, COL, INK, TAU } from './art.js?v=4';
+import { PLACE } from './places.js?v=4';
+import { play, music, unlock } from './audio.js?v=4';
+import { createUi } from './ui.js?v=4';
+import { hostRoom, joinRoom } from './net.js?v=4';
+import { createQuest } from './quest.js?v=4';
 
 const $ = (s) => document.querySelector(s), here = (p) => new URL(p, import.meta.url).href, QS = new URLSearchParams(location.search), hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FACES = { sasa: '沙沙', hulu: '呼嚕', mimi: '米米', guadi: '呱滴', gaga: '嘎嘎', shaishai: '曬曬', shishi: '石石' }, SAVE = 'sasa-magic-v1';
@@ -36,7 +36,7 @@ function msg(t) { const e = $('#msg'); e.textContent = t; e.classList.remove('on
 function big(t, s = '') { const e = $('#big'); e.children[0].textContent = t; e.children[1].textContent = s; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
 function feed(t) { const d = document.createElement('div'); d.textContent = t; $('#feed').prepend(d); setTimeout(() => d.remove(), 3000); while ($('#feed').children.length > 4) $('#feed').lastChild.remove(); }
 function show(id) { for (const s of document.querySelectorAll('.sheet')) s.classList.toggle('on', s.id === id); }
-function refresh() { const st = H.stats(); sim.setStats(me, st); grammar.know(Object.keys(H.h.sigils)); ui.hud(); sendLook(); }
+function refresh() { const st = H.stats(); sim.setStats(me, st); grammar.know(H.known()); ui.hud(); sendLook(); }
 const myLook = () => ({ face: H.h.face, wand: H.h.wear.wand ? [H.h.wear.wand.id, H.h.wear.wand.rar] : ['twig', 0], hat: H.h.wear.hat ? H.h.wear.hat.id : null, cape: H.h.wear.cape ? H.h.wear.cape.id : null, lv: H.h.lv });
 function sendLook() { const p = P(); if (p) p.look = myLook(); if (room) room.look(myLook()); }
 
@@ -77,7 +77,7 @@ const guarded = (q) => q.pack !== undefined && sim.S.enemies.some((e) => e.hp > 
 const pose = (v, i, t) => { if (v.pz && v.pt > 0 && v.pz > i) return; v.pz = i; v.pt = t; };
 const viewOf = (id) => { if (!look.has(id)) look.set(id, { sq: new Spring(1, 320, 14), dir: 1, swing: 0, walk: 0, turn: new Spring(1, 260, 17), pz: 0, pt: 0, trail: [], x: 0, y: 0, born: clock }); return look.get(id); };
 function got(id) { const r = H.learn(id), g = SG[id]; if (r.coin) return feed(`「${g.name}」已經滿級，換成 ${r.coin} 顆松果`); if (r.isNew) { play('sigil'); refresh(); feed(`拿到新的魔法陣：${g.name}`); cards.push(g); } else { play('item'); feed(`${g.name} 升到 ${r.lv} 級`); refresh(); } }
-function pick(l) { if (l.t === 'coin') { H.h.coin += l.n; play('coin'); fx.num(l.x, l.y - 20, '+' + l.n, '#ffd98a'); } if (l.t === 'heal') { sim.heal(me, P().st.maxhp * 0.18); play('life'); } if (l.t === 'sigil') got(l.sid); if (l.t === 'gear') { const on = H.take(l.it); play('item'); feed((on ? '穿上' : '撿到') + `${D.rarity[l.it.rar].name}的${l.it.name}`); refresh(); if (!on && H.score(l.it) > H.score(H.h.wear[l.it.slot])) ui.dot('gear', true); } ui.hud(); }
+function pick(l) { if (l.t === 'coin') { H.h.coin += l.n; play('coin'); fx.num(l.x, l.y - 20, '+' + l.n, '#ffd98a'); } if (l.t === 'heal') { sim.heal(me, P().st.maxhp * D.loot.healAmt); play('life'); } if (l.t === 'sigil') got(l.sid); if (l.t === 'gear') { const on = H.take(l.it); play('item'); feed((on ? '穿上' : '撿到') + `${D.rarity[l.it.rar].name}的${l.it.name}`); refresh(); if (!on && H.score(l.it) > H.score(H.h.wear[l.it.slot])) ui.dot('gear', true); } ui.hud(); }
 function drop(L, x, y) { L.forEach((d, i) => { const a = i / L.length * TAU + 0.6, k = L.length > 1 ? 46 : 14; loot.push({ ...d, x, y, tx: x + Math.cos(a) * k, ty: y + Math.sin(a) * k * 0.8, sx: x, sy: y, a: 0, id: Math.random() }); }); while (loot.length > 60) loot.shift(); }
 function onEv(v) {
   const e = v.e, mine = v.id === me, p = v.id !== undefined && sim.S.players.get(v.id), near = (x, y, r = 900) => hyp(x - cam.x, y - cam.y) < r;
@@ -88,12 +88,14 @@ function onEv(v) {
       const s = e.size; play('die'); fx.burst(v.x, v.y - s * 0.4, e.lord ? 26 : 9, e.lord ? 420 : 170, { k: 'puff', col: '#fffaf1', s: s * 0.1 }); fx.burst(v.x, v.y - s * 0.4, e.lord ? 24 : 4, e.lord ? 480 : 210, { k: 'star', col: '#ffd23c', s: 8, g: 300, up: 80 }); { const im = enemyArt(v.e.b ? v.e : e); if (im) fx.corpse(im, v.x, v.y, s, e.dir < 0 ? -1 : 1, (Math.random() - 0.5) * 60 + (P() ? Math.sign(v.x - P().x) * 40 : 0), e.lord); } look.delete('e' + e.id); if (!near(v.x, v.y, 1000)) break;
       const n = H.gain(e.xp); if (e.lord || e.elite) fx.num(v.x, v.y - s - 6, `+${Math.round(e.xp)} 經驗`, '#aee6ff'); drop(H.loot(e, regionAt(v.x, v.y)), v.x, v.y);
       if (e.lord) { H.h.lords[e.kind] = (H.h.lords[e.kind] || 0) + 1; play('win'); fx.kick(16); fx.light(0.6); pose(viewOf(me), 1, 2.2); big(`打倒${e.b.name}`, e.world ? '世界王倒下了，天氣放晴' : '大王掉了好東西'); if (!room) stop = 0.16; if (e.world) count('magicend'); }
-      if (n) { play('level'); pose(viewOf(me), 1, 1.6); big(`升到 ${H.h.lv} 級`, '拿到 1 點技能點，打開背包就能用'); const q = P(); fx.ring(q.x, q.y, 130, '#ffe48a', 0.6, 14); fx.burst(q.x, q.y - 30, 14, 240, { k: 'star', s: 9, col: '#ffe48a' }); refresh(); sim.heal(me, 9999); ui.dot('skill', true); } quest.on('kill', { elite: e.elite, kind: e.kind, ri: regionAt(v.x, v.y) }); ui.hud(); save(); break;
+      if (n) { play('level'); pose(viewOf(me), 1, 1.6); big(`升到 ${H.h.lv} 級`, '拿到 1 點技能點，打開背包就能用'); const q = P(); fx.ring(q.x, q.y, 130, '#ffe48a', 0.6, 14); fx.burst(q.x, q.y - 30, 14, 240, { k: 'star', s: 9, col: '#ffe48a' }); refresh(); sim.heal(me, 9999); ui.dot('skill', true); for (const id of H.fresh()) { feed(`${FACES[H.h.face]}學會新的魔法陣：${SG[id].name}`); cards.push(SG[id]); } } quest.on('kill', { elite: e.elite, kind: e.kind, ri: regionAt(v.x, v.y) }); ui.hud(); save(); break;
     }
-    case 'cast': { const g = SG[v.sigil]; if (!near(v.x, v.y)) break; play(g.id === 'bolt' ? 'bolt' : g.elem); if (g.tier > 1) play('big_cast'); if (!mine && p) { const q = viewOf(v.id); q.swing = 1; pose(q, 1, g.tier ? 0.4 + g.size * 0.12 : 0.16); if (g.tier) q.foot = { g, t: 0 }; } if (g.tier > 1) fx.circle(g, v.x, v.y, v.r); if (g.size > 2) fx.tower(g, v.x, v.y, v.r); if (v.again) fx.num(p.x, p.y - 84, '殘影', '#d9c8ff'); if (g.id === 'wind1') { fx.wind(p.x, p.y - 10, v.r); fx.kick(4); } if (g.id === 'meteor') { fx.fall(v.x, v.y, g.delay, true, '#ff8a4c'); } if (g.id === 'hexfire') for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; fx.fall(v.x + Math.cos(a) * v.r * 0.5, v.y + Math.sin(a) * v.r * 0.35, g.delay, true, '#ff8a4c'); } if (g.tier >= 3) { fx.light(0.35, '255,240,200'); fx.kick(g.tier * 2); } if (mine && g.size > 3) big(g.name, ''); break; }
+    case 'cast': { const g = SG[v.sigil]; if (!near(v.x, v.y)) break; play(g.id === 'bolt' ? 'bolt' : g.elem); if (g.tier > 1) play('big_cast'); if (!mine && p) { const q = viewOf(v.id); q.swing = 1; pose(q, 1, g.tier ? 0.4 + g.size * 0.12 : 0.16); if (g.tier) q.foot = { g, t: 0 }; } if (g.tier > 1) fx.circle(g, v.x, v.y, v.r); if (g.size > 2) fx.tower(g, v.x, v.y, v.r); if (v.again) fx.num(p.x, p.y - 84, '殘影', '#d9c8ff'); if (g.only && g.size < 3 && near(v.x, v.y)) { fx.circle(g, v.x, v.y, g.tier > 1 ? v.r || 90 : 62); fx.burst(v.x, v.y - 24, 9, 130, { k: 'heart', s: 11, col: '#ff9fb8', up: 90, drag: 2.4 }); const q = sim.S.players.get(v.to); if (q && q !== p && p) for (let i = 1; i < 9; i++) fx.add({ k: 'heart', x: p.x + (q.x - p.x) * i / 9, y: p.y - 34 + (q.y - p.y) * i / 9 - Math.sin(i / 9 * Math.PI) * 34, s: 9, life: 0.45 + i * 0.05, col: '#ff9fb8', drag: 1 }); } if (g.id === 'wind1') { fx.wind(p.x, p.y - 10, v.r); fx.kick(4); } if (g.id === 'meteor') { fx.fall(v.x, v.y, g.delay, true, '#ff8a4c'); } if (g.id === 'hexfire') for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; fx.fall(v.x + Math.cos(a) * v.r * 0.5, v.y + Math.sin(a) * v.r * 0.35, g.delay, true, '#ff8a4c'); } if (g.tier >= 3) { fx.light(0.35, '255,240,200'); fx.kick(g.tier * 2); } if (mine && g.size > 3) big(g.name, ''); break; }
     case 'ult': { const q = D.chars[v.face]; play('ult'); if (p) { pose(viewOf(v.id), 1, 1.4); viewOf(v.id).sq.kick(-12); fx.ring(p.x, p.y - 10, 190, COL[q.elem], 0.7, 18); fx.burst(p.x, p.y - 30, 18, 330, { k: 'star', s: 10, col: COL[q.elem] }); } if (mine) { Object.assign(cut, { t: 0, face: v.face }); fx.dim = Math.max(fx.dim, 0.5); fx.kick(9); if (!room) stop = 0.55; } else if (p) feed(`${q.name}放出${q.ult.name}`); break; }
     case 'shock': if (near(v.x, v.y)) { const cl = COL[v.elem]; fx.ring(v.x, v.y - 6, v.r, cl, 0.45, 13); fx.ring(v.x, v.y - 6, v.r * 0.6, '#fffdf2', 0.32, 8); if (v.elem === 'earth') { quake(v.x, v.y, v.r); play('earth'); } else if (v.elem === 'wind') { fx.wind(v.x, v.y - 10, v.r); play('wind'); } else { fx.burst(v.x, v.y - 20, 14, v.r * 2.4, { k: v.elem === 'life' ? 'heart' : v.elem === 'ice' ? 'shard' : 'star', s: 11, col: cl, drag: 3 }); play(v.elem); } fx.kick(5); } break;
     case 'quake': if (near(v.x, v.y)) { quake(v.x, v.y, v.r); play('earth'); play('boom'); fx.kick(9); } break;
+    case 'buff': if (p && near(p.x, p.y)) { const m = v.k === 'might'; fx.num(p.x, p.y - 92, m ? '威力提升' : '速度提升', m ? '#ffb066' : '#9ff5cf', true); fx.ring(p.x, p.y - 8, 54, m ? '#ff9a4c' : '#8ff0c8', 0.55, 9); fx.burst(p.x, p.y - 20, 9, 150, { k: m ? 'star' : 'gust', s: m ? 9 : 14, col: m ? '#ffb45c' : '#c8ffe8', up: 90 }); viewOf(v.id).sq.kick(6); play('item'); } break;
+    case 'crack': if (near(e.x, e.y)) { fx.num(e.x, e.y - e.size - 6, '碎冰', '#bfeeff', true); fx.burst(e.x, e.y - e.size * 0.4, 12, 260, { k: 'shard', s: 12, col: '#d6f6ff', drag: 3 }); play('ice'); } break;
     case 'heal': if (p) { fx.num(p.x, p.y - 70, '+' + v.n, '#8fe39a'); if (v.n > 3) fx.burst(p.x, p.y - 30, 4, 70, { k: 'heart', s: 8, col: '#ff9fb8', up: 60 }); } break;
     case 'shield': fx.ring(p.x, p.y - 20, 60, '#9fdcff', 0.5, 9); break;
     case 'block': play('block'); fx.burst(p.x, p.y - 24, 4, 140, { k: 'spark', s: 8, col: '#bfe9ff' }); break;
@@ -120,7 +122,7 @@ function onEv(v) {
 
 // ───── 每一幀 ─────
 function update(dt) {
-  const p = P(); if (!p) return; boltT -= dt; for (const k in cds) if (cds[k] > 0) { cds[k] -= dt; if (cds[k] <= 0) ui.ready(k); }
+  const p = P(); if (!p) return; boltT -= dt; for (const k in cds) if (cds[k] > 0) { cds[k] -= dt * (p.swift > 0 ? 1 + D.buff.charge : 1); if (cds[k] <= 0) ui.ready(k); }
   if (queued) { queued.t -= dt; if ((cds[queued.g.id] || 0) <= 0) { const q = queued; queued = null; fire(q.g, q.o); } }
   let mx = joy.dx + (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), my = joy.dy + (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0); const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; } if (mode !== 'play' || p.hp <= 0) mx = my = 0; p.mx = mx; p.my = my;
   const paused = (mode === 'panel' || mode === 'talk') && !room; quest.update(dt, p, region); if (!paused) { const want = room ? 1 : pad.drawing ? D.drawSlow : 1; slow += (want - slow) * (1 - Math.exp(-dt * 14)); if (stop > 0) stop -= dt; else sim.step(dt * slow); }
@@ -155,7 +157,8 @@ export function drawPlayer(p, L, t, big2) {
   // 腳邊的魔法陣：放招時轉出來
   if (v.foot && v.foot.t < 0.9) { const u = v.foot.t / 0.9, k = Ease.outBack(Math.min(1, u * 3)), g = v.foot.g; c.save(); c.translate(p.x, p.y); c.scale(k, k * 0.42); c.globalAlpha = 1 - Ease.inCubic(u); glow(c, 0, 0, 70 + g.size * 14, COL[g.elem], 0.6); sigil(c, g.seq[0] === 'ring' ? g.seq : ['ring', ...g.seq], 38 + g.size * 9, COL[g.elem], { spin: t * 3, lw: 2.6 }); c.restore(); }
   if (p.ult >= D.ultNeed && !down) { c.save(); c.globalAlpha = 0.55 + 0.2 * Math.sin(t * 6); glow(c, p.x, p.y - 26, 62, col, 0.8); c.restore(); if (Math.random() < 0.12) fx.add({ k: 'mote', x: p.x + (Math.random() - 0.5) * 44, y: p.y - Math.random() * 20, vy: -60, s: 4, life: 0.8, col, drag: 0.2 }); }
-  if (p.boost > 0 && Math.random() < 0.1) fx.add({ k: 'mote', x: p.x + (Math.random() - 0.5) * 40, y: p.y - 6, vy: -90, s: 5, life: 0.7, col: '#8fdcff', drag: 0.2 });
+  // 米米的增益：腳邊一圈光、往上飄的火花或風，頭上有小圖示倒數
+  if (!down) for (const [n, id, bc, k] of [[p.boost, 'might', '#ff9a4c', 'star'], [p.swift, 'swift', '#7fe8c0', 'gust']]) if (n > 0) { const a = Math.min(1, n / 1.5) * (n < 2.5 ? 0.65 + 0.35 * Math.sin(t * 12) : 1); c.save(); c.globalAlpha = a * 0.75; c.strokeStyle = bc; c.lineWidth = 3; c.setLineDash([12, 8]); c.lineDashOffset = -t * (id === 'swift' ? 60 : -34); c.beginPath(); c.ellipse(p.x, p.y, id === 'swift' ? 31 : 25, id === 'swift' ? 12 : 9.5, 0, 0, TAU); c.stroke(); c.restore(); if (Math.random() < 0.1) fx.add({ k, x: p.x + (Math.random() - 0.5) * 44, y: p.y - 6, vy: -80, s: k === 'star' ? 6 : 11, life: 0.65, col: bc, drag: 0.2 }); }
   // 閃躲的殘影
   if (roll) v.trail.push({ x: p.x, y: p.y, t: 0 }); for (const g of v.trail) { c.save(); c.globalAlpha = 0.34 * (1 - g.t / 0.28); c.translate(g.x, g.y); c.scale(-sx, 1); hero(c, L.face, 0, H0); c.restore(); }
   shadow(p.x, p.y, 20 - hop * 3); if (p.id !== me && !big2) { c.strokeStyle = col; c.lineWidth = 2.4; c.beginPath(); c.ellipse(p.x, p.y, 23, 9, 0, 0, TAU); c.stroke(); }
@@ -168,6 +171,8 @@ export function drawPlayer(p, L, t, big2) {
   if (p.shield > 0) { c.save(); c.globalAlpha = 0.5 + 0.12 * Math.sin(t * 5); glow(c, p.x, p.y - 28, 56, '#9fdcff', 0.5); c.strokeStyle = '#c8efff'; c.lineWidth = 3; c.beginPath(); c.ellipse(p.x, p.y - 28, 36, 42, 0, 0, TAU); c.stroke(); c.globalAlpha *= 0.7; c.lineWidth = 2; for (let k = 0; k < 6; k++) { const b = k / 6 * TAU + t * 0.9; c.beginPath(); c.arc(p.x + Math.cos(b) * 36, p.y - 28 + Math.sin(b) * 42, 5, 0, TAU); c.stroke(); } c.restore(); }
   if (p.id !== me && !big2) { bar(p.x, p.y - 80, 46, p.hp / p.st.maxhp, '#7fd38a'); label(`${FACES[L.face]} ${L.lv || ''}`, p.x, p.y - 92, 13); }
 }
+// 米米給的增益：頭上小圖示加倒數，畫在夜色上面才看得清楚
+function badges(p) { const L = [[p.boost, 'might', '#ff9a4c'], [p.swift, 'swift', '#7fe8c0']].filter((q) => q[0] > 0); L.forEach(([n, id, col], k) => { const x = p.x + (k - (L.length - 1) / 2) * 31, y = p.y - (p.id === me ? 90 : 118); c.drawImage(sigilIcon(SG[id], 60), x - 12, y - 12, 24, 24); c.strokeStyle = INK; c.lineWidth = 6; c.beginPath(); c.arc(x, y, 13, 0, TAU); c.stroke(); c.strokeStyle = col; c.lineWidth = 3.4; c.beginPath(); c.arc(x, y, 13, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, n / SG[id].buff)); c.stroke(); }); }
 // 空氣裡的東西：森林有螢火蟲和落葉、步道有霧、海岸有水花、屋頂有星光
 function ambient(dt) { amb.t -= dt; if (amb.t > 0) return; amb.t = 0.16; const r = region === 9 ? 0 : region, x = cam.x + (Math.random() - 0.5) * vw / Z * 1.1, y = cam.y + (Math.random() - 0.5) * vh / Z; if (r === 0) Math.random() < 0.6 ? fx.add({ k: 'mote', x, y, vx: (Math.random() - 0.5) * 30, vy: -14, s: 3.6, life: 2.6, col: '#d8f58a', drag: 0.1 }) : fx.add({ k: 'leaf', x, y: y - 60, vx: -26, vy: 34, s: 7, life: 2.8, col: Math.random() < 0.5 ? '#8fcf7a' : '#f0b45c', drag: 0, vr: 1 }); if (r === 1) fx.add({ k: 'fog', x, y, vx: 26, s: 90, life: 3, col: '#eafff6', drag: 0 }); if (r === 2) fx.add({ k: 'mote', x, y, vy: -26, s: 3.6, life: 1.8, col: '#c8f2ff', drag: 0.1 }); if (r === 3) fx.add({ k: 'mote', x, y, vy: 12, s: 3.2, life: 2.2, col: '#ffe9b0', drag: 0.1 }); }
 // 絕招特寫
@@ -213,7 +218,7 @@ function world(dt) {
   for (const b of sim.S.shots) { const im = ART['ebullet_' + b.art], r = b.r * 2.9; glow(c, b.x, b.y, r * 0.8, '#ff5a48', 0.4); if (im) { c.save(); c.translate(b.x, b.y); c.rotate(b.art === 'wind' ? Math.atan2(b.vy, b.vx) + Math.PI : clock * 7); c.drawImage(im, -r / 2, -r / 2, r, r); c.restore(); } }
   fx.air(c); const back = c.getTransform();
   if (P() && quest && mode !== 'title') { c.setTransform(dpr, 0, 0, dpr, 0, 0); quest.weather(c, vw, vh, (x) => (x - cam.x) * Z + vw / 2, (y) => (y - cam.y) * Z + vh / 2, Z, P()); }
-  c.setTransform(back); fx.nums(c); // 傷害數字畫在夜色和霧上面，才看得清楚
+  c.setTransform(back); for (const p of sim.S.players.values()) if (p.hp > 0) badges(p); fx.nums(c); // 傷害數字畫在夜色和霧上面，才看得清楚
   // 四周暗、玩家身邊亮
   c.setTransform(dpr, 0, 0, dpr, 0, 0); const p = P(); if (p) { const x = (p.x - cam.x) * Z + vw / 2, y = (p.y - cam.y) * Z + vh / 2 - 20, R = Math.max(vw, vh) * 0.78, g = c.createRadialGradient(x, y, R * 0.28, x, y, R); g.addColorStop(0, 'rgba(24,18,46,0)'); g.addColorStop(1, 'rgba(24,18,46,.5)'); c.fillStyle = g; c.fillRect(0, 0, vw, vh); if (p.hp / p.st.maxhp < 0.3 && p.hp > 0) { const a = 0.2 + 0.1 * Math.sin(clock * 6), h = c.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.35, vw / 2, vh / 2, Math.max(vw, vh) * 0.7); h.addColorStop(0, 'rgba(228,60,50,0)'); h.addColorStop(1, `rgba(228,60,50,${a})`); c.fillStyle = h; c.fillRect(0, 0, vw, vh); } }
   if (fx.flash > 0) { c.fillStyle = `rgba(${fx.flashCol},${fx.flash * 0.6})`; c.fillRect(0, 0, vw, vh); }
@@ -244,12 +249,12 @@ function begin(r) {
   sim.addPlayer(me, H.stats()); H.h.potions = D.player.potions; cam.x = CAMP.x; cam.y = CAMP.y + 60; pad.clear(); quest = createQuest({ D, W, H, ART, FACES, fx, play, big, feed, msg, got, refresh, save, P, sim: () => sim, hud: () => ui.hud(), look: () => myLook(), mode: (m) => { if (m) { mode = m; last = 0; pad.clear(); joy.id = null; joy.dx = joy.dy = 0; keys.clear(); } return mode; } }); refresh(); save(); count('magic'); region = 9; quest.start(!!room);
 }
 async function boot() {
-  const get = (p) => fetch(here(p)).then((r) => r.json()), [d, net, sto] = await Promise.all([get('../data/game.json?v=3'), get('../data/shapes.json?v=1'), get('../data/story.json?v=3')]); D = d; D.story = sto; for (const g of D.sigils) SG[g.id] = g; W = makeWorld(D);
+  const get = (p) => fetch(here(p)).then((r) => r.json()), [d, net, sto] = await Promise.all([get('../data/game.json?v=4'), get('../data/shapes.json?v=1'), get('../data/story.json?v=4')]); D = d; D.story = sto; for (const g of D.sigils) SG[g.id] = g; W = makeWorld(D);
   const names = [ ...['slime', 'heat', 'swirl', 'thief', 'fog', 'hail', 'cloud'].map((n) => `enemy_${n}_v2`), ...['slime', 'heat', 'swirl', 'fog', 'hail', 'cloud'].map((n) => `elite_${n}_v2`), 'boss_frost', 'boss_eye_v2', 'boss_monkey_v2', ...['acorn', 'bolt', 'hail', 'wind'].map((n) => 'ebullet_' + n), 'pickup_acorn', 'pickup_heal', 'pickup_chest', 'icon_clover', 'icon_feather', 'icon_shell', ...D.regions.map((r) => 'tile_' + r.tile)];
   const img = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART[n.replace('_v2', '')] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../../survive/assets/${n}.webp`); }); const heroes = Object.keys(FACES).map((f) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART['hero_' + f] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../assets/hero_${f}.webp`); })), all = Promise.all([...names.map(img), ...heroes]);
   try { const [m, cat] = await Promise.all([import('../../profile/profile.js'), get('../../profile/catalog.json')]); prof = m.openProfile(cat); } catch { /* 沒有共用存檔也能玩 */ }
   const boosts = prof && !QS.has('test'); H = createHero(D, load() || newHero(), Math.random, (k) => (boosts ? prof.boost(k) : 1)); grammar = makeGrammar(D.sigils, makeShapes(net)); pad = createPad(grammar, { cast: tryCast, tap: (p) => { const q = P(), w = toWorld(...p); if (quest.tapAt(...w)) return; tryCast(SG.bolt, { q: 0.5, dx: w[0] - q.x, dy: w[1] - q.y }); }, msg, step: () => {}, read: (ok) => { H.h.drawn = (H.h.drawn || 0) + 1; if (ok) H.h.drawnOk = (H.h.drawnOk || 0) + 1; } });
-  ui = createUi({ quest: () => quest, travel: (id) => { if (quest.travel(id)) { const p = P(); cam.x = p.x; cam.y = p.y; closePanel(); } }, D, W, SG, ART, FACES, hero: () => H, sim: () => sim, me: () => me, refresh, play, save, feed, show, mode: (m) => { if (m) { mode = m; last = 0; } return mode; }, teach: (g) => { pad.teach(g, ...demoSpot()); }, demo: () => pad.demo, home: () => { const p = P(); if (p.hp <= 0) return; p.x = CAMP.x; p.y = CAMP.y + 60; fx.ring(p.x, p.y, 90, '#ffe48a'); closePanel(); }, room: () => room, face: (f) => { const p = P(); if (p && sim.S.enemies.some((e) => e.aggro && hyp(e.x - p.x, e.y - p.y) < 600)) return msg('打完眼前的怪再換'); H.face(f); if (p) { p.ult = 0; fx.burst(p.x, p.y - 30, 16, 230, { k: 'star', s: 9, col: COL[D.chars[f].elem] }); } refresh(); play('sigil'); }, wipe: () => { try { localStorage.removeItem(SAVE); } catch { /* 無痕 */ } mode = 'title'; location.reload(); } });
+  ui = createUi({ quest: () => quest, travel: (id) => { if (quest.travel(id)) { const p = P(); cam.x = p.x; cam.y = p.y; closePanel(); } }, D, W, SG, ART, FACES, hero: () => H, sim: () => sim, me: () => me, refresh, play, save, feed, show, mode: (m) => { if (m) { mode = m; last = 0; } return mode; }, teach: (g) => { pad.teach(g, ...demoSpot()); }, demo: () => pad.demo, home: () => { const p = P(); if (p.hp <= 0) return; p.x = CAMP.x; p.y = CAMP.y + 60; fx.ring(p.x, p.y, 90, '#ffe48a'); closePanel(); }, room: () => room, face: (f) => { const p = P(); if (p && sim.S.enemies.some((e) => e.aggro && hyp(e.x - p.x, e.y - p.y) < 600)) return msg('打完眼前的怪再換'); H.face(f); if (p) { p.ult = p.boost = p.swift = 0; fx.burst(p.x, p.y - 30, 16, 230, { k: 'star', s: 9, col: COL[D.chars[f].elem] }); } H.fresh(); refresh(); if (D.chars[f].kit) feed(`${FACES[f]}會補血和增益，陣圖頁看怎麼畫`); play('sigil'); }, wipe: () => { try { localStorage.removeItem(SAVE); } catch { /* 無痕 */ } mode = 'title'; location.reload(); } });
   await all; ART.elite_thief = ART.enemy_thief; sim = createSim(D, W); cam.x = 1700; cam.y = 3300; resize(); $('#how').textContent = touch ? '左邊拖著走，右邊用手指畫。會自動存檔。' : 'WASD 走路，滑鼠畫魔法陣，空白鍵閃躲，B 打開背包。會自動存檔。'; ui.title(); requestAnimationFrame(frame); document.body.dataset.ready = '1';
   const code = (/room=([A-Za-z0-9]{4})/.exec(location.hash + location.search) || [])[1]; if (code) ui.room('join', code);
 }
