@@ -49,6 +49,14 @@
 - 測試：`node moba/tests/test.mjs`（規則＋電腦互打）；`node moba/tests/ai_metrics.mjs 8 normal`（電腦互打統計：衝塔送死、發呆、掉頭次數，調電腦或數值後拿來前後對照）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node moba/tests/playtest.cjs`（瀏覽器用真人手速點商店與背包、手機橫拿）。
 - 網址參數：`?play&hero=mimi&diff=easy&size=3` 直接開打、`?nocd` 練習、`?touch` 手機介面、`?local` 同台兩分頁測連線、`#room=房號` 邀請連結。
 
+## 沙沙寫天氣（skywrite/，試玩版）
+網址 https://sasa-games.web.app/skywrite/ 。在起霧的玻璃上寫「火日雨雷風冰」，寫什麼就來什麼天氣，八波打到颱風眼。單人、免登入、手機直拿橫拿都可以。正本就在這裡。試玩版先不給搜尋引擎收錄（`noindex`），正式推出時拿掉並加進 `sitemap.xml`。
+- 辨識：`skywrite/js/recognize.js`，在手機上比對筆畫，不連網、不用 AI。`js/decide.js` 決定直接放、讓玩家二選一、還是請他重寫，以及停筆多久算寫完。加新字：把筆畫放進 `data/glyphs.json`（來自 npm `hanzi-writer-data` 的 medians，y 要改成 900−y），再跑辨識測試看會不會跟別的字搞混。
+- 數值：`skywrite/data/level.json`（改超過 2 倍要在 PR 列出）。規則 `js/sim.js` 不碰畫面。
+- 測試：`node skywrite/tests/recognize_test.mjs`（潦草、連筆、筆順亂、亂畫）；`node skywrite/tests/sim_test.mjs`（規則＋六種玩家代打）；`node skywrite/tests/edge_playtest.cjs`（手指觸控、二選一、輸了重來）；`node skywrite/tests/playtest.cjs phone|small|land|desk`（真的在瀏覽器寫字打到贏，一種約 3 分鐘，可同時跑）。測試的字是模擬的，不等於真人；真人的一次認出率會顯示在結果頁。
+- 計數代號：skywritev 進站、skywrite 開始、skywriteend 破關、skywriteshare 分享。
+- 授權：字形資料衍生自 Make Me a Hanzi／Arphic，授權全文 `skywrite/data/ARPHICPL.TXT` 要一起放著；測試用的 `tests/kanjivg_strokes.json` 取自 KanjiVG（CC BY-SA 3.0，Ulrich Apel），只取六個字並重新取樣，不會上線。
+
 ## 共用設定（所有遊戲同一套，不用登入）
 - `js/net_config.js`：TURN 中繼（Metered 免費方案）。
 - `js/cloud_config.js`：排行榜資料庫（Firebase 專案 sasa-games，Spark 免費、新加坡）。玩家是匿名身分，看不到登入畫面。

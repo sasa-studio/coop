@@ -1,0 +1,199 @@
+{
+ "hearts": 5,
+ "slowWhileWriting": 0.45,
+ "weakMul": 8,
+ "gradeMul": [1, 1.2, 1.5],
+ "healEvery": 10,
+ "spells": {
+  "火": {
+   "dmg": 0.9,
+   "targets": 3,
+   "burn": 3,
+   "color": "#ff7a3c"
+  },
+  "雨": {
+   "dmg": 0.5,
+   "targets": 99,
+   "wet": 8,
+   "color": "#4aa8e8"
+  },
+  "雷": {
+   "dmg": 1.5,
+   "targets": 1,
+   "color": "#ffd23c"
+  },
+  "風": {
+   "dmg": 0.5,
+   "targets": 99,
+   "push": 0.3,
+   "color": "#4fc7a4"
+  },
+  "冰": {
+   "dmg": 0.5,
+   "targets": 3,
+   "freeze": 2.5,
+   "color": "#8fdcf5"
+  },
+  "日": {
+   "dmg": 0.5,
+   "targets": 99,
+   "heal": 1,
+   "color": "#ffb21e"
+  }
+ },
+ "enemies": {
+  "hail": {
+   "name": "冰塊怪",
+   "hp": 6,
+   "weak": "火",
+   "travel": 11
+  },
+  "fog": {
+   "name": "霧霧怪",
+   "hp": 4,
+   "weak": "日",
+   "travel": 10
+  },
+  "heat": {
+   "name": "熱浪怪",
+   "hp": 4,
+   "weak": "雨",
+   "travel": 10
+  },
+  "slime": {
+   "name": "積水怪",
+   "hp": 10,
+   "weak": "雷",
+   "travel": 12
+  },
+  "cloud": {
+   "name": "烏雲怪",
+   "hp": 4,
+   "weak": "風",
+   "travel": 10.5
+  },
+  "swirl": {
+   "name": "旋風怪",
+   "hp": 4,
+   "weak": "冰",
+   "travel": 8.5
+  }
+ },
+ "waves": [
+  {
+   "teach": "火",
+   "tip": "冰塊怪怕熱。在玻璃上寫「火」",
+   "list": [
+    [0, "hail", 0.1],
+    [5, "hail", -0.6],
+    [6, "hail", 0.8]
+   ]
+  },
+  {
+   "teach": "日",
+   "tip": "太陽出來，霧就散了。寫「日」還會補血",
+   "list": [
+    [0, "fog", 0],
+    [4, "fog", 0.8],
+    [4.8, "fog", -0.7],
+    [7.5, "hail", 0.2]
+   ]
+  },
+  {
+   "teach": "雨",
+   "tip": "熱浪怪怕下雨。寫「雨」",
+   "list": [
+    [0, "heat", 0],
+    [4, "heat", -0.8],
+    [4.6, "heat", 0.1],
+    [5.2, "heat", 0.9],
+    [8, "fog", 0.4],
+    [9.5, "hail", -0.4]
+   ]
+  },
+  {
+   "teach": "雷",
+   "tip": "積水怪會導電。寫「雷」",
+   "list": [
+    [0, "slime", 0.2],
+    [6, "slime", -0.7],
+    [6.5, "slime", 0.1],
+    [7, "slime", 0.9],
+    [12, "heat", -0.3],
+    [13, "fog", 0.6]
+   ],
+   "hint": "先寫「雨」把大家淋濕，再寫「雷」會連鎖"
+  },
+  {
+   "teach": "風",
+   "tip": "把烏雲吹走。寫「風」",
+   "list": [
+    [0, "cloud", 0],
+    [4, "cloud", 0.9],
+    [4.5, "cloud", -0.6],
+    [7, "heat", 0.2],
+    [7.6, "heat", 0.9],
+    [10, "hail", -0.3],
+    [12, "fog", 0.5],
+    [13, "cloud", -0.8]
+   ]
+  },
+  {
+   "teach": "冰",
+   "tip": "旋風怪一結冰就轉不動。寫「冰」",
+   "list": [
+    [0, "swirl", 0.2],
+    [4, "swirl", -0.7],
+    [4.6, "swirl", 0.8],
+    [7, "fog", 0],
+    [9, "slime", 0.7],
+    [9.6, "slime", -0.4],
+    [12, "hail", 0.1],
+    [14, "swirl", 0.9]
+   ]
+  },
+  {
+   "tip": "全部一起來了。看頭上的字，牠怕什麼就寫什麼",
+   "list": [
+    [0, "hail", -0.7],
+    [0.6, "hail", 0.5],
+    [3, "heat", 0],
+    [3.5, "heat", 0.9],
+    [6.5, "slime", -0.5],
+    [7, "slime", 0.4],
+    [7.5, "slime", 0.9],
+    [11, "swirl", 0],
+    [12, "cloud", 0.8],
+    [14, "fog", -0.6],
+    [15.5, "heat", 0.3],
+    [17, "hail", -0.8],
+    [18, "swirl", 0.7]
+   ]
+  },
+  {
+   "tip": "颱風眼來了。牠怕的字會一直換",
+   "boss": true,
+   "list": []
+  }
+ ],
+ "boss": {
+  "name": "颱風眼",
+  "hp": 66,
+  "weakDmg": 6,
+  "otherDmg": 1,
+  "travel": 60,
+  "push": 0.06,
+  "summonEvery": 8.5,
+  "minions": [
+   "hail",
+   "heat",
+   "fog",
+   "slime",
+   "swirl",
+   "cloud"
+  ]
+ },
+ "wetBolt": 2.5,
+ "easierPerRetry": 0.15,
+ "easierMax": 0.45
+}
