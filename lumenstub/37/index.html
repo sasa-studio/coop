@@ -230,6 +230,23 @@
           }
       }
   </script>
+  <script>
+  // 大檔改抓壓縮過的版本，由瀏覽器解開
+  (() => {
+    if (!window.DecompressionStream) return;
+    const sizes = {'renpy.wasm': 23894229, 'renpy.data': 13992445}, plain = window.fetch.bind(window);
+    window.fetch = async (url, options) => {
+      const m = typeof url === 'string' && url.match(/(?:^|\/)(renpy\.(?:wasm|data))$/);
+      if (!m) return plain(url, options);
+      try {
+        const r = await plain(m[1].replace('.', '-') + '.bin');
+        if (r.ok && r.body) return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), { headers: {
+          'Content-Type': m[1].endsWith('wasm') ? 'application/wasm' : 'application/octet-stream', 'Content-Length': String(sizes[m[1]]) } });
+      } catch (e) { console.warn('改抓原檔', e); }
+      return plain(url, options);
+    };
+  })();
+  </script>
   <script src="renpy-pre.js"></script>
   <script async type="text/javascript" src="renpy.js"></script>
 <div id="demoNote" style="position:fixed;left:0;right:0;bottom:0;padding:10px 16px;background:#12383D;color:#FFF5DF;font:15px/1.5 sans-serif;text-align:center;pointer-events:none">Free demo of a Ren'Py template by Lumenstub. Artwork made with generative AI. The demo does not include a license to reuse its assets.</div>
