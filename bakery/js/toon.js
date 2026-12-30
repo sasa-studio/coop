@@ -53,7 +53,7 @@ const outlineUniforms = {
 };
 export function setOutlineResolution(w, h, dpr) {
   outlineUniforms.uRes.value.set(w * dpr, h * dpr);
-  outlineUniforms.uWidth.value = 3.4 * dpr;
+  outlineUniforms.uWidth.value = 2.6 * dpr;
 }
 
 const outlineCache = new Map();
@@ -77,7 +77,10 @@ export function outlineMaterial(scale = 1, color = INK) {
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uColor;
-      void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+      void main() {
+        gl_FragColor = vec4(uColor, 1.0);
+        #include <colorspace_fragment>
+      }`,
   });
   outlineCache.set(key, m);
   return m;

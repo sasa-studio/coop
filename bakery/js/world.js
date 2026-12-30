@@ -28,7 +28,7 @@ export class World {
     this.shake = new Spring(0, 300, 12);
     this.zoom = new Spring(1, 120, 16);
     this.chars = []; this.itemMeshes = new Map(); this.floorMeshes = new Map(); this.flyMeshes = [];
-    this.level = null; this.t = 0;
+    this.level = null; this.t = 0; this.tmpQ = new THREE.Quaternion();
     this.onEvent = null;
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -44,7 +44,11 @@ export class World {
   }
 
   clear() {
-    if (this.kitchen) this.scene.remove(this.kitchen.root);
+    if (this.kitchen) { this.scene.remove(this.kitchen.root); if (this.kitchen.dispose) this.kitchen.dispose(); }
+    // 遊行隊伍、警示格、目標亮框也要收：以前沒收，玩過夜市再進別關，牆邊會留著燈籠、地上會留著一條淡淡的格子
+    if (this.parade) this.scene.remove(this.parade.g);
+    for (const m of [...(this.paradeWarn || []), ...(this.highlights || [])]) this.scene.remove(m);
+    this.parade = null; this.paradeWarn = []; this.highlights = [];
     for (const c of this.chars) this.scene.remove(c.root);
     for (const m of this.itemMeshes.values()) m.mesh.parent && m.mesh.parent.remove(m.mesh);
     for (const m of this.floorMeshes.values()) this.scene.remove(m.mesh);
@@ -281,13 +285,13 @@ export class World {
       if (on && !this.parade.g.visible) { this.parade.g.visible = true; this.parade.x = -4; }
       if (this.parade.g.visible) {
         this.parade.x += dt * 2.6;
-        this.parade.floats.forEach((f, i) => { f.position.set(this.parade.x - i * 1.3, Math.abs(Math.sin(this.t * 5 + i)) * 0.12, this.parade.row + 0.5); f.rotation.z = Math.sin(this.t * 3 + i) * 0.1; });
+        this.parade.floats.forEach((f, i) => { f.position.set(this.parade.x - i * 1.3, Math.abs(Math.sin(this.t * 5 + i)) * 0.12, this.parade.row + 0.5); f.rotation.z = Math.sin(this.t * 3 + i) * 0.1; f.visible = f.position.x > -1.4 && f.position.x < this.W + 1.4; });
         if (!on && this.parade.x - 6 * 1.3 > this.W + 2) this.parade.g.visible = false;
         if (on && this.parade.x - 6 * 1.3 > this.W + 1) this.parade.x = -1; // 遊行還沒結束：隊伍接著來
       }
     }
-    // 招牌面向鏡頭（只轉水平）
-    if (k.boards) for (const b of k.boards) { const wp = b.parent.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.copy(wp.invert()); }
+    // 招牌正對鏡頭（12/30：以前只轉水平，左右兩邊的字看起來是斜的）；店名招牌釘在牆上，不轉
+    if (k.boards) for (const b of k.boards) { b.parent.getWorldQuaternion(this.tmpQ); b.quaternion.copy(this.tmpQ.invert()); if (!b.userData.flat) b.quaternion.multiply(this.camera.quaternion); }
     // 燈籠晃
     if (k.lamps) k.lamps.forEach((l, i) => { l.rotation.z = Math.sin(this.t * 1.6 + i) * 0.06; });
     // 目標格子的亮框
