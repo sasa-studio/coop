@@ -37,7 +37,7 @@ h1 { font-weight: 400; text-align: center; line-height: 1.06; paint-order: strok
 @media (min-aspect-ratio: 1/1) { #title .tw { align-items: stretch; } .menu { align-self: flex-end; margin-right: 3vw; } #title .art::after { background: radial-gradient(ellipse 52% 62% at 84% 100%, #0b1c30f2 35%, #0b1c3000); } }
 /* 手機直式：主視覺放上半部，沙沙和鯨魚都看得到 */
 @media (max-aspect-ratio: 1/1) {
-  #title .art img { object-position: 50% 62%; } .menu { display: flex; flex-direction: column; } .menu .btn { order: -1; } .menu .lead { margin: 14px 0 0; } #how { margin-top: 6px; } #title .art::after { background: linear-gradient(0deg, #0b1c30dd 20%, #0b1c3000 40%); } h1 b { font-size: clamp(40px, 13.4vw, 124px); } :lang(en) h1 b { font-size: 9.4vw; }
+  #title .art img { object-position: 50% 62%; } .menu { display: flex; flex-direction: column; } .menu .btn { order: -1; } .menu .lead { margin: 14px 0 0; font-size: min(18px, 4.55vw); } #how { margin-top: 6px; } #title .art::after { background: linear-gradient(0deg, #0b1c30dd 20%, #0b1c3000 40%); } h1 b { font-size: clamp(40px, 13.4vw, 124px); } :lang(en) h1 b { font-size: 9.4vw; }
   #cards { flex-direction: column; gap: 12px; width: min(430px, 100%); } .card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 9px 14px; } .card canvas { width: 88px; height: 88px; margin: 0; flex: none; } .card kbd { display: none; }
   #boss { top: calc(88px + var(--st)); width: 86vw; } #say { bottom: calc(4% + var(--sb)); font-size: 19px; z-index: 2; } #fo { bottom: calc(18.5% + var(--sb)); } #big { top: 40%; } #face { width: 56px; height: 56px; }
 }
