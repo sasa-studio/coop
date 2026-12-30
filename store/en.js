@@ -67,7 +67,7 @@ SasaI18n.add({
   '沙沙': 'Sasa',
   '沙沙的 LINE 貼圖': 'Sasa’s LINE stickers',
   'NT$42 起': 'From NT$42',
-  '天氣台、淡定回覆、吃貨日常…共 12 組，在 LINE 貼圖小舖。': 'Weather, chill replies, foodie days… 12 sets on the LINE Sticker Shop.',
+  '天氣台、淡定回覆、吃貨日常…15 組以上，在 LINE 貼圖小舖。': 'Weather, chill replies, foodie days… 15+ sets on the LINE Sticker Shop.',
   '沙沙與朋友們': 'Sasa & Friends',
   '沙沙和朋友們站成一排': 'Sasa and friends standing together',
   '角色介紹': 'Meet the cast',
