@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>沙沙與朋友們｜認識每一位夥伴</title>
+<meta name="description" content="絨鼠沙沙、倉鼠米米、樹蛙呱滴、守宮曬曬、台灣黑熊呼嚕、台灣藍鵲嘎嘎、石虎石石、賓士貓噹噹、刺蝟栗栗、薩摩耶棉棉。看看每一位的個性、口頭禪，和誰是好朋友。">
+<link rel="canonical" href="https://sasa-games.web.app/friends/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="沙沙與朋友們">
+<meta property="og:title" content="沙沙與朋友們｜認識每一位夥伴">
+<meta property="og:description" content="愛沙浴的沙沙、愛囤點心的米米、怕黑的黑熊呼嚕……來認識每一位，找找誰最像你。">
+<meta property="og:url" content="https://sasa-games.web.app/friends/">
+<meta property="og:image" content="https://sasa-games.web.app/friends/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffcf4a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="friends.css?v=1">
+<script type="importmap">{ "imports": { "three": "../bakery/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<header class="top">
+  <h1><a href="#sasa">沙沙與朋友們</a></h1>
+  <nav><a href="../store/#all">玩遊戲</a><a href="https://store.line.me/stickershop/author/6827043/zh-Hant" target="_blank" rel="noopener">LINE 貼圖</a></nav>
+</header>
+
+<main>
+  <section class="stage" id="stage" aria-live="polite">
+    <div class="who">
+      <h2 id="name"></h2>
+      <p class="species" id="species"></p>
+      <p class="intro" id="intro"></p>
+      <ul class="traits" id="traits"></ul>
+      <p class="born" id="born" hidden></p>
+    </div>
+    <div class="play">
+      <p class="bubble" id="bubble"></p>
+      <button class="figure" id="figure" type="button"><img id="pic" alt="" width="820" height="820"></button>
+      <canvas id="view" hidden></canvas>
+      <i class="mound" aria-hidden="true"></i>
+      <div class="faces" id="faces" role="group" aria-label="換表情"></div>
+    </div>
+    <button class="step prev" id="prev" type="button" aria-label="上一位"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="step next" id="next" type="button" aria-label="下一位"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </section>
+
+  <nav class="line" id="line" aria-label="選一位夥伴"></nav>
+
+  <section class="more">
+    <div class="bonds">
+      <h3 id="bonds-title"></h3>
+      <ul id="bonds"></ul>
+    </div>
+    <div class="games">
+      <h3 id="games-title"></h3>
+      <ul id="games"></ul>
+    </div>
+  </section>
+</main>
+
+<footer id="foot">
+  <p><a href="../store/">沙漏工作室所有作品</a><a href="../mini/">沙沙小檢定</a><a href="https://www.threads.com/@sasa.and.friends" target="_blank" rel="noopener">Threads</a></p>
+</footer>
+
+<noscript><p class="nojs">這一頁要開啟 JavaScript 才看得到每一位夥伴。</p></noscript>
+<script type="module" src="friends.js?v=1"></script>
+<!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
+<script src="../js/line_promo.js?v=20261218" data-into="#foot"></script>
+<script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('friends', { '3d': '[data-face="3d"]' })).catch(() => {});</script>
+</body>
+</html>

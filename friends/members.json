@@ -1,0 +1,534 @@
+{
+  "games": {
+    "coop": {
+      "name": "沙沙與呼嚕",
+      "kind": "雙人合作",
+      "url": "../",
+      "img": "../store/art/coop.webp"
+    },
+    "bakery": {
+      "name": "沙沙麵包坊",
+      "kind": "1～4 人",
+      "url": "../bakery/",
+      "img": "../store/art/bakery.webp"
+    },
+    "survive": {
+      "name": "沙沙生存",
+      "kind": "動作",
+      "url": "../survive/",
+      "img": "../store/art/survive.webp"
+    },
+    "moba": {
+      "name": "沙沙推塔隊",
+      "kind": "五對五",
+      "url": "../moba/",
+      "img": "../store/art/moba.webp"
+    },
+    "rts": {
+      "name": "沙漏紀元",
+      "kind": "即時戰略",
+      "url": "../rts/",
+      "img": "../store/art/rts.webp"
+    },
+    "fight": {
+      "name": "沙沙好朋友格鬥",
+      "kind": "一對一",
+      "url": "../fight/",
+      "img": "../fight/og.jpg"
+    },
+    "desk": {
+      "name": "沙沙陪你專注",
+      "kind": "番茄鐘",
+      "url": "../desk/",
+      "img": "../store/art/desk_wide.webp"
+    }
+  },
+  "members": [
+    {
+      "id": "sasa",
+      "name": "沙沙",
+      "species": "絨鼠",
+      "role": "",
+      "color": "#ffcf4a",
+      "sand": "#eba92c",
+      "intro": "圓滾滾的一隻絨鼠，常被認成龍貓。每天都要洗沙浴，天氣一熱就攤平，太陽下山以後才真的醒過來。",
+      "traits": [
+        "愛乾淨",
+        "怕熱",
+        "夜貓子"
+      ],
+      "lines": [
+        "剛洗完沙浴，全身鬆鬆的",
+        "今天好熱，我先躺一下",
+        "晚上才是我的早上"
+      ],
+      "scale": 1.0,
+      "birthday": "09-09",
+      "zodiac": "處女座",
+      "model": null,
+      "games": [
+        {
+          "id": "coop",
+          "note": "主角，會用沙浴翻滾"
+        },
+        {
+          "id": "survive",
+          "note": "隊長，丟橡實打頭陣"
+        },
+        {
+          "id": "moba",
+          "note": "衝進去轉圈圈"
+        }
+      ]
+    },
+    {
+      "id": "mimi",
+      "name": "米米",
+      "species": "倉鼠",
+      "role": "",
+      "color": "#ff8d78",
+      "sand": "#e2604d",
+      "intro": "行動派，想到就去做。口袋裡什麼都掏得出來，存糧永遠比需要的多一份，因為有一份是留給朋友的。",
+      "traits": [
+        "行動派",
+        "愛囤東西",
+        "好吃的分你一半"
+      ],
+      "lines": [
+        "瓜子剝好了，分你一半",
+        "還好我囤了兩份點心",
+        "冰箱那顆布丁留給你"
+      ],
+      "scale": 0.8,
+      "birthday": "07-02",
+      "zodiac": "巨蟹座",
+      "model": "../bakery/models/mimi.glb",
+      "games": [
+        {
+          "id": "coop",
+          "note": "在地底糧倉跟沙沙搭檔"
+        },
+        {
+          "id": "survive",
+          "note": "瓜子連發，撿東西又快又遠"
+        },
+        {
+          "id": "moba",
+          "note": "躲後面一直射"
+        }
+      ]
+    },
+    {
+      "id": "guadi",
+      "name": "呱滴",
+      "species": "樹蛙",
+      "role": "",
+      "color": "#f9a3c4",
+      "sand": "#de7299",
+      "intro": "別人看到下雨會嘆氣，呱滴看到下雨會唱歌。句子都很短，結尾常常多一聲「呱」。",
+      "traits": [
+        "樂天",
+        "愛唱歌",
+        "下雨天最有精神"
+      ],
+      "lines": [
+        "滴答滴答，輪到我唱了",
+        "做完啦，呱呱呱！",
+        "荷葉傘下還有位子"
+      ],
+      "scale": 0.72,
+      "birthday": "02-02",
+      "zodiac": "水瓶座",
+      "model": "../bakery/models/guadi.glb",
+      "games": [
+        {
+          "id": "coop",
+          "note": "在荷花池跟沙沙搭檔"
+        },
+        {
+          "id": "rts",
+          "note": "帶領荷花池，泡泡打得遠"
+        },
+        {
+          "id": "moba",
+          "note": "舌頭把人拉過來"
+        }
+      ]
+    },
+    {
+      "id": "shaishai",
+      "name": "曬曬",
+      "species": "守宮",
+      "role": "",
+      "color": "#ff9f45",
+      "sand": "#dd7420",
+      "intro": "整天趴在有太陽的那面牆上，看起來在發呆，其實整條街的動靜都看在眼裡。講話慢悠悠，什麼都能拿太陽打比方。",
+      "traits": [
+        "慵懶",
+        "愛曬太陽",
+        "觀察力超強"
+      ],
+      "lines": [
+        "今天換我當小太陽",
+        "太陽收工了，你也可以",
+        "一起伸個懶腰曬曬背"
+      ],
+      "scale": 0.78,
+      "birthday": "08-12",
+      "zodiac": "獅子座",
+      "model": "../bakery/models/shaishai.glb",
+      "games": [
+        {
+          "id": "coop",
+          "note": "在老街爬牆，還能當踏板"
+        },
+        {
+          "id": "survive",
+          "note": "用陽光射線，天冷會變慢"
+        },
+        {
+          "id": "moba",
+          "note": "太陽一曬全場燙"
+        }
+      ]
+    },
+    {
+      "id": "hulu",
+      "name": "呼嚕",
+      "species": "台灣黑熊",
+      "role": "",
+      "color": "#c3aef5",
+      "sand": "#977bd6",
+      "sink": 0.05,
+      "intro": "大家裡面體型最大、講話最小聲的一位。愛吃又愛睏，力氣大得能抱起所有人，但是燈一關就會怕。",
+      "traits": [
+        "溫柔",
+        "愛吃又愛睏",
+        "力氣大但怕黑"
+      ],
+      "lines": [
+        "靠過來，肩膀借你",
+        "哈欠傳給你，去睡吧",
+        "雨聲配呼嚕，剛剛好"
+      ],
+      "scale": 1.32,
+      "birthday": "05-05",
+      "zodiac": "金牛座",
+      "model": "../bakery/models/hulu.glb",
+      "games": [
+        {
+          "id": "coop",
+          "note": "2P，把沙沙抱起來丟過去"
+        },
+        {
+          "id": "fight",
+          "note": "跟沙沙一對一"
+        },
+        {
+          "id": "moba",
+          "note": "抱住就不放"
+        }
+      ]
+    },
+    {
+      "id": "gaga",
+      "name": "嘎嘎",
+      "species": "台灣藍鵲",
+      "role": "",
+      "color": "#dbe35a",
+      "sand": "#adb72c",
+      "intro": "鎮上的消息都從嘎嘎這裡開始傳。講話像在播快報，藏不住祕密，最會把大家湊在一起。",
+      "traits": [
+        "消息靈通",
+        "愛揪團",
+        "藏不住話"
+      ],
+      "lines": [
+        "快報！你又完成一輪",
+        "揪團喝水，誰要跟？",
+        "你先忙，八卦等等講"
+      ],
+      "scale": 0.9,
+      "birthday": "06-06",
+      "zodiac": "雙子座",
+      "model": "../bakery/models/gaga.glb",
+      "games": [
+        {
+          "id": "coop",
+          "note": "在風之山谷背著沙沙滑翔"
+        },
+        {
+          "id": "survive",
+          "note": "雷鳴廣播，嗓門超大"
+        },
+        {
+          "id": "moba",
+          "note": "飛進飛出不給打"
+        }
+      ]
+    },
+    {
+      "id": "shishi",
+      "name": "石石",
+      "species": "石虎",
+      "role": "",
+      "color": "#4d56ad",
+      "sand": "#343b85",
+      "dark": true,
+      "intro": "白天很少看到，晚上才出來走動。話很少，一次只說一件事，可是你需要的時候，石石通常已經在旁邊了。",
+      "traits": [
+        "酷酷的",
+        "夜行",
+        "默默守著朋友"
+      ],
+      "lines": [
+        "做一件就好。我守著",
+        "做得好。我有看到",
+        "傘拿去，我等雨停"
+      ],
+      "scale": 1.0,
+      "birthday": "11-11",
+      "zodiac": "天蠍座",
+      "model": "../bakery/models/shishi.glb",
+      "games": [
+        {
+          "id": "survive",
+          "note": "旋風葉刃，衝刺又快又輕"
+        },
+        {
+          "id": "moba",
+          "note": "躲起來偷襲"
+        },
+        {
+          "id": "bakery",
+          "note": "一起顧烤箱"
+        }
+      ]
+    },
+    {
+      "id": "dangdang",
+      "name": "噹噹",
+      "species": "賓士貓",
+      "role": "沙丘鎮鐘樓的守鐘員",
+      "color": "#45bfb0",
+      "sand": "#2a9d91",
+      "intro": "每天準時敲鐘的小紳士，黑蝴蝶結從來沒有歪過。計畫表排得很滿，只要有一格亂掉，就會在原地轉圈。",
+      "traits": [
+        "超守時",
+        "有禮貌",
+        "計畫一亂就轉圈"
+      ],
+      "lines": [
+        "準時，是一種溫柔。",
+        "休息也在計畫裡喔",
+        "睡覺這格別再往後挪囉"
+      ],
+      "scale": 1.0,
+      "birthday": "10-10",
+      "zodiac": "天秤座",
+      "model": "../bakery/models/dangdang.glb",
+      "games": [
+        {
+          "id": "rts",
+          "note": "請沙沙幫忙修好分沙漏"
+        },
+        {
+          "id": "moba",
+          "note": "時間到了就給我停"
+        },
+        {
+          "id": "bakery",
+          "note": "一起顧烤箱"
+        }
+      ]
+    },
+    {
+      "id": "lili",
+      "name": "栗栗",
+      "species": "刺蝟",
+      "role": "沙丘鎮仙人掌花圃主人",
+      "color": "#86cc7a",
+      "sand": "#569f4c",
+      "intro": "一緊張就縮成一顆栗子球，頭上的小花會露在外面。慢熟，但是熟了以後，吐槽又短又準。",
+      "traits": [
+        "害羞",
+        "細心",
+        "熟了很會吐槽"
+      ],
+      "lines": [
+        "我、我先縮一下……",
+        "刺是軟的啦，可以抱。",
+        "要看我頭上的小花嗎"
+      ],
+      "scale": 0.72,
+      "birthday": "03-03",
+      "zodiac": "雙魚座",
+      "model": "../bakery/models/lili.glb",
+      "games": [
+        {
+          "id": "moba",
+          "note": "刺刺的別碰我"
+        },
+        {
+          "id": "bakery",
+          "note": "一起顧烤箱"
+        },
+        {
+          "id": "desk",
+          "note": "在螢幕角落陪你專心"
+        }
+      ]
+    },
+    {
+      "id": "mianmian",
+      "name": "棉棉",
+      "species": "薩摩耶",
+      "role": "沙丘鎮沙橇快遞員",
+      "color": "#74c1f7",
+      "sand": "#3f94d3",
+      "intro": "包裹送到門口，會多附一個抱抱。跑太快常常煞不住，天氣一熱就開始掉毛，整條路都知道棉棉來過。",
+      "traits": [
+        "超級熱情",
+        "愛抱抱",
+        "怕熱會掉毛"
+      ],
+      "lines": [
+        "包裹到——還有一個抱抱！",
+        "好熱……我的毛要融化了。",
+        "手空了嗎？摸摸我嘛"
+      ],
+      "scale": 1.3,
+      "birthday": "12-07",
+      "zodiac": "射手座",
+      "model": "../bakery/models/mianmian.glb",
+      "games": [
+        {
+          "id": "coop",
+          "note": "在雪原跟沙沙搭檔衝刺"
+        },
+        {
+          "id": "moba",
+          "note": "熱情抱抱停不下來"
+        },
+        {
+          "id": "bakery",
+          "note": "一起顧烤箱"
+        }
+      ]
+    }
+  ],
+  "bonds": [
+    {
+      "who": [
+        "sasa",
+        "dangdang"
+      ],
+      "text": "鄰居兼作息冤家。每晚十點敲睡覺鐘，沙沙假裝沒聽到。"
+    },
+    {
+      "who": [
+        "sasa",
+        "lili"
+      ],
+      "text": "夜行好友。半夜一起散步看星星，沙沙嫌刺會勾到沙。"
+    },
+    {
+      "who": [
+        "sasa",
+        "mianmian"
+      ],
+      "text": "怕熱聯盟。一起躲太陽，但沙沙受不了棉棉掉毛。"
+    },
+    {
+      "who": [
+        "sasa",
+        "hulu"
+      ],
+      "text": "搬金沙的搭檔。一個跑得快，一個搬得動。"
+    },
+    {
+      "who": [
+        "sasa",
+        "shaishai"
+      ],
+      "text": "一個怕熱，一個追著太陽跑，剛好相反的好朋友。"
+    },
+    {
+      "who": [
+        "mimi",
+        "lili"
+      ],
+      "text": "常常互換種子。"
+    },
+    {
+      "who": [
+        "hulu",
+        "lili"
+      ],
+      "text": "栗栗的多肉，就種在呼嚕的沙瓶裡。"
+    },
+    {
+      "who": [
+        "hulu",
+        "mianmian"
+      ],
+      "text": "棉棉幫沙瓶小舖送貨。"
+    },
+    {
+      "who": [
+        "shaishai",
+        "lili"
+      ],
+      "text": "一個曬太陽，一個躲太陽。"
+    },
+    {
+      "who": [
+        "gaga",
+        "dangdang"
+      ],
+      "text": "號外要等噹噹報時才發。"
+    },
+    {
+      "who": [
+        "gaga",
+        "mianmian"
+      ],
+      "text": "棉棉送貨，順路幫嘎嘎發號外。"
+    },
+    {
+      "who": [
+        "shishi",
+        "dangdang"
+      ],
+      "text": "石石半夜溜上鐘樓頂吹風，噹噹裝沒看到。"
+    },
+    {
+      "who": [
+        "sasa",
+        "mimi"
+      ],
+      "text": "好朋友。沙沙忘記帶點心的時候，米米口袋裡一定有。"
+    },
+    {
+      "who": [
+        "sasa",
+        "guadi"
+      ],
+      "text": "好朋友。下雨天沙沙躲屋簷，呱滴在外面唱歌。"
+    },
+    {
+      "who": [
+        "sasa",
+        "gaga"
+      ],
+      "text": "好朋友。沙沙白天在睡，消息都等嘎嘎來講。"
+    },
+    {
+      "who": [
+        "sasa",
+        "shishi"
+      ],
+      "text": "好朋友。兩個都是晚上才有精神。"
+    }
+  ]
+}

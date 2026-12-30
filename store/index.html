@@ -208,6 +208,11 @@ footer { align-items: center; max-width: 1200px; margin: 0 auto; padding: 26px 2
     <div class="meta"><b>沙沙的 LINE 貼圖</b><span>NT$42 起</span></div>
     <p>天氣台、淡定回覆、吃貨日常…共 12 組，在 LINE 貼圖小舖。</p>
   </a>
+  <a class="item" data-c="sasa" href="../friends/">
+    <div class="pic"><img src="../friends/og.jpg" alt="沙沙和朋友們站成一排" loading="lazy"></div>
+    <div class="meta"><b>沙沙與朋友們</b><span>角色介紹</span></div>
+    <p>認識每一位夥伴：個性、生日星座、口頭禪，還有誰跟誰最要好。</p>
+  </a>
   <a class="item" data-c="sasa" href="../mini/calendar/sasa-weather-2027-free.pdf" download>
     <div class="pic"><div class="center"><img src="../mini/art/sasa_wow2.webp" alt="沙沙" loading="lazy"></div><i class="badge">免費</i></div>
     <div class="meta"><b>2027 沙沙天氣手帳</b><span>免費</span></div>
@@ -329,7 +334,7 @@ document.querySelectorAll('.filters button').forEach((b) => b.addEventListener('
 const h = location.hash.slice(1);
 show(['gift', 'shop', 'made', 'sasa', 'play'].includes(h) ? h : 'all');
 </script>
-<script src="en.js?v=20261229a"></script>
+<script src="en.js?v=20261230a"></script>
 <script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
 <script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('store', { print: 'a[href="../print/"]' })).catch(() => {});</script>
 </body>
