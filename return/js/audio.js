@@ -12,7 +12,7 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime(k === 'sand' ? 420 : 1500, t, 0.6); bandF.Q.value = k === 'sand' ? 1.1 : 0.35; } // 雨聲換成風聲
+let air0 = 'rain'; export function air(k) { if (!ac || k === air0) return; air0 = k; const t = ac.currentTime; bandF.frequency.setTargetAtTime({ sand: 420, snow: 760 }[k] || 1500, t, 0.6); bandF.Q.value = { sand: 1.1, snow: 0.8 }[k] || 0.35; } // 雨聲換成風聲
 export function rain(v) { if (amb) amb.gain.setTargetAtTime(0.028 + v * 0.045, ac.currentTime, 0.6); }
 export function hush(v) { if (mus) mus.gain.setTargetAtTime(v ? 0.07 : 0.22, ac.currentTime, 0.05); } // 畫圈慢動作時音樂退後
 function T(f, t, d, { type = 'sine', v = 0.2, to = 0, dst = out, a = 0.005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + 0.02); }
@@ -28,6 +28,8 @@ const FX = {
   wall: (t) => { [1047, 1568, 2093].forEach((f, k) => T(f, t + k * 0.03, 0.35, { v: 0.07 })); H(t, 0.2, { f: 5000, v: 0.05 }); },
   block: (t) => { T(1568, t, 0.12, { to: 1000, v: 0.09, type: 'triangle' }); H(t, 0.06, { f: 4200, v: 0.1 }); },
   dash: (t) => H(t, 0.22, { f: 600, to: 2400, q: 1.4, v: 0.2 }), evade: (t) => [1319, 1760].forEach((f, k) => T(f, t + k * 0.05, 0.2, { v: 0.09 })),
+  ram: (t) => { H(t, 0.9, { f: 260, to: 1100, q: 1.2, v: 0.5, a: 0.12 }); T(70, t, 0.8, { to: 150, v: 0.4, type: 'triangle' }); },
+  smash: (t) => { H(t, 0.5, { f: 260, to: 50, v: 0.9, type: 'lowpass' }); [2093, 2637, 3136, 2349, 1760, 3520].forEach((f, k) => T(f, t + k * 0.035, 0.3, { v: 0.08, type: 'triangle' })); H(t + 0.03, 0.35, { f: 6000, to: 2500, v: 0.25 }); T(98, t, 0.5, { to: 36, v: 0.5 }); },
   chain: (t) => { H(t, 0.5, { f: 500, to: 1500, q: 2.4, v: 0.16, a: 0.12 }); [0, 1, 2, 3].forEach((k) => T(520 - k * 60, t + k * 0.06, 0.09, { to: 300, v: 0.06, type: 'triangle' })); },
   reverse: (t, i = 6) => { H(t, 0.45, { f: 3000, to: 500, q: 2, v: 0.26, a: 0.2 }); for (let k = 0; k < Math.min(9, i); k++) T(PEN[4 + k], t + k * 0.04, 0.22, { v: 0.09, type: 'triangle' }); },
   fire: (t) => { T(300 + Math.random() * 60, t, 0.13, { to: 150, v: 0.1 }); H(t, 0.09, { f: 700, v: 0.12 }); },
@@ -50,6 +52,9 @@ const SONG = {
   // 狐王：沙漠小調（E 弗里吉安），音樂盒換成跳躍的節奏
   wavefox: { bpm: 112, ch: [[165, 247, 330, 415], [175, 262, 349, 440], [165, 247, 330, 415], [147, 220, 294, 349]], mel: [3, -1, 4, 3, -1, 2, 3, -1, 4, 5, -1, 4, 3, 2, -1, 0], pen: 1, bass: 1, hat: 1 },
   bossfox: { bpm: 146, ch: [[165, 247, 330, 415], [175, 262, 349, 440], [147, 220, 294, 349], [165, 208, 247, 330]], mel: [4, -1, 5, 4, 3, -1, 2, 3, 6, 5, -1, 4, 3, 4, 2, 0], pen: 1, bass: 1, drum: 1, hat: 1 },
+  // 海象王：搖搖晃晃的船歌，暴走時踩著重拍
+  wavewalrus: { bpm: 100, ch: [[147, 220, 294, 370], [165, 247, 330, 392], [196, 247, 294, 392], [220, 277, 330, 440]], mel: [5, -1, 4, 5, 7, -1, 5, -1, 4, 2, -1, 4, 5, -1, -1, 4], bass: 1, hat: 1 },
+  bosswalrus: { bpm: 132, ch: [[147, 220, 294, 349], [131, 196, 262, 330], [117, 175, 233, 294], [110, 165, 220, 277]], mel: [5, -1, 5, 4, 5, 7, -1, 5, 4, -1, 2, 4, 5, 4, 2, 1], bass: 1, drum: 1, hat: 1 },
   boss: { bpm: 138, ch: [[165, 247, 330, 392], [156, 247, 311, 370], [131, 196, 262, 330], [123, 185, 247, 311]], mel: [4, 4, -1, 7, 5, -1, 4, 5, 8, -1, 7, 5, -1, 4, 2, 4], bass: 1, drum: 1, hat: 1 },
 };
 export function music(m) { if (m !== mood) { mood = m; n = 0; } }
