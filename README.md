@@ -76,7 +76,7 @@
 - 三位大王（12/30 起）：`data/game.json` 的 `levels` 每位一份（場地前綴 `arena`、圖 `sheet`、天氣 `theme`、關卡 `stages`）。風輪狐王（沙塵風車鎮）的沙彈一整串走同一條路，最前面那顆帶風車；圈到它整串沿原路倒退（`shootChain`、`reverse`），只圈到後面的只會消掉。領頭的被擋掉時由下一顆接手。加一位大王：`levels` 加一份、`arenas` 加兩個、`main.js` 的 `ART` 與 `ORDER`、`render.js` 的畫法。
 - 破冰海象王（凍結碼頭）吐的冰球會滾到地上停住，圈起來變冰柱（6 秒、最多 3 根）；牠照預警線衝過來撞到冰柱會暈，並掉出紅色碎冰讓人接著圈（`openLane`、`ram`、`freeze`）。預警線上一定補一顆圈得到的冰球。
 - 發條鐘鴞王（黃昏鐘塔）吐的齒輪有轉向：紅的順時針、白的逆時針，圈要順著箭頭畫才收得到（`turnOf`、`fits`）；畫反了只會讓齒輪愣 0.45 秒，不扣血。同一把齒輪共用一個大箭頭，散開才各畫各的。輔助模式（assist > 2）不分方向。
-- 回音蝠王（水晶洞窟）：音泡圈起來會存進魔杖（`listen`，最多兩段、9 秒），再畫出同樣的形狀（`readTune`：直線、V、W）變成音波還回去（`play`）；3.2 秒內接著唱兩段＝合唱，大王會暈。畫錯不會失去聲音。直式場景補好前先不放進 `ORDER`。
+- 回音蝠王（水晶洞窟）：音泡圈起來會存進魔杖（`listen`，最多兩段、9 秒），再畫出同樣的形狀（`readTune`：直線、V、W）變成音波還回去（`play`）；3.2 秒內接著唱兩段＝合唱，大王會暈。畫錯不會失去聲音。
 - 難度：每位大王的 `heat`（出手密度）、`tough`（耐打）寫在 `data/game.json`；大王認真版再乘 `hard`，而且每階段直接用下一階段的招式，沒打贏普通版不能玩。
 - 三顆星：打贏、沒輸過、被打 3 次以內，存在 `sv.stars`（位元 1、2、4；認真版的鍵多一個 `!`）。大王連戰：打贏三位解鎖，每位只打最後階段，愛心和強化帶著走。計數代號 returnhard、returnrush、returnrushend。
 - 圖用 `tools/cut_fox.py`、`cut_dunes.py`、`cut_walrus.py`、`cut_flyers.py`（會飛的大王）切。計數代號多了 returnfox、returnwalrus、returnowl（開打），returnfoxend、returnwalrusend、returnowlend（打贏）。
