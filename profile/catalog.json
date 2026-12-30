@@ -1,0 +1,48 @@
+{
+  "_說明": "跨遊戲共用角色的規則表：哪些事蹟給多少沙幣、多少素質，有哪些裝扮。只准新增或調高，不准刪除或調低（已經玩過的人沙幣會變少）。",
+  "v": 1,
+  "nameMax": 12,
+  "friends": ["sasa", "hulu", "mimi", "guadi", "gaga", "shaishai", "shishi"],
+  "traits": {
+    "_說明": "素質最多 max 點，同一款遊戲最多給 perGame 點，所以要玩好幾款才練得滿。effect＝每一點的效果，全部練滿也只有 10%。",
+    "max": 10, "perGame": 4, "effect": 0.01,
+    "list": {
+      "brave": { "name": "勇氣", "use": "攻擊類" },
+      "vigor": { "name": "體力", "use": "血量、耐力類" },
+      "nimble": { "name": "靈巧", "use": "速度、冷卻、手速類" },
+      "luck": { "name": "幸運", "use": "掉寶、獎勵類" }
+    }
+  },
+  "games": {
+    "magic": {
+      "name": "沙沙魔法陣", "sale": "dlc",
+      "feats": {
+        "_說明": "coin＝每次給的沙幣，max＝最多算幾次，trait＝練哪個素質，per＝每幾次給一點（預設 1）",
+        "lord_kslime": { "name": "第一次打倒水滴王", "coin": 50, "max": 1, "trait": "brave" },
+        "lord_monkey": { "name": "第一次打倒山大王", "coin": 50, "max": 1, "trait": "brave" },
+        "lord_frost": { "name": "第一次打倒冰霜巨怪", "coin": 50, "max": 1, "trait": "brave" },
+        "lord_kcloud": { "name": "第一次打倒烏雲王", "coin": 50, "max": 1, "trait": "brave" },
+        "world_typhoon": { "name": "第一次打倒颱風眼", "coin": 200, "max": 1, "trait": "luck" },
+        "level": { "name": "升級", "coin": 5, "max": 30, "trait": "vigor", "per": 7 },
+        "sigils": { "name": "收集不同的魔法陣圖", "coin": 10, "max": 16, "trait": "nimble", "per": 4 },
+        "elite": { "name": "打倒菁英怪", "coin": 1, "max": 100, "trait": "luck", "per": 30 }
+      }
+    }
+  },
+  "items": {
+    "_說明": "可以穿到別款遊戲的裝扮。沒有 price＝只能在遊戲裡撿到；只有外觀，不帶攻擊力。",
+    "hat.leaf": { "slot": "hat", "name": "葉子帽" },
+    "hat.wizard": { "slot": "hat", "name": "尖尖帽" },
+    "hat.rain": { "slot": "hat", "name": "雨帽" },
+    "cape.red": { "slot": "cape", "name": "紅披風" },
+    "cape.blue": { "slot": "cape", "name": "藍披風" },
+    "cape.moss": { "slot": "cape", "name": "青苔披風" },
+    "wand.twig": { "slot": "wand", "name": "樹枝魔杖" },
+    "wand.ember": { "slot": "wand", "name": "火苗魔杖" },
+    "wand.icicle": { "slot": "wand", "name": "冰晶魔杖" },
+    "wand.bolt": { "slot": "wand", "name": "閃電魔杖" },
+    "wand.feather": { "slot": "wand", "name": "藍羽魔杖" },
+    "wand.star": { "slot": "wand", "name": "星星魔杖" },
+    "wand.shell": { "slot": "wand", "name": "貝殼魔杖" }
+  }
+}
