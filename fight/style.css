@@ -170,7 +170,7 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
 
 /* 2026-12-31 選角畫面：拿掉大白卡，兩位選手直接站上沙浴場，選中的那位擺勝利姿勢。
  * 橫拿：左沙沙、右呼嚕、中間選難度和開打；直拿：兩位在上面、按鈕在下面。 */
-.stage { padding: 0; background: url(art/bg_sandbath.webp) center / cover no-repeat; overflow: hidden; }
+.stage { padding: 0; background: url(art/bg_select.webp) center / cover no-repeat; overflow: hidden; }
 .stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 62%, rgba(255, 240, 205, .28), transparent 55%), linear-gradient(rgba(70, 34, 18, .42), transparent 34%); }
 .stage .panel { position: absolute; inset: 0; width: auto; max-width: none; border: 0; border-radius: 0; background: none; box-shadow: none; padding: max(10px, 2.4vh) 3vw max(10px, 1.6vh);
   display: grid; grid-template-columns: 1fr minmax(290px, 29vw) 1fr; grid-template-rows: auto auto 1fr auto auto auto auto; column-gap: 1.5vw; }
@@ -195,8 +195,8 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
 .stage .diffs { justify-self: center; padding: 6px 14px 8px; border-radius: 20px; background: rgba(255, 248, 234, .88); }
 .stage .diffs .lbl { width: 100%; font-size: clamp(14px, 2vh, 20px); }
 .stage .chip { font-size: clamp(16px, 2.2vh, 23px); }
-.stage .card b { font-size: clamp(22px, 3.4vh, 38px); }
-.stage .card small, .stage .card .moves i { font-size: clamp(12px, 1.9vh, 19px); }
+.stage .card b { font-size: clamp(24px, 4vh, 44px); }
+.stage .card small, .stage .card .moves i { font-size: clamp(13px, 2.25vh, 23px); }
 .stage .card .medals { font-size: clamp(11px, 1.7vh, 17px); }
 .stage .acts { grid-row: 5; flex-wrap: wrap; gap: 10px 8px; margin-top: 14px; }
 .stage .acts .btn { flex: 1 1 40%; font-size: clamp(17px, 2.4vh, 26px); padding: 8px 10px; box-shadow: 0 4px 0 var(--ink); }
@@ -214,8 +214,9 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
   .stage .diffs { flex-wrap: nowrap; padding: 4px 10px; }
   .stage .diffs .lbl { width: auto; font-size: 13px; }
   .stage .chip { font-size: 14px; padding: 2px 11px; }
-  .stage .card b { font-size: 19px; }
-  .stage .card .moves i { font-size: 11px; padding: 0 5px; }
+  .stage .card b { font-size: 21px; }
+  .stage .card .moves i { font-size: 13px; padding: 0 5px; }
+  .stage .card .medals { display: none; }
   .stage .acts { margin-top: 8px; gap: 8px; }
   .stage .acts .btn { font-size: 15px; padding: 6px 8px; }
   .stage .acts #go { font-size: 22px; padding: 6px 0; }
@@ -232,7 +233,8 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
   .stage .diffs, .stage .acts, .stage .sasa-line { grid-column: 1 / -1; }
   .stage .diffs { margin-top: 18px; flex-wrap: nowrap; }
   .stage .diffs .lbl { width: auto; }
-  .stage .card b { font-size: 22px; }
+  .stage .card b { font-size: 24px; }
+  .stage .card .moves i { font-size: 13px; }
   .stage .acts { width: min(100%, 440px); justify-self: center; }
   .stage .keys { display: none; }
 }
@@ -243,3 +245,6 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
   .stage .acts { margin-top: 8px; gap: 8px; }
   .stage .sasa-line { margin-top: 8px; }
 }
+
+/* 四招排成兩排兩個，不要三個一排、一個落單 */
+.stage .card .moves { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 3px 6px; }

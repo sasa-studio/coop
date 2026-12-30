@@ -1177,8 +1177,10 @@ export class Renderer {
     // 影子（站在地上才畫）
     if (p.state === 'play' && !p.carried) {
       const gy = this.groundBelow(p);
-      if (gy !== null) { const [, gsy] = this.toScreen(p.x, gy), dist = gy - p.y, k = Math.max(0.3, 1 - dist / 6); c.fillStyle = 'rgba(58,42,30,.2)'; c.beginPath(); c.ellipse(sx, gsy, p.w * S * 0.6 * k, S * 0.1 * k, 0, 0, 7); c.fill(); }
+      if (gy !== null) { const [, gsy] = this.toScreen(p.x, gy), dist = gy - p.y, k = Math.max(0.3, 1 - dist / 6); c.fillStyle = 'rgba(40,26,18,.34)'; c.beginPath(); c.ellipse(sx, gsy, p.w * S * 0.66 * k, S * 0.12 * k, 0, 0, 7); c.fill(); }
     }
+    // 背後一圈淡淡的亮光：水岸、黃昏、夜晚的背景都分得出角色（圖先畫好一張，每格只貼上）
+    if (p.state === 'play') { const g = this.halo || (this.halo = haloArt()), w = hpx * 1.5; c.drawImage(g, sx - w / 2, sy - hpx * 0.5 - w * 0.55, w, w * 1.1); }
     c.save();
     if (pose === 'bubble') {
       const r = S * (0.95 + 0.06 * Math.sin(this.time * 4)), wob = f.bubbleWob.value;
@@ -1511,6 +1513,12 @@ function pill(c, x, y, w, h, fill = PAPER) {
   c.fillStyle = fill; c.strokeStyle = INK; c.lineWidth = 5;
   c.save(); c.shadowColor = '#ffffff'; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill(); c.restore();
   c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.stroke();
+}
+function haloArt() {
+  const n = 128, a = document.createElement('canvas'); a.width = a.height = n;
+  const x = a.getContext('2d'), g = x.createRadialGradient(n / 2, n / 2, n * 0.12, n / 2, n / 2, n / 2);
+  g.addColorStop(0, 'rgba(255,250,236,.55)'); g.addColorStop(0.55, 'rgba(255,250,236,.3)'); g.addColorStop(1, 'rgba(255,250,236,0)');
+  x.fillStyle = g; x.fillRect(0, 0, n, n); return a;
 }
 function outlined(c, txt, x, y, size, fill, align) {
   c.font = `900 ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle';

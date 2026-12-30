@@ -386,3 +386,14 @@ input { font-family: inherit; font-size: 17px; font-weight: 800; border: 2.5px s
 }
 /* 平板橫拿等較窄的橫式：按鈕只留名稱，不跟兩隊擠 */
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { #title .mode small { display: none; } }
+/* GPT 評分後的小修（2026-12-31）：腳底影子；直拿時後排往上往外、露出整張臉；橫拿時貼圖小卡讓位給三個按鈕 */
+#title .squad img { background: radial-gradient(ellipse 42% 5% at 50% 96%, rgba(30, 40, 30, .38), rgba(30, 40, 30, 0) 100%) no-repeat; }
+@media (max-aspect-ratio: 1/1) {
+  #title .squad .p0, #title .squad .p1 { height: calc(var(--u) * .8); bottom: calc(var(--u) * .8); }
+  #title .squad .p0 { left: calc(var(--u) * .1); }
+  #title .squad .p1 { left: calc(var(--u) * 1.4); }
+  #title .squad .tag { top: calc(var(--u) * -.2); }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #title .sasa-line { transform: scale(.74); transform-origin: 50% 100%; margin: -6px auto; opacity: .9; }
+}
