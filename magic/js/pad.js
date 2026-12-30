@@ -1,8 +1,8 @@
 // 在畫面上畫魔法陣：手指／滑鼠的筆跡、辨識後「吸」成漂亮的形狀、圈圈先畫先等。只管畫面座標。
 import { Ease } from '../../js/feel.js';
-import { align, box } from './shapes.js?v=4';
-import { COL, TAU, glow, sigil, layout, path } from './art.js?v=4';
-import { play } from './audio.js?v=4';
+import { align, box } from './shapes.js?v=5';
+import { COL, TAU, glow, sigil, layout, path } from './art.js?v=5';
+import { play } from './audio.js?v=5';
 export function createPad(grammar, on) {
   let cur = null, comp = null, trails = [], demo = null, t = 0, hold = null, col = COL.light; const HOLD = 3.4, told = new Set();
   const len = (s) => { let L = 0; for (let i = 1; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); return L; };

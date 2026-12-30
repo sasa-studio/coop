@@ -1,6 +1,6 @@
 // 用程式畫的美術：魔法陣、障礙物、魔杖與裝備、地板。線條顏色跟沙沙的貼紙畫風一致。
-import { IDEAL } from './shapes.js?v=4';
-import { SIZE, CAMP, ARENA, LAIR, regionAt } from './world.js?v=4';
+import { IDEAL } from './shapes.js?v=5';
+import { SIZE, CAMP, ARENA, LAIR, regionAt } from './world.js?v=5';
 export const INK = '#3b2a20', TAU = Math.PI * 2;
 export const COL = { light: '#ffe48a', fire: '#ff8a4c', ice: '#8fdcff', zap: '#ffd84a', wind: '#8ff0c8', life: '#ff9fb8', earth: '#e2b878' };
 export const ELEM = { light: '光', fire: '火', ice: '冰', zap: '雷', wind: '風', life: '生命', earth: '岩' };

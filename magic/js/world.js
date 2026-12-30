@@ -8,7 +8,7 @@ export function regionAt(x, y) { const e = x > SIZE / 2 + wave(y, 1.3), n = y < 
 const hyp = Math.hypot;
 export function makeWorld(D) {
   const R = rng(20261230), props = [], packs = [], chests = [], shards = [], M = D.story;
-  const spots = [...M.land.map((o) => [o.x, o.y, 95]), ...M.npcs.map((o) => [o.x, o.y, 60]), ...M.nodes.map((o) => [o.x, o.y, 85]), ...M.way.map((o) => [o.x, o.y, 60]), ...M.camps.map((o) => [o.x, o.y, 170]), ...M.ponds.map((o) => [o.x, o.y, o.r + 40]), ...M.chapters.flatMap((c) => c.steps).flatMap((s) => (s.items || []).map(([x, y]) => [x, y, 50]))], free = (x, y, pad = 0) => spots.every(([a, b, r]) => hyp(x - a, y - b) > r + pad);
+  const spots = [...M.land.map((o) => [o.x, o.y, o.k === 'stage' ? 210 : 95]), ...M.npcs.map((o) => [o.x, o.y, 95]), ...M.nodes.map((o) => [o.x, o.y, 85]), ...M.way.map((o) => [o.x, o.y, 60]), ...M.camps.map((o) => [o.x, o.y, 170]), ...M.ponds.map((o) => [o.x, o.y, o.r + 40]), ...M.chapters.flatMap((c) => c.steps).flatMap((s) => (s.items || []).map(([x, y]) => [x, y, 50]))], free = (x, y, pad = 0) => spots.every(([a, b, r]) => hyp(x - a, y - b) > r + pad);
   const clear = (x, y, pad) => hyp(x - CAMP.x, y - CAMP.y) > CAMP.r + pad && hyp(x - ARENA.x, y - ARENA.y) > ARENA.r + pad && Object.values(LAIR).every((l) => hyp(x - l.x, y - l.y) > 250 + pad);
   // 主要道路：營地到四個大王與世界王，路上不放障礙物
   const roads = Object.values(LAIR).map((l) => [CAMP, l]);
@@ -20,7 +20,7 @@ export function makeWorld(D) {
     const cx = 90 + R() * (SIZE - 180), cy = 90 + R() * (SIZE - 180), n = 1 + Math.floor(R() * 3);
     for (let j = 0; j < n; j++) { const x = cx + (R() - 0.5) * 170, y = cy + (R() - 0.5) * 130; if (x < 70 || y < 70 || x > SIZE - 70 || y > SIZE - 70 || !clear(x, y, 60) || roadD(x, y) < 78 || !free(x, y, 20)) continue; const k = KIND[regionAt(x, y)][Math.floor(R() * 5)], s = 0.85 + R() * 0.4; if (near(x, y, RAD[k] * s + 30)) continue; props.push({ x, y, k, s, r: RAD[k] * s, v: Math.floor(R() * 4) }); }
   }
-  for (const o of M.land) if (o.r) props.push({ ...o, s: 1, v: 0 }); for (const o of M.nodes) props.push({ x: o.x, y: o.y, k: o.k, node: o.id, r: 20, s: 1, v: 0 }); for (const o of M.ponds) props.push({ x: o.x, y: o.y, k: 'pond', r: o.r / 0.82, s: 1, v: 0 });
+  for (const o of M.land) if (o.r) props.push({ ...o, s: 1, v: 0 }); for (const o of M.nodes) props.push({ x: o.x, y: o.y, k: o.k, node: o.id, r: o.k === 'icewave' ? 34 : 20, s: 1, v: 0 }); for (const o of M.ponds) props.push({ x: o.x, y: o.y, k: 'pond', r: o.r / 0.82, s: 1, v: 0 });
   // 新手區：營地旁邊一定有三小群最弱的，附近不放別的怪
   for (const [x, y, n] of [[2130, 2880, 4], [1760, 3080, 5], [2240, 3290, 5]]) packs.push({ id: packs.length, ri: 0, x, y, lv: 1, n, mob: ['slime', 'slime', 'slime', 'heat', 'slime', 'slime'], rare: 1, tiny: true });
   D.regions.forEach((g, ri) => {
@@ -34,7 +34,7 @@ export function makeWorld(D) {
   });
   // 菁英營地：四隻一隊、兩隻是菁英，打贏了旁邊的寶箱才打得開
   for (const c of M.camps) { const id = packs.length; packs.push({ id, ri: c.ri, x: c.x, y: c.y, lv: c.lv, n: 4, mob: c.mob, rare: 0, camp: true }); chests.push({ id: chests.length, ri: c.ri, x: c.x, y: c.y - 70, pack: id }); }
-  for (const ri of [0, 1]) for (let i = 0, k = 0; i < 6000 && k < M.shards; i++) { const x = 140 + R() * (SIZE - 280), y = 140 + R() * (SIZE - 280); if (regionAt(x, y) !== ri || !clear(x, y, 10) || near(x, y, 30) || !free(x, y, 10) || shards.some((q) => hyp(q.x - x, q.y - y) < 330)) continue; shards.push({ id: shards.length, ri, x, y }); k++; }
+  for (const ri of [0, 1, 2, 3]) for (let i = 0, k = 0; i < 6000 && k < M.shards; i++) { const x = 140 + R() * (SIZE - 280), y = 140 + R() * (SIZE - 280); if (regionAt(x, y) !== ri || !clear(x, y, 10) || near(x, y, 30) || !free(x, y, 10) || shards.some((q) => hyp(q.x - x, q.y - y) < 330)) continue; shards.push({ id: shards.length, ri, x, y }); k++; }
   const grid = new Map(), G = 200; for (const p of props) for (let m = p.r + 34, i = Math.floor((p.x - m) / G); i <= Math.floor((p.x + m) / G); i++) for (let j = Math.floor((p.y - m) / G); j <= Math.floor((p.y + m) / G); j++) { const k = i * 1000 + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
   const at = (x, y) => grid.get(Math.floor(x / G) * 1000 + Math.floor(y / G)) || [];
   return { props, packs, chests, shards, roadD, at,
