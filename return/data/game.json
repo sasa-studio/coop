@@ -36,7 +36,7 @@
     { "id": "boss", "phase": 2, "name": "最後的大暴雨", "hp": 3700, "seq": ["spiral","bolts","hailrow","big","ring","spiral"] },
     { "id": "end" }
     ] },
-    "fox": { "boss": "風輪狐王", "place": "沙塵風車鎮", "sheet": "fox", "mobs": "dunes", "mouth": [105, 5], "arena": "fox_", "theme": "sand", "win": ["風停了！", "風輪狐王答應好好吹風了"], "lose": "滿臉都是沙…", "stages": [
+    "fox": { "boss": "風輪狐王", "place": "沙塵風車鎮", "sheet": "fox", "mobs": "dunes", "mouth": [124, 50], "arena": "fox_", "theme": "sand", "win": ["風停了！", "風輪狐王答應好好吹風了"], "lose": "滿臉都是沙…", "stages": [
     { "id": "intro", "need": 2, "say": "圈住最前面那顆，整串還給牠！" },
     { "id": "wave1", "name": "調皮沙包包", "groups": [["dust","dust"],["dust","dust","dust"]] },
     { "id": "pick" },
