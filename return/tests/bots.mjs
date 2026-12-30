@@ -2,10 +2,10 @@
 import { readFileSync } from 'fs'; import { makeGame, TUNES } from '../js/sim.js';
 export const D = JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url)));
 export const TYPES = { 新手: { react: 0.95, need: 3, size: 150, miss: 0.3, dodge: 0.35, wall: 0.2, move: 0.4 }, 只會畫圈: { react: 0.6, need: 3, size: 170, miss: 0.12, dodge: 0, wall: 0, move: 0 }, 急躁: { react: 0.35, need: 1, size: 130, miss: 0.25, dodge: 0.6, wall: 0.1, move: 1 }, 手機休閒: { react: 0.65, need: 4, size: 170, miss: 0.15, dodge: 0.55, wall: 0.4, move: 0 }, 一般: { react: 0.42, need: 5, size: 190, miss: 0.1, dodge: 0.75, wall: 0.6, move: 0.8 }, 硬核: { react: 0.22, need: 9, size: 230, miss: 0.03, dodge: 0.95, wall: 0.95, move: 1 } };
-export function play(type, { arena = 'wide', level = 'whale', seed = 1, limit = 900 } = {}) {
-  const T = TYPES[type]; let r = seed * 7919 + 13; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647); let capAt = 0, g = makeGame(D, { arena, level, seed }), deaths = 0, real = 0, next = 0.5, dodgeAt = 0, dead = {}, marks = {}, hits = 0; const dt = 1 / 60;
+export function play(type, { arena = 'wide', level = 'whale', seed = 1, limit = 900, hard = false } = {}) {
+  const T = TYPES[type]; let r = seed * 7919 + 13; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647); let capAt = 0, g = makeGame(D, { arena, level, seed, hard }), deaths = 0, real = 0, next = 0.5, dodgeAt = 0, dead = {}, marks = {}, hits = 0; const dt = 1 / 60;
   while (g.over !== 'win' && real < limit) {
-    if (g.over === 'lose') { deaths++; hits += g.hits || 0; dead[g.st.name || g.st.id] = (dead[g.st.name || g.st.id] || 0) + 1; g = makeGame(D, { arena, level, seed: seed + deaths * 31, ups: g.ups, stage: g.stage, assist: deaths }); real += 3; if (deaths > 25) break; continue; }
+    if (g.over === 'lose') { deaths++; hits += g.hits || 0; dead[g.st.name || g.st.id] = (dead[g.st.name || g.st.id] || 0) + 1; g = makeGame(D, { arena, level, seed: seed + deaths * 31, ups: g.ups, stage: g.stage, assist: deaths, hard }); real += 3; if (deaths > 25) break; continue; }
     if (g.pick) { real += 4; g.choose(g.pick[Math.floor(rnd() * g.pick.length)].id); continue; }
     const h = g.hero, inp = { mx: 0, my: 0 }; if (!(g.stage in marks)) marks[g.stage] = Math.round(real);
     const danger = g.bullets.filter((b) => { if (b.hide) return false; const d = Math.hypot(b.x - h.x, b.y - h.y + 26); return d < 115 + b.r && b.vx * (h.x - b.x) + b.vy * (h.y - 26 - b.y) > 0; }), z = g.bolts.find((b) => !b.done && b.t > T.react && Math.hypot(b.x - h.x, (b.y - h.y) / 0.62) < b.r + 20);

@@ -143,8 +143,8 @@ export function makeRender(cv, IM, atlas) {
     if (bird) { const K = atlas.owl.key; mill += dt * ({ idle: 2.4, spit: 7, charge: 13, dizzy: -3 }[f] || 2) * wild; const kx = Math.cos(mill); g.save(); g.translate(150, -66); g.rotate(0.86); g.scale(Math.sign(kx) * Math.max(0.16, Math.abs(kx)), 1); g.drawImage(IM.owl, ...K, -K[2] / 2, -K[3], K[2], K[3]); g.restore(); }
     g.drawImage(im, ...r, -M.piv[0], -M.piv[1], r[2], r[3]); if (b.flash > 0) { g.globalAlpha = b.flash / 0.12 * 0.35; g.drawImage(whiteOf(BS, f), -M.piv[0], -M.piv[1], r[2], r[3]); } g.restore();
     if (f === 'charge' && b.act && b.act.gd) { const u = clamp(1 + b.act.t / 0.7, 0, 1); turnArrow(b.x, b.y + float, 176 * (0.8 + 0.2 * back(u)), b.act.gd, 13, b.act.name === 'gearmix' ? '#ffd9a0' : b.act.gd > 0 ? '#ff7a6b' : '#fff0dc', Math.min(1, u * 3)); }
-    // 回音蝠王：深吸一口氣時，頭上先亮出牠要唱的形狀
-    if (f === 'charge' && b.act && b.act.tune) { const u = clamp(1 + b.act.t / 0.7, 0, 1), l = b.act.name === 'songmix' ? [b.act.tune2, b.act.tune] : [b.act.tune]; l.forEach((t, i) => glyph(t, b.x + (i - (l.length - 1) / 2) * 150, b.y - 205 + float, 52 * back(u), 13, '#ffb3a8', u)); }
+    // 回音蝠王：深吸一口氣時，肚子下面先亮出牠要唱的形狀
+    if (f === 'charge' && b.act && b.act.tune) { const u = clamp(1 + b.act.t / 0.7, 0, 1), l = b.act.name === 'songmix' ? [b.act.tune2, b.act.tune] : [b.act.tune]; l.forEach((t, i) => glyph(t, b.x + (i - (l.length - 1) / 2) * 150, b.y + 215 + float * 0.4, 52 * back(u), 13, '#ffb3a8', u)); }
     if (f === 'dizzy' && !S.done) for (let i = 0; i < 4; i++) { const a = time * 3 + i * TAU / 4; g.fillStyle = C.gold; g.strokeStyle = C.ink; g.lineWidth = 3; starPath(g, b.x + b.face * 60 + Math.cos(a) * 110, b.y - 190 + float + Math.sin(a) * 24, 15, time * 2); g.fill(); g.stroke(); }
   }
   const glyph = (t, x, y, s, w, col, al = 1) => { const P = TUNES[t]; g.save(); g.globalAlpha *= al; g.lineCap = g.lineJoin = 'round'; for (const [q, c] of [[w * 2, C.ink], [w, col]]) { g.lineWidth = q; g.strokeStyle = c; g.beginPath(); P.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * s, y + b * s)); g.stroke(); } g.restore(); };

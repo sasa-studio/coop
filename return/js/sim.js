@@ -33,10 +33,11 @@ export function readTune(pts) {
 }
 export const TUNES = { line: [[-1, 0], [1, 0]], V: [[-0.8, -0.75], [0, 0.75], [0.8, -0.75]], W: [[-1.1, -0.65], [-0.55, 0.65], [0, -0.45], [0.55, 0.65], [1.1, -0.65]] };
 
-export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {}, stage = 0, assist = 0 } = {}) {
+export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {}, stage = 0, assist = 0, hard = false, rush = false } = {}) {
   let rs = seed >>> 0; const rnd = () => { rs = (rs + 0x6d2b79f5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const LV = D.levels[level], A = D.arenas[LV.arena + arena], H = D.hero; let uid = 1; const heat = () => 1 + ((LV.heat || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35), tough = () => 1 + ((LV.tough || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35); // 越後面的大王出手越密、越耐打；小怪只跟著加一點
-  const S = { t: 0, A, arena, level, LV, chains: new Map(), rev: [], pillars: [], lane: null, stage: -1, st: null, hero: { x: A.hero[0], y: A.hero[1], vx: 0, vy: 0, hp: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, max: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, inv: 0, dash: 0, cd: 0, to: null, dx: 1, dy: 0, face: 1, back: false, cast: 0, hurt: 0 }, bullets: [], golds: [], enemies: [], bolts: [], drops: [], walls: [], boss: null, charge: 0, ups: { ...ups }, assist, ev: [], wait: 0, kills: 0, caught: 0, best: 0, over: null, pick: null, caps: 0, echo: [], waves: [], chill: 0, chillAt: null, wallCd: 0 };
+  const LV = D.levels[level], A = D.arenas[LV.arena + arena], H = D.hero; let uid = 1; const heat = () => (1 + ((LV.heat || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35)) * (hard ? D.hard.heat : 1), tough = () => (1 + ((LV.tough || 1) - 1) * (S.st.id === 'boss' ? 1 : 0.35)) * (hard ? D.hard.tough : 1); // 越後面的大王出手越密、越耐打；小怪只跟著加一點
+  const STG = rush ? [{ id: 'pick' }, LV.stages.find((q) => q.phase === 2), { id: 'end' }] : LV.stages; if (hard && !rush && !stage) stage = 1; // 認真版不用再教一次
+  const S = { t: 0, hard, A, arena, level, LV, chains: new Map(), rev: [], pillars: [], lane: null, stage: -1, st: null, hero: { x: A.hero[0], y: A.hero[1], vx: 0, vy: 0, hp: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, max: H.hp + Math.min(D.assist.max, assist) * D.assist.hp, inv: 0, dash: 0, cd: 0, to: null, dx: 1, dy: 0, face: 1, back: false, cast: 0, hurt: 0 }, bullets: [], golds: [], enemies: [], bolts: [], drops: [], walls: [], boss: null, charge: 0, ups: { ...ups }, assist, ev: [], wait: 0, kills: 0, caught: 0, best: 0, over: null, pick: null, caps: 0, echo: [], waves: [], chill: 0, chillAt: null, wallCd: 0 };
   const ev = (k, o = {}) => S.ev.push({ k, ...o });
   const ease = () => 1 - Math.min(D.assist.max, S.assist) * D.assist.step; // 輸過幾次，攻擊就悄悄放慢一點
   const inside = (o) => { if (inPoly(o.x, o.y, A.poly)) return; let bx, by, bd = 1e9; for (let i = 0; i < A.poly.length; i++) { const q = nearSeg(o.x, o.y, A.poly[i], A.poly[(i + 1) % A.poly.length]), d = hyp(q[0] - o.x, q[1] - o.y); if (d < bd) { bd = d; [bx, by] = q; } } o.x = bx; o.y = by; };
@@ -130,8 +131,10 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
 
   // ── 關卡流程 ──
   S.go = (i) => {
-    S.stage = i; const st = (S.st = LV.stages[i]); S.done = false; S.echo.length = S.waves.length = 0; S.wait = 0; S.group = 0; S.enemies.length = 0; S.walls.length = 0; S.st0 = S.t;
-    if (st.id === 'pick') { const l = D.upgrades.filter((u) => !S.ups[u.id]); for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; } S.pick = l.slice(0, 3); S.bullets.length = 0; S.rev.length = 0; S.chains.clear(); S.pillars.length = 0; S.lane = null; ev('pick', { list: S.pick }); return; }
+    S.stage = i; const st = (S.st = STG[i]); S.done = false; S.echo.length = S.waves.length = 0; S.wait = 0; S.group = 0; S.enemies.length = 0; S.walls.length = 0; S.st0 = S.t;
+    // 認真版：每個階段直接用下一階段的招式
+    S.seq = st.seq && (hard ? LV.stages.find((q) => q.phase === Math.min(2, st.phase + 1)).seq : st.seq);
+    if (st.id === 'pick') { const l = D.upgrades.filter((u) => !S.ups[u.id]); for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; } S.pick = l.slice(0, 3); if (!S.pick.length) { S.pick = null; S.hero.hp = Math.min(S.hero.max, S.hero.hp + 2); return S.go(i + 1); } S.bullets.length = 0; S.rev.length = 0; S.chains.clear(); S.pillars.length = 0; S.lane = null; ev('pick', { list: S.pick }); return; }
     if (st.id === 'end') { S.over = 'win'; if (S.boss) S.boss.pose = 'idle'; ev('win'); return; }
     if (st.id === 'intro' || st.id === 'boss') { const [x, y] = A.boss[0]; const old = S.boss; S.boss = { x: old && st.phase ? old.x : x, y: old && st.phase ? old.y : y - 500, hx: x, hy: y, hp: st.hp || 1e9, max: st.hp || 1e9, on: false, t: 0, pose: 'idle', face: -1, i: 0, act: null, rest: st.id === 'intro' ? 1.4 : 1.6, dizzy: 0, spot: 0, r: D.boss.r, flash: 0, kick: 0 }; } else if (st.groups) S.boss = null;
     ev('stage', { st });
@@ -160,7 +163,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
     if (b.dizzy > 0) { b.dizzy -= dt; b.pose = 'dizzy'; b.act = null; if (b.dizzy <= 0) { b.stay = false; b.pose = 'idle'; b.rest = 0.8; ev('wake', { x: b.x, y: b.y }); } return; }
     if (!b.act) {
       b.hold = (b.hold || 0) - dt; if (b.hold <= 0) b.pose = 'idle'; if (Math.abs(S.hero.x - b.x) > 90) b.face = S.hero.x > b.x ? 1 : -1; b.rest -= dt * heat(); if (b.rest > 0) return;
-      const seq = st.id === 'intro' ? [{ fox: 'lesson2', walrus: 'ram', owl: 'lesson3', bat: 'lesson4' }[level] || 'lesson'] : st.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; if (/gear|lesson3/.test(name)) b.act.gd = name === 'lesson3' ? (S.caps % 2 ? -1 : 1) : st.phase ? (b.gd = -(b.gd || 1)) : 1; if (/song|lesson4/.test(name)) { const l = name === 'lesson4' ? ['line', 'V'] : st.tunes; b.act.tune = l[(b.song = (b.song ?? -1) + 1) % l.length]; if (name === 'lesson4') b.act.tune = l[S.caps % 2]; b.act.tune2 = l[(b.song + 1) % l.length]; } b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
+      const seq = st.id === 'intro' ? [{ fox: 'lesson2', walrus: 'ram', owl: 'lesson3', bat: 'lesson4' }[level] || 'lesson']   : S.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; if (/gear|lesson3/.test(name)) b.act.gd = name === 'lesson3' ? (S.caps % 2 ? -1 : 1) : st.phase ? (b.gd = -(b.gd || 1)) : 1; if (/song|lesson4/.test(name)) { const l = name === 'lesson4' ? ['line', 'V'] : st.tunes; b.act.tune = l[(b.song = (b.song ?? -1) + 1) % l.length]; if (name === 'lesson4') b.act.tune = l[S.caps % 2]; b.act.tune2 = l[(b.song + 1) % l.length]; } b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
     }
     const c = b.act, sp = st.phase != null ? B.phaseSpeed[st.phase] : 1; c.t += dt; if (c.t < 0) return;
     if (!c.n) { c.a = aim(...mouth(b)); c.dir = rnd() < 0.5 ? 1 : -1; }
