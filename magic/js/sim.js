@@ -1,5 +1,5 @@
 // 戰鬥規則：不碰畫面、不碰存檔。玩家可以有好幾位（連線時由房主算）。發生的事放進 ev，畫面和掉寶自己去讀。
-import { LAIR, CAMP, SIZE } from './world.js?v=6';
+import { LAIR, CAMP, SIZE } from './world.js?v=7';
 const hyp = Math.hypot, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createSim(D, W, R = Math.random) {
   const S = { t: 0, players: new Map(), enemies: [], shots: [], bolts: [], fields: [], timers: [], ev: [] };
@@ -197,5 +197,11 @@ export function createSim(D, W, R = Math.random) {
       if (f.t >= f.next) { f.next += f.tick; if (f.k === 'heal') { for (const p of L) if (hyp(p.x - f.x, p.y - f.y) < f.r) heal(p, p.st.maxhp * f.pow); } else for (const e of inR(f.x, f.y, f.r)) { hurtEnemy(e, f.pow, f.pid, { elem: f.elem, dot: true, ult: f.ult, slow: f.k === 'blizzard' ? 1 : 0 }); if (f.k === 'fire') e.burn = 1; } }
     } S.fields = S.fields.filter((f) => f.t < f.dur);
   }
-  return { S, ult, addPlayer, removePlayer: (id) => S.players.delete(id), setStats, dodge, cast, step, spawn, heal: (id, n) => { const p = S.players.get(id); if (p) heal(p, n); }, near, hurtPlayer, drain: () => S.ev.splice(0), lordWait: (k) => lords.find((l) => l.k === k).wait, lords, packs };
+  // 故事要用的怪：守陣的小怪一隻一隻來；大王剛被朋友打倒過，還沒打的人走到了就快點再出現。連線時由房主這邊出怪
+  function want(pid, id, left = 1) {
+    const p = S.players.get(pid); if (!p || p.hp <= 0) return; const l = lords.find((q) => q.k === id); if (l) { const h = LAIR[id]; if (!l.alive && hyp(p.x - h.x, p.y - h.y) < 1000) l.wait = Math.min(l.wait, 5); return; }
+    const g = id === 'guard' && D.story && D.story.chapters.flatMap((c) => c.steps).find((s) => s.t === 'guard'); if (!g || hyp(p.x - g.x, p.y - g.y) > g.r + 60 || S.enemies.filter((e) => e.guard0).length >= Math.min(5, left)) return;
+    const a = Math.random() * TAU, e = spawn(g.mob[Math.floor(Math.random() * g.mob.length)], g.lv, g.x + Math.cos(a) * g.r, g.y + Math.sin(a) * g.r * 0.8); e.guard0 = true; e.st = 'chase'; e.aggro = pid; emit('poof', { e });
+  }
+  return { S, want, ult, addPlayer, removePlayer: (id) => S.players.delete(id), setStats, dodge, cast, step, spawn, heal: (id, n) => { const p = S.players.get(id); if (p) heal(p, n); }, near, hurtPlayer, drain: () => S.ev.splice(0), lordWait: (k) => lords.find((l) => l.k === k).wait, lords, packs };
 }

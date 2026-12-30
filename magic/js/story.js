@@ -13,7 +13,7 @@ export function createStory(D, h) {
     // 事件進來，回傳這一步是不是完成了
     on(type, v) {
       const s = step(); if (!s) return false;
-      if (type === 'kill') { if (s.t === 'kill') h.q.n++; if (s.t === 'guard' && v.x !== undefined && (v.guest || Math.hypot(v.x - s.x, v.y - s.y) < s.r + 200)) h.q.n++; if (s.t === 'elite' && v.elite && (s.ri === undefined || v.ri === s.ri)) h.q.n++; if (s.t === 'lord' && v.kind === s.id) h.q.n++; }
+      if (type === 'kill') { if (s.t === 'kill') h.q.n++; if (s.t === 'guard' && v.x !== undefined && Math.hypot(v.x - s.x, v.y - s.y) < s.r + 200) h.q.n++; if (s.t === 'elite' && v.elite && (s.ri === undefined || v.ri === s.ri)) h.q.n++; if (s.t === 'lord' && v.kind === s.id) h.q.n++; }
       if (type === 'cast' && s.t === 'cast' && v === s.id) h.q.n = 1;
       if (type === 'pick' && s.t === 'pick') (h.q.got ||= {})[v] = 1;
       return s.t !== 'talk' && count(s) >= need(s);
