@@ -67,7 +67,7 @@ SasaI18n.add({
   '沙沙': 'Sasa',
   '沙沙的 LINE 貼圖': 'Sasa’s LINE stickers',
   'NT$42 起': 'From NT$42',
-  '天氣台、淡定回覆、吃貨日常…共 12 組，在 LINE 貼圖小舖。': 'Weather, chill replies, foodie days… 12 sets on the LINE Sticker Shop.',
+  '天氣台、淡定回覆、吃貨日常…15 組以上，在 LINE 貼圖小舖。': 'Weather, chill replies, foodie days… 15+ sets on the LINE Sticker Shop.',
   '2027 沙沙天氣手帳': '2027 Sasa Weather Planner',
   '十二個月月曆，每月一位朋友講天氣。A4 電子檔，可以印。': 'A 12-month calendar with a different friend talking weather each month. Printable A4 PDF.',
   '2027 沙沙天氣手帳・完整版': '2027 Sasa Weather Planner: Full Edition',

@@ -8,7 +8,8 @@
  *     → 右下角浮動小按鈕，只在 data-when 指的元素存在時顯示（例如只在首頁）。
  *   data-compact：小卡只顯示一行（給空間小的標題畫面）。
  *   data-pos="tl|tr|bl|br"：浮動按鈕放哪個角（預設 br 右下）。
- * 連結、文案只改這裡，所有頁面一起更新。
+ * 連結、文案只改這裡，所有頁面一起更新。組數寫「幾組以上」、放最前面：新的一組上架不用每次改，畫面窄被「…」切掉時也看得到。
+ * store/index.html、store/en.js、studio/index.html 也有寫組數，要改就一起改。
  */
 (function () {
   'use strict';
@@ -18,12 +19,12 @@
   var CFG = {
     url: 'https://store.line.me/stickershop/author/6827043/zh-Hant',
     title: '沙沙的 LINE 貼圖',
-    sub: '天氣台、淡定回覆、吃貨日常…共 12 組',
+    sub: '15 組以上：天氣台、吃貨日常…',
     cta: '去逛逛'
   };
   // 英文模式（js/i18n.js 切到 EN 時）
   if (window.SasaI18n && window.SasaI18n.lang === 'en') {
-    CFG = { url: 'https://store.line.me/stickershop/author/6827043/en', title: "Sasa's LINE Stickers", sub: 'Weather, chill replies, foodie days… 12 sets', cta: 'Shop' };
+    CFG = { url: 'https://store.line.me/stickershop/author/6827043/en', title: "Sasa's LINE Stickers", sub: '15+ sets: weather, foodie days…', cta: 'Shop' };
   }
 
   // 天氣台貼圖的主圖縮小版（內嵌，免得各遊戲路徑不同找不到圖）
