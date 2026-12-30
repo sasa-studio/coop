@@ -1,14 +1,14 @@
 // 流程：載入、操作、慢動作、事件變成畫面與聲音、介面。規則在 sim.js、畫面在 render.js。
-import { makeFunnel, ASK } from './funnel.js?v=22'; import { DROP, tally, points, done, prog } from './book.js?v=22'; import { dailyTrial } from './daily.js?v=22'; import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=22';
-import { makeShapes } from './shapes.js?v=22';
-import { makeRender, C, starPath } from './render.js?v=22';
-import { play, music, unlock, setSound, soundOn, rain, hush, air, pulse } from './audio.js?v=22';
-import { tr, apply, isEn, setLang } from './i18n.js?v=22';
+import { makeFunnel, ASK } from './funnel.js?v=23'; import { DROP, tally, points, done, prog } from './book.js?v=23'; import { dailyTrial } from './daily.js?v=23'; import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=23';
+import { makeShapes } from './shapes.js?v=23';
+import { makeRender, C, starPath } from './render.js?v=23';
+import { play, music, unlock, setSound, soundOn, rain, hush, air, pulse } from './audio.js?v=23';
+import { tr, apply, isEn, setLang } from './i18n.js?v=23';
 const $ = (s) => document.querySelector(s), T = new URLSearchParams(location.search), TEST = T.has('test'), touchDev = matchMedia('(pointer: coarse)').matches;
 const KEY = 'sasa-return-v1'; let sv = { best: 0, wins: 0, shake: true, easy: false }; try { sv = { ...sv, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壞檔當沒玩過 */ } const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { /* 無痕 */ } };
 let count = () => {}; const counter = TEST ? Promise.resolve((c) => (window.__sent ||= []).push(c)) : import('../../js/shop_count.js?v=1').then((m) => (count = m.hit)); counter.catch(() => {}); const fn = makeFunnel({ send: (c) => counter.then((h) => h(c)).catch(() => {}), mobile: touchDev, fresh: !sv.runs });
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = u; });
-const V = '?v=22'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, trial = null, tab = '', level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
+const V = '?v=23'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, trial = null, tab = '', level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
 const cv = $('#cv'), keys = new Set(), ptr = { x: 0, y: 0 };
 
 async function boot() {
@@ -148,7 +148,7 @@ const ON = {
   huddle(e) { play('huddle', e.list.length); R.ring(e.x, e.y, C.mint, 90, 20, 0.35, 8); R.text(tr('靠過來！'), e.x, e.y - 96, { size: 38, col: '#c9fff0' }); if ((told.hud = (told.hud || 0) + 1) < 4) say('聚成一堆了！等有一顆點著，再圈它', 3.4); },
   chainup(e) { play('launch', 5); stop = Math.max(stop, e.big ? 0.12 : 0.06); R.shake(e.big ? 10 : 5); R.text(e.n > 1 ? `${tr('連鎖')} ×${e.n}` : tr('還你！'), e.x, e.y - 100, { size: Math.min(62, 40 + e.n * 2.6), col: C.gold }); if (navigator.vibrate && ptype !== 'mouse') navigator.vibrate(e.big ? [18, 40, 18, 40, 30] : 18); },
   whistle(e) { play('whistle', e.i); R.burst(e.x, e.y, 6, C.gold, { v: 300, up: 40 }); R.ring(e.x, e.y, C.gold, 10, 70, 0.28, 8, 1); }, boom(e) { play('boomfw', 0); R.bloom(e.x, e.y, 74, false); R.shake(5); once('boom', '引信燒完會爆開，早點圈起來', 3.4); }, dud(e) { R.burst(e.x, e.y, 6, '#8fa3b8', { v: 120, up: 60, s: 'puff', r: 0.5 }); },
-  bloom(e) { play('boomfw', e.i); R.bloom(e.x + (e.i % 3 - 1) * 58, e.y - 30 - (e.i % 4) * 34, 92 + Math.min(8, e.i) * 9, e.i % 2); R.shake(4 + Math.min(9, e.i)); if (e.n >= 5) R.text(tr('煙火大成功！'), e.x, e.y - 250, { size: 46, col: C.gold }); if (e.n && G.st.id === 'intro' && G.caps === 1) say('就是這樣！再一次', 2.6); },
+  bloom(e) { play('boomfw', e.i); R.bloom(e.x + (e.i % 3 - 1) * 96, e.y - 188 - (e.i % 4) * 26, 88 + Math.min(8, e.i) * 8, e.i % 2); R.shake(4 + Math.min(9, e.i)); if (e.n >= 5) R.text(tr('煙火大成功！'), e.x, e.y - 250, { size: 46, col: C.gold }); if (e.n && G.st.id === 'intro' && G.caps === 1) say('就是這樣！再一次', 2.6); },
   // 泡泡河馬王：圈在一起會併大，夠重就變金色飛回去
   lonely(e) { play('nope'); R.text(tr('再圈一顆！'), e.x, e.y - 60, { size: 38, col: '#ffd9cf' }); if ((told.lone = (told.lone || 0) + 1) < 4) say('一顆不夠重，把幾顆圈在一起', 3.4); },
   merge(e) { play('bloop', e.m); R.ring(e.x, e.y, '#ffb3a8', 10, 90, 0.35, 9, 1); for (const [x, y] of e.list) R.burst(x, y, 3, '#ffd0c6', { v: 170 }); R.text(tr('變大了！'), e.x, e.y - 84, { size: 40, col: '#ffe3da' }); if ((told.grow = (told.grow || 0) + 1) < 4) say('金圈滿了就會飛回去，再圈一次！', 3.6); },
