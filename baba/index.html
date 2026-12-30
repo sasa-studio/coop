@@ -98,5 +98,7 @@
 <script type="module" src="js/game.js"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-when="#screen-title:not(.hidden)" data-pos="tl"></script>
+<!-- 遊戲計數：幾個人打開、幾個人開始玩（只加總數，不記是誰） -->
+<script type="module">import('../js/play_count.js?v=1').then((m) => m.watch('baba', '#screen-game:not(.hidden)')).catch(() => {});</script>
 </body>
 </html>

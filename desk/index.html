@@ -114,5 +114,7 @@
 <script src="desk.js?v=20261223a"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="#app > footer.foot"></script>
+<!-- 遊戲計數：幾個人打開、幾個人開始玩（只加總數，不記是誰） -->
+<script type="module">import('../js/play_count.js?v=1').then((m) => m.watch('desk', () => document.title.includes('・'))).catch(() => {});</script>
 </body>
 </html>
