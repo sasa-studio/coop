@@ -1,0 +1,23 @@
+# 沙沙魔法陣（magic/）的 PR 自動檢查：形狀辨識（真人手繪資料）、戰鬥規則與六種玩家代打。不開瀏覽器，約一分鐘。
+name: 沙沙魔法陣檢查
+on:
+  pull_request:
+    paths:
+      - 'magic/**'
+      - '.github/workflows/magic-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: magic-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node magic/tests/shapes_test.mjs
+      - run: node magic/tests/sim_test.mjs
