@@ -8,7 +8,7 @@ import { clamp } from '../../rts/js/util.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { createGuide } from './guide.js';
 
-const V_ = '20261222c';
+const V_ = '20261231a';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DT = 1 / 30;
@@ -49,8 +49,9 @@ function bindScreens() {
 function click() { app.sfx.start(); app.sfx.play('click'); }
 
 function buildTitle(T) {
-  const order = ['gaga', 'guadi', 'hulu', 'mimi', 'sasa', 'dangdang', 'lili', 'mianmian', 'shishi'];
-  $('#cast').innerHTML = order.map((k, i) => `<img src="art/${k}.webp" alt="${T.heroes[k].name}" style="--d:${i}" class="${k === 'sasa' ? 'lead' : ''}">`).join('');
+  // 標題：晴天隊站左邊、月夜隊站右邊，後排兩位、前排三位（隊伍名稱跟 data/tuning.json 的 teams 一樣）
+  const teams = [['day', '晴天隊', ['guadi', 'hulu', 'mimi', 'sasa', 'gaga']], ['night', '月夜隊', ['lili', 'shaishai', 'dangdang', 'shishi', 'mianmian']]];
+  $('#cast').innerHTML = teams.map(([cls, name, ks], t) => `<div class="squad ${cls}"><b class="tag">${name}</b>${ks.map((k, i) => `<img src="art/${k}.webp" alt="${T.heroes[k].name}" style="--d:${i * 2 + t}" class="p${i}">`).join('')}</div>`).join('');
 }
 
 // ================== 選英雄 ==================
