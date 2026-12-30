@@ -1,19 +1,19 @@
 // 沙沙魔法陣：畫面、操作、流程。戰鬥規則在 sim.js，成長與掉寶在 hero.js，畫陣在 pad.js，數值在 data/game.json。
 import '../../mini/compat.js';
 import { Ease, Spring } from '../../js/feel.js';
-import { makeShapes } from './shapes.js?v=4';
-import { makeGrammar } from './grammar.js?v=4';
-import { makeWorld, regionAt, LAIR, CAMP, SIZE } from './world.js?v=4';
-import { createSim } from './sim.js?v=4';
-import { createHero, newHero } from './hero.js?v=4';
-import { createPad } from './pad.js?v=4';
-import { createFx } from './fx.js?v=4';
-import { createGround, drawProp, glow, sigil, sigilIcon, starPath, wear, gearArt, COL, INK, TAU } from './art.js?v=4';
-import { PLACE } from './places.js?v=4';
-import { play, music, unlock } from './audio.js?v=4';
-import { createUi } from './ui.js?v=4';
-import { hostRoom, joinRoom } from './net.js?v=4';
-import { createQuest } from './quest.js?v=4';
+import { makeShapes } from './shapes.js?v=5';
+import { makeGrammar } from './grammar.js?v=5';
+import { makeWorld, regionAt, LAIR, CAMP, SIZE } from './world.js?v=5';
+import { createSim } from './sim.js?v=5';
+import { createHero, newHero } from './hero.js?v=5';
+import { createPad } from './pad.js?v=5';
+import { createFx } from './fx.js?v=5';
+import { createGround, drawProp, glow, sigil, sigilIcon, starPath, wear, gearArt, COL, INK, TAU } from './art.js?v=5';
+import { PLACE } from './places.js?v=5';
+import { play, music, unlock } from './audio.js?v=5';
+import { createUi } from './ui.js?v=5';
+import { hostRoom, joinRoom } from './net.js?v=5';
+import { createQuest } from './quest.js?v=5';
 
 const $ = (s) => document.querySelector(s), here = (p) => new URL(p, import.meta.url).href, QS = new URLSearchParams(location.search), hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FACES = { sasa: '沙沙', hulu: '呼嚕', mimi: '米米', guadi: '呱滴', gaga: '嘎嘎', shaishai: '曬曬', shishi: '石石' }, SAVE = 'sasa-magic-v1';
@@ -88,7 +88,7 @@ function onEv(v) {
       const s = e.size; play('die'); fx.burst(v.x, v.y - s * 0.4, e.lord ? 26 : 9, e.lord ? 420 : 170, { k: 'puff', col: '#fffaf1', s: s * 0.1 }); fx.burst(v.x, v.y - s * 0.4, e.lord ? 24 : 4, e.lord ? 480 : 210, { k: 'star', col: '#ffd23c', s: 8, g: 300, up: 80 }); { const im = enemyArt(v.e.b ? v.e : e); if (im) fx.corpse(im, v.x, v.y, s, e.dir < 0 ? -1 : 1, (Math.random() - 0.5) * 60 + (P() ? Math.sign(v.x - P().x) * 40 : 0), e.lord); } look.delete('e' + e.id); if (!near(v.x, v.y, 1000)) break;
       const n = H.gain(e.xp); if (e.lord || e.elite) fx.num(v.x, v.y - s - 6, `+${Math.round(e.xp)} 經驗`, '#aee6ff'); drop(H.loot(e, regionAt(v.x, v.y)), v.x, v.y);
       if (e.lord) { H.h.lords[e.kind] = (H.h.lords[e.kind] || 0) + 1; play('win'); fx.kick(16); fx.light(0.6); pose(viewOf(me), 1, 2.2); big(`打倒${e.b.name}`, e.world ? '世界王倒下了，天氣放晴' : '大王掉了好東西'); if (!room) stop = 0.16; if (e.world) count('magicend'); }
-      if (n) { play('level'); pose(viewOf(me), 1, 1.6); big(`升到 ${H.h.lv} 級`, '拿到 1 點技能點，打開背包就能用'); const q = P(); fx.ring(q.x, q.y, 130, '#ffe48a', 0.6, 14); fx.burst(q.x, q.y - 30, 14, 240, { k: 'star', s: 9, col: '#ffe48a' }); refresh(); sim.heal(me, 9999); ui.dot('skill', true); for (const id of H.fresh()) { feed(`${FACES[H.h.face]}學會新的魔法陣：${SG[id].name}`); cards.push(SG[id]); } } quest.on('kill', { elite: e.elite, kind: e.kind, ri: regionAt(v.x, v.y) }); ui.hud(); save(); break;
+      if (n) { play('level'); pose(viewOf(me), 1, 1.6); big(`升到 ${H.h.lv} 級`, '拿到 1 點技能點，打開背包就能用'); const q = P(); fx.ring(q.x, q.y, 130, '#ffe48a', 0.6, 14); fx.burst(q.x, q.y - 30, 14, 240, { k: 'star', s: 9, col: '#ffe48a' }); refresh(); sim.heal(me, 9999); ui.dot('skill', true); for (const id of H.fresh()) { feed(`${FACES[H.h.face]}學會新的魔法陣：${SG[id].name}`); cards.push(SG[id]); } } quest.on('kill', { elite: e.elite, kind: e.kind, x: v.x, y: v.y, guest: !!(room && room.guest), ri: regionAt(v.x, v.y) }); ui.hud(); save(); break;
     }
     case 'cast': { const g = SG[v.sigil]; if (!near(v.x, v.y)) break; play(g.id === 'bolt' ? 'bolt' : g.elem); if (g.tier > 1) play('big_cast'); if (!mine && p) { const q = viewOf(v.id); q.swing = 1; pose(q, 1, g.tier ? 0.4 + g.size * 0.12 : 0.16); if (g.tier) q.foot = { g, t: 0 }; } if (g.tier > 1) fx.circle(g, v.x, v.y, v.r); if (g.size > 2) fx.tower(g, v.x, v.y, v.r); if (v.again) fx.num(p.x, p.y - 84, '殘影', '#d9c8ff'); if (g.only && g.size < 3 && near(v.x, v.y)) { fx.circle(g, v.x, v.y, g.tier > 1 ? v.r || 90 : 62); fx.burst(v.x, v.y - 24, 9, 130, { k: 'heart', s: 11, col: '#ff9fb8', up: 90, drag: 2.4 }); const q = sim.S.players.get(v.to); if (q && q !== p && p) for (let i = 1; i < 9; i++) fx.add({ k: 'heart', x: p.x + (q.x - p.x) * i / 9, y: p.y - 34 + (q.y - p.y) * i / 9 - Math.sin(i / 9 * Math.PI) * 34, s: 9, life: 0.45 + i * 0.05, col: '#ff9fb8', drag: 1 }); } if (g.id === 'wind1') { fx.wind(p.x, p.y - 10, v.r); fx.kick(4); } if (g.id === 'meteor') { fx.fall(v.x, v.y, g.delay, true, '#ff8a4c'); } if (g.id === 'hexfire') for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; fx.fall(v.x + Math.cos(a) * v.r * 0.5, v.y + Math.sin(a) * v.r * 0.35, g.delay, true, '#ff8a4c'); } if (g.tier >= 3) { fx.light(0.35, '255,240,200'); fx.kick(g.tier * 2); } if (mine && g.size > 3) big(g.name, ''); break; }
     case 'ult': { const q = D.chars[v.face]; play('ult'); if (p) { pose(viewOf(v.id), 1, 1.4); viewOf(v.id).sq.kick(-12); fx.ring(p.x, p.y - 10, 190, COL[q.elem], 0.7, 18); fx.burst(p.x, p.y - 30, 18, 330, { k: 'star', s: 10, col: COL[q.elem] }); } if (mine) { Object.assign(cut, { t: 0, face: v.face }); fx.dim = Math.max(fx.dim, 0.5); fx.kick(9); if (!room) stop = 0.55; } else if (p) feed(`${q.name}放出${q.ult.name}`); break; }
@@ -249,7 +249,7 @@ function begin(r) {
   sim.addPlayer(me, H.stats()); H.h.potions = D.player.potions; cam.x = CAMP.x; cam.y = CAMP.y + 60; pad.clear(); quest = createQuest({ D, W, H, ART, FACES, fx, play, big, feed, msg, got, refresh, save, P, sim: () => sim, hud: () => ui.hud(), look: () => myLook(), mode: (m) => { if (m) { mode = m; last = 0; pad.clear(); joy.id = null; joy.dx = joy.dy = 0; keys.clear(); } return mode; } }); refresh(); save(); count('magic'); region = 9; quest.start(!!room);
 }
 async function boot() {
-  const get = (p) => fetch(here(p)).then((r) => r.json()), [d, net, sto] = await Promise.all([get('../data/game.json?v=4'), get('../data/shapes.json?v=1'), get('../data/story.json?v=4')]); D = d; D.story = sto; for (const g of D.sigils) SG[g.id] = g; W = makeWorld(D);
+  const get = (p) => fetch(here(p)).then((r) => r.json()), [d, net, sto] = await Promise.all([get('../data/game.json?v=5'), get('../data/shapes.json?v=1'), get('../data/story.json?v=5')]); D = d; D.story = sto; for (const g of D.sigils) SG[g.id] = g; W = makeWorld(D);
   const names = [ ...['slime', 'heat', 'swirl', 'thief', 'fog', 'hail', 'cloud'].map((n) => `enemy_${n}_v2`), ...['slime', 'heat', 'swirl', 'fog', 'hail', 'cloud'].map((n) => `elite_${n}_v2`), 'boss_frost', 'boss_eye_v2', 'boss_monkey_v2', ...['acorn', 'bolt', 'hail', 'wind'].map((n) => 'ebullet_' + n), 'pickup_acorn', 'pickup_heal', 'pickup_chest', 'icon_clover', 'icon_feather', 'icon_shell', ...D.regions.map((r) => 'tile_' + r.tile)];
   const img = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART[n.replace('_v2', '')] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../../survive/assets/${n}.webp`); }); const heroes = Object.keys(FACES).map((f) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART['hero_' + f] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../assets/hero_${f}.webp`); })), all = Promise.all([...names.map(img), ...heroes]);
   try { const [m, cat] = await Promise.all([import('../../profile/profile.js'), get('../../profile/catalog.json')]); prof = m.openProfile(cat); } catch { /* 沒有共用存檔也能玩 */ }

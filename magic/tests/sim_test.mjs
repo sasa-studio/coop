@@ -39,9 +39,13 @@ export function play(cfg, seed, minutes = 45, face = 'sasa') {
 const FACES = Object.keys(D.chars), arg = process.argv[2], avg = (r, f) => (r.reduce((a, b) => a + f(b), 0) / r.length).toFixed(1), t0 = Date.now();
 const line = (n, r) => console.log(n, '等級', avg(r, (x) => x.lv), '倒下', avg(r, (x) => x.deaths), '絕招', avg(r, (x) => x.ults), '大王', Object.keys(D.lords).map((k) => { const L = r.filter((x) => x.lords[k]); return `${D.lords[k].name}:${L.length}/${r.length}@${L.length ? avg(L, (x) => x.lords[k]) : '-'}分`; }).join(' '), '3級@' + avg(r, (x) => x.lvAt[3] || 99), '5級@' + avg(r, (x) => x.lvAt[5] || 99));
 const won = (r, k) => r.filter((x) => x.lords[k]).length / r.length;
+{ // 舊存檔：走完兩章、停在「自由冒險」的人，要從第三章開頭接上
+  const { createStory } = await import('../js/story.js'), h = { face: 'sasa', q: { c: 2, s: 1, n: 0, done: ['ch1', 'ch2'] } }, st = createStory(D, h); ck(st.chap().id === 'ch3' && h.q.s === 0, '舊存檔接得到第三章');
+  h.q.s = 3; const [a, b, c] = ['buoy1', 'buoy2', 'buoy3'].map(st.node); st.trigger('zap', a.x, a.y); const w = st.trigger('zap', c.x, c.y); ck(w.wrong && !h.nodes.buoy1, '浮標順序敲錯會重來'); for (const n of [a, b, c]) st.trigger('zap', n.x, n.y); ck(st.on('node'), '照順序敲就會過');
+}
 if (!arg || arg === 'types') { // 六種玩家
   const sum = {}; for (const [n, c] of Object.entries(TYPES)) { const r = sum[n] = [0, 1, 2, 3].map((i) => play(c, 11 + i * 97, 45, FACES[(i * 2 + n.length) % 7])); line(n, r); }
-  ck(W.packs.length > 50 && W.chests.length === 20 && W.shards.length === 24, `地圖有 ${W.packs.length} 群怪、${W.chests.length} 個寶箱、${W.props.length} 個障礙物`); ck(Object.values(LAIR).every((l) => !W.props.some((p) => Math.hypot(p.x - l.x, p.y - l.y) < 200)), '大王的場地沒有障礙物');
+  ck(W.packs.length > 50 && W.chests.length === 24 && W.shards.length === 48, `地圖有 ${W.packs.length} 群怪、${W.chests.length} 個寶箱、${W.props.length} 個障礙物`); ck(Object.values(LAIR).every((l) => !W.props.some((p) => Math.hypot(p.x - l.x, p.y - l.y) < 200)), '大王的場地沒有障礙物');
   ck(won(sum['新手'], 'kslime') >= 0.75, '新手 45 分鐘內打得贏水滴王'); ck(won(sum['手機休閒'], 'monkey') >= 0.75, '休閒玩家打得到第二個大王'); ck(won(sum['硬核'], 'typhoon') >= 0.75, '硬核玩家打得贏世界王'); ck(sum['手機休閒'].every((x) => (x.lvAt[3] || 99) < 8), '8 分鐘內升到 3 級');
 }
 if (!arg || arg === 'chars') { // 每一隻都要能自己一個人過關
@@ -52,7 +56,7 @@ if (!arg || arg === 'chars') { // 每一隻都要能自己一個人過關
 }
 if (!arg || arg === 'roles') { // 專長要真的有差：同等級、同陣圖、沒裝備，站著打
   const SET = { bolt: 1, fire1: 2, ice1: 2, zap1: 2, wind1: 2, earth1: 1, light1: 2, fire2: 2, ice2: 2, zap2: 2, wind2: 2, earth2: 1, light2: 2 };
-  const setup = (f, seed, lv = 11) => { const R = rnd(seed), sim = createSim(D, W, R), H = createHero(D, { ...newHero(), face: f, lv, sigils: { ...SET } }, R); for (const n of D.chars[f].tree) while (H.charSkill(n.id)); const p = sim.addPlayer('me', H.stats(), { x: 2400, y: 1500 }); p.safe = 1e9; sim.packs.length = 0; for (const l of sim.lords) l.wait = 1e9; return { sim, H, p, R }; };
+  const setup = (f, seed, lv = 11) => { const R = rnd(seed), sim = createSim(D, W, R), H = createHero(D, { ...newHero(), face: f, lv, sigils: { ...SET } }, R); for (const n of D.chars[f].tree) while (H.charSkill(n.id)); const p = sim.addPlayer('me', H.stats(), { x: 2400, y: 620 }); p.safe = 1e9; /* 空曠的場地，不受障礙物影響 */ sim.packs.length = 0; for (const l of sim.lords) l.wait = 1e9; return { sim, H, p, R }; };
   const fight = (f, seed, boss) => { const { sim, H, p, R } = setup(f, seed), cds = {}; let busy = 0, plan = null, t = 0, wave = 0; const spawnW = () => { if (boss) sim.spawn(Object.keys(D.lords)[seed % 5], 12, p.x + 190, p.y).aggro = 'me'; else for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; const e = sim.spawn(['heat', 'thief', 'fog', 'slime'][(i + wave) % 4], 11, p.x + 170 + Math.cos(a) * 75, p.y + Math.sin(a) * 75); e.aggro = 'me'; e.st = 'chase'; } wave++; }; spawnW();
     for (; t < 240; t += 1 / 30) { p.safe = 1e9; for (const k in cds) cds[k] -= 1 / 30 * (p.swift > 0 ? 1 + D.buff.charge : 1); const foe = sim.near(p.x, p.y, 460); if (!foe && !sim.S.enemies.length) { if (boss || wave >= 5) break; spawnW(); continue; }
       const n = sim.S.enemies.length; if (p.ult >= D.ultNeed) sim.ult('me'); busy -= 1 / 30; if (busy <= 0 && foe) { if (plan) { sim.cast('me', plan.id, { q: 0.65, x: foe.x, y: foe.y, dx: foe.x - p.x, dy: foe.y - p.y }); cds[plan.id] = plan.cd * p.st.cdMul; plan = null; busy = 0.1; } else { plan = D.sigils.filter((g) => H.h.sigils[g.id] && H.mine(g.id) && !(cds[g.id] > 0) && !g.heal && g.id !== 'ward' && g.id !== 'swift' && !(g.might && p.boost > 0) && (g.tier < 2 || boss || n > 2)).sort((a, b) => !!b.might - !!a.might || b.tier - a.tier || (foe.b.weak === b.elem) - (foe.b.weak === a.elem) || (b.elem === D.chars[f].elem) - (a.elem === D.chars[f].elem))[0] || D.sigils[0]; busy = 0.42 * plan.seq.length; } }
