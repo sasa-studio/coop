@@ -350,15 +350,16 @@ button { font-family: inherit; color: inherit; }
 
 /* 2026-12-31 標題：拿掉大卡片，分沙漏與四個小國直接當畫面，英雄站在前面的沙地上。
  * 橫式：招牌左上、按鈕一排在下面；直式：招牌在天空、按鈕兩排。「怎麼玩」改成蓋在上面的一張紙，點旁邊就關。 */
-#title { padding: 0; overflow: hidden; background: #e9b878 url(art/title_wide.webp) center 45% / cover no-repeat; }
+#title { padding: 0; overflow: hidden; background: #e9b878 url(art/title_wide.webp) center 58% / cover no-repeat; }
 #title .card { position: absolute; inset: 0; width: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 #title .logo { position: absolute; left: 4vw; top: 4.5vh; text-align: center; }
 #title .logo .kicker { display: inline-block; padding: 3px 14px; border: 2.5px solid var(--ink); border-radius: 999px; background: var(--cream); font-size: clamp(13px, 1.9vh, 20px); }
 #title .logo h1 { margin: 6px 0 0; font-size: min(15vh, 8.4vw); -webkit-text-stroke-width: 8px; color: #ffd566; white-space: nowrap; }
 #title .logo .sub { margin-top: 1.6vh; font-size: clamp(15px, 2.4vh, 26px); }
-#title .cast { position: absolute; left: 50%; bottom: 23.5vh; transform: translateX(-50%); height: auto; margin: 0; }
-#title .cast img { height: 21vh; margin: 0 -.4vw; filter: drop-shadow(0 5px 0 rgba(90, 55, 25, .3)); }
-#title .cast img.lead { height: 28vh; }
+#title .cast { position: absolute; left: 50%; bottom: 23vh; transform: translateX(-50%); height: auto; margin: 0; }
+#title .cast img { position: relative; height: 20.5vh; margin: 0 -.4vw; background: radial-gradient(ellipse 45% 5% at 50% 96%, rgba(80, 45, 15, .42), rgba(80, 45, 15, 0) 100%) no-repeat; filter: drop-shadow(0 5px 0 rgba(90, 55, 25, .3)); }
+#title .cast img.lead { height: 25.5vh; top: 1.2vh; }
+#title .cast img:first-child, #title .cast img:last-child { top: -1.2vh; }
 #title .lead-t { display: none; }
 #title .modes { position: absolute; left: 50%; bottom: 3.5vh; transform: translateX(-50%); width: min(1500px, 92vw); margin: 0; grid-template-columns: repeat(4, 1fr); gap: 1.1vw; }
 #title .mode { height: 17vh; justify-content: center; padding: 6px; }

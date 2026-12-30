@@ -63,6 +63,9 @@ svg{display:block}
 /* ---------- home ---------- */
 #home .topbar,#map .topbar{display:flex;align-items:center;gap:8px;padding:10px 12px;flex:0 0 auto;z-index:2}
 .topbar .title{flex:1;font-weight:900;color:var(--cream);font-size:20px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 首頁的遊戲名稱要當招牌看，不能比右上的數字弱 */
+#home .topbar .title{font-size:clamp(23px,6.6vw,36px);line-height:1.25;color:#FFF3D0;-webkit-text-stroke:5px #2B2147;paint-order:stroke fill;text-shadow:0 3px 0 #2B2147;letter-spacing:.5px;padding:2px 4px}
+@media (orientation:portrait) and (max-width:560px){ #home .topbar{flex-wrap:wrap;justify-content:flex-end} #home .topbar .title{flex:0 0 100%;text-align:center;font-size:min(9.4vw,38px)} }
 .homeBody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 12px 14px;overflow-y:auto;overflow-x:hidden}
 .sceneBox{position:relative;width:100%;max-width:640px;border:4px solid var(--plum);border-radius:24px;overflow:hidden;background:#3B5A69;flex:0 0 auto}
 .sceneBox svg{width:100%;height:auto}
@@ -123,8 +126,8 @@ svg{display:block}
 .tiles,.overs{overflow:hidden;border-radius:14px}
 .fx{pointer-events:none;overflow:visible}
 .cell{position:absolute;width:var(--cs);height:var(--cs)}
-.cell .bg{position:absolute;inset:1px;border-radius:22%;background:#EDE5F0}
-.cell.alt .bg{background:#E2D8EA}
+.cell .bg{position:absolute;inset:1px;border-radius:22%;background:#DCD4E8}
+.cell.alt .bg{background:#CFC4DF}
 .cell svg{position:absolute;inset:0;width:100%;height:100%}
 .cell.sel .bg{background:var(--lemon)}
 .tile{position:absolute;left:0;top:0;width:var(--cs);height:var(--cs);will-change:transform;pointer-events:none}
@@ -259,7 +262,7 @@ svg{display:block}
   font-weight:900;z-index:30;box-shadow:0 4px 0 var(--plum);animation:popin .25s;max-width:90%;text-align:center}
 .sparkle{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--lemon);border:2px solid var(--plum);animation:fly .9s ease-out forwards;pointer-events:none}
 .newItem{animation:popin .6s ease-out}
-.netChip{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:900;border:2px solid var(--plum);border-radius:999px;padding:2px 10px;background:#CFC6D6;white-space:nowrap;flex:0 0 auto}
+.netChip{color:var(--plum);text-shadow:none;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:900;border:2px solid var(--plum);border-radius:999px;padding:2px 10px;background:#CFC6D6;white-space:nowrap;flex:0 0 auto}
 .netChip::before{content:"";width:9px;height:9px;border-radius:50%;background:#8D97A8;border:1.5px solid var(--plum)}
 .netChip.online{background:var(--lime)}.netChip.online::before{background:#4E8A4A}
 .netChip.connecting{background:var(--lemon)}
@@ -1559,10 +1562,10 @@ const DROP = 'M50 9 C57 22 85 40 85 62 C85 81 69 93 50 93 C31 93 15 81 15 62 C15
 const SYMBOLS = {
   // 沙沙 chinchilla head
   p0: `
-    <circle cx="26" cy="29" r="18" fill="${BODY}" stroke="${P}" stroke-width="${SW}"/>
-    <circle cx="74" cy="29" r="18" fill="${BODY}" stroke="${P}" stroke-width="${SW}"/>
+    <circle cx="26" cy="29" r="18" fill="${BODY}" stroke="${P}" stroke-width="6.5"/>
+    <circle cx="74" cy="29" r="18" fill="${BODY}" stroke="${P}" stroke-width="6.5"/>
     <circle cx="26" cy="30" r="9.5" fill="${PINK}"/><circle cx="74" cy="30" r="9.5" fill="${PINK}"/>
-    ${shaded('<circle cx="50" cy="61" r="33"/>', BODY, SHADE, 50, 61, .9)}
+    ${shaded('<circle cx="50" cy="61" r="33"/>', BODY, '#8791AB', 50, 61, .9)}<circle cx="50" cy="61" r="33" fill="none" stroke="${P}" stroke-width="6.5"/>
     <path d="M42 33 v7 M50 31 v9 M58 33 v7" stroke="${P}" stroke-width="3.6" stroke-linecap="round"/>
     <ellipse cx="50" cy="73" rx="17" ry="11.5" fill="${CREAM}"/>
     ${eyes(37, 63, 58, 5.6)}
@@ -1582,7 +1585,7 @@ const SYMBOLS = {
     <ellipse cx="41" cy="30" rx="3" ry="6" fill="${CREAM}" transform="rotate(30 41 30)"/>`,
   // 曬曬 lizard, rounded triangle
   p2: `
-    ${shaded(`<path d="${TRI}"/>`, '#F2D16B', '#D6B04A', 50, 62, .86)}
+    ${shaded(`<path d="${TRI}"/>`, '#FAD250', '#DDAE36', 50, 62, .86)}
     <circle cx="50" cy="40" r="5" fill="#F7E3A0" stroke="${P}" stroke-width="2.4"/>
     ${eyes(40, 60, 60, 5.4)}
     ${blush(31, 69, 70)}

@@ -17,7 +17,7 @@ const FAST = 2.5;                        // 按住空白處快轉的倍率
 const HITSTOP = 0.05;                    // 拔栓頓幀（秒）：約 3 幀
 const BOARD = { x: 28, y: 196, w: 664, h: 818 };   // H=1280 時的盤面區；變高時 h 跟著加
 const COL = {
-  line: '#3a2a1e', paper: '#fffaf0', inside: '#fbf0dc', wood: '#d9a066', woodLight: '#e8b77f', woodDark: '#b97a3e',
+  line: '#3a2a1e', paper: '#fffaf0', inside: '#fbf0dc', wood: '#c58a50', woodLight: '#e2ad72', woodDark: '#95602c',
   goal: '#ffe9b8', goalLine: '#e3b866', void: '#3d3149', voidIn: '#5b4a6b',
   seed: '#4b4b55', seedStripe: '#f4f1ea',
   // 呼嚕的蜂蜜：琥珀色一滴，左上高光
@@ -587,11 +587,11 @@ function drawBoard(g, t) {
   ctx.beginPath();
   for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (wall(x, y) || !solid(x, y)) ctx.rect(ox + x * cs, oy + y * cs, cs, cs);
   ctx.lineJoin = 'round';
-  ctx.save(); ctx.translate(0, cs * 0.18); ctx.globalAlpha *= 0.28;
+  ctx.save(); ctx.translate(cs * 0.08, cs * 0.2); ctx.globalAlpha *= 0.32;
   ctx.fillStyle = ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 5; ctx.stroke(); ctx.fill();
   ctx.restore();
   ctx.fillStyle = ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 5; ctx.stroke(); ctx.fill();
-  ctx.fillStyle = ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 2; ctx.stroke(); ctx.fill();
+  ctx.fillStyle = ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 2.7; ctx.stroke(); ctx.fill();
   // 3. 內部空間
   for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
     if (solid(x, y)) continue;
@@ -745,10 +745,13 @@ function drawPins(g, dt) {
     ctx.fillStyle = 'rgba(255,255,255,.6)'; roundRect(x + bh * 0.4, y + lw * 1.1, w - bh * 0.9, bh * 0.16, bh * 0.08); ctx.fill();
     // 把手：右邊的大圓頭，寫號碼（色弱也分得出來）
     const kx = ox + (p.x1 + 1) * cs + cs * 0.05 + dx, ky = y + bh / 2;
-    const kr = cs * (0.42 + hov * 0.04) * (0.85 + 0.15 * (2 - ps));
+    const kr = cs * (0.54 + hov * 0.05) * (0.85 + 0.15 * (2 - ps));
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(kx, ky, kr + lw * 1.4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = COL.line; ctx.beginPath(); ctx.arc(kx, ky, kr + lw * 0.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(kx, ky, kr - lw * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = COL.line; ctx.beginPath(); ctx.arc(kx, ky, kr + lw * 0.6, 0, Math.PI * 2); ctx.fill();
+    // 外圈蜂蜜金＝「這裡可以拔」，中間還是插銷自己的顏色
+    ctx.fillStyle = COL.gate; ctx.beginPath(); ctx.arc(kx, ky, kr - lw * 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(kx, ky, kr * 0.68, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(kx - kr * 0.3, ky - kr * 0.62, kr * 0.3, kr * 0.13, -0.45, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = COL.line; ctx.font = `900 ${Math.round(kr * 1.05)}px ${getComputedStyle(document.body).fontFamily}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.digit, kx, ky + kr * 0.06);
     if (flash > 0) { // 拔掉瞬間閃白

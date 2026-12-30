@@ -136,6 +136,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 /* 房間退到後面：進關時牆面壓暗一階，盤面（同樣是米白色）才跳得出來；標題則把房間失焦，招牌與大合照在前面 */
 #stage.wide::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 90% at 50% 46%, rgba(116, 66, 30, .17) 40%, rgba(74, 40, 20, .40) 100%); }
 #stage.wide.titling::before { background: radial-gradient(ellipse 62% 74% at 42% 40%, rgba(255, 246, 222, .34), rgba(255, 246, 222, 0) 70%), radial-gradient(ellipse 84% 92% at 50% 46%, rgba(74, 40, 20, 0) 55%, rgba(74, 40, 20, .34) 100%); }
+/* 左上窗戶投下來的一道光，牆面才不會一片平；壓在房間上、盤面下 */
+#stage.wide:not(.titling)::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; clip-path: polygon(7% 11%, 21% 11%, 66% 100%, 25% 100%); background: linear-gradient(155deg, rgba(255, 233, 168, .46), rgba(255, 233, 168, .12) 85%); }
 .wide .bg { z-index: -1; }   /* 讓上面那層壓暗蓋在房間上、盤面下 */
 .wide.titling .bg { filter: blur(7px); scale: 1.03; }
 
