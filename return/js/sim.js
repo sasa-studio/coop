@@ -80,7 +80,7 @@ export function makeGame(D, { arena = 'wide', seed = 7, ups = {}, stage = 0, ass
   S.choose = (id) => { S.ups[id] = 1; S.pick = null; S.hero.hp = Math.min(S.hero.max, S.hero.hp + 2); ev('chose', { id }); S.go(S.stage + 1); };
   const spawn = (list) => { const sp = A.spawn.slice(); const flip = rnd() < 0.5; list.forEach((type, i) => { const p = sp[(i + (flip ? 1 : 0)) % sp.length], T = D.enemies[type]; S.enemies.push({ id: uid++, type, T, x: p[0], y: p[1], hx: p[0], hy: p[1], hp: T.hp, max: T.hp, in: -i * 0.25, t: rnd() * 6, fire: 0.9 + i * 0.7, stun: 0, wind: 0, flash: 0, kick: 0, r: T.r }); }); ev('spawn', { n: list.length }); };
 
-  function boltAt(x, y, warn, r) { const o = { x, y }; inside(o); S.bolts.push({ x: o.x, y: o.y, t: 0, warn, r, done: false }); }
+  function boltAt(x, y, warn, r) { const o = { x, y }; inside(o); S.bolts.push({ x: o.x, y: o.y, t: 0, warn, r, done: false }); if (S.bolts.length === 1) ev('boltwarn', { x: o.x, y: o.y }); }
   function enemyFire(e) {
     const T = e.T, a = aim(e.x, e.y - 30), y = e.y - 30;
     if (T.kind === 'fan') for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed * (0.92 + rnd() * 0.16));
