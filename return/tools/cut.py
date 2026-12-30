@@ -40,7 +40,7 @@ def pack(fr, file, atlas, q=90):
         if i == (len(fr) + 1) // 2: x, y = 0, h1
         im.paste(p, (x, y)); atlas[nm] = [x, y, p.width, p.height]; x += p.width + P
     im.save(f'{out}/{file}.webp', quality=q, method=6, alpha_quality=95); print(file, im.size, os.path.getsize(f'{out}/{file}.webp') // 1024, 'KB')
-A = {'hero': {}, 'whale': {}, 'mobs': {}}
+A = {**(json.load(open(f'{out}/atlas.json')) if os.path.exists(f'{out}/atlas.json') else {}), 'hero': {}, 'whale': {}, 'mobs': {}}
 pack(cut('sA', ['idle', 'run1', 'run2', 'cast', 'throw', 'roll'], 3, 0.72) + cut('sB', ['bidle', 'brun1', 'brun2', 'hurt', 'down', 'win'], 3, 0.72), 'hero', A['hero'])
 pack(cut('whale', ['idle', 'spit', 'charge', 'dizzy'], 2, 1), 'whale', A['whale'])
 if os.path.exists(f'{src}/mob_k.png'): pack(cut('mob', ['puff', 'hail', 'thunder', 'puff_a', 'hail_a', 'thunder_a'], 3, 0.6, [0, 555, 1066, 1672]), 'mobs', A['mobs'])
