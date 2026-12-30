@@ -321,3 +321,68 @@ input { font-family: inherit; font-size: 17px; font-weight: 800; border: 2.5px s
 /* 手機：背包改兩排，面板變窄，才不會蓋到右上角「商店」 */
 .touch #panel .items { grid-template-columns: repeat(3, 24px); gap: 3px; } .touch #panel .slot { width: 24px; height: 24px; }
 .touch #panel .bars { width: 104px; }
+
+/* ---------- 手繪場景（晴天隊對月夜隊） ----------
+ * 標題：不放大卡片，場景直接當畫面；兩隊站在自己的沙堡前，按鈕在中間。
+ * 選英雄、開房間：同一張圖蓋一層奶油色，字才好讀。 */
+.screen { background: #8fc98a url(art/title_wide.webp) center 60% / cover no-repeat; }
+.screen::before { background: rgba(255, 243, 214, .5); }
+#title { padding: 0; overflow: hidden; }
+#title::before { content: none; }
+#title .card { position: absolute; inset: 0; width: auto; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; padding: max(14px, 3.4vh) 12px max(10px, env(safe-area-inset-bottom)); }
+#title .card > * { position: relative; z-index: 2; }
+#title .logo .kicker { display: inline-block; padding: 3px 14px; border-radius: 999px; background: var(--cream); border: 2.5px solid var(--ink); color: #2f7c77; font-size: clamp(13px, 1.9vh, 20px); }
+#title .logo h1 { font-size: clamp(44px, 9.5vh, 92px); -webkit-text-stroke-width: 7px; color: #fff6d8; white-space: nowrap; }
+#title .logo .sub { display: none; }
+#title .lead-t { margin: 0 0 auto; padding: 7px 16px; border-radius: 14px; background: rgba(255, 250, 235, .92); font-size: clamp(14px, 2vh, 21px); line-height: 1.5; font-weight: 700; }
+#title .modes { display: flex; flex-direction: column; gap: clamp(7px, 1.5vh, 16px); width: clamp(240px, 26vw, 480px); }
+#title .mode { flex-direction: row; gap: 12px; padding: 7px 16px 7px 12px; background: var(--cream); }
+#title .mode img { height: clamp(30px, 7.4vh, 80px); width: clamp(34px, 8vh, 86px); object-fit: contain; }
+#title .mode b { font-size: clamp(17px, 2.9vh, 30px); white-space: nowrap; }
+#title .mode small { margin-left: auto; font-size: clamp(12px, 1.7vh, 17px); white-space: nowrap; }
+#title .mode:hover { transform: translateY(-3px) scale(1.02); }
+#title #m-solo { background: #ffd873; }
+#title .best { margin: 0; min-height: 0; font-weight: 800; color: var(--ink); }
+#title .best:not(:empty) { padding: 2px 12px; border-radius: 999px; background: rgba(255, 250, 235, .9); }
+#title .sasa-line { margin: 0 auto; }
+#title .foot { margin: 0; }
+#title .foot a { display: inline-block; padding: 3px 12px; border-radius: 999px; background: rgba(255, 250, 235, .9); font-weight: 800; }
+/* 兩隊的站位：--u 是一個角色的高度 */
+#title .cast { position: absolute; inset: 0; z-index: 1; display: block; height: auto; margin: 0; pointer-events: none; --u: min(20vh, 11.6vw); }
+#title .squad { position: absolute; bottom: 3.5vh; width: calc(var(--u) * 2.5); height: calc(var(--u) * 1.72); }
+#title .squad.day { left: calc(17.5vw - var(--u) * 1.25); }
+#title .squad.night { right: calc(17.5vw - var(--u) * 1.25); }
+#title .squad img { position: absolute; width: var(--u); height: var(--u); object-fit: contain; object-position: center bottom; margin: 0; filter: drop-shadow(0 5px 0 rgba(30, 40, 50, .28)); }
+#title .squad .p0, #title .squad .p1 { height: calc(var(--u) * .84); bottom: calc(var(--u) * .56); }
+#title .squad .p0 { left: calc(var(--u) * .28); }
+#title .squad .p1 { left: calc(var(--u) * 1.22); }
+#title .squad .p2 { left: calc(var(--u) * -.1); bottom: calc(var(--u) * .06); }
+#title .squad .p3 { left: calc(var(--u) * .75); bottom: 0; height: calc(var(--u) * 1.12); z-index: 2; }
+#title .squad .p4 { left: calc(var(--u) * 1.6); bottom: calc(var(--u) * .06); }
+#title .squad .tag { position: absolute; left: 50%; top: calc(var(--u) * -.06); transform: translateX(-50%); z-index: 3; padding: 2px 14px; border-radius: 999px; border: 2.5px solid var(--ink); background: var(--t0); color: #fff; font-size: clamp(12px, 2.3vh, 17px); white-space: nowrap; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+#title .squad.night .tag { background: var(--t1); }
+/* 直拿：場景換直式，兩隊站在河的兩岸，按鈕排在下面草地 */
+@media (max-aspect-ratio: 1/1) {
+  .screen { background-image: url(art/title_tall.webp); background-position: center; }
+  #title .card { padding-top: 11.5vh; }
+  #title .logo h1 { font-size: clamp(44px, 15vw, 84px); }
+  #title .lead-t { display: none; }
+  #title .modes { width: min(420px, 88vw); margin-top: auto; }
+  #title .mode img { height: 44px; width: 48px; }
+  #title .mode b { font-size: 18px; }
+  #title .cast { --u: min(12vh, 19vw); }
+  #title .squad { bottom: auto; top: calc(62vh - var(--u) * 1.72); }
+  #title .squad.day { left: calc(25vw - var(--u) * 1.25); }
+  #title .squad.night { right: calc(25vw - var(--u) * 1.25); }
+}
+/* 手機橫拿：高度少，標題縮小、小字收掉 */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #title .card { padding-top: 8px; gap: 4px; }
+  #title .logo .kicker { display: none; }
+  #title .logo h1 { font-size: 46px; margin: 0; }
+  #title .modes { gap: 7px; }
+  #title .mode { padding: 4px 12px; border-radius: 14px; }
+  #title .mode small { display: none; }
+}
+/* 平板橫拿等較窄的橫式：按鈕只留名稱，不跟兩隊擠 */
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { #title .mode small { display: none; } }
