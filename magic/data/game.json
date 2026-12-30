@@ -122,18 +122,6 @@
   {"id": "luck", "branch": 3, "name": "好運氣", "max": 3, "v": 0.12, "desc": "掉寶機率 +12%"}
  ],
  "branches": ["揮擊", "元素", "魔法陣", "身體"],
- "goals": [
-  {"id": "kill", "n": 3, "text": "在畫面上揮一下，往怪的方向揮，打倒 3 隻怪"},
-  {"id": "sigil", "want": "fire1", "text": "畫一個尖角 ∧，放出火球"},
-  {"id": "ult", "text": "絕招充滿了就按右下角的大按鈕"},
-  {"id": "level", "n": 3, "text": "升到 3 級，去技能樹點技能"},
-  {"id": "lord", "want": "kslime", "text": "打倒微光森林的水滴王"},
-  {"id": "sigil", "want": "fire2", "text": "先畫圓圈，再在裡面畫 ∧"},
-  {"id": "lord", "want": "monkey", "text": "打倒雲霧步道的山大王"},
-  {"id": "lord", "want": "frost", "text": "打倒碎石海岸的冰霜巨怪"},
-  {"id": "lord", "want": "kcloud", "text": "打倒城市屋頂的烏雲王"},
-  {"id": "lord", "want": "typhoon", "text": "挑戰世界王：颱風眼"}
- ],
  "areaUp": 0.07,
  "enemyEarly": {
   "hp": [0.26, 0.36, 0.55, 0.78],
@@ -152,5 +140,11 @@
   "guadi": {"name": "呱滴", "role": "輔助", "elem": "ice", "start": "ice1", "mod": {"atk": -0.06}, "line": "呱。下雨了，我最有精神。", "trait": {"name": "加油歌", "v": 0.15, "desc": "自己和附近隊友的傷害 +15%"}, "ult": {"name": "及時雨", "v": 5, "desc": "凍住身邊的怪，大家的傷害再 +30%，持續 9 秒"}, "tree": [{"id": "a", "name": "雨天限定", "max": 3, "stat": "elem", "v": 0.12, "desc": "冰系傷害 +12%"}, {"id": "b", "name": "唱大聲點", "max": 3, "stat": "trait", "v": 0.2, "desc": "加油歌效果 +20%"}, {"id": "c", "name": "跳得遠", "max": 3, "stat": "dodge", "v": 0.1, "desc": "閃躲冷卻少 10%"}, {"id": "d", "name": "下久一點", "max": 3, "stat": "ult", "v": 0.2, "desc": "絕招效果 +20%"}]}
  },
  "ultNeed": 100,
- "sizes": ["小", "中", "大", "特大", "究極"]
+ "sizes": ["小", "中", "大", "特大", "究極"],
+ "affixes": {
+  "armor": {"name": "硬殼", "v": 0.45, "desc": "有一層殼，用牠怕的屬性打，殼破得快"},
+  "rage": {"name": "暴躁", "desc": "血少了會變快"},
+  "split": {"name": "分身", "desc": "打倒後分成三隻小的"},
+  "echo": {"name": "連發", "desc": "遠程和重擊會連做兩次"}
+ }
 }
