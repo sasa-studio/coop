@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "hero": { "name": "小雨", "friend": "mimi", "look": { "version": 1, "skin": 2, "hair": { "style": "bob", "color": 3 } }, "wear": { "hat": "hat.wizard", "cape": "cape.blue" }, "at": 1798600000000 },
+  "feats": { "magic": { "lord_kslime": 1, "lord_monkey": 1, "level": 9, "sigils": 6, "elite": 31 }, "future_game": { "something": 3 } },
+  "spent": {},
+  "items": { "hat.wizard": 1, "cape.blue": 1, "wand.twig": 1 },
+  "futureField": { "keep": true }
+}
