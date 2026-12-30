@@ -1,15 +1,15 @@
 // 用程式畫的美術：魔法陣、障礙物、魔杖與裝備、地板。線條顏色跟沙沙的貼紙畫風一致。
-import { IDEAL } from './shapes.js';
-import { SIZE, CAMP, ARENA, LAIR, regionAt } from './world.js';
+import { IDEAL } from './shapes.js?v=2';
+import { SIZE, CAMP, ARENA, LAIR, regionAt } from './world.js?v=2';
 export const INK = '#3b2a20', TAU = Math.PI * 2;
-export const COL = { light: '#ffe48a', fire: '#ff8a4c', ice: '#8fdcff', zap: '#ffd84a', wind: '#8ff0c8', life: '#ff9fb8' };
-export const ELEM = { light: '光', fire: '火', ice: '冰', zap: '雷', wind: '風', life: '生命' };
+export const COL = { light: '#ffe48a', fire: '#ff8a4c', ice: '#8fdcff', zap: '#ffd84a', wind: '#8ff0c8', life: '#ff9fb8', earth: '#e2b878' };
+export const ELEM = { light: '光', fire: '火', ice: '冰', zap: '雷', wind: '風', life: '生命', earth: '岩' };
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
 export function path(c, pts, k = 1, close) { c.beginPath(); const n = pts.length, m = (n - 1) * k, e = Math.floor(m); pts.slice(0, e + 1).forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); if (e < n - 1 && m > e) { const a = pts[e], b = pts[e + 1]; c.lineTo(a[0] + (b[0] - a[0]) * (m - e), a[1] + (b[1] - a[1]) * (m - e)); } if (close) c.closePath(); }
 // 每一筆在圈圈裡的大小
 export function layout(seq) {
   const ringed = seq[0] === 'ring'; let lines = 0;
-  return seq.map((s, i) => { const k = !ringed ? 1 : s === 'ring' ? (i ? 0.8 : 1) : s === 'triangle' ? (seq[1] === 'ring' ? 0.8 : 0.86) : s === 'square' ? 0.98 : s === 'star' ? 0.92 : s === 'line' ? 0.88 : seq[1] === 'square' ? 0.46 : 0.62; const rot = s === 'line' && ringed ? (lines++ * Math.PI) / 3 + Math.PI / 6 : 0; return { s, pts: IDEAL[s].map(([x, y]) => [(x * Math.cos(rot) - y * Math.sin(rot)) * k, (x * Math.sin(rot) + y * Math.cos(rot)) * k]) }; });
+  return seq.map((s, i) => { const k = !ringed ? 1 : s === 'ring' ? (i ? 0.8 : 1) : s === 'triangle' || s === 'tridown' ? (seq[1] === 'ring' ? 0.8 : 1) : s === 'square' ? (seq[1] === 'ring' ? 0.78 : 0.98) : s === 'star' ? (seq[3] === 'tridown' ? 0.4 : seq[1] === 'ring' ? 0.76 : 0.92) : s === 'line' ? 0.88 : seq[2] === 'tridown' || seq[3] === 'tridown' ? 0.36 : seq[1] === 'ring' ? 0.56 : 0.62; const rot = s === 'line' && ringed ? (lines++ * Math.PI) / 3 + Math.PI / 6 : 0; return { s, pts: IDEAL[s].map(([x, y]) => [(x * Math.cos(rot) - y * Math.sin(rot)) * k, (x * Math.sin(rot) + y * Math.cos(rot)) * k]) }; });
 }
 // 畫一個完整的魔法陣（半徑 r）。grow 0～1 是畫到哪裡
 export function sigil(c, seq, r, col, o = {}) {
@@ -19,6 +19,7 @@ export function sigil(c, seq, r, col, o = {}) {
   if (deco && seq[0] === 'ring') {
     c.save(); c.rotate(spin); c.globalAlpha *= Math.max(0, grow * 1.4 - 0.4);
     ln(lw * 0.55, col, () => { c.beginPath(); c.arc(0, 0, r * 1.14, 0, TAU); c.stroke(); c.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, q = i % 6 ? 1.075 : 1.03; c.moveTo(Math.cos(a) * r * 1.14, Math.sin(a) * r * 1.14); c.lineTo(Math.cos(a) * r * q, Math.sin(a) * r * q); } c.stroke(); });
+    if (seq.length > 2) { for (let k = 0; k < 6; k++) { const q = k / 6 * TAU; c.save(); c.rotate(q); c.lineWidth = lw * 0.5; c.beginPath(); c.arc(r * 1.27, 0, r * 0.085, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(r * 1.2, 0); c.lineTo(r * 1.34, 0); c.moveTo(r * 1.27, -r * 0.07); c.lineTo(r * 1.27, r * 0.07); c.stroke(); c.restore(); } c.beginPath(); c.arc(0, 0, r * 1.38, 0, TAU); c.stroke(); if (seq.length > 3) { c.rotate(-spin * 2.2); c.beginPath(); for (let k = 0; k < 36; k++) { const q = k / 36 * TAU, z = k % 3 ? 1.46 : 1.56; c.moveTo(Math.cos(q) * r * 1.4, Math.sin(q) * r * 1.4); c.lineTo(Math.cos(q) * r * z, Math.sin(q) * r * z); } c.stroke(); c.rotate(spin * 2.2); } }
     const n = seq.length + 2; c.fillStyle = col; for (let i = 0; i < n; i++) { const a = i / n * TAU; c.beginPath(); c.arc(Math.cos(a) * r * 1.14, Math.sin(a) * r * 1.14, lw * 1.25, 0, TAU); c.fill(); } c.restore();
   }
   const tot = L.length; L.forEach((q, i) => { const u = Math.max(0, Math.min(1, grow * tot - i)); if (!u) return; const p = q.pts.map(([x, y]) => [x * r, y * r]); if (glow) { c.globalCompositeOperation = 'lighter'; c.save(); c.globalAlpha *= 0.3; ln(lw * 3.4, col, () => { path(c, p, u); c.stroke(); }); c.restore(); c.globalCompositeOperation = 'source-over'; } ln(lw * 1.25, col, () => { path(c, p, u); c.stroke(); }); ln(lw * 0.5, '#fffdf2', () => { path(c, p, u); c.stroke(); }); });
@@ -71,13 +72,14 @@ export function starPath(c, x, y, r, n = 5, k = 0.48, a0 = -Math.PI / 2) { for (
 export function wand(c, id, rar = 0) {
   const stick = (a, b) => { c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 10); c.quadraticCurveTo(id === 'twig' ? 4 : 0, -12, 0, -30); c.lineWidth = 8.5; c.strokeStyle = INK; c.stroke(); c.lineWidth = 4.2; c.strokeStyle = a; c.stroke(); c.strokeStyle = b; c.lineWidth = 1.6; c.stroke(); };
   if (id === 'feather') { P2(c, '#4a7fd6', (q) => { q.moveTo(0, -4); q.quadraticCurveTo(-13, -26, 5, -56); q.quadraticCurveTo(15, -28, 0, -4); }); P2(c, '#20376b', (q) => { q.moveTo(5, -56); q.quadraticCurveTo(-3, -46, -4, -36); q.lineTo(10, -40); q.quadraticCurveTo(10, -48, 5, -56); }, 2); c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-4, -33); c.lineTo(9, -37); c.stroke(); c.strokeStyle = INK; c.lineWidth = 3.4; c.beginPath(); c.moveTo(3, -46); c.quadraticCurveTo(1, -16, 0, 12); c.stroke(); return; }
-  stick(...{ twig: ['#a9794f', '#c99a6b'], ember: ['#8a4a3a', '#c2705a'], icicle: ['#6d8fb0', '#b9dcf0'], bolt: ['#5b4a8a', '#8f7cc8'], star: ['#c98a3c', '#ffd98a'], shell: ['#c08a7a', '#f5cabd'] }[id]);
+  stick(...{ twig: ['#a9794f', '#c99a6b'], ember: ['#8a4a3a', '#c2705a'], icicle: ['#6d8fb0', '#b9dcf0'], bolt: ['#5b4a8a', '#8f7cc8'], star: ['#c98a3c', '#ffd98a'], shell: ['#c08a7a', '#f5cabd'], pebble: ['#8b7355', '#c9b08a'] }[id]);
   if (id === 'twig') { P2(c, '#74bf6a', (q) => { q.moveTo(0, -30); q.quadraticCurveTo(-2, -48, 13, -48); q.quadraticCurveTo(15, -34, 0, -30); }); P2(c, '#5aa85e', (q) => { q.moveTo(0, -27); q.quadraticCurveTo(-13, -29, -13, -40); q.quadraticCurveTo(0, -40, 0, -27); }); }
   if (id === 'ember') { P2(c, '#ff7b3c', (q) => { q.moveTo(0, -26); q.quadraticCurveTo(-15, -32, -9, -45); q.quadraticCurveTo(-5, -41, -3, -45); q.quadraticCurveTo(-3, -55, 5, -60); q.quadraticCurveTo(4, -51, 10, -45); q.quadraticCurveTo(15, -32, 0, -26); }); c.fillStyle = '#ffe07a'; c.beginPath(); c.ellipse(1, -35, 4.6, 7, 0, 0, TAU); c.fill(); }
   if (id === 'icicle') { P2(c, '#a9e6ff', (q) => { q.moveTo(0, -26); q.lineTo(-10, -40); q.lineTo(-3, -60); q.lineTo(9, -45); q.lineTo(8, -34); q.closePath(); }); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(-3, -56); c.lineTo(-1, -31); c.stroke(); }
   if (id === 'bolt') P2(c, '#ffd84a', (q) => { q.moveTo(5, -62); q.lineTo(-11, -43); q.lineTo(-2, -42); q.lineTo(-6, -26); q.lineTo(12, -47); q.lineTo(3, -48); q.closePath(); });
   if (id === 'star') { P2(c, '#ffd24a', (q) => starPath(q, 0, -44, 16)); c.fillStyle = '#fff6cf'; c.beginPath(); c.arc(-4, -47, 3, 0, TAU); c.fill(); }
   if (id === 'shell') { P2(c, '#ffc0ac', (q) => { q.moveTo(0, -27); q.quadraticCurveTo(-18, -38, -12, -50); q.quadraticCurveTo(0, -60, 12, -50); q.quadraticCurveTo(18, -38, 0, -27); }); c.strokeStyle = '#e08c78'; c.lineWidth = 1.8; for (const x of [-7, 0, 7]) { c.beginPath(); c.moveTo(0, -30); c.lineTo(x, -51); c.stroke(); } }
+  if (id === 'pebble') { P2(c, '#b9ab98', (q) => { q.moveTo(-11, -30); q.lineTo(-13, -43); q.lineTo(-4, -56); q.lineTo(9, -53); q.lineTo(14, -39); q.lineTo(6, -28); q.closePath(); }); c.strokeStyle = '#ece2d2'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-8, -42); c.lineTo(-2, -51); c.stroke(); P2(c, '#74bf6a', (q) => q.ellipse(6, -33, 6, 3.4, -0.4, 0, TAU), 1.8); }
   if (rar > 1) { c.fillStyle = rar > 2 ? '#ffb43c' : '#5fb4f0'; c.strokeStyle = INK; c.lineWidth = 1.8; c.beginPath(); c.arc(0, -24, 4, 0, TAU); c.fill(); c.stroke(); }
 }
 export function hat(c, id) { // 帽底中心在 (0,0)，寬約 40

@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 22
       - run: node magic/tests/shapes_test.mjs
-      - run: node magic/tests/sim_test.mjs
+      - run: node magic/tests/sim_test.mjs types & a=$!; node magic/tests/sim_test.mjs chars; b=$?; wait $a && exit $b

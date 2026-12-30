@@ -1,4 +1,4 @@
-// 魔法陣的語法：一筆一筆往下走。每張陣圖都不是另一張的開頭，所以畫完馬上放，不用等。
+// 魔法陣的語法：一筆一筆往下走。畫完馬上放；只有「再加幾筆會變成更大的陣」的時候才等一下下（hold）。
 export function makeGrammar(sigils, shapesOf) {
   let known = new Set(['bolt']);
   const starts = (seq, s) => seq.length <= s.length && seq.every((x, i) => s[i] === x);
@@ -8,7 +8,8 @@ export function makeGrammar(sigils, shapesOf) {
     know(ids) { known = new Set(ids); known.add('bolt'); },
     // seq：已經畫好的形狀。回傳 { type: 'cast'|'step'|'locked'|'no', shape, sigil, p }
     read(seq, stroke, len) {
-      const p = shapesOf(stroke), can = nexts(seq, (g) => known.has(g.id)), all = nexts(seq, () => true);
+      const p = { ...shapesOf(stroke) }; if (seq.length) { const f = shapesOf(stroke.map(([x, y]) => [x, -y])); p.triangle = p.tridown = Math.max(p.triangle, f.triangle); } // 六芒星：三角形正著畫、倒著畫都算，兩筆就好
+      const can = nexts(seq, (g) => known.has(g.id)), all = nexts(seq, () => true);
       const top = (m) => Object.keys(m).map((k) => [k, p[k]]).sort((a, b) => b[1] - a[1])[0];
       const a = top(can), b = top(all), full = Object.entries(p).sort((x, y) => y[1] - x[1])[0];
       if (!seq.length) {
@@ -24,6 +25,8 @@ export function makeGrammar(sigils, shapesOf) {
         if (a[1] < 0.04 || (a[1] / sum < 0.55) || (full[0] === 'none' && a[1] < 0.12)) return { type: 'no', p: a[1] };
       }
       const s = seq.concat(a[0]), done = can[a[0]].find((g) => g.seq.length === s.length);
+      const more = done && Object.keys(nexts(s, (g) => known.has(g.id))).length > 0;
+      if (more) return { type: 'step', shape: a[0], seq: s, p: a[1], hold: done };
       return done ? { type: 'cast', shape: a[0], sigil: done, p: a[1] } : { type: 'step', shape: a[0], seq: s, p: a[1] };
     },
     options: (seq) => Object.entries(nexts(seq, (g) => known.has(g.id))),

@@ -49,14 +49,17 @@
 - 測試：`node moba/tests/test.mjs`（規則＋電腦互打）；`node moba/tests/ai_metrics.mjs 8 normal`（電腦互打統計：衝塔送死、發呆、掉頭次數，調電腦或數值後拿來前後對照）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node moba/tests/playtest.cjs`（瀏覽器用真人手速點商店與背包、手機橫拿）。
 - 網址參數：`?play&hero=mimi&diff=easy&size=3` 直接開打、`?nocd` 練習、`?touch` 手機介面、`?local` 同台兩分頁測連線、`#room=房號` 邀請連結。
 
-## 沙沙魔法陣（magic/，試玩版）
-網址 https://sasa-games.web.app/magic/ 。用手指畫魔法陣打怪的俯視角冒險遊戲：一張 4800×4800 的自由地圖、四區大王＋世界王、16 種魔法陣、技能樹、裝備、最多 4 人連線。正本就在這裡，先設 `noindex`、不進首頁與 `sitemap.xml`。
+## 沙沙魔法陣（magic/）
+網址 https://sasa-games.web.app/magic/ 。用手指畫魔法陣打怪的俯視角冒險遊戲：一張 4800×4800 的自由地圖、四區大王＋世界王、26 種魔法陣、7 位各有特色的角色、屬性相剋、技能樹、裝備、最多 4 人連線。正本就在這裡，2026-12-30 正式上線（進 `sitemap.xml` 與 `store/`）。
 - 形狀辨識 `js/shapes.js`：13 KB 的小型神經網路，在手機上算、不連網。訓練程式 `tools/train_shapes.py`（只要 numpy，資料是 Google Quick, Draw!，CC BY 4.0，不進 git）。`tests/heldout.json` 是沒參加訓練的真人手繪，每種 100 筆；愛心那份資料沒有，是模擬的。
-- 魔法陣的畫法是 `data/game.json` 每張 `seq` 的形狀順序。加新陣圖時，不可以讓一張是另一張的開頭（測試會擋），這樣畫完就能馬上放、不用等。
+- 魔法陣的畫法是 `data/game.json` 每張 `seq` 的形狀順序。階級規則：小＝一筆直的或尖角、中＝一筆彎的、大＝一圈＋圖案、特大＝兩圈＋圖案、究極＝六芒星（三角形＋倒三角形）＋圖案。加新陣圖時，不可以讓一張是另一張的開頭（測試會擋），這樣畫完就能馬上放；唯一例外是「守護結界」可以接著畫成六芒星，所以會等 0.8 秒。
+- 角色在 `data/game.json` 的 `chars`：`mod` 體質、`trait` 特色、`ult` 絕招、`tree` 專屬技能樹；特色與絕招何時發動寫在 `js/sim.js`。角色圖是 `assets/hero_*.webp`，一條四張表情（平常、放招、嚇到、難過），來自私人 repo 的 `expressions/`。
+- 存檔 `sasa-magic-v1` 分兩塊：`shared`（角色、松果、等級，之後跟其他沙沙遊戲共用）與 `game`（這款自己的進度）。
+- 改 `js/` 時，`index.html` 與各檔 import 的 `?v=` 要一起加 1，避免新舊檔混用。
 - 規則 `js/sim.js`（不碰畫面、支援多位玩家）、成長與掉寶 `js/hero.js`、地圖 `js/world.js`（固定種子）、數值全部在 `data/game.json`（改超過 2 倍要在 PR 列出）。
 - 連線 `js/net.js`：PeerJS，房主算怪和傷害，客人自己算走路；掉寶和等級各自一份。房主離開時客人原地變成單人。同一台電腦測試加 `?net=local`。
 - 角色、怪、地板圖直接用 `survive/assets/` 的，改那邊的檔名會影響這裡。障礙物、魔杖、帽子、披風用程式畫（`js/art.js`）。
-- 測試：`node magic/tests/shapes_test.mjs`、`sim_test.mjs`（六種玩家代打）、`playtest.cjs phone|small|land|desk`、`net_playtest.cjs`（三人連線）、`look.cjs`（拍各種畫面）。
+- 測試：`node magic/tests/shapes_test.mjs`、`sim_test.mjs [types|chars]`（六種玩家代打、七隻角色都要能單人過關）、`playtest.cjs phone|small|land|desk`、`net_playtest.cjs`（三人連線）、`look.cjs`（拍各種畫面）。
 - 計數代號：magicv 進站、magic 開始、magicend 打倒世界王。
 
 ## 沙沙寫天氣（skywrite/，試玩版）
