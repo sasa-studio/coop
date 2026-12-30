@@ -75,7 +75,8 @@
 - 改 `js/`、`style.css`、`data/`、`assets/` 後，所有 `?v=` 要一起加一號（`js/main.js` 的 `V` 也要）。
 - 三位大王（12/30 起）：`data/game.json` 的 `levels` 每位一份（場地前綴 `arena`、圖 `sheet`、天氣 `theme`、關卡 `stages`）。風輪狐王（沙塵風車鎮）的沙彈一整串走同一條路，最前面那顆帶風車；圈到它整串沿原路倒退（`shootChain`、`reverse`），只圈到後面的只會消掉。領頭的被擋掉時由下一顆接手。加一位大王：`levels` 加一份、`arenas` 加兩個、`main.js` 的 `ART` 與 `ORDER`、`render.js` 的畫法。
 - 破冰海象王（凍結碼頭）吐的冰球會滾到地上停住，圈起來變冰柱（6 秒、最多 3 根）；牠照預警線衝過來撞到冰柱會暈，並掉出紅色碎冰讓人接著圈（`openLane`、`ram`、`freeze`）。預警線上一定補一顆圈得到的冰球。
-- 圖用 `tools/cut_fox.py`、`cut_dunes.py`、`cut_walrus.py` 切。計數代號多了 returnfox、returnwalrus（開打），returnfoxend、returnwalrusend（打贏）。
+- 發條鐘鴞王（黃昏鐘塔）吐的齒輪有轉向：紅的順時針、白的逆時針，圈要順著箭頭畫才收得到（`turnOf`、`fits`）；畫反了只會讓齒輪愣 0.45 秒，不扣血。同一把齒輪共用一個大箭頭，散開才各畫各的。輔助模式（assist > 2）不分方向。
+- 圖用 `tools/cut_fox.py`、`cut_dunes.py`、`cut_walrus.py`、`cut_flyers.py`（會飛的大王）切。計數代號多了 returnfox、returnwalrus、returnowl（開打），returnfoxend、returnwalrusend、returnowlend（打贏）。
 - 拍某位大王的畫面：`node return/tests/look_level.cjs fox desk phone`；試玩加大王名字：`node return/tests/playtest.cjs phone fox`。
 - 測試：`node return/tests/sim_test.mjs [場數]`（真人手繪辨識＋六種玩家代打）；`node return/tests/playtest.cjs desk|phone|small|land`（真的開網頁打到破關）；`node return/tests/look.cjs`（拍各種畫面）。
 - 計數代號：returnv 進站、return 開始、returnboss 見到大王、returnend 破關、returnagain 再玩一次、returnwish 按上市通知。過關門檻：開始 ≥30%、破關 ≥55%、再玩 ≥35%、上市通知 ≥12%。

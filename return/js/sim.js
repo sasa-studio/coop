@@ -49,6 +49,10 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
   function shootChain(from, a, P, o = {}) { const id = uid++, sp = P.speed * ease() * (o.k || 1), c = { id, x: from[0], y: from[1], a, amp: (P.amp || 0) * (o.flip || 1), wave: P.wave || 90, curl: (P.curl || 0) * (o.flip || 1), sp, n: P.n, own: o.own || null, pct: o.pct || 0 }; S.chains.set(id, c); for (let i = 0; i < P.n; i++) S.bullets.push({ id: uid++, x: from[0], y: from[1], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: i ? 13 : 21, kind: 'red', age: 0, ch: id, s: -i * P.gap * 1 - (i ? 12 : 0), lead: !i, hide: i > 0 }); ev('chain', { x: from[0], y: from[1] }); return c; }
   const along = (c, s) => { const a = c.a + c.curl * s, d = Math.max(0, s), w = c.amp * Math.sin(d / c.wave) * Math.min(1, d / 110); return [c.x + Math.cos(a) * d - Math.sin(c.a) * w, c.y + (Math.sin(a) * d + Math.cos(c.a) * w) * 0.92]; };
   function reverse(ch, mul = 1) { const c = S.chains.get(ch); if (!c || c.back) return 0; c.back = true; const l = S.bullets.filter((b) => b.ch === ch); S.bullets = S.bullets.filter((b) => b.ch !== ch); const out = l.filter((b) => b.s > 0), own = c.own && c.own.hp > 0 ? c.own : targets()[0] || (S.st.id === 'intro' ? S.boss : null), max = own ? (own === S.boss ? S.st.hp || 1000 : own.max) : 0, dmg = max * c.pct * mul * (S.ups.extra ? 1.33 : 1) / Math.max(1, out.length); for (const b of out) S.rev.push({ x: b.x, y: b.y, s: b.s, c, own, dmg, v: 40, lead: b.lead, t: 0, vx: -b.vx, vy: -b.vy }); c.left = out.length; ev('reverse', { n: l.length, x: l[0]?.x, y: l[0]?.y }); return l.length; }
+  // ── 鐘鴞王：發條彈有方向（dir 1＝順時針、-1＝逆時針）。圈的方向畫對才還得回去；畫反了，那幾顆只會愣一下 ──
+  function gears(x, y, a, P, dir, own, pct) { const vol = (S.vol = (S.vol || 0) + 1); for (let i = 0; i < P.n; i++) { shoot(x, y, a + (P.n > 1 ? i / (P.n - 1) - 0.5 : 0) * P.spread, P.speed * (1 - 0.1 * (i % 2)), 'gear', 21); Object.assign(S.bullets.at(-1), { dir, own, vol, pct: pct / P.n }); } }
+  S.turnOf = (pts) => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return a >= 0 ? 1 : -1; };
+  S.fits = (b, turn) => b.kind !== 'gear' || b.dir === turn || S.assist > 2; // 輸過三次，畫哪個方向都算
   // ── 海象王：冰球滾到地上停住，圈起來就變冰柱；牠衝過來撞到冰柱會暈 ──
   function iceBall(x, y, a, far) { const P = D.boss.ice, v = far * P.drag; S.bullets.push({ id: uid++, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: P.r, kind: 'ice', age: 0, roll: 0 }); }
   function freeze(b) { const p = { x: b.x, y: b.y + 20, t: 0, id: uid++ }; S.pillars.push(p); const live = S.pillars.filter((q) => !q.broken); if (live.length > D.boss.ram.pillarMax) live[0].t = 1e3; ev('pillar', { x: p.x, y: p.y }); }
@@ -74,16 +78,17 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
   }
   S.capture = (pts, tri = false) => {
     let cx = 0, cy = 0; for (const p of pts) { cx += p[0]; cy += p[1]; } cx /= pts.length; cy /= pts.length;
-    const h = S.hero, got = S.bullets.filter((b) => !b.hide && b.kind !== 'purple' && inPoly(b.x, b.y, pts) && (b.kind !== 'big' || Array.from({ length: 8 }, (_, i) => i * TAU / 8).filter((a) => inPoly(b.x + Math.cos(a) * b.r * 0.6, b.y + Math.sin(a) * b.r * 0.6, pts)).length >= 7));
+    const h = S.hero, turn = S.turnOf(pts), all = S.bullets.filter((b) => !b.hide && b.kind !== 'purple' && inPoly(b.x, b.y, pts) && (b.kind !== 'big' || Array.from({ length: 8 }, (_, i) => i * TAU / 8).filter((a) => inPoly(b.x + Math.cos(a) * b.r * 0.6, b.y + Math.sin(a) * b.r * 0.6, pts)).length >= 7));
+    const wrong = all.filter((b) => !S.fits(b, turn)), got = all.filter((b) => S.fits(b, turn)); for (const b of wrong) b.stall = D.boss.gearStall;
     const leads = got.filter((b) => b.lead), h0 = S.hero; let n = got.filter((b) => !b.ch).length, turned = 0; const loose = got.filter((b) => b.ch && !leads.some((q) => q.ch === b.ch)); for (const b of leads) turned += reverse(b.ch, S.ups.close && hyp(b.x - h0.x, b.y - h0.y) < 190 ? 1.6 : 1); const ices = got.filter((b) => b.kind === 'ice'); for (const b of ices) freeze(b); const plain = got.filter((b) => !b.ch && b.kind !== 'ice'); n = ices.length + plain.length + turned + loose.length; h.cast = 0.45; if (cx !== h.x) h.face = cx > h.x ? 1 : -1; S.caps += level === 'walrus' && S.st.id === 'intro' ? 0 : (level === 'fox' ? leads.length : n) ? 1 : 0; S.caught += n; S.best = Math.max(S.best, n);
     const mul = 1 + Math.min(D.shot.maxBonus, Math.max(0, plain.length - 1) * D.shot.perExtra); let k = 0;
     const ids = new Set(got.map((b) => b.id)); S.bullets = S.bullets.filter((b) => !ids.has(b.id));
     if (loose.length) ev('puff', { list: loose.map((b) => [b.x, b.y]), only: !turned && !plain.length });
     plain.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
-    for (const b of plain) { const near = S.ups.close && hyp(b.x - h.x, b.y - h.y) < 190 ? 2 : 1; gold(b.x, b.y, cx, cy, (b.kind === 'big' ? D.shot.bigDmg : D.shot.dmg * mul) * near, k++, plain.length, b.kind === 'big'); }
-    if (S.ups.extra) for (let i = 0; i < Math.floor(plain.length / 3); i++) gold(cx + (rnd() - 0.5) * 60, cy + (rnd() - 0.5) * 60, cx, cy, D.shot.dmg * mul, k++, n);
+    for (const b of plain) { const near = S.ups.close && hyp(b.x - h.x, b.y - h.y) < 190 ? 2 : 1; const own = b.own && b.own.hp > 0 ? b.own : targets()[0], gd = b.kind === 'gear' && own ? (own === S.boss ? S.st.hp || 1000 : own.max) * b.pct * (S.ups.extra ? 1.33 : 1) : 0; gold(b.x, b.y, cx, cy, (b.kind === 'big' ? D.shot.bigDmg : gd || D.shot.dmg * mul) * near, k++, plain.length, b.kind === 'big'); if (b.kind === 'gear') S.golds.at(-1).gear = b.dir; }
+    if (S.ups.extra) for (let i = 0; i < Math.floor(plain.filter((b) => b.kind !== 'gear').length / 3); i++) gold(cx + (rnd() - 0.5) * 60, cy + (rnd() - 0.5) * 60, cx, cy, D.shot.dmg * mul, k++, n);
     const c0 = Math.floor(S.charge); S.charge = Math.min(D.charge.max, S.charge + (plain.length + ices.length + turned * 0.8 + loose.length * 0.4) / D.charge.need); if (Math.floor(S.charge) > c0) ev('charged', { c: Math.floor(S.charge) });
-    ev(n ? 'capture' : 'empty', { n, turned, ices: ices.length, cx, cy, pts, big: got.some((b) => b.kind === 'big') });
+    if (wrong.length) ev('wrong', { n: wrong.length, x: cx, y: cy, dir: wrong[0].dir, pts, list: wrong.map((b) => [b.x, b.y]) }); if (n || !wrong.length) ev(n ? 'capture' : 'empty', { n, turned, ices: ices.length, cx, cy, pts, big: got.some((b) => b.kind === 'big') });
     if (S.bullets.some((b) => b.kind === 'purple' && inPoly(b.x, b.y, pts))) ev('nope', { x: cx, y: cy });
     for (const e of S.enemies) if (inPoly(e.x, e.y - 20, pts)) { e.stun = Math.max(e.stun, 0.9); ev('dazed', { x: e.x, y: e.y }); }
     if (S.ups.chain && n >= 8) thunder(1);
@@ -113,6 +118,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
     const T = e.T, a = aim(e.x, e.y - 30), y = e.y - 30;
     if (T.kind === 'fan') for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed * (0.92 + rnd() * 0.16));
     if (T.kind === 'snake') shootChain([e.x, y], a + (rnd() - 0.5) * 0.3, { ...D.boss.snake, n: T.n, speed: T.speed, amp: 40 }, { own: e, pct: T.chain, flip: rnd() < 0.5 ? 1 : -1 });
+    if (T.kind === 'gear') gears(e.x, y, a, T, S.st.id === 'wave1' || e.id % 2 ? 1 : -1, e, T.gear);
     if (T.kind === 'hail') { for (let i = 0; i < T.n; i++) shoot(e.x, y, a + (i / (T.n - 1) - 0.5) * T.spread, T.speed, 'purple', 15); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.3, T.speed * 0.72); }
     if (T.kind === 'bolt') { boltAt(S.hero.x, S.hero.y, 1.2, 80); boltAt(S.hero.x + (rnd() - 0.5) * 380, S.hero.y + (rnd() - 0.5) * 240, 1.4, 80); for (let i = 0; i < T.reds; i++) shoot(e.x, y, a + (i / (T.reds - 1) - 0.5) * 1.4, T.speed); }
     ev('fire', { x: e.x, y, kind: T.kind });
@@ -127,7 +133,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
     if (b.dizzy > 0) { b.dizzy -= dt; b.pose = 'dizzy'; b.act = null; if (b.dizzy <= 0) { b.stay = false; b.pose = 'idle'; b.rest = 0.8; ev('wake', { x: b.x, y: b.y }); } return; }
     if (!b.act) {
       b.hold = (b.hold || 0) - dt; if (b.hold <= 0) b.pose = 'idle'; if (Math.abs(S.hero.x - b.x) > 90) b.face = S.hero.x > b.x ? 1 : -1; b.rest -= dt; if (b.rest > 0) return;
-      const seq = st.id === 'intro' ? [{ fox: 'lesson2', walrus: 'ram' }[level] || 'lesson'] : st.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
+      const seq = st.id === 'intro' ? [{ fox: 'lesson2', walrus: 'ram', owl: 'lesson3' }[level] || 'lesson'] : st.seq, name = seq[b.i++ % seq.length]; b.act = { name, t: -(B.wind + (name === 'big' ? 0.5 : 0)), n: 0, a: 0 }; if (/gear|lesson3/.test(name)) b.act.gd = name === 'lesson3' ? (S.caps % 2 ? -1 : 1) : st.phase ? (b.gd = -(b.gd || 1)) : 1; b.pose = 'charge'; ev('wind', { x: b.x, y: b.y, name }); return;
     }
     const c = b.act, sp = st.phase != null ? B.phaseSpeed[st.phase] : 1; c.t += dt; if (c.t < 0) return;
     if (!c.n) { c.a = aim(...mouth(b)); c.dir = rnd() < 0.5 ? 1 : -1; }
@@ -138,6 +144,10 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
     else if (c.name === 'lesson2' || c.name === 'snake') { if (!c.n) { shootChain([mx, my], c.a, { ...B[c.name], speed: B[c.name].speed * sp }, { own: b, pct: st.chain || 0.1, flip: c.dir }); c.n = 1; fire(); } if (c.t > (c.name === 'snake' ? 1.5 : 1.9)) end(c.name === 'snake' ? 0.5 : 1.6); }
     else if (c.name === 'twin') { const P = B.twin; while (c.n < 2 && c.t >= c.n * 0.45) { const f = c.n ? -1 : 1; shootChain([mx, my], aim(mx, my) + P.open * f * c.dir, { ...P, speed: P.speed * sp, curl: -0.0011 * c.dir }, { own: b, pct: st.chain, flip: f }); c.n++; fire(); } if (c.t > 2.1) end(0.8); }
     else if (c.name === 'mill') { const P = B.mill; while (c.n < P.times && c.t >= c.n * P.every) { shootChain([mx, my], aim(mx, my) - P.curl * 210 * (c.n % 2 ? -1 : 1), { ...P, speed: P.speed * sp }, { own: b, pct: st.chain, flip: c.n % 2 ? -1 : 1 }); c.n++; fire(); } if (c.t > P.times * P.every + 0.6) end(2); }
+    else if (c.name === 'lesson3') { if (!c.n) { gears(mx, my, c.a, B.lesson3, c.gd, b, 0.1); c.n = 1; fire(); } if (c.t > 3.4) end(1); }
+    else if (c.name === 'gears') { const P = B.gears; while (c.n < P.times && c.t >= c.n * P.gap) { gears(mx, my, aim(mx, my), { ...P, speed: P.speed * sp }, c.gd, b, st.gear); c.n++; fire(); } if (c.n >= P.times && c.t > P.times * P.gap) end(0.8); }
+    else if (c.name === 'gearmix') { const P = B.gearmix; while (c.n < P.times && c.t >= c.n * P.gap) { for (const s of [-1, 1]) gears(mx, my, aim(mx, my) + s * P.open, { ...P, speed: P.speed * sp }, s * c.gd * (c.n % 2 ? -1 : 1), b, st.gear * 0.62); c.n++; fire(); } if (c.n >= P.times && c.t > P.times * P.gap) end(1); }
+    else if (c.name === 'clock') { const P = B.clock; while (c.n < P.n && c.t >= c.n * P.gap) { const a = c.a - c.dir * 1.2 + c.dir * c.n * P.turn; for (let i = 0; i < P.arms; i++) shoot(b.x, b.y + 40, a + i / P.arms * TAU, P.speed * sp); c.n++; if (c.n % 3 === 0) fire(); } if (c.n >= P.n) end(1); }
     else if (c.name === 'ice5' || c.name === 'ice7') { const P = B.ice, N = +c.name[3]; while (c.n < N && c.t >= c.n * 0.13) { iceBall(mx, my, c.a + ((c.n * 2 % N) / (N - 1) - 0.5) * P.spread, P.far[0] + rnd() * (P.far[1] - P.far[0])); c.n++; fire(); } if (c.t > N * 0.13 + 0.5) end(0.5); }
     else if (c.name === 'fan') { const P = B.fan; while (c.n < P.times && c.t >= c.n * P.gap) { const a = aim(mx, my), m = P.n - (c.n % 2); for (let i = 0; i < m; i++) shoot(mx, my, a + (i / (m - 1) - 0.5) * P.spread, P.speed * sp); c.n++; fire(); } if (c.n >= P.times) end(); }
     else if (c.name === 'stream') { const P = B.stream; while (c.n < P.n && c.t >= c.n * P.gap) { const a = aim(mx, my) * 0.35 + c.a * 0.65; shoot(mx, my, a + Math.sin(c.n / P.n * TAU) * P.sweep / 2 * c.dir, P.speed * sp); c.n++; if (c.n % 2) fire(); } if (c.n >= P.n) end(); }
@@ -159,7 +169,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
     h.x += h.vx * dt; h.y += h.vy * dt; inside(h);
     // 子彈
     for (const b of S.bullets) {
-      const sl = S.chill > 0 && hyp(b.x - S.chillAt[0], b.y - S.chillAt[1]) < 420 ? 0.45 : 1; b.age += dt * sl;
+      const sl = S.chill > 0 && hyp(b.x - S.chillAt[0], b.y - S.chillAt[1]) < 420 ? 0.45 : 1; b.age += dt * sl; if (b.stall > 0) { b.stall -= dt; continue; }
       if (b.kind === 'big') { const a = aim(b.x, b.y), v = hyp(b.vx, b.vy), g = Math.atan2(b.vy, b.vx), t = clamp(((a - g + Math.PI * 3) % TAU) - Math.PI, -0.5 * dt, 0.5 * dt); b.vx = Math.cos(g + t) * v; b.vy = Math.sin(g + t) * v; if (b.age > 9) b.dead = true; }
       if (b.kind === 'ice') { const k = Math.exp(-dt * D.boss.ice.drag); b.vx *= k; b.vy *= k; b.roll += hyp(b.vx, b.vy) * dt / b.r * (b.vx < 0 ? -1 : 1); inside(b); if (b.age > D.boss.ice.life) { b.dead = true; ev('shatter', { x: b.x, y: b.y }); } }
       if (b.ch) { const c = S.chains.get(b.ch); b.s += c.sp * dt * sl; if (b.s <= 0) continue; if (b.hide) { b.hide = false; b.age = 0; } const [x, y] = along(c, b.s); b.vx = (x - b.x) / dt || b.vx; b.vy = (y - b.y) / dt || b.vy; b.x = x; b.y = y; }
@@ -168,7 +178,7 @@ export function makeGame(D, { arena = 'wide', level = 'whale', seed = 7, ups = {
       for (const w of S.walls) if (b.kind !== 'big' && nearPath(b.x, b.y, w.pts) < b.r + 12) { b.dead = true; w.hits++; ev('block', { x: b.x, y: b.y, kind: b.kind }); if (S.ups.mirror && b.lead) reverse(b.ch); else if (S.ups.mirror) gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); }
       if (b.dead) continue;
       const d = hyp(b.x - h.x, (b.y - (h.y - 26)) * 0.95);
-      if (h.dash > 0 && S.ups.comet && b.kind === 'red' && d < 75) { if (b.lead) { reverse(b.ch); break; } b.dead = true; gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); ev('snag', { x: b.x, y: b.y }); continue; }
+      if (h.dash > 0 && S.ups.comet && (b.kind === 'red' || b.kind === 'gear') && d < 75) { if (b.lead) { reverse(b.ch); break; } b.dead = true; gold(b.x, b.y, b.x, b.y - 10, D.shot.dmg * 1.3, 0, 1); ev('snag', { x: b.x, y: b.y }); continue; }
       if (d < b.r * 0.72 + H.r && b.age > 0.05 && !(b.kind === 'ice' && hyp(b.vx, b.vy) < 90)) { if (h.inv <= 0) { b.dead = b.kind !== 'big'; hit(b.kind === 'big' ? 3 : 2, b.x, b.y); break; } else if (h.dash > 0 && !b.graze) { b.graze = 1; ev('evade', { x: h.x, y: h.y }); } }
     }
     S.bullets = S.bullets.filter((b) => !b.dead);
