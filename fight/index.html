@@ -17,23 +17,23 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css?v=20261222">
+<link rel="stylesheet" href="style.css?v=20261231">
 </head>
 <body>
 <canvas id="cv"></canvas>
 
-<section id="select" class="overlay">
+<section id="select" class="overlay stage">
   <div class="panel">
     <h1><span>沙沙</span><span>好朋友格鬥</span></h1>
     <p class="sub">搶先試玩版・目前有沙沙和呼嚕，更多朋友陸續加入</p>
     <div id="cards"></div>
-    <div class="row">
+    <div class="row diffs">
       <span class="lbl">電腦難度</span>
       <button class="chip" data-diff="easy" title="電腦會放水；每回合第一次掉出場外，沙雲會接住你一次">簡單</button>
       <button class="chip" data-diff="normal">普通</button>
       <button class="chip" data-diff="hard">困難</button>
     </div>
-    <div class="row">
+    <div class="row acts">
       <button id="go" class="btn primary">開打</button>
       <button id="how" class="btn">怎麼玩</button>
       <button id="watch" class="btn">看電腦對打</button>
@@ -101,7 +101,7 @@
     <button data-b="attack" class="pad big"><b>攻擊</b></button>
   </div>
 </div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=20261231"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="#select .panel" data-compact></script>
 <!-- 遊戲計數：幾個人打開、幾個人開始玩（只加總數，不記是誰） -->

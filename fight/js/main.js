@@ -2,7 +2,7 @@
 import { createMatch, step, STEP } from './engine.js';
 import { makeAi, aiInput } from './ai.js';
 import { safetyNet } from './assist.js';
-import { Renderer } from './render.js';
+import { Renderer } from './render.js?v=20261231';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { pressBounce } from './feel.js';
@@ -49,9 +49,9 @@ function buildSelect() {
   for (const [id, f] of Object.entries(data.fighters)) {
     const b = document.createElement('button'); b.className = 'card' + (id === pick ? ' on' : ''); b.dataset.id = id;
     const md = medals[id] || {};
-    b.innerHTML = `<img src="art/${f.art.idle}.webp" alt=""><b>${f.name}</b><small>${f.species}・${f.role}</small>`
+    b.innerHTML = `<img src="art/${id === pick && f.art.win ? f.art.win : f.art.idle}.webp" alt=""><span class="plate"><b>${f.name}</b><small>${f.species}・${f.role}</small>`
       + `<span class="moves">${['attack', 'skill1', 'skill2', 'ult'].map((k) => `<i>${f.moves[k].name}</i>`).join('')}</span>`
-      + `<span class="medals">${DIFFS.map((d) => `<i class="${md[d] ? 'got' : ''}">${md[d] ? '★' : '☆'} ${DIFF_NAME[d]}</i>`).join('')}</span>`;
+      + `<span class="medals">${DIFFS.map((d) => `<i class="${md[d] ? 'got' : ''}">${md[d] ? '★' : '☆'} ${DIFF_NAME[d]}</i>`).join('')}</span></span>`;
     b.onclick = () => { pick = id; sfx.unlock(); sfx.play({ type: 'jump' }); buildSelect(); };
     box.appendChild(b); pressBounce(b);
   }
@@ -258,6 +258,7 @@ if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G 
 // 選角時背景放一場電腦對打
 let demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), 3), demoAi = [makeAi('hard'), makeAi('hard')];
 function drawIdle(dt) {
+  if (document.querySelector('#select.stage:not(.hidden)')) return;   // 選角畫面整面蓋住，不用白畫
   renderer.me = -1;
   acc += dt;
   while (acc >= STEP) { for (const f of demo.fighters) f.input = aiInput(demo, f, demoAi[f.side], STEP); step(demo); acc -= STEP; for (const e of demo.events) renderer.onEvent(demo, e); demo.events.length = 0; }

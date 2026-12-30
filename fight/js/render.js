@@ -246,7 +246,8 @@ export class Renderer {
     return T;
   }
   drawRig(c, rig, f, s, pose, moving, h, dt) {
-    if (!s.bones) { s.bones = {}; for (const p of rig.parts) s.bones[p.part] = { r: new Spring(0, 300, 15), y: new Spring(0, 420, 20) }; }
+    if (s.bonesRig !== rig) { s.bonesRig = rig; s.bones = {};   // 同一邊換了角色（例如打完呼嚕回選單，背景改放沙沙）要重建，不然找不到尾巴會整個停住
+      for (const p of rig.parts) s.bones[p.part] = { r: new Spring(0, 300, 15), y: new Spring(0, 420, 20) }; }
     const T = this.rigPose(f, s, pose, moving);
     for (const p of rig.parts) { const b = s.bones[p.part], g = T[p.part] || { r: 0, y: 0 }; b.r.target = g.r; b.y.target = g.y; b.r.step(dt); b.y.step(dt); }
     c.save();
