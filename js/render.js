@@ -208,6 +208,7 @@ export class Renderer {
     each((c, r, x, y, up, dn, lf, rt) => {
       const n = depth(c, r);
       if (n >= 2) this.terrainRelic(d, x, y, P, c, r, n);
+      if (up) { const y1 = y + P * 0.2, g = d.createLinearGradient(0, y1, 0, y1 + P * 1.1); g.addColorStop(0, 'rgba(92,54,28,.2)'); g.addColorStop(1, 'rgba(92,54,28,0)'); d.fillStyle = g; d.fillRect(x, y1, P, P * 1.1); }   // 地表下方一層濕土，大片地面才不會一片平
       const tl = corner(c, r), tr = corner(c + 1, r), bl = corner(c, r + 1), br = corner(c + 1, r + 1);
       for (let q = 0; q < 6; q++) { const u = (q + 0.5) / 6, g = d.createLinearGradient(0, y, 0, y + P); g.addColorStop(0, sh(tl + (tr - tl) * u)); g.addColorStop(1, sh(bl + (br - bl) * u)); d.fillStyle = g; d.fillRect(x + q * P / 6, y, P / 6, P); }
       if (dn) { const q = d.createLinearGradient(0, y + P * 0.45, 0, y + P); q.addColorStop(0, sh(0)); q.addColorStop(1, sh(0.3)); d.fillStyle = q; d.fillRect(x, y + P * 0.45, P, P * 0.55); }
@@ -1229,7 +1230,8 @@ export class Renderer {
     let tagOn = !ui.solo && p.state === 'play' && (this.hud.banner < 3.5 || (near && f.nearT < 2.2));
     // 兩人疊在一起時名牌左右分開（1P 左、2P 右），放在兩人最高的頭頂上方，才不會蓋到彼此
     const Hq = this.heights[q.d.id] || 1.1, top = near ? Math.min(p.y - H, q.y - Hq) : p.y - H;
-    const [tx, ty0] = this.toScreen(p.x + (near ? (i ? 0.75 : -0.75) : 0), top - 0.3);
+    // 從兩人的中點往兩邊各推 32px：1P 站在右邊時，才不會兩個名牌反而往中間擠
+    const [tm, ty0] = this.toScreen(near ? (p.x + q.x) / 2 : p.x, top - 0.3), tx = tm + (near ? (i ? 32 : -32) : 0);
     // 名牌會蓋到看板的字：整個抬到看板上緣之上（彈簧移過去）；抬上去會撞到畫面頂的資訊列就乾脆收起來
     // 看板會上下疊著擺：抬過一塊可能又撞到上面那塊，所以用抬過之後的位置再比一輪，直到都不擋
     let lift = 0;
