@@ -17,6 +17,7 @@ const $ = (s) => document.querySelector(s), here = (p) => new URL(p, import.meta
 const FACES = { sasa: '沙沙', hulu: '呼嚕', mimi: '米米', guadi: '呱滴', gaga: '嘎嘎', shaishai: '曬曬', shishi: '石石' }, SAVE = 'sasa-magic-v1';
 const count = (code) => { if (navigator.webdriver) return; import('../../mini/rally.js').then((m) => m.logPlay(code)).catch(() => {}); };
 const cv = $('#cv'), c = cv.getContext('2d'), fx = createFx(matchMedia('(pointer:coarse)').matches ? 230 : 380), ART = {};
+const cards = []; // 新陣圖的說明卡：等玩家畫完、連線時等身邊沒有怪才跳出來
 let D, W, H, sim, pad, grammar, ui, ground, room = null, mode = 'title', me = 'me', vw = 1, vh = 1, dpr = 1, Z = 1, clock = 0, last = 0, slow = 1, stop = 0, saveT = 0, queued = null, boltT = 0, region = -1, bossE = null, target = null;
 const cam = { x: CAMP.x, y: CAMP.y }, cds = {}, loot = [], look = new Map(), joy = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, keys = new Set(), draw = { id: null }; let touch = matchMedia('(pointer:coarse)').matches;
 const SG = {}, P = () => sim.S.players.get(me);
@@ -69,7 +70,7 @@ function goalAt() { const g = D.goals[H.h.goal]; if (!g) return null; if (g.id =
 
 // ───── 發生的事 ─────
 const viewOf = (id) => { if (!look.has(id)) look.set(id, { sq: new Spring(1, 320, 14), dir: 1, swing: 0, walk: 0, x: 0, y: 0, born: clock }); return look.get(id); };
-function got(id) { const r = H.learn(id), g = SG[id]; if (r.coin) return feed(`「${g.name}」已經滿級，換成 ${r.coin} 顆松果`); if (r.isNew) { play('sigil'); refresh(); ui.newSigil(g); } else { play('item'); feed(`${g.name} 升到 ${r.lv} 級`); refresh(); } }
+function got(id) { const r = H.learn(id), g = SG[id]; if (r.coin) return feed(`「${g.name}」已經滿級，換成 ${r.coin} 顆松果`); if (r.isNew) { play('sigil'); refresh(); feed(`拿到新的魔法陣：${g.name}`); cards.push(g); } else { play('item'); feed(`${g.name} 升到 ${r.lv} 級`); refresh(); } }
 function pick(l) { if (l.t === 'coin') { H.h.coin += l.n; play('coin'); fx.num(l.x, l.y - 20, '+' + l.n, '#ffd98a'); } if (l.t === 'heal') { sim.heal(me, P().st.maxhp * 0.18); play('life'); } if (l.t === 'sigil') got(l.sid); if (l.t === 'gear') { const on = H.take(l.it); play('item'); feed((on ? '穿上' : '撿到') + `${D.rarity[l.it.rar].name}的${l.it.name}`); refresh(); if (!on && H.score(l.it) > H.score(H.h.wear[l.it.slot])) ui.dot('gear', true); } ui.hud(); }
 function drop(L, x, y) { L.forEach((d, i) => { const a = i / L.length * TAU + 0.6, k = L.length > 1 ? 46 : 14; loot.push({ ...d, x, y, tx: x + Math.cos(a) * k, ty: y + Math.sin(a) * k * 0.8, sx: x, sy: y, a: 0, id: Math.random() }); }); while (loot.length > 60) loot.shift(); }
 function onEv(v) {
@@ -114,6 +115,7 @@ function update(dt) {
   let mx = joy.dx + (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), my = joy.dy + (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0); const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; } if (mode !== 'play' || p.hp <= 0) mx = my = 0; p.mx = mx; p.my = my;
   const paused = mode === 'panel' && !room; if (!paused) { const want = room ? 1 : pad.drawing ? D.drawSlow : 1; slow += (want - slow) * (1 - Math.exp(-dt * 14)); if (stop > 0) stop -= dt; else sim.step(dt * slow); }
   const evs = sim.drain(); if (room) { room.tick(dt, evs); if (room.lost && room.lost()) return alone(); } for (const v of evs) onEv(v);
+  if (cards.length && mode === 'play' && p.hp > 0 && !pad.drawing && draw.id === null && !(room && sim.S.enemies.some((e) => e.aggro && hyp(e.x - p.x, e.y - p.y) < 520))) ui.newSigil(cards.shift());
   // 掉落物：彈出來、靠近就吸過來
   for (const l of loot) { l.a += dt; if (l.a < 0.45) { const u = l.a / 0.45; l.x = l.sx + (l.tx - l.sx) * Ease.outCubic(u); l.y = l.sy + (l.ty - l.sy) * Ease.outCubic(u); l.h = Math.sin(u * Math.PI) * 46; continue; } l.h = 0; const d = hyp(p.x - l.x, p.y - l.y); if (p.hp > 0 && (d < 175 || l.t === 'sigil') && l.a > (l.t === 'sigil' ? 1.1 : 0.65)) l.pull = Math.min(1, (l.pull || 0) + dt * 2.4); if (l.pull) { const s = (170 + 900 * Ease.inCubic(l.pull)) * dt; l.x += (p.x - l.x) / (d || 1) * Math.min(d, s); l.y += (p.y - l.y) / (d || 1) * Math.min(d, s); if (d < 24) { l.gone = true; pick(l); } } } for (let i = loot.length; i--;) if (loot[i].gone || (loot[i].a > 90 && loot[i].t !== 'sigil')) loot.splice(i, 1);
   for (const q of W.chests) if (!H.h.chests[q.id] && p.hp > 0 && hyp(q.x - p.x, q.y - p.y) < 58) { H.h.chests[q.id] = 1; const lv = D.regions[q.ri].lv[0] + 2, pool = D.regions[q.ri].sigils; const un = pool.filter((x) => !H.h.sigils[x]); drop([{ t: 'coin', n: 25 + lv * 6 }, { t: 'gear', it: H.makeGear(lv, 0.3, 1) }, { t: 'heal' }, ...(un.length ? [{ t: 'sigil', sid: un[0] }] : [{ t: 'gear', it: H.makeGear(lv, 0.3, 1) }])], q.x, q.y); play('win'); feed(`寶箱 ${Object.keys(H.h.chests).length}/${W.chests.length}`); fx.burst(q.x, q.y - 20, 14, 230, { k: 'star', s: 9, col: '#ffd23c' }); save(); }
@@ -203,7 +205,7 @@ let slowN = 0; function fps(dt) { if (dt > 0.03) slowN += dt; else slowN = Math.
 
 // ───── 開始 ─────
 function begin(r) {
-  unlock(); play('tap'); mode = 'play'; show(''); $('#hud').hidden = false; last = 0; loot.length = 0; fx.clear(); look.clear(); region = -1;
+  unlock(); play('tap'); mode = 'play'; show(''); $('#hud').hidden = false; last = 0; loot.length = cards.length = 0; fx.clear(); look.clear(); region = -1;
   if (r && r.guest) { room = r; sim = r.sim; me = r.id; } else { sim = createSim(D, W); me = 'me'; room = r || null; if (room) { room.attach(sim, me); keepAlive(); } }
   sim.addPlayer(me, H.stats()); H.h.potions = D.player.potions; cam.x = CAMP.x; cam.y = CAMP.y + 60; pad.clear(); refresh(); save(); count('magic'); goals(); if (!H.h.kills) setTimeout(() => msg(touch ? '左邊拖著走，其他地方用手指揮一下就會攻擊' : 'WASD 走路，按住滑鼠揮一下就會攻擊，空白鍵閃躲'), 2300);
 }
@@ -220,4 +222,4 @@ $('#b-start').onclick = () => begin(); ['host', 'join'].forEach((k) => ($('#b-' 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); keys.clear(); } }); addEventListener('pagehide', save); let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 100); });
 export const startRoom = async (kind, code, on) => { on.hello = () => ({ st: H.stats(), look: myLook() }); const r = kind === 'host' ? await hostRoom(code, { D, on }) : await joinRoom(code, { D, on, W }); begin(r); return r; };
 boot().then(() => { if (!navigator.webdriver) import('../../mini/visit.js').then((m) => m.countVisit('magic')).catch(() => {}); });
-if (QS.has('test')) window.__m = { get sim() { return sim; }, get H() { return H; }, get mode() { return mode; }, get pad() { return pad; }, get cam() { return cam; }, get Z() { return Z; }, get W() { return W; }, get D() { return D; }, cds, loot, P, refresh, ui: () => ui, LAIR, CAMP, got, big, fx, begin, room: () => room };
+if (QS.has('test')) window.__m = { get sim() { return sim; }, get H() { return H; }, get mode() { return mode; }, get pad() { return pad; }, get cam() { return cam; }, get Z() { return Z; }, get W() { return W; }, get D() { return D; }, cds, loot, cards, P, refresh, ui: () => ui, LAIR, CAMP, got, big, fx, begin, room: () => room };
