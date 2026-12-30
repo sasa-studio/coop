@@ -1,6 +1,6 @@
 // 特效：粒子、爆炸、閃電、地上的魔法陣、數字。全部用世界座標。
 import { Ease } from '../../js/feel.js';
-import { INK, TAU, COL, glow, sigil, starPath } from './art.js?v=5';
+import { INK, TAU, COL, glow, sigil, starPath } from './art.js?v=6';
 const FONT = 'Huninn, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif', rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 export function createFx(cap = 320) {
   let P = [], B = [], G = [], N = [], F = [], C = [], K = []; const o = { dim: 0, shake: 0, flash: 0, flashCol: '255,255,255' };

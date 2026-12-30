@@ -1,19 +1,19 @@
 // 沙沙魔法陣：畫面、操作、流程。戰鬥規則在 sim.js，成長與掉寶在 hero.js，畫陣在 pad.js，數值在 data/game.json。
 import '../../mini/compat.js';
 import { Ease, Spring } from '../../js/feel.js';
-import { makeShapes } from './shapes.js?v=5';
-import { makeGrammar } from './grammar.js?v=5';
-import { makeWorld, regionAt, LAIR, CAMP, SIZE } from './world.js?v=5';
-import { createSim } from './sim.js?v=5';
-import { createHero, newHero } from './hero.js?v=5';
-import { createPad } from './pad.js?v=5';
-import { createFx } from './fx.js?v=5';
-import { createGround, drawProp, glow, sigil, sigilIcon, starPath, wear, gearArt, COL, INK, TAU } from './art.js?v=5';
-import { PLACE } from './places.js?v=5';
-import { play, music, unlock } from './audio.js?v=5';
-import { createUi } from './ui.js?v=5';
-import { hostRoom, joinRoom } from './net.js?v=5';
-import { createQuest } from './quest.js?v=5';
+import { makeShapes } from './shapes.js?v=6';
+import { makeGrammar } from './grammar.js?v=6';
+import { makeWorld, regionAt, LAIR, CAMP, SIZE } from './world.js?v=6';
+import { createSim } from './sim.js?v=6';
+import { createHero, newHero } from './hero.js?v=6';
+import { createPad } from './pad.js?v=6';
+import { createFx } from './fx.js?v=6';
+import { createGround, drawProp, glow, sigil, sigilIcon, starPath, wear, gearArt, COL, INK, TAU } from './art.js?v=6';
+import { PLACE } from './places.js?v=6';
+import { play, music, unlock } from './audio.js?v=6';
+import { createUi } from './ui.js?v=6';
+import { hostRoom, joinRoom } from './net.js?v=6';
+import { createQuest } from './quest.js?v=6';
 
 const $ = (s) => document.querySelector(s), here = (p) => new URL(p, import.meta.url).href, QS = new URLSearchParams(location.search), hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FACES = { sasa: '沙沙', hulu: '呼嚕', mimi: '米米', guadi: '呱滴', gaga: '嘎嘎', shaishai: '曬曬', shishi: '石石' }, SAVE = 'sasa-magic-v1';
@@ -61,10 +61,12 @@ const inJoy = (x, y) => { const s = document.body.classList.contains('swap') ? v
 cv.addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); if (mode !== 'play') return; touch = e.pointerType !== 'mouse'; if (e.button === 2) return dodge(); const x = e.clientX, y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch { /* 舊瀏覽器 */ } if (touch && joy.id === null && inJoy(x, y) && !(pad.comp && hyp(x - pad.comp.cx, y - pad.comp.cy) < pad.comp.R * 1.25)) { Object.assign(joy, { id: e.pointerId, x, y, dx: 0, dy: 0 }); return; } if (draw.id !== null) return; draw.id = e.pointerId; pad.down([x, y]); });
 cv.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) { let dx = e.clientX - joy.x, dy = e.clientY - joy.y; const d = hyp(dx, dy), M = 46; if (d > M * 1.5) { joy.x += dx / d * (d - M * 1.5); joy.y += dy / d * (d - M * 1.5); dx = e.clientX - joy.x; dy = e.clientY - joy.y; } const k = hyp(dx, dy); joy.dx = k < 7 ? 0 : dx / Math.max(M, k); joy.dy = k < 7 ? 0 : dy / Math.max(M, k); return; } if (e.pointerId !== draw.id) return; const L = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const q of L.length ? L : [e]) pad.move([q.clientX, q.clientY]); });
 const up = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.dx = joy.dy = 0; } if (e.pointerId === draw.id) { draw.id = null; if (mode === 'play') pad.up(); else pad.clear(); } };
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); for (const t of ['touchstart', 'touchmove']) cv.addEventListener(t, (e) => e.preventDefault(), { passive: false }); addEventListener('contextmenu', (e) => e.preventDefault());
+// 來電、通知列、切到別的程式：畫到一半的那筆丟掉不施法，搖桿放開，回來才不會卡住
+const letGo = (e) => { if (!e || e.pointerId === joy.id) { joy.id = null; joy.dx = joy.dy = 0; } if (draw.id !== null && (!e || e.pointerId === draw.id)) { draw.id = null; pad.drop(); } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', letGo); for (const t of ['touchstart', 'touchmove']) cv.addEventListener(t, (e) => e.preventDefault(), { passive: false }); addEventListener('contextmenu', (e) => e.preventDefault());
 const KEY = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
 addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (mode === 'talk' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF')) { e.preventDefault(); if (!e.repeat) quest.intro ? quest.tapIntro() : quest.next(); return; } if (mode === 'play' && !e.repeat && (e.code === 'Enter' || e.code === 'KeyF') && quest.press()) return; if (KEY[e.code]) { keys.add(KEY[e.code]); touch = false; if (mode === 'play') e.preventDefault(); } if (e.repeat) return; if (e.code === 'Space' && mode === 'play') { e.preventDefault(); dodge(); } if (e.code === 'KeyQ') potion(); if (e.code === 'KeyE' || e.code === 'KeyR') ult(); if (e.code === 'KeyB' || e.code === 'Escape' || e.code === 'Tab') { if (mode === 'play') { e.preventDefault(); openPanel(); } else if (mode === 'panel') closePanel(); } });
-addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); });
+addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); letGo(); });
 $('#b-dodge').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); dodge(); }); $('#b-pot').addEventListener('pointerdown', (e) => { e.preventDefault(); potion(); });
 $('#b-ult').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); ult(); });
 function openPanel(t) { if (mode !== 'play') return; mode = 'panel'; pad.clear(); joy.id = null; joy.dx = joy.dy = 0; keys.clear(); play('tap'); ui.open(t); show('panel'); }
@@ -249,7 +251,7 @@ function begin(r) {
   sim.addPlayer(me, H.stats()); H.h.potions = D.player.potions; cam.x = CAMP.x; cam.y = CAMP.y + 60; pad.clear(); quest = createQuest({ D, W, H, ART, FACES, fx, play, big, feed, msg, got, refresh, save, P, sim: () => sim, hud: () => ui.hud(), look: () => myLook(), mode: (m) => { if (m) { mode = m; last = 0; pad.clear(); joy.id = null; joy.dx = joy.dy = 0; keys.clear(); } return mode; } }); refresh(); save(); count('magic'); region = 9; quest.start(!!room);
 }
 async function boot() {
-  const get = (p) => fetch(here(p)).then((r) => r.json()), [d, net, sto] = await Promise.all([get('../data/game.json?v=5'), get('../data/shapes.json?v=1'), get('../data/story.json?v=5')]); D = d; D.story = sto; for (const g of D.sigils) SG[g.id] = g; W = makeWorld(D);
+  const get = (p) => fetch(here(p)).then((r) => r.json()), [d, net, sto] = await Promise.all([get('../data/game.json?v=6'), get('../data/shapes.json?v=1'), get('../data/story.json?v=6')]); D = d; D.story = sto; for (const g of D.sigils) SG[g.id] = g; W = makeWorld(D);
   const names = [ ...['slime', 'heat', 'swirl', 'thief', 'fog', 'hail', 'cloud'].map((n) => `enemy_${n}_v2`), ...['slime', 'heat', 'swirl', 'fog', 'hail', 'cloud'].map((n) => `elite_${n}_v2`), 'boss_frost', 'boss_eye_v2', 'boss_monkey_v2', ...['acorn', 'bolt', 'hail', 'wind'].map((n) => 'ebullet_' + n), 'pickup_acorn', 'pickup_heal', 'pickup_chest', 'icon_clover', 'icon_feather', 'icon_shell', ...D.regions.map((r) => 'tile_' + r.tile)];
   const img = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART[n.replace('_v2', '')] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../../survive/assets/${n}.webp`); }); const heroes = Object.keys(FACES).map((f) => new Promise((ok) => { const i = new Image(); i.onload = () => { ART['hero_' + f] = i; ok(); }; i.onerror = () => ok(); i.src = here(`../assets/hero_${f}.webp`); })), all = Promise.all([...names.map(img), ...heroes]);
   try { const [m, cat] = await Promise.all([import('../../profile/profile.js'), get('../../profile/catalog.json')]); prof = m.openProfile(cat); } catch { /* 沒有共用存檔也能玩 */ }
@@ -259,7 +261,7 @@ async function boot() {
   const code = (/room=([A-Za-z0-9]{4})/.exec(location.hash + location.search) || [])[1]; if (code) ui.room('join', code);
 }
 $('#b-start').onclick = () => begin(); ['host', 'join'].forEach((k) => ($('#b-' + k).onclick = () => { unlock(); play('tap'); ui.room(k); }));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); keys.clear(); } }); addEventListener('pagehide', save); let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 100); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); keys.clear(); letGo(); } }); addEventListener('pagehide', save); let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 100); });
 export const startRoom = async (kind, code, on) => { on.hello = () => ({ st: H.stats(), look: myLook() }); const r = kind === 'host' ? await hostRoom(code, { D, on }) : await joinRoom(code, { D, on, W }); begin(r); return r; };
 boot().then(() => { if (!navigator.webdriver) import('../../mini/visit.js').then((m) => m.countVisit('magic')).catch(() => {}); });
 if (QS.has('test')) window.__m = { get sim() { return sim; }, get H() { return H; }, get mode() { return mode; }, get pad() { return pad; }, get cam() { return cam; }, get Z() { return Z; }, get W() { return W; }, get D() { return D; }, cds, loot, cards, P, refresh, ult, sig: SG, ui: () => ui, LAIR, CAMP, got, big, fx, begin, quest: () => quest, room: () => room };
