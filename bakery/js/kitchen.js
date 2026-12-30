@@ -12,6 +12,7 @@ export const COUNTER_H = 0.92;
 const WALL_H = 1.3;
 // 每個主題一組顏色：櫃子是主色，牆與地板讓路；地板用中間調，灰、咖啡、橘、綠、白的角色站上去都分得出來
 const DAY = {
+  sunPatch: 'rgba(255,226,150,0.14)',
   under: '#9b663f',
   brush: 'rgba(255,255,255,0.09)',
   grout: '#c9a27c', plank: ['#b98455', '#b07b4d', '#c08c5d', '#a97447'], plankLine: 'rgba(84,48,24,0.42)', ao: 'rgba(92,50,28,0.62)', wood: '#b9783f',
@@ -20,7 +21,7 @@ const DAY = {
 export const THEMES = {
   morning: { ...DAY, sky: '#f6dcb4', floorA: '#f0d3a4', floorB: '#e2b483', wall: '#f7e3c2', wains: '#8fb39a', wallTrim: '#c96f4b', cab: '#86ad93', cab2: '#9cc0a7', cabDark: '#5f8570', accent: '#e07a5f', rug: ['#c9604a', '#ffe3b8'], hemi: ['#fff3df', '#d9b79a', 1.3], sun: ['#ffefd2', 1.75], fog: '#f6dcb4' },
   noon: { ...DAY, sky: '#e9e2cb', floorA: '#ecdcb8', floorB: '#bfd0b8', grout: '#b3a27f', wall: '#f5ead2', wains: '#dba880', wallTrim: '#c96f4b', cab: '#6fa3a8', cab2: '#86b7ba', cabDark: '#4b7c82', accent: '#f0b24a', rug: ['#4f8a90', '#ffe9bf'], hemi: ['#ffffff', '#d8c9ac', 1.32], sun: ['#fff6e4', 1.8], fog: '#e9e2cb' },
-  night: { ...DAY, under: '#573c4e', brush: 'rgba(200,200,255,0.022)', sky: '#2c3460', floorA: '#c9a98f', floorB: '#a98a86', grout: '#806a78', plank: ['#7d5a58', '#765354', '#86625c', '#704e50'], plankLine: 'rgba(40,22,44,0.5)', ao: 'rgba(38,20,52,0.72)', wood: '#a8683f', pool: 'rgba(255,190,110,0.30)', edge: 'rgba(34,24,70,0.52)',
+  night: { ...DAY, sunPatch: null, under: '#573c4e', brush: 'rgba(200,200,255,0.022)', sky: '#2c3460', floorA: '#c9a98f', floorB: '#a98a86', grout: '#806a78', plank: ['#7d5a58', '#765354', '#86625c', '#704e50'], plankLine: 'rgba(40,22,44,0.5)', ao: 'rgba(38,20,52,0.72)', wood: '#a8683f', pool: 'rgba(255,190,110,0.30)', edge: 'rgba(34,24,70,0.52)',
     wall: '#56558c', wains: '#3f4478', wallTop: 'rgba(20,16,52,0.45)', wallLow: 'rgba(255,170,100,0.16)', wallTrim: '#a8566a', cab: '#8a4d63', cab2: '#a3607a', cabDark: '#613248', accent: '#ee5f4c', rug: ['#8c3f56', '#ffc978'], hemi: ['#cfd2ff', '#8d6f92', 1.2], sun: ['#ffd9a8', 1.25], fog: '#2c3460' },
 };
 

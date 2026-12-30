@@ -93,11 +93,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 /* HUD 疊在觸控層上面（本身不吃點擊，只有暫停鈕吃）：原本觸控層蓋住整個畫面，手機上暫停鈕按不到 */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 7; }
 .orders { position: absolute; left: 12px; top: 10px; display: flex; gap: 10px; align-items: flex-start; }
-.ticket { width: 112px; background: var(--paper); border: 4px solid var(--line); border-radius: 18px; box-shadow: 0 0 0 4px #fff, 0 6px 0 4px var(--line); padding: 6px 6px 8px; display: grid; justify-items: center; gap: 2px; transform-origin: 50% 0; }
-.ticket img.dish { width: 70px; height: 56px; object-fit: contain; }
-.ticket .nm { font-size: 15px; white-space: nowrap; }
-.ticket .parts { display: flex; gap: 2px; } .ticket .parts img { width: 26px; height: 26px; background: #f4ead9; border: 2px solid var(--line); border-radius: 8px; object-fit: contain; }
-.ticket .pt { width: 92%; height: 9px; border: 2px solid var(--line); border-radius: 99px; background: #eee3d2; overflow: hidden; }
+.ticket { display: grid; grid-template-columns: 60px auto; grid-template-rows: auto auto auto; column-gap: 8px; row-gap: 3px; align-items: center; justify-items: start; min-width: 142px; background: var(--paper); border: 4px solid var(--line); border-radius: 18px; box-shadow: 0 0 0 4px #fff, 0 5px 0 4px var(--line); padding: 4px 10px 6px 6px; transform-origin: 50% 0; }
+.ticket img.dish { grid-row: 1 / 3; width: 60px; height: 48px; object-fit: contain; }
+.ticket .nm { font-size: 16px; line-height: 1.15; white-space: nowrap; }
+.ticket .parts { display: flex; gap: 3px; } .ticket .parts img { width: 25px; height: 25px; background: #f4ead9; border: 2px solid var(--line); border-radius: 8px; object-fit: contain; }
+.ticket .pt { grid-column: 1 / 3; width: 100%; height: 9px; border: 2px solid var(--line); border-radius: 99px; background: #eee3d2; overflow: hidden; }
 .ticket .pt i { display: block; height: 100%; background: #7cc98f; }
 .ticket.warn { background: #ffe7dc; }
 .ticket.warn .pt i { background: var(--tomato); }
@@ -114,12 +114,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 .mk { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
 .bubble { background: #fff; border: 3px solid var(--line); border-radius: 16px; padding: 4px 12px; font-size: 17px; box-shadow: 0 3px 0 var(--line); }
 .bubble::after { content: ""; position: absolute; left: 50%; bottom: -10px; width: 12px; height: 12px; background: #fff; border-right: 3px solid var(--line); border-bottom: 3px solid var(--line); transform: translateX(-50%) rotate(45deg); }
-.nametag { font-size: 13px; color: #fff; background: var(--c); border: 2px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.nametag { font-size: 15px; line-height: 1.25; font-weight: 700; color: #30221e; background: var(--c); border: 2px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.nametag.far::after { content: ""; position: absolute; z-index: -1; left: var(--tx); bottom: 0; width: var(--len); height: 5px; margin-bottom: -2px; border-radius: 9px; background: var(--c); border: 1.5px solid var(--line); box-sizing: border-box; transform-origin: 0 50%; transform: rotate(var(--ang)); }
 .prog { width: 54px; height: 12px; border: 3px solid var(--line); border-radius: 99px; background: #fff; overflow: hidden; }
 .prog i { display: block; height: 100%; background: #7cc98f; }
-.ring { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--line); display: grid; place-items: center; font-size: 20px; color: #fff; background: conic-gradient(var(--rc, #f2b43c) calc(var(--p, 0) * 1turn), #fff 0); }
+.ring { width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--line); display: grid; place-items: center; font-size: 20px; color: #fff; background: conic-gradient(var(--rc, #ffab45) calc(var(--p, 0) * 1turn), #fff 0); }
 .ring.done { --rc: #7cc98f; } .ring.warn { --rc: #e8574a; animation: blink .25s steps(2) infinite; }
 .ring b { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid var(--line); color: var(--line); font-size: 14px; display: grid; place-items: center; }
+/* 烤箱：一直都有麵包圖示，空的是米白、烤的時候橘色一圈一圈補滿、好了變綠加勾 */
+.ring { position: absolute; } .ring img { width: 26px; height: 26px; object-fit: contain; border-radius: 50%; background: #fff0ca; }
+.ring.idle { background: #fff0ca; opacity: .92; } .ring.done { background: #a8e58d; } .ring.done img { background: #d9f7cb; }
+.ring .ok { position: absolute; right: -11px; top: -11px; width: 22px; height: 22px; background: #4fae5c; color: #fff; }
 @keyframes blink { 50% { transform: translate(-50%, -100%) scale(1.15); } }
 .pop { font-size: 30px; color: var(--paper); -webkit-text-stroke: 7px var(--line); paint-order: stroke fill; }
 .pop small { font-size: 20px; color: var(--butter); }
@@ -151,18 +156,20 @@ body.touch .pause-btn::after { content: ""; position: absolute; inset: -8px; } /
 .keys { line-height: 1.6; }
 
 @media (max-width: 760px) {
+  .nametag { font-size: 11px; padding: 0 5px; } .ring { width: 28px; height: 28px; border-width: 2px; } .ring img { width: 17px; height: 17px; } .ring .ok { width: 15px; height: 15px; font-size: 10px; right: -7px; top: -7px; }
   .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .levels { grid-template-columns: minmax(0, 1fr); }
   .slot { min-height: 170px; } .slot img { height: 80px; }
-  .ticket { width: 82px; } .ticket img.dish { width: 52px; height: 40px; } .ticket .nm { font-size: 12px; } .ticket .parts img { width: 20px; height: 20px; }
+  .ticket { width: 82px; min-width: 0; grid-template-columns: 1fr; justify-items: center; padding: 6px 5px 7px; row-gap: 2px; } .ticket img.dish { grid-row: auto; width: 52px; height: 40px; } .ticket .pt { grid-column: auto; } .ticket .nm { font-size: 12px; } .ticket .parts img { width: 20px; height: 20px; }
   .time { font-size: 28px; min-width: 96px; } .coins { font-size: 20px; }
   .btn.big { font-size: 24px; padding: 14px 36px; }
   body.touch .pause-btn { top: 108px; }
 }
 /* 手機橫拿（矮螢幕）：點餐單改橫式扁卡，不蓋到後排站台名牌（12/15 稽查：點餐單蓋左上名牌）；鏡頭上方保留高度在 world.js fitCamera 同步 */
 @media (max-height: 500px) and (orientation: landscape) {
+  .nametag { font-size: 12px; padding: 0 6px; } .ring { width: 32px; height: 32px; } .ring img { width: 19px; height: 19px; } .ring .ok { width: 17px; height: 17px; font-size: 11px; right: -8px; top: -8px; }
   .orders { left: 8px; top: 6px; gap: 6px; }
-  .ticket { width: auto; grid-template-columns: auto auto; grid-template-rows: auto auto auto; column-gap: 4px; row-gap: 1px; justify-items: start; align-items: center; padding: 3px 7px 4px; border-width: 3px; border-radius: 14px; box-shadow: 0 0 0 3px #fff, 0 4px 0 3px var(--line); }
+  .ticket { width: auto; min-width: 0; grid-template-columns: auto auto; grid-template-rows: auto auto auto; column-gap: 4px; row-gap: 1px; justify-items: start; align-items: center; padding: 3px 7px 4px; border-width: 3px; border-radius: 14px; box-shadow: 0 0 0 3px #fff, 0 4px 0 3px var(--line); }
   .ticket img.dish { grid-row: 1 / 3; width: 40px; height: 34px; }
   .ticket .nm { font-size: 12px; }
   .ticket .parts img { width: 17px; height: 17px; border-width: 1.5px; border-radius: 6px; }

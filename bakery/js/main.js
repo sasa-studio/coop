@@ -1,7 +1,9 @@
 // 沙沙麵包坊：主程式（畫面流程、固定 60 格規則、本機多人、線上房號、介面）
+import { layoutTags } from './tags.js';
 import { BakerySim, DT, packInput, BTN } from './sim.js';
 import { RECIPES, ITEMS } from './rules.js';
 import { World } from './world.js';
+import { Quality, LEVELS as QUALITY } from './quality.js';
 import { Input, KEYSETS, setupTouch } from './input.js';
 import { Sfx } from './audio.js';
 import { ROSTER, PLAYER_COLORS, preloadChars, has3D } from './chars.js';
@@ -361,8 +363,13 @@ function localInputs() {
 }
 
 // ---------- 每幀 ----------
+const quality = new Quality(); let rafAt = 0;
 function frame(now) {
   G.lastRaf = performance.now();
+  // 只在真的開始玩之後量（倒數、暫停、結算都不算）；?test、?demo 不啟用，自動測試的畫面才會固定
+  const playing = G.mode === 'play' && !G.paused && !G.ended && G.countdown <= 0 && !Q.has('test') && !Q.has('demo');
+  const lv = playing && rafAt ? quality.feed(now - rafAt) : -1; rafAt = now;
+  if (lv >= 0) world.setQuality(QUALITY[lv]);
   step(now);
   requestAnimationFrame(frame);
 }
@@ -545,40 +552,74 @@ function updateHud(S, dt, locals) {
   $('hud-score').textContent = S.s;
   $('hud-combo').textContent = S.cb > 1 ? `連擊 ×${S.cb}` : '';
   // 站台進度：揉麵、洗碗、烤箱
-  const W = world.W, used = new Set();
-  for (const c of S.c) {
+  const W = world.W, used = new Set(S.p.map((_, i) => 'n' + i)); // 名牌不要每一格都砍掉重做
+  const cells = new Map(S.c.map((c) => [c[0], c]));
+  // 空的烤箱也要有標示：最前排的磚窯只看得到背面，會被當成擺飾
+  const ovens = world.kitchen ? world.kitchen.stations.flatMap((st, i) => (st && st.type === 'oven' && !cells.has(i) ? [[i, '', 0, 0, '', 0]] : [])) : [];
+  const breadImg = `<img src="${G.icons.roll}" alt="">`;
+  for (const c of [...S.c, ...ovens]) {
     const [i, item, prog, fire, oven, ovenT] = c;
+    const isOven = world.kitchen && world.kitchen.stations[i] && world.kitchen.stations[i].type === 'oven';
     const x = i % W + 0.5, z = Math.floor(i / W) + 0.5;
     let html = null, cls = '';
     if (prog > 0) { html = `<i style="width:${(prog * 100).toFixed(0)}%"></i>`; cls = 'prog'; }
     if (oven && fire <= 0) {
       const O = TUNING.oven;
       if (oven === 'burnt') { html = '<b>焦</b>'; cls = 'ring warn'; }
-      else if (ovenT < O.bake) { html = ''; cls = 'ring'; }
-      else if (ovenT < O.bake + O.warn * 0.4) { html = '<b>✓</b>'; cls = 'ring done'; }
+      else if (ovenT < O.bake) { html = breadImg; cls = 'ring'; }
+      else if (ovenT < O.bake + O.warn * 0.4) { html = breadImg + '<b class="ok">✓</b>'; cls = 'ring done'; }
       else { html = '<b>!</b>'; cls = 'ring warn'; }
     }
+    if (isOven && !oven && fire <= 0) { html = breadImg; cls = 'ring idle'; }
     if (html === null) continue;
     used.add(i);
     let el = G.markEls.get(i);
     if (!el) { el = document.createElement('div'); $('marks').appendChild(el); G.markEls.set(i, el); }
     if (el.dataset.c !== cls) { el.className = 'mk ' + cls; el.dataset.c = cls; }
-    if (el.innerHTML !== html && !(cls === 'prog')) el.innerHTML = html;
+    if (cls !== 'prog' && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
     if (cls === 'prog') { if (!el.firstChild) el.innerHTML = html; el.firstChild.style.width = (prog * 100).toFixed(0) + '%'; }
     if (cls.startsWith('ring')) el.style.setProperty('--p', Math.min(1, ovenT / TUNING.oven.bake).toFixed(3));
-    const pp = world.project(x, oven ? 1.55 : 1.35, z);
+    // 最前排的磚窯標在窯身上，不擋後面的角色；其他的標在上面
+    const pp = isOven && z > world.H - 1 ? world.project(x, 0.82, z + 0.42) : world.project(x, isOven ? 1.62 : 1.35, z);
     el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
   }
   for (const [i, el] of G.markEls) if (!used.has(i)) { el.remove(); G.markEls.delete(i); }
-  // 名牌（本機玩家）＋對話泡泡
-  S.p.forEach((p, i) => {
+  // 名牌（本機玩家）＋對話泡泡。會避開食材、烤箱標示、別人的臉（tags.js），讓開時拉一條短線指回自己
+  const tags = S.p.map((p, i) => {
     let tag = G.markEls.get('n' + i);
-    if (!tag) { tag = document.createElement('div'); tag.className = 'mk nametag'; tag.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(tag); G.markEls.set('n' + i, tag); }
-    tag.textContent = `${i + 1}P ${charName(G.chars[i])}` + (G.solo && i === G.soloActive ? ' ◀' : '');
+    if (!tag) { tag = document.createElement('div'); tag.className = 'mk nametag'; tag.style.setProperty('--c', PLAYER_COLORS[i]); $('marks').appendChild(tag); G.markEls.set('n' + i, tag); tag.off = 0; tag.k = 0; }
+    const text = `${i + 1}P ${charName(G.chars[i])}` + (G.solo && i === G.soloActive ? ' ◀' : '');
+    if (tag.textContent !== text) { tag.textContent = text; tag.w = 0; }
+    if (!tag.w) { tag.w = tag.offsetWidth || 70; tag.h = tag.offsetHeight || 22; }
     const pp = world.project(p[0], (world.chars[i] && world.chars[i].top) || 1.42, p[1]);
-    tag.style.left = pp.x + 'px'; tag.style.top = pp.y + 'px';
     tag.style.opacity = G.solo && i !== G.soloActive ? 0.55 : 1;
+    return { tag, x: pp.x, y: pp.y, w: tag.w, h: tag.h, k: tag.k };
   });
+  G.tagT = (G.tagT || 0) - dt;
+  if (G.tagT <= 0 || G.tagN !== tags.length) { // 一秒重排八次就夠
+    G.tagT = 0.12; G.tagN = tags.length;
+    const box = (x, y, z, hw, up, own) => { const a = world.project(x - hw, y, z), b = world.project(x + hw, y + up, z); return { x0: a.x, x1: b.x, y0: b.y, y1: a.y, own }; };
+    const blocks = S.p.map((p, i) => { const top = (world.chars[i] && world.chars[i].top) || 1.42; return box(p[0], top - 0.75, p[1], 0.36, 0.7, i); });
+    if (world.kitchen) world.kitchen.stations.forEach((st, i) => {
+      const x = i % W + 0.5, z = Math.floor(i / W) + 0.5;
+      if (st && st.type === 'crate') blocks.push(box(x, 0.8, z, 0.36, 0.55));
+    });
+    for (const [i, el] of G.markEls) if (typeof i === 'number') { const x = parseFloat(el.style.left), y = parseFloat(el.style.top), r = el.classList.contains('prog') ? 27 : 21; blocks.push({ x0: x - r, x1: x + r, y0: y - (r === 27 ? 12 : 42), y1: y }); }
+    layoutTags(tags, blocks, innerWidth).forEach((k, i) => { tags[i].tag.k = k; });
+  }
+  for (const t of tags) {
+    const el = t.tag;
+    el.off += (el.k * t.w - el.off) * (1 - Math.exp(-dt * 12));
+    el.style.left = t.x + el.off + 'px'; el.style.top = t.y + 'px';
+    const far = Math.abs(el.off) > t.w * 0.45;
+    if (el.far !== far) { el.far = far; el.classList.toggle('far', far); }
+    if (far) { // 從名牌靠近自己的那一角，拉到頭頂
+      const s = Math.sign(el.off), dx = Math.abs(el.off) - t.w / 2 + t.h * 0.3, dy = t.h * 0.8;
+      el.style.setProperty('--tx', (s > 0 ? t.h * 0.3 : t.w - t.h * 0.3) + 'px');
+      el.style.setProperty('--len', Math.hypot(dx, dy).toFixed(1) + 'px');
+      el.style.setProperty('--ang', Math.atan2(dy, -s * dx).toFixed(3) + 'rad');
+    }
+  }
   updateGuide(S, dt);
   for (const b of [...G.bubbles]) {
     b.t += dt;
@@ -736,7 +777,7 @@ const rotateTip = () => {
 $('rt-skip').addEventListener('click', () => { try { sessionStorage.setItem('sasa-bakery-portrait', '1'); } catch (e) { /* 無妨 */ } unlockAudio(); sfx.play('ui'); rotateTip(); });
 addEventListener('resize', rotateTip); addEventListener('orientationchange', rotateTip);
 rotateTip();
-if (Q.has('test')) { window.__G = G; window.__world = world; }
+if (Q.has('test')) { window.__G = G; window.__world = world; window.__quality = (k) => world.setQuality(QUALITY[k]); }
 // 測試用：?shot&level=1-2&players=sasa,hulu&t=秒 直接進關並快轉（電腦玩家代打）
 if (Q.has('demo')) {
   window.__demo = (levelId, chars, seconds) => {

@@ -130,7 +130,9 @@ export class Character {
     }
     // 腳下的玩家色圈
     const ringMat = new THREE.MeshBasicMaterial({ color: PLAYER_COLORS[slot % 4], transparent: true, opacity: 0.9, depthWrite: false });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.45, 32), ringMat); this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.495, 36), ringMat); this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012;
+    // 外面再包一圈米白：深色地板、深色角色（呼嚕）也看得出站在哪
+    this.ring.add(new THREE.Mesh(new THREE.RingGeometry(0.495, 0.55, 36), new THREE.MeshBasicMaterial({ color: '#fff4db', transparent: true, opacity: 0.85, depthWrite: false })));
     const arrow = new THREE.Mesh(new THREE.CircleGeometry(0.09, 3), ringMat); arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.013, 0.5); arrow.rotation.z = Math.PI / 2;
     this.arrowG = new THREE.Group(); this.arrowG.add(arrow);
     this.root.add(this.ring, this.arrowG);

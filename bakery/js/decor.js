@@ -95,6 +95,7 @@ export function brickTexture() { // 一張＝1 個單位寬、1 個單位高，�
 export const FLOOR_MARGIN = 4, FLOOR_FRONT = 9; // 四周多鋪幾格；店面那側多鋪一點，手機直拿看得到比較遠
 // 地板：廚房裡是燒製磁磚、外圈是木地板；櫃子腳邊畫一圈柔柔的暗影，整間才「坐」在地上
 export function floorTexture(th, W, H, map, solid) {
+  const night = !th.sunPatch;
   const M = FLOOR_MARGIN, S = 76, w = (W + M * 2) * S, h = (H + M + FLOOR_FRONT) * S;
   return canvasTex(w, h, (g) => {
     // 木地板（直向長板）
@@ -109,8 +110,8 @@ export function floorTexture(th, W, H, map, solid) {
       const px = (x + M) * S, py = (y + M) * S, k = rnd(x, y);
       g.fillStyle = th.grout; g.fillRect(px, py, S, S);
       g.fillStyle = (x + y) % 2 ? th.floorA : th.floorB; g.beginPath(); g.roundRect(px + 2, py + 2, S - 4, S - 4, 7); g.fill();
-      g.fillStyle = k > 0.5 ? `rgba(255,248,226,${(k - 0.5) * 0.3})` : `rgba(120,72,40,${(0.5 - k) * 0.13})`; g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.30)'; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 6, py + S - 10); g.lineTo(px + 6, py + 6); g.lineTo(px + S - 10, py + 6); g.stroke();
+      g.fillStyle = k > 0.5 ? `rgba(255,248,226,${(k - 0.5) * 0.2})` : `rgba(120,72,40,${(0.5 - k) * 0.10})`; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.17)'; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 6, py + S - 10); g.lineTo(px + 6, py + 6); g.lineTo(px + S - 10, py + 6); g.stroke();
       if (k > 0.86) { g.strokeStyle = 'rgba(110,70,40,0.20)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px + S * 0.3, py + 4); g.lineTo(px + S * 0.42, py + S * 0.3); g.lineTo(px + S * 0.36, py + S * 0.5); g.stroke(); }
     }
     // 店面那一側的長地毯
@@ -127,6 +128,19 @@ export function floorTexture(th, W, H, map, solid) {
     // 燈光：中間暖一點、外圈暗一點，眼睛自然看向廚房裡面
     const cx = w / 2, cy = (M + H * 0.45) * S; const rg = g.createRadialGradient(cx, cy, S, cx, cy, W * S * 0.72);
     rg.addColorStop(0, th.pool); rg.addColorStop(0.55, 'rgba(0,0,0,0)'); rg.addColorStop(1, th.edge); g.fillStyle = rg; g.fillRect(0, 0, w, h);
+    // 局部光：白天是店面大窗斜灑進來的陽光（跟影子同方向），晚上是燈籠灑下的暖光；磚窯前面都有一團火光
+    const inKitchen = () => { g.save(); g.beginPath(); g.rect(M * S, M * S, W * S, H * S); g.clip(); };
+    inKitchen(); g.globalCompositeOperation = 'lighter';
+    const glow = (x, y, r, c) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    if (th.sunPatch) {
+      g.fillStyle = th.sunPatch; g.shadowColor = th.sunPatch; g.shadowBlur = 14;
+      for (const u of [0.2, 0.58]) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { // 四格窗
+        const x = (M + W * u + i * 1.05 + (1 - j) * 0.62) * S, y = (M + H * 0.36 + j * 1.35) * S;
+        g.beginPath(); g.moveTo(x + S * 0.55, y); g.lineTo(x + S * 1.5, y); g.lineTo(x + S * 0.95, y + S * 1.22); g.lineTo(x, y + S * 1.22); g.closePath(); g.fill();
+      }
+    } else for (const u of [0.2, 0.5, 0.8]) glow((M + W * u) * S, (M + H * 0.42) * S, S * 2.7, 'rgba(255,150,62,0.34)');
+    map.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'O') { const up = y === H - 1 ? -0.4 : 1.35, sx = x === W - 1 ? -0.8 : x === 0 ? 1.4 : 0.5; glow((M + x + sx) * S, (M + y + (sx === 0.5 ? up : 0.5)) * S, S * 1.5, night ? 'rgba(255,120,40,0.42)' : 'rgba(255,140,60,0.22)'); } }));
+    g.restore();
     const lg = g.createLinearGradient(0, h - S * 4, 0, h); lg.addColorStop(0, th.under + '00'); lg.addColorStop(1, th.under); g.fillStyle = lg; g.fillRect(0, h - S * 4, w, S * 4);
   });
 }
