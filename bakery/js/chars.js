@@ -26,6 +26,7 @@ export const ROSTER = [
 ];
 export const PLAYER_COLORS = ['#ff7a6b', '#4fb3ff', '#5ccf8e', '#ffc94d'];
 const HEIGHT = 1.3;
+const BODY = 0.94; // 整隻縮一點：站在檯子前面時，頭不會蓋住檯子上的東西（老闆 12/30 試玩）
 
 // 試玩頁不能放 .glb，所以模型存成 base64 文字檔（.glb.txt），讀進來再解回二進位
 async function loadModel(loader, url) {
@@ -128,11 +129,15 @@ export class Character {
       this.body.add(plane);
       this.handY = 0.46; this.handZ = 0.25;
     }
+    this.yawG.scale.setScalar(BODY); this.top = (this.top || 1.42) * BODY + 0.06;
     // 腳下的玩家色圈
     const ringMat = new THREE.MeshBasicMaterial({ color: PLAYER_COLORS[slot % 4], transparent: true, opacity: 0.9, depthWrite: false });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.495, 36), ringMat); this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012;
     // 外面再包一圈米白：深色地板、深色角色（呼嚕）也看得出站在哪
     this.ring.add(new THREE.Mesh(new THREE.RingGeometry(0.495, 0.55, 36), new THREE.MeshBasicMaterial({ color: '#fff4db', transparent: true, opacity: 0.85, depthWrite: false })));
+    // 被前排檯子擋住的那一段，用淡淡的圈畫在檯子上：看得出自己站在哪、離檯子多遠（stencil 0＝不畫在角色身上）
+    const ghost = new THREE.Mesh(new THREE.RingGeometry(0.40, 0.52, 36), new THREE.MeshBasicMaterial({ color: PLAYER_COLORS[slot % 4], transparent: true, opacity: 0.38, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc }));
+    ghost.renderOrder = 3; this.ring.add(ghost);
     const arrow = new THREE.Mesh(new THREE.CircleGeometry(0.09, 3), ringMat); arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.013, 0.5); arrow.rotation.z = Math.PI / 2;
     this.arrowG = new THREE.Group(); this.arrowG.add(arrow);
     this.root.add(this.ring, this.arrowG);
