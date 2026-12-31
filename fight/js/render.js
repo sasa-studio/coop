@@ -2,6 +2,7 @@
 import { Ease, Spring } from './feel.js';
 import { W, D } from './engine.js';
 import { HitFx } from './hitfx.js?v=20261231';
+import { StageFx } from './stagefx.js?v=20261231';
 
 export const VW = 1280, VH = 720;
 const INK = '#3b2a22', SAND = '#f3dcae', SAND_D = '#e2c48c', CREAM = '#fff8ea';
@@ -16,12 +17,14 @@ export class Renderer {
     this.rigs = visuals.rigs || {}; this.stage = (visuals.stages || {}).sandbath || null;
     this.cam = { x: new Spring(W / 2, 40, 12), zoom: new Spring(0.96, 40, 12) };
     this.hfx = new HitFx(hitfx);   // 打擊畫面（hitfx.js）
+    const fx = this.stage && this.stage.fx; this.stfx = fx && art[fx.image] ? new StageFx(this.stage) : null;   // 會動的場地（stagefx.js）；少了圖就用原本那張不會動的背景
     this.shake = 0; this.parts = []; this.sparks = []; this.banners = []; this.time = 0;
     this.fx = new Map();       // 每位角色的 Q 彈狀態
     this.imbShow = [new Spring(0, 30, 11), new Spring(0, 30, 11)];   // 失衡條的白色殘影：慢一點的彈簧跟上
     this.imbPop = [new Spring(1, 520, 14), new Spring(1, 520, 14)];  // 失衡數字被打時彈一下
     this.hitSide = -1;   // 頓幀中抖動的是誰
     this.me = -1;        // 真人玩的是哪一邊（-1＝沒有，例如看電腦對打）；main.js 設定
+    this.touch = false;     // 觸控：鏡頭多往角色那邊讓，靠牆時才不會被搖桿、按鈕擋到
     this.moveBar = false;   // 要不要在畫面下方畫招式列（鍵盤玩家才畫，觸控有自己的按鈕）
     this.cdShow = { skill1: new Spring(0, 60, 15), skill2: new Spring(0, 60, 15), ult: new Spring(0, 60, 15) };   // 冷卻／能量顯示：彈簧跟著真實數值走
     this.cdPop = { skill1: new Spring(1, 520, 14), skill2: new Spring(1, 520, 14), ult: new Spring(1, 520, 14) };   // 好了的那一下彈一下
@@ -45,12 +48,21 @@ export class Renderer {
     return { x: VW / 2 + (x - cx) * zoom, y: FLOOR_Y + mid + (y * DEPTH - mid - z) * zoom, s: zoom };
   }
 
+  // 角色在網頁上佔的方框（CSS 像素）：給觸控按鈕判斷有沒有擋到人
+  boxOf(f) {
+    const p = this.proj(f.x, f.y, f.z), h = BASE_H * f.def.scale * p.s, r = this.cv.getBoundingClientRect(), k = r.width / VW;
+    return { l: r.left + (p.x - h * 0.4) * k, r: r.left + (p.x + h * 0.4) * k, t: r.top + (p.y - h) * k, b: r.top + p.y * k };
+  }
+
+  // 換一場：清掉上一場留下的特效
+  clearFx() { this.fx.clear(); this.hfx.clear(); if (this.stfx) this.stfx.rake(); this.banners = []; }
+
   // 引擎事件 → 特效、Q 彈
   onEvent(G, e) {
-    const f = e.side !== undefined ? G.fighters[e.side] : null;
+    const f = e.side !== undefined ? G.fighters[e.side] : null; let level = null;
     switch (e.type) {
       case 'hit': {
-        const L = this.hfx.d.levels[this.hfx.onHit(G, e)];   // 力道分級：火花、噴沙、鏡頭各不同
+        level = this.hfx.onHit(G, e); const L = this.hfx.d.levels[level];   // 力道分級：火花、噴沙、鏡頭各不同
         const s = this.fxOf(f); s.sq.value = L.squash; s.sq.kick(e.big ? -3 : -1.5); s.tilt.kick(-e.dir * (e.big ? 9 : 5)); s.flash = 0.07; this.hitSide = e.side;
         this.imbPop[e.side].value = e.smash ? 1.7 : e.big ? 1.45 : 1.25; this.imbPop[e.side].kick(e.smash ? 6 : 3);
         if (e.smash) this.banner('重擊！', '#ff5f6d', 0.7, 'small');
@@ -76,6 +88,7 @@ export class Renderer {
       case 'timeUp': this.banner('時間到', '#7ac7ff', 1.4); break;
       case 'matchEnd': this.banner(G.fighters[e.side].def.name + ' 獲勝', '#ffd34d', 99, 'win'); break;
     }
+    if (this.stfx) this.stfx.onEvent(G, e, level);
   }
   spark(x, y, z, big) { this.sparks.push({ x, y, z, t: 0, dur: big ? 0.34 : 0.24, big, rot: Math.random() * 6 }); }
   dust(x, y, z, n, sc) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2; this.parts.push({ k: 'dust', x, y, z: z + 4, vx: Math.cos(a) * (90 + Math.random() * 120) * sc, vy: Math.sin(a) * 50 * sc, vz: 40 + Math.random() * 90, r: (8 + Math.random() * 10) * Math.min(1.6, sc), t: 0, dur: 0.45 + Math.random() * 0.3 }); } }
@@ -87,19 +100,20 @@ export class Renderer {
 
   draw(G, dt) {
     this.time += dt;
-    const c = this.cx; c.setTransform(this.px, 0, 0, this.px, 0, 0);
+    const c = this.cx, t0 = performance.now(); c.setTransform(this.px, 0, 0, this.px, 0, 0);
     // 鏡頭：跟著兩人中點，距離遠就拉遠一點
     const [a, b] = G.fighters; const mid = (a.x + b.x) / 2, gap = Math.abs(a.x - b.x);
-    this.cam.x.target = W / 2 + (mid - W / 2) * 0.12; this.cam.zoom.target = gap < 260 ? 1.0 : 0.96;   // 兩側邊緣要一直看得到，才知道快被推下去
+    this.cam.x.target = W / 2 + (mid - W / 2) * (this.touch ? 0.32 : 0.12); this.cam.zoom.target = gap < 260 ? 1.0 : 0.96;   // 兩側邊緣要一直看得到，才知道快被推下去
     this.cam.x.step(dt); this.cam.zoom.step(dt);
     this.shake *= Math.pow(0.0008, dt);
     // 地面被砸、掉出場：上下晃（有節奏的彈，不是亂抖）；挨打則由 hitfx 往出拳方向頂
     const pj = (x, y, z) => this.proj(x, y, z), frozen = G.hitstop > 0;
     c.save(); c.translate(0, Math.sin(this.time * 70) * this.shake * 0.5); this.hfx.camera(c, pj, VW, VH);
+    if (this.stfx) this.stfx.step(G, dt, frozen);
     this.drawStage(c); this.hfx.dim(c, pj, VW, VH);
     // 依深度排序：後面的先畫
     const items = [];
-    for (const f of G.fighters) items.push({ y: f.y, draw: () => { this.hfx.drawBehind(c, pj, f, frozen, dt); this.hfx.drawSwipes(c, pj, f, BASE_H, true); this.hfx.drawSpin(c, pj, f, this.time, true); this.drawFighter(c, G, f, dt); this.hfx.drawSpin(c, pj, f, this.time, false); this.hfx.drawSwipes(c, pj, f, BASE_H, false); } });
+    for (const f of G.fighters) items.push({ y: f.y, draw: () => { this.hfx.drawBehind(c, pj, f, frozen, dt); this.hfx.drawSwipes(c, pj, f, BASE_H, true); this.hfx.drawSpin(c, pj, f, this.time, true); this.drawLit(c, G, f, dt); this.hfx.drawSpin(c, pj, f, this.time, false); this.hfx.drawSwipes(c, pj, f, BASE_H, false); } });
     for (const p of G.projs) items.push({ y: p.y, draw: () => this.drawSandball(c, p) });
     for (const d of G.drops) items.push({ y: d.y, draw: () => this.drawBread(c, d) });
     this.hfx.stepSwipes(dt, frozen); this.hfx.drawGround(c, pj, dt);
@@ -107,14 +121,21 @@ export class Renderer {
     for (const w of G.waves) this.drawWave(c, w);
     for (const d of G.drops) this.drawDropMark(c, d);
     items.sort((p, q) => p.y - q.y).forEach((i) => i.draw());
+    if (this.stfx) this.stfx.drawMotes(c, this.bgBox);
     this.drawParts(c, dt); this.drawSparks(c, dt); this.hfx.drawFront(c, pj, dt, frozen);
     c.restore();
     this.stepCooldowns(G, dt);
     this.drawHud(c, G, dt); this.drawMoveBar(c, G); this.drawBanners(c, dt); this.drawTips(c, dt);
+    this.pace(t0);
+  }
+  // 慢的手機自動收掉「角色另外疊光」這一項，其他照舊；看真正的格間時間，連續慢一陣子才收，切走分頁不算
+  pace(now) {
+    const gap = now - (this.lastT || now); this.lastT = now; if (gap <= 0 || gap > 250) return;
+    this.gap = (this.gap || 16) * 0.98 + gap * 0.02; if (this.gap > 26) this.lite = true;
   }
 
   drawStage(c) {
-    const st = this.stage, bg = st && this.art[st.image];
+    const st = this.stage, bg = st && this.art[this.stfx ? st.fx.image : st.image];
     if (bg) return this.drawStageArt(c, st, bg);
     // 背景：沙浴屋的暖色牆（灰盒，沒有背景圖時用）
     const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#ffe9c9'); g.addColorStop(1, '#f7c99a');
@@ -148,7 +169,8 @@ export class Renderer {
     const ax = VW / 2 + (ctr.x - VW / 2) * par, ay = ctr.y;
     const bw = bg.width * sc, bh = bg.height * sc, m = 24;   // m＝留給畫面震動的邊
     const x0 = Math.min(-m, Math.max(VW + m - bw, ax - bw * st.anchor[0])), y0 = Math.min(-m, Math.max(VH + m - bh, ay - bh * st.anchor[1]));
-    c.drawImage(bg, x0, y0, bw, bh);
+    c.drawImage(bg, x0, y0, bw, bh); this.bgBox = { x: x0, y: y0, s: sc, px: this.px };
+    if (this.stfx) this.stfx.drawBack(c, this.art, this.bgBox);
     const l = this.proj(0, 0, 0), r = this.proj(W, 0, 0), lf = this.proj(0, D, 0), rf = this.proj(W, D, 0);
     const rim = st.rimWidth * l.s, th = st.sideHeight * l.s, rad = st.cornerRadius * l.s;
     const rr = (x0, y0, x1, y1, k) => { c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, k); };
@@ -157,22 +179,50 @@ export class Renderer {
     c.fillStyle = K.woodSide; rr(lf.x - rim, l.y - rim + th, rf.x + rim, rf.y + rim + th, rad + rim); c.fill();
     c.lineWidth = 5; c.strokeStyle = K.ink; c.stroke();
     c.fillStyle = K.woodSide; c.fillRect(lf.x - rim + 2.5, (l.y + lf.y) / 2, rf.x - lf.x + rim * 2 - 5, (lf.y - l.y) / 2 + rim + th - rad);
+    if (this.stfx) {   // 側面木板：一片一片的接縫，越往下越暗
+      const g = c.createLinearGradient(0, rf.y + rim, 0, rf.y + rim + th); g.addColorStop(0, 'rgba(70,30,20,.34)'); g.addColorStop(0.3, 'rgba(70,30,20,0)'); g.addColorStop(1, 'rgba(70,30,20,.22)');
+      c.save(); rr(lf.x - rim, l.y - rim + th, rf.x + rim, rf.y + rim + th, rad + rim); c.clip(); c.fillStyle = g; c.fillRect(lf.x - rim, rf.y - rad, rf.x - lf.x + rim * 2, rad + rim + th);
+      c.strokeStyle = 'rgba(95,48,30,.55)'; c.lineWidth = 2.5; for (let i = 1; i < 8; i++) { const x = lf.x + (rf.x - lf.x) * i / 8; c.beginPath(); c.moveTo(x, rf.y); c.lineTo(x, rf.y + rim + th); c.stroke(); } c.restore();
+    }
     c.fillStyle = K.rim; rr(lf.x - rim, l.y - rim, rf.x + rim, rf.y + rim, rad + rim); c.fill(); c.stroke();
-    c.fillStyle = K.sand; rr(l.x, l.y, r.x, rf.y, rad); c.fill();
-    c.save(); c.clip();
-    c.fillStyle = K.sandDot;
-    for (let i = 0; i < 90; i++) { const x = (i * 197) % W, y = (i * 83) % D; const p = this.proj(x, y, 0); c.beginPath(); c.ellipse(p.x, p.y, 10 * p.s, 3 * p.s, 0, 0, 7); c.fill(); }
-    c.restore();
+    if (this.stfx) this.stfx.drawSand(c, (x, y, z) => this.proj(x, y, z));
+    else {
+      c.fillStyle = K.sand; rr(l.x, l.y, r.x, rf.y, rad); c.fill();
+      c.save(); c.clip();
+      c.fillStyle = K.sandDot;
+      for (let i = 0; i < 90; i++) { const x = (i * 197) % W, y = (i * 83) % D; const p = this.proj(x, y, 0); c.beginPath(); c.ellipse(p.x, p.y, 10 * p.s, 3 * p.s, 0, 0, 7); c.fill(); }
+      c.restore();
+    }
     c.lineWidth = 4; c.strokeStyle = K.ink; rr(l.x, l.y, r.x, rf.y, rad); c.stroke();
     // 左右兩端沒有欄杆：淡紅虛線提醒
     c.setLineDash([12, 12]); c.strokeStyle = 'rgba(255,95,109,.5)'; c.lineWidth = 4;
     c.beginPath(); c.moveTo(l.x + 6, l.y + rad); c.lineTo(lf.x + 6, lf.y - rad); c.moveTo(r.x - 6, r.y + rad); c.lineTo(rf.x - 6, rf.y - rad); c.stroke(); c.setLineDash([]);
+    if (this.stfx) this.stfx.drawBeam(c, this.bgBox);
   }
 
   drawShadow(c, f) {
     if (f.falling || (f.x < 0 || f.x > W)) return;
     const p = this.proj(f.x, f.y, 0), k = Math.max(0.35, 1 - f.z / 500);
+    if (this.stfx) {   // 影子往窗戶的反方向拉長，跳起來會離腳更遠
+      const s = this.stfx.shadow(f), lift = 1 + f.z / 160, dx = s.dx * lift * p.s, dy = s.dy * p.s, r = f.r * k * p.s;
+      c.fillStyle = `rgba(82,44,28,${(s.a + 0.06) * k})`; c.beginPath(); c.ellipse(p.x, p.y, r * 1.25, r * 0.42, 0, 0, 7); c.closePath(); c.moveTo(p.x, p.y); c.ellipse(p.x + dx * 0.62, p.y + dy * 0.62, r * 1.25 + Math.abs(dx) * 0.55, r * 0.44, Math.atan2(dy, dx || 1) * (dx < 0 ? -1 : 1) * 0.35, 0, 7); c.fill(); return;
+    }
     c.fillStyle = 'rgba(59,42,34,.22)'; c.beginPath(); c.ellipse(p.x, p.y, f.r * 1.3 * k * p.s, f.r * 0.42 * k * p.s, 0, 0, 7); c.fill();
+  }
+
+  // 角色吃到窗光：先畫在另一層，再疊上靠窗那側的暖光、背光那側的淡褐，才貼回去
+  drawLit(c, G, f, dt) {
+    if (!this.stfx || this.lite) return this.drawFighter(c, G, f, dt);
+    // 這一層只開角色那麼大，不開整個畫面：手機每格少搬很多點
+    const L = this.layer || (this.layer = document.createElement('canvas')), g = this.lc || (this.lc = L.getContext('2d'));
+    const p = this.proj(f.x, f.y, f.z), h = BASE_H * f.def.scale * p.s, m = c.getTransform(), q = m.transformPoint({ x: p.x, y: p.y });
+    const R = h * 1.25 * m.a, x0 = Math.floor(q.x - R), y0 = Math.floor(q.y - R * 1.35), w = Math.ceil(R * 2), hh = Math.ceil(R * 1.85);
+    if (L.width < w || L.height < hh) { L.width = Math.ceil(w * 1.25); L.height = Math.ceil(hh * 1.25); }   // 多留一點，決勝推近時不用一直重開
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, L.width, L.height); g.setTransform(m.a, m.b, m.c, m.d, m.e - x0, m.f - y0); this.drawFighter(g, G, f, dt);
+    const lit = this.stfx.lit(f), side = f.x >= this.stage.fx.window.x ? 1 : -1, k = g.createLinearGradient(p.x - side * h * 0.42, p.y - h, p.x + side * h * 0.42, p.y - h * 0.2);
+    k.addColorStop(0, `rgba(255,222,140,${0.1 + 0.3 * lit})`); k.addColorStop(0.45, 'rgba(255,222,140,0)'); k.addColorStop(0.55, 'rgba(110,56,40,0)'); k.addColorStop(1, `rgba(110,56,40,${0.24 - 0.06 * lit})`);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = k; g.fillRect(p.x - h * 1.3, p.y - h * 1.7, h * 2.6, h * 2.4); g.globalCompositeOperation = 'source-over';
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(L, 0, 0, w, hh, x0, y0, w, hh); c.restore();
   }
 
   drawFighter(c, G, f, dt) {

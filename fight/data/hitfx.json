@@ -16,6 +16,6 @@
     "sasa": { "cx": 0.04, "cy": -0.27, "rx": 0.66, "ry": 0.25, "from": 172, "to": -28, "width": 0.17, "strands": [1], "colors": ["#c99a54", "#f3d08c", "#fffaf0"] },
     "hulu": { "cx": 0.2, "cy": -0.36, "rx": 0.42, "ry": 0.46, "from": -100, "to": 62, "width": 0.085, "strands": [1.06, 0.82, 0.58], "colors": ["#a86a3c", "#f0b46c", "#fff4dc"] }
   },
-  "finale": { "zoom": 0.22, "slow": 0.4, "hold": 0.42, "release": 0.3, "dim": 0.28, "cooldown": 2.5 },
+  "finale": { "zoom": 0.22, "slow": 0.4, "hold": 0.42, "release": 0.3, "dim": 0.21, "cooldown": 2.5 },
   "maxKick": 10
 }

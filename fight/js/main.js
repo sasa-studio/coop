@@ -2,7 +2,7 @@
 import { createMatch, step, STEP } from './engine.js';
 import { makeAi, aiInput } from './ai.js';
 import { safetyNet } from './assist.js';
-import { Renderer } from './render.js?v=20261231c';
+import { Renderer } from './render.js?v=20261231e';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { pressBounce } from './feel.js';
@@ -19,11 +19,11 @@ async function loadImages(names) {
 
 const data = await (await fetch('data/fighters.json')).json();
 const artNames = [...new Set(Object.values(data.fighters).flatMap((f) => Object.entries(f.art).filter(([k]) => k !== 'footY').map(([, v]) => v)))];
-const visuals = await (await fetch('data/visuals.json')).json();
+const visuals = await (await fetch('data/visuals.json?v=20261231e')).json();
 for (const [k, r] of Object.entries(visuals.rigs)) if (!k.startsWith('_')) { for (const p of r.parts) artNames.push(p.img); artNames.push(...Object.values(r.faces || {})); }
-for (const [k, st] of Object.entries(visuals.stages)) if (!k.startsWith('_')) artNames.push(st.image);
+for (const [k, st] of Object.entries(visuals.stages)) if (!k.startsWith('_')) { artNames.push(st.image); if (st.fx) artNames.push(st.fx.image, ...st.fx.props.map((p) => p.img)); }
 const art = await loadImages(artNames);
-const hitfx = await (await fetch('data/hitfx.json?v=20261231')).json();   // 打擊畫面的數值
+const hitfx = await (await fetch('data/hitfx.json?v=20261231e')).json();   // 打擊畫面的數值
 const renderer = new Renderer($('#cv'), art, visuals, hitfx);
 const input = new Input($('#touch'));
 const sfx = new Sfx();
@@ -78,7 +78,14 @@ $('#back').onclick = () => { leaveNet(); $('#end').classList.add('hidden'); $('#
 const padEls = {}; for (const el of document.querySelectorAll('#touch [data-b]')) padEls[el.dataset.b] = el;
 const padSeen = {};
 function setPads(def) { for (const k of ['attack', 'skill1', 'skill2', 'ult']) padEls[k].querySelector('b').textContent = def.moves[k].name; }
+// 角色走到按鈕或搖桿底下時，那一顆變淡，看得到人；走開就恢復
+const covers = [document.querySelector('#touch .joy'), ...Object.values(padEls)].filter(Boolean); let coverT = 0;
+function peekPads() {
+  if (++coverT % 6) return; const live = G.fighters.filter((f) => !f.falling).map((f) => renderer.boxOf(f)), rs = covers.map((el) => el.getBoundingClientRect());
+  covers.forEach((el, i) => { const r = rs[i], pad = el.classList.contains('peek') ? 10 : 0; el.classList.toggle('peek', live.some((b) => b.l < r.right + pad && b.r > r.left - pad && b.t < r.bottom + pad && b.b > r.top - pad)); });   // 變淡之後多留 10px 才恢復，不會一直閃
+}
 function updatePads() {
+  peekPads();
   for (const k of ['skill1', 'skill2', 'ult']) {
     const v = Math.max(0, Math.min(1, renderer.cdShow[k].value)), ready = renderer.cdReady[k], pop = renderer.cdPop[k].value, el = padEls[k];
     const key = (ready ? 'r' : 'w') + v.toFixed(2) + pop.toFixed(2); if (padSeen[k] === key) continue; padSeen[k] = key;
@@ -174,8 +181,8 @@ function netStart() {
 function beginNet(picks, seed, gid, delay) {
   NET.ls.reset(gid, delay); NET.picks = picks;
   G = createMatch(data, picks, seed); ais = [null, null]; auto = false; acc = 0;
-  renderer.fx.clear(); renderer.hfx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
-  renderer.me = NET.side; renderer.moveBar = !coarse; renderer.tips = []; tipSt = { on: false }; setPads(data.fighters[picks[NET.side]]);
+  renderer.clearFx(); for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
+  renderer.me = NET.side; renderer.moveBar = !coarse; renderer.touch = coarse; renderer.tips = []; tipSt = { on: false }; setPads(data.fighters[picks[NET.side]]);
   showOnline(false); $('#select').classList.add('hidden'); $('#end').classList.add('hidden'); document.body.classList.remove('ended');
   $('#again').textContent = NET.side === 0 ? '再打一場' : '等房主開下一場';
   $('#net-badge').textContent = '線上對戰・你是' + (NET.side === 0 ? '左邊' : '右邊') + '的' + data.fighters[picks[NET.side]].name;
@@ -198,9 +205,9 @@ function start(watch) {
   G = createMatch(data, [pick, cpu], (Date.now() & 0xffff) || 1);
   ais = [auto ? makeAi(diff) : null, makeAi(diff)];
   netSt = { on: !auto && diff === 'easy' };   // 簡單難度：玩家每回合有一次沙雲安全網
-  renderer.me = auto ? -1 : 0; renderer.moveBar = !auto && !coarse; renderer.tips = [];
+  renderer.me = auto ? -1 : 0; renderer.moveBar = !auto && !coarse; renderer.touch = !auto && coarse; renderer.tips = [];
   tipSt = { on: !auto && played < 3 }; setPads(data.fighters[pick]);
-  renderer.fx.clear(); renderer.hfx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
+  renderer.clearFx(); for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
   $('#select').classList.add('hidden'); $('#end').classList.add('hidden'); document.body.classList.remove('ended');
   document.body.classList.toggle('playing', true);
 }
@@ -261,10 +268,10 @@ if (bgTicker) bgTicker.onmessage = () => { const now = performance.now(); if (G 
 let demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), 3), demoAi = [makeAi('hard'), makeAi('hard')];
 function drawIdle(dt) {
   if (document.querySelector('#select.stage:not(.hidden)')) return;   // 選角畫面整面蓋住，不用白畫
-  renderer.me = -1;
+  renderer.me = -1; renderer.touch = false;
   acc += dt;
   while (acc >= STEP) { for (const f of demo.fighters) f.input = aiInput(demo, f, demoAi[f.side], STEP); step(demo); acc -= STEP; for (const e of demo.events) renderer.onEvent(demo, e); demo.events.length = 0; }
-  if (demo.state === 'matchEnd') { demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), (Math.random() * 1e6) | 0); renderer.fx.clear(); renderer.hfx.clear(); renderer.banners = []; }
+  if (demo.state === 'matchEnd') { demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), (Math.random() * 1e6) | 0); renderer.clearFx(); }
   renderer.hfx.tick(demo, dt); renderer.draw(demo, dt);
 }
 

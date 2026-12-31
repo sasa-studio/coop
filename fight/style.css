@@ -45,6 +45,9 @@ kbd { display: inline-block; min-width: 24px; padding: 0 6px; margin: 0 2px; fon
   .pad::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(rgba(59, 42, 34, .5) calc(var(--cd, 0) * 360deg), transparent 0); }
   .pad.wait b { opacity: .6; }
   .pad.on { transform: scale(.9); }
+  /* 角色在這顆底下：變淡，看得到人 */
+  .joy, .pad { transition: opacity .2s cubic-bezier(.2, .8, .3, 1); }
+  .joy.peek, .pad.peek { opacity: .4; }
   .keys { display: none; }
 }
 
