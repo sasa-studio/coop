@@ -607,13 +607,22 @@ export class Renderer {
   }
 
   // ---------- 一幀 ----------
-  // 跟不上時自動調低：先降解析度、角色不另外疊燈光，再拿掉光束。只往下調；調了沒變快（省電模式鎖 30 格）就退回並停手
+  // 跟不上時自動調低：降解析度、背景改用小圖放大、角色不另外疊燈光。只往下調；調了沒變快（省電模式鎖 30 格）就退回並停手
   watchSpeed(dt) {
     if (dt <= 0 || this.slowStop) return;
     const w = this.sp || (this.sp = { t: 0, n: 0, last: 0 }); w.t += dt; if (++w.n < 150) return;
     const avg = w.t / w.n; w.t = w.n = 0;
     if (w.last) { if (avg > w.last * 0.93) { this.slow--; this.slowStop = true; this.resize(); return; } w.last = 0; }
     if (avg > 1 / 42) { if ((this.slow || 0) >= 3) { this.slowStop = true; return; } this.slow = (this.slow || 0) + 1; w.last = avg; this.resize(); }
+  }
+  // 背景。跟不上的電腦：背景先畫在小一點的圖上（連同最上面那層光），再一次放大貼上；背景本來就柔，看不太出來，省一半以上的時間
+  drawScene(c) {
+    const x = this.cam.x.value, y = this.cam.y.value, k = [0, 0.75, 0.6, 0.5][this.slow || 0];
+    if (!k) return this.scene.draw(c, VW, x, y, this.time);
+    const w = Math.round(VW * k), h = Math.round(VH * k), b = this.small || (this.small = document.createElement('canvas')), g = this.smallC || (this.smallC = b.getContext('2d'));
+    if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
+    g.setTransform(w / VW, 0, 0, h / VH, 0, 0); this.scene.draw(g, VW, x, y, this.time); g.drawImage(this.scene.over, 0, 0, VW, VH);
+    c.drawImage(b, 0, 0, VW, VH);
   }
   draw(dt, ui) {
     this.time += dt; this.watchSpeed(dt);
@@ -623,7 +632,7 @@ export class Renderer {
     this.shake *= Math.pow(0.0005, dt);
     const sh = this.reduceShake ? 0 : this.shake;
     this.sx = (Math.random() - 0.5) * sh; this.sy = (Math.random() - 0.5) * sh;
-    this.scene.draw(c, VW, this.cam.x.value, this.cam.y.value, this.time);
+    this.drawScene(c);
     this.drawSigns(c);
     this.drawFlags(c, dt);
     this.drawDoor(c, dt, false);
@@ -651,7 +660,7 @@ export class Renderer {
     if (this.shopV) { this.shopV.drawHeld(c, dt); this.shopV.drawGuides(c, dt); }
     this.drawDoor(c, dt, true);
     this.drawParts(c, dt);
-    this.scene.drawOver(c, VW, this.cam.x.value, this.cam.y.value, this.time, (this.slow || 0) < 2);
+    this.scene.drawOver(c, VW, this.cam.x.value, this.cam.y.value, this.time, !this.slow);
     this.drawTexts(c, dt);
     this.drawHud(c, dt, ui);
   }
