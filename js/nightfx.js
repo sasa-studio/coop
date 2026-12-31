@@ -45,7 +45,8 @@ export class NightFx {
     this.time += dt; const sim = R.sim, t = this.time, L = this.lights = [];
     sim.flags.forEach((f, i) => { if (sim.cpIndex >= i) L.push({ x: f.x + 0.86, y: f.y - 0.42, r: NIGHT.flag.r, a: NIGHT.flag.a, on: Math.max(0, Math.min(1.15, R.flagK[i].value)) * (0.96 + 0.04 * Math.sin(t * 3 + i)) }); });
     if (sim.door && sim.doorReady()) L.push({ x: sim.door.x + 1, y: sim.door.y + 0.95, r: NIGHT.door.r, a: NIGHT.door.a, on: 1 });
-    for (const g of sim.golds) if (!g.got) L.push({ x: g.x + 0.5, y: g.y + 0.5, r: NIGHT.gold.r, a: NIGHT.gold.a, on: 0.75 });
+    const low = R.slow > 0;   // 跟不上的電腦：金沙不另外發光、草只畫一層
+    if (!low) for (const g of sim.golds) if (!g.got) L.push({ x: g.x + 0.5, y: g.y + 0.5, r: NIGHT.gold.r, a: NIGHT.gold.a, on: 0.75 });
     for (const q of sim.bottles) if (!q.got) L.push({ x: q.x + 0.5, y: q.y + 0.5, r: NIGHT.bottle.r, a: NIGHT.bottle.a, on: 0.9 });
     for (const q of this.candles) L.push({ x: q.x, y: q.y - 0.35, r: q.r, a: NIGHT.candle.a, on: 0.9 + 0.06 * Math.sin(t * 7 + q.ph) + 0.04 * Math.sin(t * 12.7 + q.ph) });
     // 草：有人踩在上面就往外倒、壓低；走過去再彈回來
@@ -96,7 +97,7 @@ export class NightFx {
       if (g.lit === undefined || g.litN !== this.lights.length) { g.lit = Math.min(1, lightAt(this.lights, g.x, g.y - 0.2).k * 1.5); g.litN = this.lights.length; }
       const wind = (Math.sin(this.time * 1.5 + g.ph) * 0.6 + Math.sin(this.time * 2.9 + g.ph * 2.1) * 0.4) * 0.09, w = S * g.s * 0.8, h = w * 0.7;
       c.save(); c.translate(x, y + S * 0.05); c.transform(1, 0, -(g.bend.value + wind), Math.max(0.3, 1 - g.low.value), 0, 0);
-      c.drawImage(A.tufts[0][g.v], -w / 2, -h, w, h); if (g.lit > 0.05) { c.globalAlpha = g.lit; c.drawImage(A.tufts[1][g.v], -w / 2, -h, w, h); } c.restore();
+      c.drawImage(A.tufts[R.slow && g.lit > 0.5 ? 1 : 0][g.v], -w / 2, -h, w, h); if (g.lit > 0.05 && !R.slow) { c.globalAlpha = g.lit; c.drawImage(A.tufts[1][g.v], -w / 2, -h, w, h); } c.restore();
     }
   }
   // 影子：腳下一塊濃的，加一條往燈反方向拉長的

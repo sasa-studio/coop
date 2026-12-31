@@ -5,6 +5,7 @@ import { ShopView } from './shop_render.js';
 import { VW, VH, setVW } from './view.js';
 import { Scene, sceneTod } from './scene.js';
 import { NightFx } from './nightfx.js';
+import { Pace } from './pace.js';
 
 export { VW, VH };
 const INK = '#3a2a1e', PAPER = '#fffaf0', CREAM = '#fff6e4', YELLOW = '#ffd66b', PINK = '#f7a8b8', MINT = '#9ad8b4', BLUE = '#8ec5e8', WOOD = '#d9a066', WOOD_D = '#b97a3e';
@@ -70,7 +71,7 @@ export class Renderer {
     this.cam = { x: new Spring(0, 60, 14), y: new Spring(0, 60, 14), s: new Spring(58, 40, 13) };
     this.time = 0; this.shake = 0; this.parts = []; this.texts = []; this.flyers = [];
     this.hud = { gold: new Spring(1, 500, 16), bottles: [0, 0, 0].map(() => new Spring(0, 260, 13)), banner: 0 };
-    this.reduceShake = false;
+    this.reduceShake = false; this.speed = new Pace();
     this.resize();
     // 粉圓體是網路字型，會比第一幀晚到：到了以後，預先畫好的招牌（老街背景）和量過寬度的看板要照新字型重來
     if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => this.fontsChanged());
@@ -211,7 +212,10 @@ export class Renderer {
     each((c, r, x, y, up, dn, lf, rt) => {
       const n = depth(c, r);
       if (n >= 2) this.terrainRelic(d, x, y, P, c, r, n);
-      if (up) { const y1 = y + P * 0.2, g = d.createLinearGradient(0, y1, 0, y1 + P * 1.1); g.addColorStop(0, 'rgba(92,54,28,.2)'); g.addColorStop(1, 'rgba(92,54,28,0)'); d.fillStyle = g; d.fillRect(x, y1, P, P * 1.1); }   // 地表下方一層濕土，大片地面才不會一片平
+      if (up) {   // 地表下方一層濕土，大片地面才不會一片平；旁邊是高牆時往牆裡慢慢淡掉，不會切出一條直線
+        const y1 = y + P * 0.2, soil = (x0, w, a) => { const g = d.createLinearGradient(0, y1, 0, y1 + P * 1.1); g.addColorStop(0, `rgba(92,54,28,${a})`); g.addColorStop(1, 'rgba(92,54,28,0)'); d.fillStyle = g; d.fillRect(x0, y1, w, P * 1.1); };
+        soil(x, P, 0.2); for (const s of [-1, 1]) if (shut(c + s, r) && shut(c + s, r - 1)) for (let q = 0; q < 8; q++) { const u = (q + 0.5) / 8; soil(s > 0 ? x + P + q * P / 8 : x - (q + 1) * P / 8, P / 8, 0.2 * (1 - u) * (1 - u)); }
+      }
       const tl = corner(c, r), tr = corner(c + 1, r), bl = corner(c, r + 1), br = corner(c + 1, r + 1);
       for (let q = 0; q < 6; q++) { const u = (q + 0.5) / 6, g = d.createLinearGradient(0, y, 0, y + P); g.addColorStop(0, sh(tl + (tr - tl) * u)); g.addColorStop(1, sh(bl + (br - bl) * u)); d.fillStyle = g; d.fillRect(x + q * P / 6, y, P / 6, P); }
       if (dn) { const q = d.createLinearGradient(0, y + P * 0.45, 0, y + P); q.addColorStop(0, sh(0)); q.addColorStop(1, sh(0.3)); d.fillStyle = q; d.fillRect(x, y + P * 0.45, P, P * 0.55); }
@@ -610,10 +614,7 @@ export class Renderer {
   // 跟不上時自動調低：降解析度、背景改用小圖放大、角色不另外疊燈光。只往下調；調了沒變快（省電模式鎖 30 格）就退回並停手
   watchSpeed(dt) {
     if (dt <= 0 || this.slowStop) return;
-    const w = this.sp || (this.sp = { t: 0, n: 0, last: 0 }); w.t += dt; if (++w.n < 150) return;
-    const avg = w.t / w.n; w.t = w.n = 0;
-    if (w.last) { if (avg > w.last * 0.93) { this.slow--; this.slowStop = true; this.resize(); return; } w.last = 0; }
-    if (avg > 1 / 42) { if ((this.slow || 0) >= 3) { this.slowStop = true; return; } this.slow = (this.slow || 0) + 1; w.last = avg; this.resize(); }
+    const t = this.speed.step(performance.now()); if (t !== (this.slow || 0)) { this.slow = t; this.resize(); }
   }
   // 背景。跟不上的電腦：背景先畫在小一點的圖上（連同最上面那層光），再一次放大貼上；背景本來就柔，看不太出來，省一半以上的時間
   drawScene(c) {
