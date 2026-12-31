@@ -13,6 +13,22 @@ export function shakeOf(F, e, level) {
   return F.shake[e.type] || 0;
 }
 
+// 畫不動時降級：每 1.2 秒算一次平均格間時間，連兩次太慢就降一級；降了沒變快（例如手機省電模式鎖 30 格）就退回來，不再試
+export class Pace {
+  constructor(max = 3) { this.max = max; this.tier = 0; this.locked = false; this.reset(); this.was = 0; this.bad = 0; }
+  reset() { this.n = 0; this.sum = 0; }
+  step(now) {
+    const gap = now - (this.last === undefined ? now : this.last); this.last = now;
+    if (gap <= 0 || this.locked) return this.tier; if (gap > 300) { this.reset(); return this.tier; }   // 切走分頁不算
+    this.n++; this.sum += gap; if (this.sum < 1200) return this.tier;
+    const g = this.sum / this.n; this.reset();
+    if (this.was) { if (g > this.was * 0.92) { this.tier--; this.locked = true; return this.tier; } this.was = 0; }
+    this.bad = g > 24 ? this.bad + 1 : 0;
+    if (this.bad >= 2) { if (this.tier >= this.max) this.locked = true; else { this.tier++; this.was = g; this.bad = 1; } }
+    return this.tier;
+  }
+}
+
 export class StageFx {
   constructor(st) {
     this.st = st; this.F = st.fx; this.t = 0; this.walk = new Map(); this.glow = [];
@@ -21,7 +37,7 @@ export class StageFx {
     this.sand = null; this.fadeT = 0; this.baked = null;
   }
   // 回合重新開始：沙耙平
-  rake() { const c = this.sandCtx(); if (c) c.clearRect(0, 0, W, D); this.walk.clear(); this.glow = []; }
+  rake() { const c = this.sandCtx(); if (c) c.clearRect(0, 0, W, D); this.mark = null; this.walk.clear(); this.glow = []; }
   sandCtx() {
     if (!this.sand && typeof document !== 'undefined') { this.sand = document.createElement('canvas'); this.sand.width = W; this.sand.height = D; this.sc = this.sand.getContext('2d'); corners(this.sc, this.st); this.sc.clip(); }
     return this.sc;
@@ -41,9 +57,11 @@ export class StageFx {
     if (e.type === 'drop') this.dent(e.x, e.y, 90, 1);
     if (e.type === 'wave') this.dent(e.x, e.y, 62, 0.9);
   }
+  // 記住沙上哪一塊有痕跡
+  touched(x, y, r) { const m = this.mark || [W, D, 0, 0]; this.mark = [Math.max(0, Math.min(m[0], Math.floor(x - r))), Math.max(0, Math.min(m[1], Math.floor(y - r))), Math.min(W, Math.max(m[2], Math.ceil(x + r))), Math.min(D, Math.max(m[3], Math.ceil(y + r)))]; }
   // 沙上壓一個凹痕：下緣陰影、上緣受光（光從左上的窗戶來）
   dent(x, y, r, a = 1, flat = 0.55) {
-    const c = this.sandCtx(); if (!c) return; const el = (dx, dy, k, col, al) => { c.globalAlpha = al * a; c.fillStyle = col; c.beginPath(); c.ellipse(x + dx, y + dy, r * k, r * k * flat, 0, 0, TAU); c.fill(); };
+    const c = this.sandCtx(); if (!c) return; this.touched(x, y, r * 1.2 + 6); const el = (dx, dy, k, col, al) => { c.globalAlpha = al * a; c.fillStyle = col; c.beginPath(); c.ellipse(x + dx, y + dy, r * k, r * k * flat, 0, 0, TAU); c.fill(); };
     el(r * 0.05 + 1.5, 3, 1.04, '#fffaf0', 0.38); el(0, 0, 1, '#cfac7a', 0.62); el(r * 0.08 + 1, 2, 0.8, '#e0c596', 0.8); c.globalAlpha = 1;
   }
   step(G, dt, frozen) {
@@ -60,7 +78,7 @@ export class StageFx {
       const dx = f.x - q.x, dy = f.y - q.y, l = Math.hypot(dx, dy); q.x = f.x; q.y = f.y;
       if (f.z > 2 || f.falling || f.x < 8 || f.x > W - 8 || l > 120) continue;
       if (Math.abs(f.kx) > 160) {   // 被打得在沙上滑：兩道溝
-        c.lineCap = 'round'; for (const s of [-1, 1]) { const oy = s * f.r * 0.28; for (const [w, o, col, al] of [[10, 2.5, '#fffaf0', 0.3], [9, 0, '#cfac7a', 0.6]]) { c.globalAlpha = al; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(f.x - dx, f.y - dy + oy + o); c.lineTo(f.x, f.y + oy + o); c.stroke(); } } c.globalAlpha = 1;
+        this.touched(f.x - dx / 2, f.y - dy / 2, l / 2 + f.r * 0.28 + 12); c.lineCap = 'round'; for (const s of [-1, 1]) { const oy = s * f.r * 0.28; for (const [w, o, col, al] of [[10, 2.5, '#fffaf0', 0.3], [9, 0, '#cfac7a', 0.6]]) { c.globalAlpha = al; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(f.x - dx, f.y - dy + oy + o); c.lineTo(f.x, f.y + oy + o); c.stroke(); } } c.globalAlpha = 1;
       } else { q.d += l; if (q.d > 34) { q.d = 0; q.foot = -q.foot; this.dent(f.x + q.foot * 9, f.y + q.foot * 5, 9 + f.r * 0.08, 0.95, 0.6); } }
     }
   }
@@ -85,9 +103,9 @@ export class StageFx {
     c.restore();
   }
   // 窗光：兩層慢慢呼吸的光柱，一路照到沙上的光斑
-  drawBeam(c, b) {
+  drawBeam(c, b, still) {
     const B = this.bake().beam, L = this.F.beam;
-    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.86 + (calm ? 0 : Math.sin(this.t * 0.7) * 0.09 + Math.sin(this.t * 1.13) * 0.05);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = still || 0.86 + (calm ? 0 : Math.sin(this.t * 0.7) * 0.09 + Math.sin(this.t * 1.13) * 0.05);
     c.drawImage(B, b.x + (L.bot[0] - L.botW / 2 - 60) * b.s, b.y + L.top[1] * b.s, B.width * 2 * b.s, B.height * 2 * b.s); c.restore();
   }
   // 不會變的東西（沙面明暗、窗格光斑、光柱、擺設的影子）只畫一次存起來，手機才跑得順
@@ -117,10 +135,10 @@ export class StageFx {
     const B = this.bake(); if (B.sh[name]) return B.sh[name];
     const [k, c] = B.mk(im.width + 12, im.height + 12); c.shadowColor = 'rgba(95,48,30,.42)'; c.shadowBlur = 4; c.shadowOffsetX = 2000; c.drawImage(im, 6 - 2000, 6); return (B.sh[name] = k);
   }
-  // 沙面、腳印、重擊的火光
-  drawSand(c, proj) {
-    const a = proj(0, 0, 0), b = proj(W, D, 0); c.drawImage(this.bake().sand, a.x, a.y, b.x - a.x, b.y - a.y);
-    if (this.sand) c.drawImage(this.sand, a.x, a.y, b.x - a.x, b.y - a.y);
+  // 沙面上會變的：腳印、重擊的火光
+  drawMarks(c, proj) {
+    const a = proj(0, 0, 0), b = proj(W, D, 0);
+    const m = this.mark; if (this.sand && m) { const kx = (b.x - a.x) / W, ky = (b.y - a.y) / D; c.drawImage(this.sand, m[0], m[1], m[2] - m[0], m[3] - m[1], a.x + m[0] * kx, a.y + m[1] * ky, (m[2] - m[0]) * kx, (m[3] - m[1]) * ky); }   // 只貼有痕跡的那一塊
     for (const w of this.glow) {
       const r = proj(w.x, w.y, 0), k = 1 - Ease.inCubic(w.t / 0.34), R = 260 * r.s; c.save(); c.translate(r.x, r.y); c.scale(1, 0.78);
       const h = c.createRadialGradient(0, 0, 10, 0, 0, R); h.addColorStop(0, `rgba(255,150,70,${w.k * k})`); h.addColorStop(1, 'rgba(255,150,70,0)'); c.fillStyle = h; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); c.restore();
