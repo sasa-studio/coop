@@ -88,6 +88,6 @@
 <script src="en.js?v=20261223a"></script>
 <script type="module" src="maker.js?v=20261223b"></script>
 <script src="../js/line_promo.js?v=20261222" data-into="body > footer"></script>
-<script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('bday')).catch(() => {});</script>
+<script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('bday', { try: 'a[href="view.html"], #preview', get: '#make-link' })).catch(() => {});</script>
 </body>
 </html>

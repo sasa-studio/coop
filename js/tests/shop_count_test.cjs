@@ -25,6 +25,9 @@ const PAGES = { print: 'print/', printguide: 'print/guide/', printlogo: 'print/l
   for (const [k, u] of Object.entries(PAGES)) { await a.p.goto(base + u); await a.p.waitForTimeout(700); ok(a.hits.includes(k + 'v'), `${u} 記得到進站`); }
   await a.p.goto(base + 'print/'); await a.p.click('[data-sample=card]'); await a.p.waitForFunction(() => document.querySelector('#checks li')); await a.p.click('#get'); await a.p.click('#payBuy', { modifiers: [] }); await a.p.waitForTimeout(600);
   for (const k of ['printtry', 'printget', 'printbuy']) ok(a.hits.filter((x) => x === k).length === 1, `${k} 記到一次`);
+  const b = await open({ width: 390, height: 844 }); await b.p.goto(base + 'bday/'); await b.p.click('a[href="view.html"]'); await b.p.waitForTimeout(600);
+  ok(b.hits.filter((x) => x === 'bdaytry').length === 1 && !b.hits.includes('bdaybuy') && !b.hits.includes('bdayget'), '生日氣象台看範例記到一次試看');
+  await b.p.bringToFront(); await b.p.click('#make-link'); await b.p.waitForTimeout(500); ok(b.hits.includes('bdayget'), '生日氣象台按產生連結記得到');
   await a.p.reload(); await a.p.click('[data-sample=card]'); await a.p.waitForTimeout(600);
   ok(a.hits.filter((x) => x === 'printv').length === 1 && a.hits.filter((x) => x === 'printtry').length === 1, '同一天重開不重複記');
   const s = await open({ width: 390, height: 844 }); await s.p.goto(base + 'print/?staff=1'); await s.p.click('[data-sample=card]'); await s.p.waitForTimeout(700); ok(!s.hits.length, '自己人不記');
