@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>今天不放晴｜反過來玩的生存遊戲</title>
+<meta name="description" content="別人玩生存，這次你當妖怪。丟水滴、冰雹、颱風眼，在天亮前把主角趕回家。">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d2448">
+<link rel="icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body data-mode="load">
+<canvas id="cv" aria-label="遊戲場地"></canvas>
+<div id="hud">
+  <div id="who"><img id="face" alt=""><div><b id="hname"></b><i id="hlv"></i></div></div>
+  <div id="sun" aria-label="離天亮還有多久"><u></u><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%233B2D3E' stroke-width='2.4'%3E%3Cpath fill='%23FFC23D' d='M20 1l4 7 7-4 0 8 8 1-5 7 5 7-8 1 0 8-7-4-4 7-4-7-7 4 0-8-8-1 5-7-5-7 8-1 0-8 7 4z'/%3E%3Ccircle cx='20' cy='20' r='10' fill='%23FFE17A'/%3E%3C/g%3E%3C/svg%3E" alt=""><span id="left"></span></div>
+  <button id="b-snd" aria-label="聲音"></button><button id="b-pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+</div>
+<div id="hint" role="status"></div>
+<div id="deck"><div id="ink"><u></u><em></em></div><div id="cards"></div><button id="eye"><img alt=""><b>颱風眼</b><u></u></button></div>
+
+<section id="title" class="scr">
+  <h1><span>今天</span><span>不</span><span>放晴</span></h1>
+  <p class="lead">別人玩生存，這次你當妖怪。<br>天亮以前，把他趕回家。</p>
+  <div id="levels"></div>
+</section>
+<section id="tear" class="scr" hidden><h2></h2><p class="lead">撕掉一張，背面就變成你的。<br>剩下兩張他會自己挑。</p><div id="perks"></div></section>
+<section id="end" class="scr" hidden><div class="paper"><img id="e-pic" alt=""><h2></h2><p id="e-say"></p><dl></dl><p id="e-tip"></p><div class="row"><button id="b-again" class="go">再來一次</button><button id="b-next" class="go alt">下一位</button><button id="b-home">換人</button></div></div></section>
+<section id="pause" class="scr" hidden><div class="paper"><h2>休息一下</h2><div id="p-list"></div><div class="row"><button id="b-res" class="go">繼續</button><button id="b-quit">離開這局</button></div></div></section>
+<script src="../survive/js/scene.js"></script>
+<script type="module" src="js/main.js?v=1"></script>
+<script type="module">if (!new URLSearchParams(location.search).has('test')) import('../js/play_count.js?v=1').then((m) => m.watch('nosun', 'body[data-mode=play]')).catch(() => {});</script>
+</body>
+</html>

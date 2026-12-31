@@ -1,0 +1,10 @@
+// 規則檢查：node nosun/tests/sim_test.mjs [第幾關 0-2]（不寫就三關都跑，約一分鐘；勝率表看 balance.mjs）
+import fs from 'node:fs'; import assert from 'node:assert/strict'; import { create } from '../js/sim.js'; import { BOTS, run } from './bots.mjs';
+const D = JSON.parse(fs.readFileSync(new URL('../data/game.json', import.meta.url))), ok = (s) => console.log('✓', s), N = 16;
+{ const S = create(D, 0, 'tall', 1), h = S.hero; assert.equal(S.drop('slime', h.x + 20, h.y), 'near'); assert.equal(S.drop('eye', 60, 60), 'ink'); assert.equal(S.drop('slime', 60, 60), ''); assert.equal(S.ink, D.ink.start - 2); assert.equal(S.drop('cloud', 60, 60), 'ink'); assert.equal(S.drop('hail', -5, 60), 'out'); ok('太近、雨水不夠、怒氣沒滿、場外都丟不了'); }
+{ const S = create(D, 0, 'tall', 3); S.hero.xp = 99; S.step(1 / 60); const [a] = S.draft.rank, t = S.t; S.step(1 / 60); assert.equal(S.t, t); assert.equal(S.draft.cards.length, 3); const his = S.tear(a); assert.equal(S.foe[a], 1); assert.equal(S.up[a], undefined); assert.equal(S.up[his], 1); assert.equal(S.draft, null); assert.equal(S.tear(a), null); ok('撕卡：撕掉的變我的，他拿剩下最想要的，挑的時候時間停住'); }
+{ const S = create(D, 0, 'tall', 5); S.gems.push({ x: 100, y: 100, v: 5, t: 1 }); S.drop('thief', 105, 105); for (let i = 0; i < 60; i++) S.step(1 / 60); assert.equal(S.stat.stolen, 1); assert.equal(S.gems.length, 0); ok('小偷把寶石換成雨水'); }
+{ const f = (s) => { const S = run(D, 1, '急躁亂丟', s); return [S.t, S.hero.hp, S.stat.sent, S.hero.lvl].join(); }; assert.equal(f(4), f(4)); ok('同一個種子重播結果一樣'); }
+const win = (lv, b, sh) => { let w = 0; for (let i = 0; i < N; i++) w += run(D, lv, b, 100 + i, sh).over === 'win'; return w / N; };
+for (const lv of process.argv[2] ? [+process.argv[2]] : [0, 1, 2]) for (const sh of ['tall', 'wide']) { const r = Object.fromEntries(Object.keys(BOTS).map((b) => [b, win(lv, b, sh)])), s = D.levels[lv].name + (sh === 'tall' ? '直' : '橫') + ' ' + Object.entries(r).map(([k, v]) => k + Math.round(v * 100)).join(' ');
+  assert.equal(r.發呆, 0, s); assert.ok(r.會看時機 >= 0.8, s); assert.ok(r.只丟水滴仔 <= 0.5, s); assert.ok(r.手機休閒 >= (lv ? 0.1 : 0.6), s); assert.ok(r.會看時機 - r.只丟水滴仔 >= 0.4, s); ok(s); }
