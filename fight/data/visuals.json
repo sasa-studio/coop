@@ -199,6 +199,22 @@
       "name": "沙沙的沙浴屋",
       "image": "bg_sandbath",
       "source": "versions/bg_sandbath（Gemini 工單 #13）",
+      "fx": {
+        "_說明": "會動的場地（stagefx.js）。image＝拿掉擺設的底圖，props＝拆下來的擺設；座標是背景圖的像素（1250×698）。px/py＝轉動的支點，k/c＝彈簧硬度與阻尼，swing＝震一下擺多快（度／秒），hop＝跳多高，idle/idleHz＝平常自己晃幾度、多快，bend＝根部不動、越上面彎越多。beam＝窗光光柱、pool＝落在沙上的光斑（場地座標）、window＝窗戶在場地的位置（影子往反方向拉）。shake＝每種事件把屋子震多大力（0～1），glow＝重擊照亮沙地的亮度，sandFade＝每半秒沙恢復多少。",
+        "image": "bg_sandbath_clean",
+        "props": [
+          { "img": "prop_brush", "x": 691, "y": 130, "px": 27, "py": 9, "k": 46, "c": 1.5, "swing": 190, "hop": 0, "idle": 0.5, "idleHz": 1.1 },
+          { "img": "prop_jar", "x": 762, "y": 150, "px": 34, "py": 80, "k": 330, "c": 7, "swing": 130, "hop": 210, "idle": 0, "idleHz": 1 },
+          { "img": "prop_leaves", "x": 934, "y": 142, "px": 78, "py": 100, "k": 95, "c": 3.2, "swing": 170, "hop": 0, "idle": 1.6, "idleHz": 0.9, "bend": true }
+        ],
+        "motes": 34,
+        "beam": { "top": [392, 132], "bot": [500, 520], "topW": 112, "botW": 400 },
+        "pool": { "x": 430, "y": 178, "r": 142, "skew": 0.55, "bar": 20, "light": 0.72 },
+        "window": { "x": 250 },
+        "shake": { "flurry": 0.06, "light": 0.12, "medium": 0.28, "heavy": 0.6, "smash": 1, "land": 0.25, "wave": 0.55, "drop": 1, "ko": 0.8 },
+        "glow": { "heavy": 0.4, "smash": 0.62 },
+        "sandFade": 0.045
+      },
       "_說明": "背景圖等比縮放到蓋滿畫面 × cover（多出來的給鏡頭移動與震動），超出邊界會自動夾住，anchor＝圖中沙台中心（比例），貼到場地中心；parallax＝跟鏡頭移動的比例。顏色從背景取樣，程式畫的沙台用同一組顏色。",
       "cover": 1.08,
       "anchor": [
