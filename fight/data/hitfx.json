@@ -1,0 +1,21 @@
+{
+  "_說明": "打擊畫面的數值（只影響畫面，不影響引擎、勝負和連線比對）。長度單位＝場地像素、時間＝秒。levels＝力道分級：size 火花半徑、dur 火花停留、spikes 尖角數、fwd 往出拳方向拉長多少、drops 噴幾粒沙、speed 沙的初速、cone 噴的角度（弧度）、kick 鏡頭往出拳方向頂多少、lines 速度線幾條、ring 地上的沙圈半徑（0＝沒有）、push 鏡頭推近多少、squash 被打的人壓扁到幾成、colors 由外到內。shapes＝不同招式的火花形狀：size 大小倍數、sx/sy 橫向與直向拉伸、z 離地高度。",
+  "levels": {
+    "flurry": { "size": 26, "dur": 0.16, "spikes": 7, "fwd": 0.35, "drops": 5, "speed": 240, "cone": 1.5, "kick": 1.5, "lines": 0, "ring": 0, "push": 0, "squash": 0.88, "colors": ["#ffe08a", "#fff6d6"] },
+    "light": { "size": 36, "dur": 0.2, "spikes": 7, "fwd": 0.55, "drops": 8, "speed": 330, "cone": 0.9, "kick": 3, "lines": 0, "ring": 0, "push": 0, "squash": 0.8, "colors": ["#ffd66b", "#fff6d6"] },
+    "medium": { "size": 44, "dur": 0.25, "spikes": 9, "fwd": 0.7, "drops": 14, "speed": 430, "cone": 0.8, "kick": 4.5, "lines": 0, "ring": 46, "push": 0, "squash": 0.74, "colors": ["#ffb84d", "#ffe9a8", "#ffffff"] },
+    "heavy": { "size": 92, "dur": 0.32, "spikes": 11, "fwd": 0.85, "drops": 22, "speed": 560, "cone": 0.75, "kick": 7, "lines": 6, "ring": 78, "push": 0.05, "squash": 0.64, "colors": ["#ff8f4d", "#ffd66b", "#ffffff"] },
+    "smash": { "size": 124, "dur": 0.42, "spikes": 13, "fwd": 1.05, "drops": 34, "speed": 720, "cone": 0.7, "kick": 10, "lines": 11, "ring": 120, "push": 0.1, "squash": 0.56, "colors": ["#ff6b5e", "#ffc64d", "#ffffff"] }
+  },
+  "shapes": {
+    "melee": { "size": 1, "sx": 1, "sy": 1, "z": 42 },
+    "ball": { "size": 0.78, "sx": 1, "sy": 1, "z": 38 },
+    "wave": { "size": 0.95, "sx": 1.35, "sy": 0.55, "z": 14 }
+  },
+  "swipes": {
+    "sasa": { "cx": 0.04, "cy": -0.27, "rx": 0.66, "ry": 0.25, "from": 172, "to": -28, "width": 0.17, "strands": [1], "colors": ["#c99a54", "#f3d08c", "#fffaf0"] },
+    "hulu": { "cx": 0.2, "cy": -0.36, "rx": 0.42, "ry": 0.46, "from": -100, "to": 62, "width": 0.085, "strands": [1.06, 0.82, 0.58], "colors": ["#a86a3c", "#f0b46c", "#fff4dc"] }
+  },
+  "finale": { "zoom": 0.22, "slow": 0.4, "hold": 0.42, "release": 0.3, "dim": 0.28, "cooldown": 2.5 },
+  "maxKick": 10
+}

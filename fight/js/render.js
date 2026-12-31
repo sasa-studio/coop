@@ -1,6 +1,7 @@
 // 畫面：貼紙紙偶放在 3/4 俯視的場地上。所有動作用彈簧或緩動，不用線性。
 import { Ease, Spring } from './feel.js';
 import { W, D } from './engine.js';
+import { HitFx } from './hitfx.js?v=20261231';
 
 export const VW = 1280, VH = 720;
 const INK = '#3b2a22', SAND = '#f3dcae', SAND_D = '#e2c48c', CREAM = '#fff8ea';
@@ -10,10 +11,11 @@ const FONT = '"Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti 
 const MOVE_KEYS = [['attack', 'J'], ['skill1', 'K'], ['skill2', 'L'], ['ult', 'U'], ['jump', '空白']];
 
 export class Renderer {
-  constructor(canvas, art, visuals = {}) {
+  constructor(canvas, art, visuals = {}, hitfx) {
     this.cv = canvas; this.cx = canvas.getContext('2d'); this.art = art;
     this.rigs = visuals.rigs || {}; this.stage = (visuals.stages || {}).sandbath || null;
     this.cam = { x: new Spring(W / 2, 40, 12), zoom: new Spring(0.96, 40, 12) };
+    this.hfx = new HitFx(hitfx);   // 打擊畫面（hitfx.js）
     this.shake = 0; this.parts = []; this.sparks = []; this.banners = []; this.time = 0;
     this.fx = new Map();       // 每位角色的 Q 彈狀態
     this.imbShow = [new Spring(0, 30, 11), new Spring(0, 30, 11)];   // 失衡條的白色殘影：慢一點的彈簧跟上
@@ -48,20 +50,19 @@ export class Renderer {
     const f = e.side !== undefined ? G.fighters[e.side] : null;
     switch (e.type) {
       case 'hit': {
-        const s = this.fxOf(f); s.sq.value = e.big ? 0.62 : 0.78; s.sq.kick(e.big ? -3 : -1.5); s.tilt.kick(-e.dir * (e.big ? 9 : 5)); s.flash = Math.max(0.12, e.hitstop || 0);
-        this.shake = Math.max(this.shake, e.smash ? 22 : e.big ? 14 : 6); this.hitSide = e.side;
+        const L = this.hfx.d.levels[this.hfx.onHit(G, e)];   // 力道分級：火花、噴沙、鏡頭各不同
+        const s = this.fxOf(f); s.sq.value = L.squash; s.sq.kick(e.big ? -3 : -1.5); s.tilt.kick(-e.dir * (e.big ? 9 : 5)); s.flash = 0.07; this.hitSide = e.side;
         this.imbPop[e.side].value = e.smash ? 1.7 : e.big ? 1.45 : 1.25; this.imbPop[e.side].kick(e.smash ? 6 : 3);
-        if (e.smash) { this.banner('重擊！', '#ff5f6d', 0.7, 'small'); this.cam.zoom.kick(1.2); }
-        this.spark(e.x, e.y, e.z, e.big);
+        if (e.smash) this.banner('重擊！', '#ff5f6d', 0.7, 'small');
         const a = G.fighters[e.by]; const sa = this.fxOf(a); sa.lunge.kick(a.face * 900);
         break;
       }
       case 'jump': { const s = this.fxOf(f); s.sq.value = 1.28; s.sq.kick(2); this.dust(f.x, f.y, 0, 6, e.air ? 0.6 : 1); if (e.recover) { this.floatText(f, '救回來！'); this.spark(f.x, f.y, f.z, false); } break; }
       case 'land': { const s = this.fxOf(f); s.sq.value = e.hard ? 0.6 : 0.74; s.sq.kick(-1); this.dust(f.x, f.y, 0, e.hard ? 12 : 7, 1); if (e.hard) this.shake = Math.max(this.shake, 5); break; }
-      case 'move': { const s = this.fxOf(f); s.pose = 'attack'; s.poseT = 0.45; s.sq.value = 0.86; s.sq.kick(2.2); s.lunge.kick(f.face * 500); break; }
+      case 'move': { const s = this.fxOf(f); s.pose = 'attack'; s.poseT = 0.45; s.sq.value = 0.86; s.sq.kick(2.2); s.lunge.kick(f.face * 500); this.hfx.onMove(f, e); break; }
       case 'smoke': for (let i = 0; i < 22; i++) this.puff(f.x + (Math.random() - 0.5) * 120, f.y + (Math.random() - 0.5) * 60, Math.random() * 80, 26 + Math.random() * 24, 0.9 + Math.random() * 0.5); break;
-      case 'wave': this.shake = Math.max(this.shake, 9); this.dust(e.x, e.y, 0, 14, 1.4); break;
-      case 'drop': this.shake = Math.max(this.shake, 18); this.dust(e.x, e.y, 0, 26, 2); this.spark(e.x, e.y, 30, true); break;
+      case 'wave': this.shake = Math.max(this.shake, 6); this.dust(e.x, e.y, 0, 14, 1.4); break;
+      case 'drop': this.shake = Math.max(this.shake, 10); this.dust(e.x, e.y, 0, 26, 2); break;
       case 'ult': this.banner(e.name, '#ffd34d', 1.1, 'small'); this.cam.zoom.kick(0.6); break;
       case 'dodge': this.floatText(f, '閃過！'); break;
       // 簡單難度沙雲安全網：彈回來時一團沙雲＋文字（assist.js）
@@ -71,7 +72,7 @@ export class Renderer {
       case 'grab': { const s = this.fxOf(f); s.sq.value = 0.8; s.sq.kick(-1); break; }
       case 'fight': this.banner('開打！', '#ff7a59', 0.9); break;
       case 'round': break;
-      case 'ko': this.banner(e.kind === 'ringout' ? '出場！' : 'KO', '#ff5f6d', 1.6); this.shake = 20; break;
+      case 'ko': this.banner(e.kind === 'ringout' ? '出場！' : 'KO', '#ff5f6d', 1.6); this.shake = 10; break;
       case 'timeUp': this.banner('時間到', '#7ac7ff', 1.4); break;
       case 'matchEnd': this.banner(G.fighters[e.side].def.name + ' 獲勝', '#ffd34d', 99, 'win'); break;
     }
@@ -92,19 +93,21 @@ export class Renderer {
     this.cam.x.target = W / 2 + (mid - W / 2) * 0.12; this.cam.zoom.target = gap < 260 ? 1.0 : 0.96;   // 兩側邊緣要一直看得到，才知道快被推下去
     this.cam.x.step(dt); this.cam.zoom.step(dt);
     this.shake *= Math.pow(0.0008, dt);
-    const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
-    c.save(); c.translate(sx, sy);
-    this.drawStage(c);
+    // 地面被砸、掉出場：上下晃（有節奏的彈，不是亂抖）；挨打則由 hitfx 往出拳方向頂
+    const pj = (x, y, z) => this.proj(x, y, z), frozen = G.hitstop > 0;
+    c.save(); c.translate(0, Math.sin(this.time * 70) * this.shake * 0.5); this.hfx.camera(c, pj, VW, VH);
+    this.drawStage(c); this.hfx.dim(c, pj, VW, VH);
     // 依深度排序：後面的先畫
     const items = [];
-    for (const f of G.fighters) items.push({ y: f.y, draw: () => this.drawFighter(c, G, f, dt) });
+    for (const f of G.fighters) items.push({ y: f.y, draw: () => { this.hfx.drawBehind(c, pj, f, frozen, dt); this.hfx.drawSwipes(c, pj, f, BASE_H, true); this.hfx.drawSpin(c, pj, f, this.time, true); this.drawFighter(c, G, f, dt); this.hfx.drawSpin(c, pj, f, this.time, false); this.hfx.drawSwipes(c, pj, f, BASE_H, false); } });
     for (const p of G.projs) items.push({ y: p.y, draw: () => this.drawSandball(c, p) });
     for (const d of G.drops) items.push({ y: d.y, draw: () => this.drawBread(c, d) });
+    this.hfx.stepSwipes(dt, frozen); this.hfx.drawGround(c, pj, dt);
     for (const f of G.fighters) this.drawShadow(c, f);
     for (const w of G.waves) this.drawWave(c, w);
     for (const d of G.drops) this.drawDropMark(c, d);
     items.sort((p, q) => p.y - q.y).forEach((i) => i.draw());
-    this.drawParts(c, dt); this.drawSparks(c, dt);
+    this.drawParts(c, dt); this.drawSparks(c, dt); this.hfx.drawFront(c, pj, dt, frozen);
     c.restore();
     this.stepCooldowns(G, dt);
     this.drawHud(c, G, dt); this.drawMoveBar(c, G); this.drawBanners(c, dt); this.drawTips(c, dt);
@@ -205,7 +208,6 @@ export class Renderer {
     // 頭暈星星
     if (f.ko && f.koKind === 'dizzy') for (let i = 0; i < 3; i++) { const a = this.time * 4 + i * 2.1; this.star(c, p.x + Math.cos(a) * 34 * p.s, p.y - h - 6 + Math.sin(a) * 10, 9, '#ffd34d'); }
     // 大絕：沙浴大旋風
-    if (f.act && f.act.move.kind === 'spin' && f.act.phase === 'active') this.drawSpin(c, f, p);
   }
 
   // ---------- 紙偶：零件各自用彈簧追目標角度，動作才會 Q 彈 ----------
@@ -264,19 +266,10 @@ export class Renderer {
     if (s.flash > 0) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, s.flash / 0.12) * 0.55; pass(); }
     c.restore();
   }
-  drawSpin(c, f, p) {
-    const R = f.act.move.radius * p.s;
-    c.save(); c.translate(p.x, p.y - 40 * p.s); c.lineCap = 'round';
-    for (let i = 0; i < 5; i++) {
-      const a0 = this.time * 11 + i * 1.26; c.lineWidth = 7; c.strokeStyle = INK;
-      c.beginPath(); c.ellipse(0, 0, R * (0.6 + i * 0.09), R * 0.32, 0, a0, a0 + 1.1); c.stroke();
-      c.lineWidth = 4; c.strokeStyle = SAND; c.stroke();
-    }
-    c.restore();
-  }
   drawSandball(c, pr) {
     const p = this.proj(pr.x, pr.y, pr.z), r = pr.r * p.s;
     const g = this.proj(pr.x, pr.y, 0); c.fillStyle = 'rgba(59,42,34,.2)'; c.beginPath(); c.ellipse(g.x, g.y, r, r * 0.35, 0, 0, 7); c.fill();
+    this.hfx.sandTail(c, p, r, Math.sign(pr.vx), this.time);
     c.save(); c.translate(p.x, p.y); c.rotate(pr.spin);
     c.fillStyle = '#ecd29c'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.stroke();
     c.fillStyle = '#c9a46a'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(Math.cos(i * 1.3) * r * 0.5, Math.sin(i * 2.1) * r * 0.5, r * 0.12, 0, 7); c.fill(); }
@@ -285,8 +278,7 @@ export class Renderer {
   drawWave(c, w) {
     const m = w.move, k = Math.min(1, w.t / m.active), R = m.radius * Ease.outCubic(k), p = this.proj(w.x, w.y, 0);
     c.save(); c.globalAlpha = 1 - Ease.inCubic(k);
-    c.lineWidth = 12 * p.s; c.strokeStyle = INK; c.beginPath(); c.ellipse(p.x, p.y, R * p.s, R * p.s * DEPTH / 1.3, 0, 0, 7); c.stroke();
-    c.lineWidth = 7 * p.s; c.strokeStyle = SAND_D; c.stroke();
+    this.hfx.sandRing(c, p, R * p.s, DEPTH / 1.3, 26 * p.s * (1 - 0.5 * k));
     c.restore();
   }
   drawDropMark(c, d) {
@@ -328,7 +320,7 @@ export class Renderer {
       q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); q.vx *= Math.pow(0.05, dt); q.vz -= 120 * dt;
       const k = q.t / q.dur, p = this.proj(q.x, q.y, q.z);
       c.save(); c.globalAlpha = 1 - Ease.inCubic(k);
-      if (q.k === 'dust') { const r = q.r * p.s * (0.6 + Ease.outCubic(k) * 0.6); c.fillStyle = CREAM; c.strokeStyle = 'rgba(59,42,34,.55)'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill(); c.stroke(); }
+      if (q.k === 'dust') { const r = q.r * p.s * (0.6 + Ease.outCubic(k) * 0.6); c.fillStyle = '#dcb67c'; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill(); c.fillStyle = '#fbeccb'; c.beginPath(); c.arc(p.x - r * 0.1, p.y - r * 0.14, r * 0.84, 0, 7); c.fill(); }
       else if (q.k === 'text') { const sc = Ease.outBack(Math.min(1, k * 4)); c.translate(p.x, p.y); c.scale(sc, sc); this.label(c, q.txt, 0, 0, 24, '#fff', INK); }
       c.restore();
     }
