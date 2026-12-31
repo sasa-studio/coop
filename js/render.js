@@ -34,6 +34,8 @@ const NIGHT_TINT = {
 };
 // 夜裡水面上會亮的荷花（跟 drawWater 畫花的位置同一條規則）
 const lilyLamps = (sim) => { const a = []; for (let r = 0; r < sim.rows; r++) for (let c = 0; c < sim.cols; c++) if (sim.tileAt(c, r) === '~' && sim.tileAt(c, r - 1) !== '~' && (c * 7 + r * 3) % 5 === 1 && c % 3 === 0) a.push({ x: c + 0.62, y: r - 0.12 }); return a; };
+const startTier = () => { try { return Math.max(0, Math.min(3, (Number(localStorage.getItem('sasa-coop-pace')) || 0) - 1)); } catch { return 0; } };
+const keepTier = (t) => { try { localStorage.setItem('sasa-coop-pace', String(t)); } catch { /* 不能存 */ } };
 const themeOf = (id) => ({ 2: 'farm', 3: 'pond', 4: 'snow', 5: 'valley', 6: 'street' }[Number(String(id).split('-')[0])] || 'town');
 
 // 每個世界的地形材質（碰撞與格線都不變，只換畫法）。
@@ -80,6 +82,7 @@ export class Renderer {
     this.time = 0; this.shake = 0; this.parts = []; this.texts = []; this.flyers = [];
     this.hud = { gold: new Spring(1, 500, 16), bottles: [0, 0, 0].map(() => new Spring(0, 260, 13)), banner: 0 };
     this.reduceShake = false; this.speed = new Pace();
+    this.slow = this.speed.tier = startTier(); keepTier(this.slow);   // 上次這台降到哪，這次從高一級開始，不用每次都從最慢的重新試
     this.resize();
     // 粉圓體是網路字型，會比第一幀晚到：到了以後，預先畫好的招牌（老街背景）和量過寬度的看板要照新字型重來
     if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => this.fontsChanged());
@@ -638,7 +641,7 @@ export class Renderer {
   // 跟不上時自動調低：降解析度、背景改用小圖放大、角色不另外疊燈光。只往下調；調了沒變快（省電模式鎖 30 格）就退回並停手
   watchSpeed(dt) {
     if (dt <= 0 || this.slowStop) return;
-    const t = this.speed.step(performance.now()); if (t !== (this.slow || 0)) { this.slow = t; this.resize(); }
+    const t = this.speed.step(performance.now()); if (t !== (this.slow || 0)) { this.slow = t; this.resize(); keepTier(t); }
   }
   // 地形整張很大（幾千像素寬）：只取畫面看得到的那一塊。解析度調低時改用小一半的那張，縮小時不用讀那麼多點
   blitTerrain(c, dx, dy, k) {
