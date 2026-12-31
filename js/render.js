@@ -26,6 +26,16 @@ const TILE_M = 12;       // 機關格小圖四周留的邊（鼓出去的邊和�
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 // 依格子座標算出固定的 0～1（地形細節每次長一樣，重畫也不會跳）
 function hash2(c, r, k = 0) { let n = (Math.imul(c | 0, 374761393) + Math.imul(r | 0, 668265263) + Math.imul(k | 0, 1274126177)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+// 夜晚和地底的地形：整塊染什麼色、頂面亮邊、往裡面沉的深色
+const NIGHT_TINT = {
+  town: { tint: 'rgba(40,42,118,.56)', edge: '206,210,244', deep: '34,20,72' }, pond: { tint: 'rgba(22,52,108,.54)', edge: '190,222,240', deep: '12,28,64' },
+  snow: { tint: 'rgba(38,58,132,.46)', edge: '226,236,255', deep: '20,30,84' }, valley: { tint: 'rgba(46,42,118,.54)', edge: '214,210,246', deep: '32,22,76' },
+  street: { tint: 'rgba(48,32,104,.54)', edge: '226,204,232', deep: '36,18,64' }, cave: { tint: 'rgba(58,30,48,.5)', edge: '240,206,158', deep: '34,14,26' },
+};
+// 夜裡水面上會亮的荷花（跟 drawWater 畫花的位置同一條規則）
+const lilyLamps = (sim) => { const a = []; for (let r = 0; r < sim.rows; r++) for (let c = 0; c < sim.cols; c++) if (sim.tileAt(c, r) === '~' && sim.tileAt(c, r - 1) !== '~' && (c * 7 + r * 3) % 5 === 1 && c % 3 === 0) a.push({ x: c + 0.62, y: r - 0.12 }); return a; };
+const startTier = () => { try { return Math.max(0, Math.min(3, (Number(localStorage.getItem('sasa-coop-pace')) || 0) - 1)); } catch { return 0; } };
+const keepTier = (t) => { try { localStorage.setItem('sasa-coop-pace', String(t)); } catch { /* 不能存 */ } };
 const themeOf = (id) => ({ 2: 'farm', 3: 'pond', 4: 'snow', 5: 'valley', 6: 'street' }[Number(String(id).split('-')[0])] || 'town');
 
 // 每個世界的地形材質（碰撞與格線都不變，只換畫法）。
@@ -72,13 +82,15 @@ export class Renderer {
     this.time = 0; this.shake = 0; this.parts = []; this.texts = []; this.flyers = [];
     this.hud = { gold: new Spring(1, 500, 16), bottles: [0, 0, 0].map(() => new Spring(0, 260, 13)), banner: 0 };
     this.reduceShake = false; this.speed = new Pace();
+    this.slow = this.speed.tier = startTier(); keepTier(this.slow);   // 上次這台降到哪，這次從高一級開始，不用每次都從最慢的重新試
     this.resize();
     // 粉圓體是網路字型，會比第一幀晚到：到了以後，預先畫好的招牌（老街背景）和量過寬度的看板要照新字型重來
     if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => this.fontsChanged());
   }
   fontsChanged() {
     this.signLay = null;
-    if (this.level && this.theme === 'street') this.bakeBackground(this.level.id);
+    this.marks = null;
+    if (this.level && this.theme === 'street') { const n = this.night; this.bakeBackground(this.level.id); if (n) this.night = n; }   // 只換背景，已經種好的草和小燈留著
   }
 
   resize() {
@@ -184,7 +196,7 @@ export class Renderer {
     for (const q of [...sim.golds.map((g) => ({ x: g.x + 1, w: -1 })), ...sim.plates, ...sim.switches, ...sim.flags, ...sim.gates, ...sim.wheels, ...sim.bridges, ...sim.lifts, ...sim.stations, ...(sim.door ? [sim.door] : []), ...(this.level.signs || []), ...(this.level.marks || [])]) for (let k = -1; k <= (q.w || 1); k++) busy.add(Math.floor(q.x) + k);
     const spots = [];
     each((c, r, x, y, up) => { if (up && r >= 0 && r < N && sim.tileAt(c, r - 1) === '.' && !busy.has(c)) { if (this.night) spots.push({ c, r }); else this.terrainTuft(o, x, y, P, c, r); } });
-    if (this.night && this.nightFor !== sim) { this.nightFor = sim; this.night.plant(spots, hash2); }   // 夜裡的草會動，不畫死在地形上
+    if (this.night && this.nightFor !== sim) { this.nightFor = sim; this.night.plant(spots, hash2); this.night.lilies = lilyLamps(sim); }   // 夜裡的草會動，不畫死在地形上
     // 無底坑：往下漸暗，一看就知道會掉下去（連續的坑一次畫，才不會一格一條接縫）
     const [pr, pg, pb] = th.pit, y0 = top + (N - 3) * P;
     for (let c = 0; c < C; c++) {
@@ -202,6 +214,7 @@ export class Renderer {
   // 地形的光影：越往地底越暗、右邊受光左邊背光、懸空的底部有影子；大片的地裡埋一點小東西；傍晚和夜裡整塊跟著時段變色。
   // 頂面那條亮邊最後補一次，暗的時段也看得出哪裡站得上去。
   shadeTerrain(d, det, each, shut, P, th) {
+    const nt = NIGHT_TINT[this.tod === 'cave' ? 'cave' : this.theme], dim = !!this.night;
     const [pr, pg, pb] = th.pit, sh = (a) => `rgba(${Math.round(pr * 0.9 + 14)},${pg},${pb + 26},${a})`, tops = [];
     // 每一格離最近的空地幾格（從空地往裡面一圈一圈數），格子四角取平均再平滑過去，地形有高低差時才不會一欄深一欄淺
     const C = this.sim.cols, r0 = -7, RN = this.sim.rows + 9, D = new Float32Array(C * RN).fill(9); let ring = [];
@@ -223,28 +236,28 @@ export class Renderer {
       if (rt) { const q = d.createLinearGradient(x + P * 0.6, 0, x + P, 0); q.addColorStop(0, 'rgba(255,240,200,0)'); q.addColorStop(1, 'rgba(255,240,200,.42)'); d.fillStyle = q; d.fillRect(x + P * 0.6, y, P * 0.4, P); }
       if (up) tops.push([c, r, x, y]);
     });
-    const tint = this.tod === 'night' ? 'rgba(40,42,118,.56)' : this.tod === 'dusk' ? 'rgba(214,96,84,.16)' : this.theme === 'farm' ? 'rgba(236,150,70,.06)' : null;
+    const tint = dim ? nt.tint : this.tod === 'dusk' ? 'rgba(214,96,84,.16)' : this.theme === 'farm' ? 'rgba(236,150,70,.06)' : null;
     if (tint) { d.fillStyle = tint; d.fillRect(0, 0, det.width, det.height); }
-    if (this.tod === 'night') this.nightWall(d, each, corner, depth, P);
+    if (dim) this.nightWall(d, each, corner, depth, P, nt);
     // 頂面底下一道柔和的影子＋亮邊
     d.lineCap = 'butt';
     for (const [c, r, x, y] of tops) {
       if (this.sim.tileAt(c, r - 1) === '~') continue;
-      d.fillStyle = this.tod === 'night' ? 'rgba(206,210,244,.86)' : 'rgba(255,253,244,.95)'; d.fillRect(x, y + P * 0.03, P, P * 0.075);
-      const q = d.createLinearGradient(0, y + P * 0.1, 0, y + P * 0.26); const e = this.tod === 'night' ? '176,184,240' : '255,250,226'; q.addColorStop(0, `rgba(${e},.4)`); q.addColorStop(1, `rgba(${e},0)`); d.fillStyle = q; d.fillRect(x, y + P * 0.105, P, P * 0.16);
+      d.fillStyle = dim ? `rgba(${nt.edge},.86)` : 'rgba(255,253,244,.95)'; d.fillRect(x, y + P * 0.03, P, P * 0.075);
+      const q = d.createLinearGradient(0, y + P * 0.1, 0, y + P * 0.26); const e = dim ? nt.edge : '255,250,226'; q.addColorStop(0, `rgba(${e},.4)`); q.addColorStop(1, `rgba(${e},0)`); d.fillStyle = q; d.fillRect(x, y + P * 0.105, P, P * 0.16);
     }
   }
   // 夜裡的大片牆面：越往裡面越沉的深紫，加幾塊很淡的石頭，才有厚度
-  nightWall(d, each, corner, depth, P) {
+  nightWall(d, each, corner, depth, P, { deep, edge }) {
     each((c, r, x, y) => {
-      const tl = corner(c, r), tr = corner(c + 1, r), bl = corner(c, r + 1), br = corner(c + 1, r + 1), k = (v) => `rgba(34,20,72,${Math.min(0.4, v * 1.15).toFixed(3)})`;
+      const tl = corner(c, r), tr = corner(c + 1, r), bl = corner(c, r + 1), br = corner(c + 1, r + 1), k = (v) => `rgba(${deep},${Math.min(0.4, v * 1.15).toFixed(3)})`;
       for (let q = 0; q < 6; q++) { const u = (q + 0.5) / 6, g = d.createLinearGradient(0, y, 0, y + P); g.addColorStop(0, k(tl + (tr - tl) * u)); g.addColorStop(1, k(bl + (br - bl) * u)); d.fillStyle = g; d.fillRect(x + q * P / 6, y, P / 6, P); }
     });
     each((c, r, x, y) => {
       const h = (n) => hash2(c, r, 90 + n); if (depth(c, r) < 2 || h(0) > 0.3) return;
       const w = P * (0.34 + h(1) * 0.3), t = w * (0.55 + h(2) * 0.2), sx = x + P * (0.2 + h(3) * 0.4), sy = y + P * (0.25 + h(4) * 0.4);
-      d.beginPath(); d.roundRect(sx, sy, w, t, t * 0.45); d.fillStyle = 'rgba(190,180,236,.10)'; d.fill();
-      d.beginPath(); d.roundRect(sx + w * 0.04, sy + t * 0.22, w * 0.94, t * 0.8, t * 0.4); d.fillStyle = 'rgba(30,18,64,.16)'; d.fill();
+      d.beginPath(); d.roundRect(sx, sy, w, t, t * 0.45); d.fillStyle = `rgba(${edge},.10)`; d.fill();
+      d.beginPath(); d.roundRect(sx + w * 0.04, sy + t * 0.22, w * 0.94, t * 0.8, t * 0.4); d.fillStyle = `rgba(${deep},.16)`; d.fill();
     });
   }
   // 埋在地裡的小東西（很淡、很疏）：貝殼化石、陶罐、骨頭、蘿蔔、水晶
@@ -520,7 +533,7 @@ export class Renderer {
     // 第一世界依關卡換時段（稽查 P2-03：11 關背景都一樣）：1-1～1-4 早上、1-5～1-8 黃昏、1-9 起燈節夜
     this.tod = sceneTod(this.theme, Number(String(seed).split('-')[1]) || 1);
     this.scene = new Scene(this.theme, this.tod, seed);
-    this.night = this.tod === 'night' ? new NightFx() : null;   // 燈節夜的燈光、影子、草（nightfx.js）
+    this.night = this.tod === 'night' || this.tod === 'cave' ? new NightFx(this.theme, this.tod === 'cave') : null;   // 燈節夜的燈光、影子、草（nightfx.js）
   }
 
   // ---------- 規則事件 → 特效 ----------
@@ -599,6 +612,13 @@ export class Renderer {
   textPop(x, y, txt, big = false) { this.texts.push({ x, y, txt, t: 0, dur: big ? 1.1 : 0.7, big }); }
 
   // ---------- 座標 ----------
+  // 手機按鍵底下壓到機關、橋面或角色：回傳要不要把那顆的底色再放淡。b＝按鍵在網頁上的方框
+  covers(b) {
+    const sim = this.sim; if (!sim) return false; const r = innerWidth / VW, S = this.cam.s.value * r;
+    const hit = (x, y, w, h) => { const [a, t] = this.toScreen(x, y); return a * r + w * S > b.left && a * r < b.right && t * r + h * S > b.top && t * r < b.bottom; };
+    return sim.players.some((p) => p.state === 'play' && hit(p.x - p.w / 2, p.y - p.h, p.w, p.h)) || sim.plates.some((q) => hit(q.x, q.y + 0.6, q.w, 0.4)) || sim.switches.some((q) => hit(q.x, q.y, 1, 1))
+      || sim.wheels.some((q) => hit(q.x, q.y, 1, 1)) || sim.bridges.some((q) => hit(q.x, q.y, q.w, 0.4)) || sim.lifts.some((q) => hit(q.x, q.y, q.w, 0.6));
+  }
   toScreen(x, y) { return [VW / 2 + (x - this.cam.x.value) * this.cam.s.value + this.sx, VH / 2 + (y - this.cam.y.value) * this.cam.s.value + this.sy]; }
 
   updateCamera(dt) {
@@ -628,7 +648,17 @@ export class Renderer {
   // 跟不上時自動調低：降解析度、背景改用小圖放大、角色不另外疊燈光。只往下調；調了沒變快（省電模式鎖 30 格）就退回並停手
   watchSpeed(dt) {
     if (dt <= 0 || this.slowStop) return;
-    const t = this.speed.step(performance.now()); if (t !== (this.slow || 0)) { this.slow = t; this.resize(); }
+    const t = this.speed.step(performance.now()); if (t !== (this.slow || 0)) { this.slow = t; this.resize(); keepTier(t); }
+  }
+  // 地形整張很大（幾千像素寬）：只取畫面看得到的那一塊。解析度調低時改用小一半的那張，縮小時不用讀那麼多點
+  blitTerrain(c, dx, dy, k) {
+    let T = this.terrain, q = 1;
+    if (this.slow > 1) {
+      if (this.terrainLowOf !== T) { const cv = this.terrainLow = document.createElement('canvas'); cv.width = Math.ceil(T.width / 2); cv.height = Math.ceil(T.height / 2); const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(T, 0, 0, T.width / 2, T.height / 2); this.terrainLowOf = T; }
+      T = this.terrainLow; q = 2;
+    }
+    const K = k * q, x0 = Math.max(0, Math.floor(-dx / K) - 1), y0 = Math.max(0, Math.floor(-dy / K) - 1), x1 = Math.min(T.width, Math.ceil((VW - dx) / K) + 1), y1 = Math.min(T.height, Math.ceil((VH - dy) / K) + 1);
+    if (x1 > x0 && y1 > y0) c.drawImage(T, x0, y0, x1 - x0, y1 - y0, dx + x0 * K, dy + y0 * K, (x1 - x0) * K, (y1 - y0) * K);
   }
   // 背景。跟不上的電腦：背景先畫在小一點的圖上（連同最上面那層光），再一次放大貼上；背景本來就柔，看不太出來，省一半以上的時間
   drawScene(c) {
@@ -652,7 +682,7 @@ export class Renderer {
     this.drawFlags(c, dt);
     this.drawDoor(c, dt, false);
     const S = this.cam.s.value, [ox, oy] = this.toScreen(0, 0), k = S / TERRAIN_PX;
-    c.drawImage(this.terrain, ox - this.terrainPad * k, oy - this.terrainTop * k, this.terrain.width * k, this.terrain.height * k);
+    this.blitTerrain(c, ox - this.terrainPad * k, oy - this.terrainTop * k, k);
     this.drawTiles(c);
     if (this.night) { this.night.step(this, dt); this.night.drawBack(c, this, VW); }
     this.drawMarks(c);
@@ -805,7 +835,13 @@ export class Renderer {
   }
 
   // 紙燈籠：竹骨、上下木蓋、流蘇；lit 0～1 決定點亮程度（暖光從裡面透出來）
+  // 燈籠上的字：先寫好一張 48px 的小圖
+  markSprite(ch, warm) {
+    const all = this.marks || (this.marks = {}), key = ch + (warm ? 1 : 0); if (all[key]) return all[key];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 72; const o = cv.getContext('2d'); o.fillStyle = warm ? 'rgba(120,30,20,.75)' : 'rgba(58,42,30,.35)'; o.font = `900 48px ${FONT}`; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText(ch, 36, 36); return (all[key] = cv);
+  }
   paperLantern(c, cx, cy, rw, rh, lit, sway, mark) {
+    if (cx < -rw * 5 || cx > VW + rw * 5) return;
     c.save(); c.translate(cx, cy - rh * 1.25); c.rotate(sway); c.translate(0, rh * 1.25);
     const lw = Math.max(1.5, rw * 0.16);
     if (lit > 0.02) {
@@ -836,7 +872,7 @@ export class Renderer {
     for (let j = -2; j <= 2; j++) { const yy = j * rh * 0.36; c.beginPath(); c.moveTo(-rw, yy); c.quadraticCurveTo(0, yy + rh * 0.16, rw, yy); c.stroke(); }
     for (const f of [-0.5, 0.5]) { c.beginPath(); c.ellipse(0, 0, rw * Math.abs(f), rh, 0, f < 0 ? Math.PI / 2 : -Math.PI / 2, f < 0 ? Math.PI * 1.5 : Math.PI / 2); c.stroke(); }
     c.restore();
-    if (mark) { c.fillStyle = warm ? 'rgba(120,30,20,.75)' : 'rgba(58,42,30,.35)'; c.font = `900 ${rh * 0.8}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(mark, 0, rh * 0.04); }
+    if (mark) { const g = this.markSprite(mark, warm), q = rh * 0.8 / 48; c.fillStyle = INK; c.drawImage(g, -36 * q, rh * 0.04 - 36 * q, 72 * q, 72 * q); }
     // 亮點
     c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = lw * 0.7; c.beginPath(); c.arc(0, 0, rw * 0.72, Math.PI * 1.08, Math.PI * 1.32); c.stroke();
     // 上下木蓋
@@ -872,6 +908,7 @@ export class Renderer {
       c.fillStyle = ready ? `rgba(255,225,150,${0.35 + glow * 0.5})` : 'rgba(90,70,60,.35)'; c.beginPath(); c.roundRect(x + S * 0.2, y + S * 0.4, w - S * 0.4, h - S * 0.4, [S * 0.7, S * 0.7, 0, 0]); c.fill();
       return;
     }
+    if (x > VW + S || x + w < -S) return;   // 門在畫面外就不畫
     c.lineWidth = S * 0.08; c.strokeStyle = INK; c.lineJoin = 'round';
     // 門柱與橫樑（紅色鳥居感但是圓潤的木頭）
     c.fillStyle = '#e8604c';
@@ -981,10 +1018,17 @@ export class Renderer {
     if (!this.signLay) this.signLay = this.layoutSigns(c);
     for (const b of this.signLay) {
       const [x, y, , , S] = this.rectS(b.px, b.py, 0, 0), [bx, top] = this.toScreen(b.x, b.y), bw = b.w * S, bh = b.h * S;
+      if (bx > VW + S || bx + bw < -S) continue;   // 畫面外的不畫
       c.lineWidth = S * 0.07; c.strokeStyle = INK;
       c.fillStyle = WOOD_D; c.beginPath(); c.roundRect(x - S * 0.07, top + bh - 4, S * 0.14, y - top - bh + 4, S * 0.04); c.fill(); c.stroke();
-      c.fillStyle = '#f4d7a8'; c.beginPath(); c.roundRect(bx, top, bw, bh, S * 0.16); c.fill(); c.stroke();
-      b.lines.forEach((ln, j) => this.signLine(c, ln, bx + bw / 2, top + S * (0.5 + j * 0.6), S));
+      // 板子和字先畫成一張圖：每格重寫中文字很花時間。鏡頭拉近拉遠超過一級才重畫
+      const Q = Math.ceil(S * this.px / 24) * 24, m = Q * 0.06;
+      if (!b.pic || b.picQ !== Q) {
+        const cv = b.pic = b.pic || document.createElement('canvas'); cv.width = Math.ceil(b.w * Q + m * 2); cv.height = Math.ceil(b.h * Q + m * 2); b.picQ = Q;
+        const o = cv.getContext('2d'); o.translate(m, m); o.lineWidth = Q * 0.07; o.strokeStyle = INK; o.fillStyle = '#f4d7a8'; o.beginPath(); o.roundRect(0, 0, b.w * Q, b.h * Q, Q * 0.16); o.fill(); o.stroke();
+        b.lines.forEach((ln, j) => this.signLine(o, ln, b.w * Q / 2, Q * (0.5 + j * 0.6), Q));
+      }
+      const f = S / Q; c.drawImage(b.pic, bx - m * f, top - m * f, b.pic.width * f, b.pic.height * f);
       this.signRects.push([bx, top, bw, bh]);
     }
   }
@@ -997,7 +1041,7 @@ export class Renderer {
     const obst = [...sim.flags.map((f) => [f.x + 0.3, f.y - 1.1, 1, 2.1]), ...(sim.door ? [[sim.door.x - 0.3, sim.door.y, 2.6, 3]] : [])];
     c.save(); c.font = `800 ${REF * 0.36}px ${FONT}`;
     for (const s of [...(this.level.signs || [])].sort((a, b) => a.x - b.x)) {
-      const lines = SIGN_TEXT[s.text] || [[s.text]];
+      const lines = SIGN_TEXT[s.text + '_' + this.theme] || SIGN_TEXT[s.text] || [[s.text]];
       // 看板字放大 1.2 倍（12/7 Gemini 審稿），寬度跟著最長那行
       const w = Math.max(3.9, ...lines.map((ln) => ln.reduce((a, p) => a + c.measureText(p.startsWith('[') ? p.slice(1, -1) + '  ' : p).width / REF + 0.1, 0) + 0.5)), h = 0.4 + lines.length * 0.6;
       const px = s.x + 0.5, py = s.y + 1, slide = Math.max(0, w / 2 - 0.45);
@@ -1114,7 +1158,7 @@ export class Renderer {
     for (const w of this.waterSpans) {
       const [x0, y0] = this.toScreen(w.c0, w.r), [x1, y1] = this.toScreen(w.c1, w.r1 + 1);
       c.save();
-      const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(130, 208, 228, .6)'); g.addColorStop(1, 'rgba(70, 150, 196, .82)');
+      const g = c.createLinearGradient(0, y0, 0, y1), dim = !!this.night; g.addColorStop(0, dim ? 'rgba(70, 132, 178, .66)' : 'rgba(130, 208, 228, .6)'); g.addColorStop(1, dim ? 'rgba(22, 50, 104, .88)' : 'rgba(70, 150, 196, .82)');
       c.fillStyle = g;
       c.beginPath();
       if (w.top) {
@@ -1125,7 +1169,7 @@ export class Renderer {
       } else c.rect(x0, y0 - 1, x1 - x0, y1 - y0 + 1);
       c.closePath(); c.fill();
       if (w.top) {
-        c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = S * 0.06; c.lineCap = 'round';
+        c.strokeStyle = dim ? 'rgba(196,220,255,.8)' : 'rgba(255,255,255,.9)'; c.lineWidth = S * 0.06; c.lineCap = 'round';
         c.beginPath();
         for (let x = x0; x <= x1 + 0.5; x += S * 0.25) { const xx = Math.min(x, x1), yy = y0 + S * 0.06 * Math.sin((x - x0) / S * 2.2 + t * 2.4); x === x0 ? c.moveTo(xx, yy) : c.lineTo(xx, yy); }
         c.stroke();
@@ -1133,9 +1177,9 @@ export class Renderer {
         for (let col = w.c0; col < w.c1; col++) {
           if (((col * 7 + w.r * 3) % 5) !== 1) continue;
           const [lx, ly] = this.toScreen(col + 0.5, w.r), bob = Math.sin(t * 2 + col) * S * 0.03;
-          c.fillStyle = '#8fd08a'; c.strokeStyle = INK; c.lineWidth = S * 0.04;
+          c.fillStyle = dim ? '#4f8f84' : '#8fd08a'; c.strokeStyle = INK; c.lineWidth = S * 0.04;
           c.beginPath(); c.ellipse(lx, ly + bob, S * 0.36, S * 0.11, 0, 0.25, Math.PI * 2 - 0.05); c.lineTo(lx, ly + bob); c.closePath(); c.fill(); c.stroke();
-          if (col % 3 === 0) { c.fillStyle = '#f7b8c8'; c.beginPath(); c.ellipse(lx + S * 0.12, ly + bob - S * 0.12, S * 0.09, S * 0.14, 0.3, 0, 7); c.fill(); c.stroke(); }
+          if (col % 3 === 0) { c.fillStyle = '#f7b8c8'; c.beginPath(); c.ellipse(lx + S * 0.12, ly + bob - S * 0.12, S * 0.09, S * 0.14, 0.3, 0, 7); c.fill(); c.stroke(); if (dim) { c.fillStyle = '#fff0b0'; c.beginPath(); c.ellipse(lx + S * 0.12, ly + bob - S * 0.13, S * 0.045, S * 0.08, 0.3, 0, 7); c.fill(); } }
         }
       }
       c.restore();
@@ -1252,8 +1296,8 @@ export class Renderer {
     else if (spr) {
       // 沒有紙偶零件的朋友（呱滴）：直接用官方立繪整張畫，靠彈簧壓扁伸長做動作（不分件、不變形臉）
       const key = pose === 'win' || f.laughT > 0 ? 'laugh' : pose === 'bubble' || pose === 'carried' ? 'surprised' : 'stand';
-      const img = this.art[id + '_' + key] || spr, w = hpx * img.width / img.height;
-      c.drawImage(img, -w / 2, -hpx, w, hpx);
+      const img = this.art[id + '_' + key] || spr, w = hpx * img.width / img.height, nite = this.night && RIM[id] && nightSprite(img);
+      if (nite) { const g = nite.pad * hpx / img.height; c.drawImage(nite.pic, -w / 2 - g, -hpx - g, w + g * 2, hpx + g * 2); } else c.drawImage(img, -w / 2, -hpx, w, hpx);
     } else { c.fillStyle = i ? '#3b3533' : '#cfd2d9'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.roundRect(-p.w * S / 2, -p.h * S, p.w * S, p.h * S, S * 0.3); c.fill(); c.stroke(); }
     c.restore();
     };
@@ -1368,7 +1412,7 @@ export class Renderer {
       if (p.k === 'spark') { p.vx *= Math.pow(0.05, dt); p.vy = p.vy * Math.pow(0.05, dt) + 2 * dt; }
       if (p.k === 'rock') { p.vy += 30 * dt; p.rot += dt * 8; }
       const [x, y] = this.toScreen(p.x, p.y);
-      if (p.k === 'dust') { c.fillStyle = `rgba(${p.col || DUST[this.theme] || DUST.town},${0.9 * (1 - k)})`; c.beginPath(); c.arc(x, y, p.r * S * (0.6 + Ease.outCubic(k) * 0.8), 0, 7); c.fill(); }
+      if (p.k === 'dust') { const nite = this.night && this.theme === 'snow'; c.fillStyle = `rgba(${p.col || (nite ? '186,204,240' : DUST[this.theme]) || DUST.town},${(nite ? 0.6 : 0.9) * (1 - k)})`; c.beginPath(); c.arc(x, y, p.r * S * (0.6 + Ease.outCubic(k) * 0.8), 0, 7); c.fill(); }
       else if (p.k === 'spark') { this.drawStar(c, x, y, p.r * S * (1 - Ease.inCubic(k)), p.col); }
       else if (p.k === 'rock') { c.save(); c.translate(x, y); c.rotate(p.rot); c.fillStyle = '#e8c48a'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(-p.r * S, -p.r * S, p.r * S * 2, p.r * S * 2, 4); c.fill(); c.stroke(); c.restore(); }
     }
@@ -1539,7 +1583,7 @@ const SIGN_TEXT = {   // 看板文案：GPT 席位審稿（#28）改寫
   threefloor: [['三層樓'], ['二樓沙沙自己跳得上']],
   wallswitch: [['開關在牆面上'], ['曬曬爬過去就碰到']],
   lockroof: [['樓頂的開關上鎖了'], ['沙沙先踩住踏板']],
-  holdgate: [['曬曬站在踏板上'], ['門才會一直開著']],
+  holdgate_street: [['曬曬站在踏板上'], ['門才會一直開著']],
   lockgate: [['沙沙踩住踏板'], ['曬曬才碰得動開關']],
   jumpstick: [['從招牌跳過去'], ['碰到下一塊就黏住']],
   roofliftgecko: [['曬曬站樓頂踏板'], ['升降台送沙沙上去']],
@@ -1549,6 +1593,17 @@ function pill(c, x, y, w, h, fill = PAPER) {
   c.fillStyle = fill; c.strokeStyle = INK; c.lineWidth = 5;
   c.save(); c.shadowColor = '#ffffff'; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill(); c.restore();
   c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.stroke();
+}
+// 夜裡會融進背景的夥伴（藍色的嘎嘎、綠色的呱滴）：立繪先提亮一點、外面描一圈暖光，畫好一張存著，每格只貼圖
+const RIM = { gaga: 1, guadi: 1 }, rimmed = new WeakMap();
+function nightSprite(img) {
+  if (rimmed.has(img)) return rimmed.get(img);
+  const w = img.width, h = img.height, e = h * 0.02, pad = Math.ceil(e * 1.5), mk = () => { const c = document.createElement('canvas'); c.width = w + pad * 2; c.height = h + pad * 2; return [c, c.getContext('2d')]; };
+  const [pic, o] = mk(), [flat, f] = mk();
+  f.drawImage(img, pad, pad); f.globalCompositeOperation = 'source-in'; f.fillStyle = '#ffe2a6'; f.fillRect(0, 0, flat.width, flat.height);
+  for (let i = 0; i < 16; i++) o.drawImage(flat, Math.cos(i * Math.PI / 8) * e, Math.sin(i * Math.PI / 8) * e);
+  o.drawImage(img, pad, pad); o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.15; o.drawImage(img, pad, pad);
+  const r = { pic, pad }; rimmed.set(img, r); return r;
 }
 function haloArt() {
   const n = 128, a = document.createElement('canvas'); a.width = a.height = n;
