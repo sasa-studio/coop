@@ -230,6 +230,7 @@
 - 跟小檢定同一套匿名計數（`mini/plays/<代號>/<日>`，主控台「資料」看），每支裝置每天每種只記一次，`?staff=1` 開過的裝置不算。
 - `<頁>v` 進站、`<頁>buy` 按了通往 Gumroad 的連結。頁的代號：`print`、`printguide`、`printlogo`、`store`、`shop`、`studio`、`card`、`bday`、`stream`、`gift`、`coldoorpack`（開冷門尾牙題目包，另記 `coldoorpacktry` 點範例、`coldoorpackask` 按送出）、`coldoorbox`（開冷門派對題目盒，另記 `coldoorboxtry` 點範例）。
 - 印得出來另外記 `printtry`（選了圖或按範例）、`printget`（按下載印刷檔）、`printask`（按詢問報價）；總站另外記 `storeprint`（從總站點去印得出來）。
+- 生日氣象台另外記 `bdaytry`（看完整範例或試看前兩幕）、`bdayget`（按產生連結）。
 - 看法：進站很少＝沒人看到，要加宣傳；進站多、試用少＝開頭沒說清楚；試用多、購買少＝價格或信任感的問題。
 - 測試：`node js/tests/shop_count_test.cjs`。
 
