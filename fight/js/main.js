@@ -2,7 +2,7 @@
 import { createMatch, step, STEP } from './engine.js';
 import { makeAi, aiInput } from './ai.js';
 import { safetyNet } from './assist.js';
-import { Renderer } from './render.js?v=20261231';
+import { Renderer } from './render.js?v=20261231c';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { pressBounce } from './feel.js';
@@ -23,7 +23,8 @@ const visuals = await (await fetch('data/visuals.json')).json();
 for (const [k, r] of Object.entries(visuals.rigs)) if (!k.startsWith('_')) { for (const p of r.parts) artNames.push(p.img); artNames.push(...Object.values(r.faces || {})); }
 for (const [k, st] of Object.entries(visuals.stages)) if (!k.startsWith('_')) artNames.push(st.image);
 const art = await loadImages(artNames);
-const renderer = new Renderer($('#cv'), art, visuals);
+const hitfx = await (await fetch('data/hitfx.json?v=20261231')).json();   // 打擊畫面的數值
+const renderer = new Renderer($('#cv'), art, visuals, hitfx);
 const input = new Input($('#touch'));
 const sfx = new Sfx();
 addEventListener('resize', () => renderer.resize());
@@ -173,7 +174,7 @@ function netStart() {
 function beginNet(picks, seed, gid, delay) {
   NET.ls.reset(gid, delay); NET.picks = picks;
   G = createMatch(data, picks, seed); ais = [null, null]; auto = false; acc = 0;
-  renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
+  renderer.fx.clear(); renderer.hfx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
   renderer.me = NET.side; renderer.moveBar = !coarse; renderer.tips = []; tipSt = { on: false }; setPads(data.fighters[picks[NET.side]]);
   showOnline(false); $('#select').classList.add('hidden'); $('#end').classList.add('hidden'); document.body.classList.remove('ended');
   $('#again').textContent = NET.side === 0 ? '再打一場' : '等房主開下一場';
@@ -199,7 +200,7 @@ function start(watch) {
   netSt = { on: !auto && diff === 'easy' };   // 簡單難度：玩家每回合有一次沙雲安全網
   renderer.me = auto ? -1 : 0; renderer.moveBar = !auto && !coarse; renderer.tips = [];
   tipSt = { on: !auto && played < 3 }; setPads(data.fighters[pick]);
-  renderer.fx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
+  renderer.fx.clear(); renderer.hfx.clear(); renderer.banners = []; for (const g of renderer.imbShow) { g.value = g.target = 0; g.velocity = 0; }
   $('#select').classList.add('hidden'); $('#end').classList.add('hidden'); document.body.classList.remove('ended');
   document.body.classList.toggle('playing', true);
 }
@@ -212,7 +213,8 @@ function frame() {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G && NET) netFrame(dt);
   else if (G) {
-    acc += dt;
+    const slow = dt * renderer.hfx.tick(G, dt);   // 決勝一擊放慢（只有單機；線上兩邊要同步，不放慢）
+    acc += slow;
     while (acc >= STEP) {
       G.fighters[0].input = ais[0] ? aiInput(G, G.fighters[0], ais[0], STEP) : input.read();
       G.fighters[1].input = aiInput(G, G.fighters[1], ais[1], STEP);
@@ -221,7 +223,7 @@ function frame() {
       for (const e of G.events) { renderer.onEvent(G, e); sfx.play(e); tipEvents(e); }
       G.events.length = 0;
     }
-    renderer.draw(G, dt); if (coarse && renderer.me >= 0) updatePads();
+    renderer.draw(G, slow); if (coarse && renderer.me >= 0) updatePads();
     if (G.state === 'matchEnd' && !endShown) { endShown = true; onMatchEnd(); setTimeout(showEnd, 1200); }
     if (G.state !== 'matchEnd') endShown = false;
   } else drawIdle(dt);
@@ -247,7 +249,7 @@ function netFrame(dt) {
   $('#net-badge').classList.toggle('warn', waiting > 1500 || ls.desync);
   if (ls.desync && !NET.warned) { NET.warned = true; console.warn('連線對戰：兩邊狀態不一致'); }
   if (waiting > 15000) { netLost('close'); return; }
-  renderer.draw(G, dt); if (coarse) updatePads();
+  renderer.hfx.tick(G, dt); renderer.draw(G, dt); if (coarse) updatePads();
   if (G.state === 'matchEnd' && !endShown) { endShown = true; onMatchEnd(); setTimeout(showEnd, 1200); }
   if (G.state !== 'matchEnd') endShown = false;
 }
@@ -262,8 +264,8 @@ function drawIdle(dt) {
   renderer.me = -1;
   acc += dt;
   while (acc >= STEP) { for (const f of demo.fighters) f.input = aiInput(demo, f, demoAi[f.side], STEP); step(demo); acc -= STEP; for (const e of demo.events) renderer.onEvent(demo, e); demo.events.length = 0; }
-  if (demo.state === 'matchEnd') { demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), (Math.random() * 1e6) | 0); renderer.fx.clear(); renderer.banners = []; }
-  renderer.draw(demo, dt);
+  if (demo.state === 'matchEnd') { demo = createMatch(data, Object.keys(data.fighters).slice(0, 2), (Math.random() * 1e6) | 0); renderer.fx.clear(); renderer.hfx.clear(); renderer.banners = []; }
+  renderer.hfx.tick(demo, dt); renderer.draw(demo, dt);
 }
 
 buildSelect();
