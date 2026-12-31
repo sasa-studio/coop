@@ -225,6 +225,7 @@ export class Renderer {
     });
     const tint = this.tod === 'night' ? 'rgba(40,42,118,.56)' : this.tod === 'dusk' ? 'rgba(214,96,84,.16)' : this.theme === 'farm' ? 'rgba(236,150,70,.06)' : null;
     if (tint) { d.fillStyle = tint; d.fillRect(0, 0, det.width, det.height); }
+    if (this.tod === 'night') this.nightWall(d, each, corner, depth, P);
     // 頂面底下一道柔和的影子＋亮邊
     d.lineCap = 'butt';
     for (const [c, r, x, y] of tops) {
@@ -232,6 +233,19 @@ export class Renderer {
       d.fillStyle = this.tod === 'night' ? 'rgba(206,210,244,.86)' : 'rgba(255,253,244,.95)'; d.fillRect(x, y + P * 0.03, P, P * 0.075);
       const q = d.createLinearGradient(0, y + P * 0.1, 0, y + P * 0.26); const e = this.tod === 'night' ? '176,184,240' : '255,250,226'; q.addColorStop(0, `rgba(${e},.4)`); q.addColorStop(1, `rgba(${e},0)`); d.fillStyle = q; d.fillRect(x, y + P * 0.105, P, P * 0.16);
     }
+  }
+  // 夜裡的大片牆面：越往裡面越沉的深紫，加幾塊很淡的石頭，才有厚度
+  nightWall(d, each, corner, depth, P) {
+    each((c, r, x, y) => {
+      const tl = corner(c, r), tr = corner(c + 1, r), bl = corner(c, r + 1), br = corner(c + 1, r + 1), k = (v) => `rgba(34,20,72,${Math.min(0.4, v * 1.15).toFixed(3)})`;
+      for (let q = 0; q < 6; q++) { const u = (q + 0.5) / 6, g = d.createLinearGradient(0, y, 0, y + P); g.addColorStop(0, k(tl + (tr - tl) * u)); g.addColorStop(1, k(bl + (br - bl) * u)); d.fillStyle = g; d.fillRect(x + q * P / 6, y, P / 6, P); }
+    });
+    each((c, r, x, y) => {
+      const h = (n) => hash2(c, r, 90 + n); if (depth(c, r) < 2 || h(0) > 0.3) return;
+      const w = P * (0.34 + h(1) * 0.3), t = w * (0.55 + h(2) * 0.2), sx = x + P * (0.2 + h(3) * 0.4), sy = y + P * (0.25 + h(4) * 0.4);
+      d.beginPath(); d.roundRect(sx, sy, w, t, t * 0.45); d.fillStyle = 'rgba(190,180,236,.10)'; d.fill();
+      d.beginPath(); d.roundRect(sx + w * 0.04, sy + t * 0.22, w * 0.94, t * 0.8, t * 0.4); d.fillStyle = 'rgba(30,18,64,.16)'; d.fill();
+    });
   }
   // 埋在地裡的小東西（很淡、很疏）：貝殼化石、陶罐、骨頭、蘿蔔、水晶
   terrainRelic(d, x, y, P, c, r, n) {
@@ -1198,7 +1212,7 @@ export class Renderer {
       else if (gy !== null) { const [, gsy] = this.toScreen(p.x, gy), dist = gy - p.y, k = Math.max(0.3, 1 - dist / 6); c.fillStyle = 'rgba(40,26,18,.34)'; c.beginPath(); c.ellipse(sx, gsy, p.w * S * 0.66 * k, S * 0.12 * k, 0, 0, 7); c.fill(); }
     }
     // 背後一圈淡淡的亮光：水岸、黃昏、夜晚的背景都分得出角色（圖先畫好一張，每格只貼上）
-    if (p.state === 'play') { const g = this.halo || (this.halo = haloArt()), w = hpx * 1.5; c.globalAlpha = this.night ? 0.5 : 1; c.drawImage(g, sx - w / 2, sy - hpx * 0.5 - w * 0.55, w, w * 1.1); c.globalAlpha = 1; }
+    if (p.state === 'play') { const g = this.halo || (this.halo = haloArt()), w = hpx * 1.5; c.globalAlpha = this.night ? (p.d.heavy ? 0.5 : 0.32) : 1; c.drawImage(g, sx - w / 2, sy - hpx * 0.5 - w * 0.55, w, w * 1.1); c.globalAlpha = 1; }
     const body = (c) => {
     c.save();
     if (pose === 'bubble') {

@@ -118,6 +118,9 @@ export class NightFx {
     // 沒有燈的地方，月光從右上來，淡淡的冷色
     const moon = L.k < 0.12, dx = moon ? 0.6 : L.dx, dy = moon ? -0.8 : Math.min(-0.15, L.dy), k = moon ? 0.45 : Math.min(1, 0.35 + L.k), w = Math.max(1.5, S * m.a * 0.05), col = moon ? '#b9c8ff' : '#ffc46e';
     clean(b); b.drawImage(this.A, 0, 0, n, n, 0, 0, n, n); b.globalCompositeOperation = 'destination-out'; b.drawImage(this.A, 0, 0, n, n, -dx * w, -dy * w, n, n); b.globalCompositeOperation = 'source-in'; b.fillStyle = col; b.fillRect(0, 0, n, n);
+    // 先墊一圈深色外框，兩人重疊、站在亮的窗戶前面都分得開
+    const e = Math.max(1.2, S * m.a * 0.035); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); { const o = this.bc2 || ([this.C, this.bc2] = mk(1, 1), this.bc2); if (this.C.width < n) this.C.width = this.C.height = n * 1.2; clean(o); o.drawImage(this.A, 0, 0, n, n, 0, 0, n, n); o.globalCompositeOperation = 'source-in'; o.fillStyle = '#2c2148'; o.fillRect(0, 0, n, n); }
+    c.globalAlpha = 0.7; for (const [ex, ey] of [[e, 0], [-e, 0], [0, e], [0, -e]]) c.drawImage(this.C, 0, 0, n, n, x0 + ex, y0 + ey, n, n); c.restore();
     const mx = n / 2, my = n / 2, h = S * 0.75 * m.a, g = a.createLinearGradient(mx + dx * h, my + dy * h, mx - dx * h, my - dy * h);
     g.addColorStop(0, moon ? 'rgba(150,170,255,.12)' : `rgba(255,190,96,${0.34 * k})`); g.addColorStop(0.5, 'rgba(60,50,120,.04)'); g.addColorStop(1, 'rgba(36,34,96,.34)');
     a.globalCompositeOperation = 'source-atop'; a.fillStyle = g; a.fillRect(0, 0, n, n); a.globalAlpha = k; a.drawImage(this.B, 0, 0, n, n, 0, 0, n, n); a.globalAlpha = 1; a.globalCompositeOperation = 'source-over';
