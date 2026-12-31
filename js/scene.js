@@ -303,11 +303,12 @@ function garland(theme, tod, R) {
   return cv;
 }
 // 雲：幾團圓球疊起來，上面亮、底部帶冷色，沒有外框
-function cloudImg([a, b], R) {
+function cloudImg([a, b], R, soft) {
   const [cv, t] = mk(330, 150), n = 7 + Math.floor(R() * 3), p = []; for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; p.push([40 + u * 250, 104 - Math.sin(u * Math.PI) * (24 + R() * 26), 20 + Math.sin(u * Math.PI) * (18 + R() * 14)]); }
   t.fillStyle = vgrad(t, 30, 132, a, b); t.beginPath(); for (const [x, y, r] of p) { t.moveTo(x + r, y); t.arc(x, y, r, 0, 7); } t.fill(); t.beginPath(); t.roundRect(26, 98, 278, 30, 15); t.fill();
   // 亮面：所有圓球合成一條路徑一次填，才不會疊出一圈一圈的邊
   t.globalCompositeOperation = 'source-atop'; t.fillStyle = vgrad(t, 30, 108, rgba(lite(a, 0.45), 1), rgba(lite(a, 0.45), 0)); t.beginPath(); for (const [x, y, r] of p) { t.moveTo(x + r * 1.02, y - r * 0.16); t.arc(x + r * 0.16, y - r * 0.16, r * 0.86, 0, 7); } t.fill();
+  if (soft) { t.globalCompositeOperation = 'destination-in'; t.fillStyle = vgrad(t, 70, 130, 'rgba(0,0,0,1)', 'rgba(0,0,0,0)'); t.fillRect(0, 0, 330, 150); }   // 夜裡的雲是半透明的，底部要淡掉，才不會把月亮切成一半
   return cv;
 }
 
@@ -331,7 +332,7 @@ export class Scene {
     const lit = tod === 'night' ? 0.8 : tod === 'dusk' ? 0.6 : theme === 'farm' ? 0.6 : theme === 'snow' ? 1 : theme === 'street' ? 0.25 : 0;
     const m = S.mid.t; for (const [x, y, w, h, r, k = 1] of S.mid.L) { if (R() >= lit) continue; m.save(); m.globalAlpha = k; const cx = x + w / 2, cy = y + h / 2, q = Math.max(w, h) * 1.9; const g = m.createRadialGradient(cx, cy, 2, cx, cy, q); g.addColorStop(0, `rgba(255,196,110,${tod === 'night' ? 0.55 : 0.34})`); g.addColorStop(1, 'rgba(255,196,110,0)'); m.fillStyle = g; m.fillRect(cx - q, cy - q, q * 2, q * 2); m.fillStyle = vgrad(m, y, y + h, '#fff0b4', '#ffbe64'); m.beginPath(); m.roundRect(x, y, w, h, r); m.fill(); m.strokeStyle = 'rgba(150,84,50,.7)'; m.lineWidth = 1.8; m.beginPath(); m.moveTo(cx, y); m.lineTo(cx, y + h); m.moveTo(x, y + h * 0.52); m.lineTo(x + w, y + h * 0.52); m.stroke(); m.restore(); }
     this.top = garland(theme, theme === 'farm' ? 'day' : theme === 'street' ? 'dusk' : tod, R);
-    this.clouds = [0, 1, 2].map(() => cloudImg(look.cloud, R));
+    this.clouds = [0, 1, 2].map(() => cloudImg(look.cloud, R, look.moon));
     this.puffs = Array.from({ length: 7 }, (_, i) => ({ x: R() * 2600, y: 34 + R() * 190, s: 0.5 + R() * 0.7, v: 5 + R() * 8, k: i % 3 }));
     this.stars = tod === 'night' ? Array.from({ length: 80 }, () => [R() * 1600, R() * 380, 0.7 + R() * 1.7, R() * 6]) : null;
     const mote = { town: tod === 'night' ? ['#ffe39a'] : ['#fff2cc'], farm: ['#ffe9a8'], pond: ['#ffffff', '#fbd0dc'], snow: ['#ffffff'], valley: ['#a4d67c', '#f6c86c', '#d6ec9c'], street: ['#fff0c8'] }[theme];
