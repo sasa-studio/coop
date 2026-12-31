@@ -4,6 +4,7 @@ import { buildArt, HERO_COLOR } from './art.js';
 import { drawHourglass, whiteOf, INK } from '../../rts/js/sprites.js';
 import { rng, clamp, ease } from '../../rts/js/util.js';
 import { LANES, isRiver } from './sim.js';
+import { MOVES, castPose, castLife, hitPose } from './anim.js';
 
 const GS = 0.75; // 地面圖解析度（世界 1 單位 = 0.75 像素）
 
@@ -164,13 +165,21 @@ export function createRenderer(cv, T, map, heroArt) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
     bodies[k] = c;
   }
+  // 出招用的另一張官方圖（跟大絕橫幅同一張，縮小先存起來）
+  const casts = {};
+  for (const k in heroArt) {
+    const im = heroArt[k].ult; if (!im) continue;
+    const h = 170, c = document.createElement('canvas'); c.width = Math.round(im.width * h / im.height); c.height = h;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, h);
+    casts[k] = c;
+  }
   const fog = document.createElement('canvas'); const fg = fog.getContext('2d');
   const R = {
     cam: { x: 600, y: 3000, z: 1, shake: 0 }, fx: [], texts: [], rings: [], banner: null, splash: null, marks: [],
     W: 0, H: 0, dpr: 1, ground, A, aim: null, hover: 0,
   };
   const anim = new Map(); // 每個單位的小動畫狀態（彈跳、受傷閃白）
-  const st = (id) => { let a = anim.get(id); if (!a) { a = { flash: 0, squash: 0, sv: 0, lunge: 0, t0: performance.now() / 1000, hpShow: 1 }; anim.set(id, a); } return a; };
+  const st = (id) => { let a = anim.get(id); if (!a) { a = { flash: 0, squash: 0, sv: 0, atk: null, cast: null, hop: null, t0: performance.now() / 1000, hpShow: 1 }; anim.set(id, a); } return a; };
 
   R.resize = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -194,15 +203,20 @@ export function createRenderer(cv, T, map, heroArt) {
       }
       case 'heal': if (me && (e.id === me.id || V.vis[me.team].has(e.id))) R.texts.push({ x: e.x, y: e.y - 80, s: '+' + e.amt, col: '#7cf09a', t: 0 }); break;
       case 'gold': if (me && e.id === me.id) R.texts.push({ x: e.x, y: e.y - 40, s: '+' + e.amt, col: '#ffd23f', t: 0, coin: true }); break;
-      case 'swing': { const a = st(e.id); a.lunge = 1; break; }
-      case 'die': P(e.x, e.y, { k: 'poof', life: 0.6 }); break;
+      case 'swing': {
+        const u = V.byId.get(e.id), t = V.byId.get(e.tgt); if (!u) break;
+        const dx = t ? t.x - u.x : u.face || 1, dy = t ? t.y - u.y : 0, l = Math.hypot(dx, dy) || 1;
+        st(e.id).atk = { t: 0, w: e.w || 0.25, dx: dx / l, dy: dy / l, melee: l < 210 }; break;
+      }
+      case 'alert': P(e.x, e.y, { k: 'alert', life: 0.7, id: e.id }); break;
+      case 'die': P(e.x, e.y, { k: 'poof', life: 0.6 }); if (e.type) P(e.x, e.y, { k: 'ko', life: 0.45, kind: e.kind, type: e.type, team: e.team, dir: Math.random() < 0.5 ? -1 : 1 }); break;
       case 'kill': P(e.x, e.y, { k: 'stars', life: 1 }); break;
       case 'tower': P(e.x, e.y, { k: 'crumble', life: 1.4 }); R.cam.shake = 14; break;
       case 'core': P(e.x, e.y, { k: 'crumble', life: 2.5, big: true }); R.cam.shake = 30; break;
       case 'lvl': P(e.x, e.y, { k: 'lvl', life: 1.2, id: e.id }); break;
       case 'boom': P(e.x, e.y, { k: 'boom', life: 0.9, r: e.r, hero: e.hero, sk: e.k, team: e.team }); if (e.k === 'R') R.cam.shake = Math.max(R.cam.shake, 8); break;
       case 'healAoe': P(e.x, e.y, { k: 'healAoe', life: 1, r: e.r, hero: e.hero }); break;
-      case 'blink': P(e.x0, e.y0, { k: 'puff', life: 0.5, hero: V.byId.get(e.id) && V.byId.get(e.id).key }); P(e.x, e.y, { k: 'puff', life: 0.5 }); break;
+      case 'blink': st(e.id).hop = { t: 0, x: e.x0, y: e.y0 }; P(e.x0, e.y0, { k: 'puff', life: 0.5, hero: V.byId.get(e.id) && V.byId.get(e.id).key }); P(e.x, e.y, { k: 'puff', life: 0.5 }); break;
       case 'shield': P(0, 0, { k: 'leaf', life: 0.8, id: e.id }); break;
       case 'claw': P(e.x, e.y, { k: 'claw', life: 0.35 }); break;
       case 'bonk': P(e.x, e.y, { k: 'stars', life: 0.7 }); R.cam.shake = Math.max(R.cam.shake, 5); break;
@@ -212,6 +226,11 @@ export function createRenderer(cv, T, map, heroArt) {
       case 'deliver': P(e.x, e.y, { k: 'sparkle', life: 0.8 }); break;
       case 'cast': {
         const h = V.byId.get(e.id);
+        if (h) {
+          const dx = e.x - h.x, dy = e.y - h.y, l = Math.hypot(dx, dy), far = l > 4;
+          st(e.id).cast = { kind: MOVES[h.key + e.k] || 'throw', id: h.key + e.k, k: e.k, t: 0, ct: e.ct || 0, dx: far ? dx / l : h.face || 1, dy: far ? dy / l : 0, ult: e.ult };
+          st(e.id).atk = null;
+        }
         if (e.ult && h && me && (h.team === me.team || V.vis[me.team].has(h.id))) R.splash = { key: h.key, t: 0, name: T.heroes[h.key].R.name, team: h.team };
         break;
       }
@@ -265,6 +284,8 @@ export function createRenderer(cv, T, map, heroArt) {
       ctx.beginPath(); ctx.arc(e.x, e.y, e.range, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       if (e.target === me.id) { ctx.save(); ctx.globalAlpha = 0.55 + 0.3 * Math.sin(tsec * 10); ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(e.x, e.y - 150); ctx.lineTo(me.x, me.y - 40); ctx.stroke(); ctx.restore(); }
     }
+    // 範圍爆開、補血圈畫在地上，不要蓋住角色的動作
+    drawFx(V, tsec, me, true);
     // 瞄準指示
     if (R.aim && me) drawAim(me, R.aim);
     // 要畫的東西，照 y 排
@@ -278,6 +299,8 @@ export function createRenderer(cv, T, map, heroArt) {
       if (e.kind !== 'tower' && e.kind !== 'core' && e.team !== myTeam && !vis.has(e.id)) continue;
       const x = e.px != null ? e.px + (e.x - e.px) * alpha : e.x, y = e.py != null ? e.py + (e.y - e.py) * alpha : e.y;
       if (!inView(x, y)) continue;
+      const hop = e.kind === 'hero' && st(e.id).hop;
+      if (hop) { const k = ease.outCubic(hop.t / 0.2); list.push({ y, e, x: hop.x + (x - hop.x) * k, yy: hop.y + (y - hop.y) * k }); continue; }
       list.push({ y: e.kind === 'proj' ? y + 60 : e.kind === 'courier' ? y + 80 : y, e, x, yy: y });
     }
     list.sort((a, b) => a.y - b.y);
@@ -287,7 +310,7 @@ export function createRenderer(cv, T, map, heroArt) {
       else drawEnt(V, it.e, it.x, it.yy, tsec, me);
     }
     // 特效
-    drawFx(V, tsec, me);
+    drawFx(V, tsec, me, false);
     // 戰爭迷霧
     drawFog(V, myTeam, vx0, vy0, vw, vh);
     // 血條（迷霧上面）
@@ -311,7 +334,10 @@ export function createRenderer(cv, T, map, heroArt) {
     for (const t of R.texts) t.t += dt; R.texts = R.texts.filter((t) => t.t < 1.1);
     for (const m of R.marks) m.t += dt; R.marks = R.marks.filter((m) => m.t < 0.5);
     for (const a of anim.values()) {
-      a.flash = Math.max(0, a.flash - dt * 6); a.lunge = Math.max(0, a.lunge - dt * 4);
+      a.flash = Math.max(0, a.flash - dt * 6); 
+      if (a.atk && (a.atk.t += dt) > a.atk.w + 0.3) a.atk = null;
+      if (a.cast && (a.cast.t += dt) > castLife(a.cast.kind, a.cast.ct)) a.cast = null;
+      if (a.hop && (a.hop.t += dt) > 0.2) a.hop = null;
       const acc = -260 * a.squash - 14 * a.sv; a.sv += acc * dt; a.squash += a.sv * dt;
     }
     if (R.splash) { R.splash.t += dt; if (R.splash.t > 1.7) R.splash = null; }
@@ -365,9 +391,12 @@ export function createRenderer(cv, T, map, heroArt) {
       const s = e.kind === 'creep' ? A.creeps[e.team][e.type] : A.rts.U[e.type];
       const sc = e.kind === 'creep' ? (e.type === 'heavy' ? 0.95 : 0.78) : e.type === 'golem' ? 0.9 : 0.85;
       shadow(x, y + 2, e.r * 1.1);
-      const bob = e.moving ? Math.abs(Math.sin(t * 9 + e.id)) * 4 : 0;
-      const sq = 1 + a.squash * 0.02;
-      ctx.save(); ctx.translate(x + a.lunge * 6 * (e.face || 1), y - bob); ctx.scale((e.face || 1) * (1 / sq), sq);
+      const ph = t * 10 + e.id, bob = e.moving ? Math.abs(Math.sin(ph)) * 7 : 0;
+      const sq = 1 + a.squash * 0.02 + (e.moving ? (Math.abs(Math.sin(ph)) - 0.5) * 0.08 : Math.sin(t * 2.6 + e.id) * 0.018);
+      const hp = a.atk ? hitPose(a.atk.t, a.atk.w, a.atk.dx, a.atk.dy, a.atk.melee, 0.8) : null, f = e.face || 1;
+      ctx.save(); ctx.translate(x + (hp ? hp.x : 0), y - bob + (hp ? hp.y : 0));
+      ctx.rotate((hp ? hp.rot * f : 0) + (e.moving ? Math.sin(ph) * 0.07 : 0));
+      ctx.scale(f * (hp ? hp.sx : 1) / sq, sq * (hp ? hp.sy : 1));
       ctx.drawImage(s.c, -s.ax * sc, -s.ay * sc, (s.w || s.W) * sc, (s.h || s.H) * sc);
       if (a.flash > 0.05) { const w = whiteFor('u' + e.kind + e.type + e.team, s.c); ctx.globalAlpha = a.flash * 0.8; ctx.drawImage(w, -s.ax * sc, -s.ay * sc, (s.w || s.W) * sc, (s.h || s.H) * sc); ctx.globalAlpha = 1; }
       ctx.restore();
@@ -416,24 +445,108 @@ export function createRenderer(cv, T, map, heroArt) {
     for (const b of h.buffs || []) if (b.aura) drawAura(h, x, y, b, t);
     const moving = h.moving && !h.stunT;
     const step = moving ? Math.sin(t * 11 + h.id) : 0;
-    const bob = moving ? Math.abs(step) * 6 : Math.sin(t * 2 + h.id) * 1.2;
-    const stretch = 1 + (moving ? Math.abs(step) * 0.04 : 0) + a.squash * 0.015 + (h.dash ? 0.08 : 0);
-    const lean = moving ? step * 0.05 : 0;
-    const lunge = a.lunge > 0 ? Math.sin(a.lunge * Math.PI) * 12 : 0;
-    ctx.save();
-    ctx.translate(x + lunge * (h.face || 1), y - bob);
-    ctx.rotate(lean + (h.dash ? 0.18 * (h.face || 1) : 0));
-    ctx.scale((h.face || 1) / Math.sqrt(stretch), stretch);
-    if (inv) ctx.globalAlpha = h.team === (me ? me.team : 0) ? 0.4 : 0;
-    if (h.recallT > 0) ctx.globalAlpha *= 0.85;
-    ctx.drawImage(img, -w / 2, -H0, w, H0);
-    if (a.flash > 0.05) { const wi = whiteFor('h' + h.key, img); ctx.globalAlpha = a.flash * 0.75; ctx.drawImage(wi, -w / 2, -H0, w, H0); }
-    ctx.restore();
+    const c = a.cast, hp = a.atk && !c ? hitPose(a.atk.t, a.atk.w, a.atk.dx, a.atk.dy, a.atk.melee) : null;
+    const p = c ? castPose(c.kind, c.t, c.ct, c.dx, c.dy) : null;
+    const spin = (h.buffs || []).find((b) => b.aura), f = h.face || 1;
+    let ox = 0, oy = 0, rot = moving && !p ? step * 0.05 : 0, sx = 1, sy = 1, turn = 1, up = moving ? Math.abs(step) * 6 : Math.sin(t * 2 + h.id) * 1.2;
+    const stretch = 1 + (moving ? Math.abs(step) * 0.04 : 0) + a.squash * 0.015;
+    sx /= Math.sqrt(stretch); sy *= stretch;
+    for (const q of [p, hp]) if (q) { ox += q.x; oy += q.y; rot += q.rot * f; sx *= q.sx; sy *= q.sy; if (q.up) up = q.up; if (q.turn) turn *= q.turn; }
+    if (a.hop) { up += Math.sin(clamp(a.hop.t / 0.2, 0, 1) * Math.PI) * 52; }
+    // 旋風中：整隻一直轉圈；暴風雪：左右搖擺跳舞
+    if (spin) { const kind = typeof spin.aura === 'string' ? spin.aura : spin.aura.kind; if (kind === 'spin') { const w = Math.cos(t * 17); turn *= (w < 0 ? -1 : 1) * Math.max(0.3, Math.abs(w)); up += 10 + Math.sin(t * 9) * 5; rot += Math.sin(t * 9) * 0.08; } else { rot += Math.sin(t * 9) * 0.13; up += Math.abs(Math.sin(t * 9)) * 13; } }
+    const puffed = (h.buffs || []).some((b) => b.k === 'W' && (h.key === 'hulu' || h.key === 'lili'));
+    if (puffed && !p) { const s = 1.1 + Math.sin(t * 5) * 0.015; sx *= s; sy *= s; }
+    const cimg = casts[h.key], useCast = cimg && ((p && p.cast) || spin), pic = useCast ? cimg : img, pw = pic.width * H0 / pic.height;
+    if (c) castBack(c, h, x, y, t, f);
+    if (puffed) spikes(x, y - up, h.key, t);
+    const body = (gx, gy, al) => {
+      ctx.save(); ctx.translate(x + ox + gx, y + oy - up + gy);
+      if (p && p.ball) { ctx.translate(0, -H0 / 2); ctx.rotate(rot); ctx.translate(0, H0 / 2); } else ctx.rotate(rot);
+      ctx.scale(f * turn * sx, sy);
+      ctx.globalAlpha = al * (inv ? (h.team === (me ? me.team : 0) ? 0.4 : 0) : 1) * (h.recallT > 0 ? 0.85 : 1);
+      ctx.drawImage(pic, -pw / 2, -H0, pw, H0);
+      if (a.flash > 0.05 && al === 1) { ctx.globalAlpha *= a.flash * 0.75; ctx.drawImage(whiteFor((useCast ? 'c' : 'h') + h.key, pic), -pw / 2, -H0, pw, H0); }
+      ctx.restore();
+    };
+    // 衝刺、撲擊拖殘影
+    if (c && (h.dash || a.hop || (c.t < 0.22 && (c.kind === 'dash' || c.kind === 'fly' || c.kind === 'roll')))) for (const n of [3, 2, 1]) body(-c.dx * 24 * n, -c.dy * 24 * n, 0.34 - n * 0.08);
+    body(0, 0, 1);
+    if (c && !inv) castFront(c, h, x + ox, y + oy - up, t, f);
     if (h.stunT > 0) stars(x, y - H0 - 6, t);
     if (h.rootT > 0) vines(x, y, t);
     if (h.shield > 0) { ctx.save(); ctx.globalAlpha = 0.35 + 0.1 * Math.sin(t * 4); ctx.fillStyle = '#8fe3a0'; ctx.strokeStyle = '#3f8f5a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y - 46, 46, 58, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
     if (h.recallT > 0) { ctx.save(); const k = 1 - h.recallT / T.hero.recall; ctx.strokeStyle = '#ffe39a'; ctx.lineWidth = 5; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.ellipse(x, y, 50, 20, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); for (let i = 0; i < 5; i++) { const ph = (t * 1.5 + i / 5) % 1; twinkle(x + Math.cos(i * 2.4) * 30, y - ph * 110, 5 * (1 - ph), '#fff3b0'); } ctx.restore(); }
     if ((h.slowed || 0) > 0) { /* 客人端沒有減速資料 */ }
+  }
+  // ---------- 放招時身體周圍的效果 ----------
+  const wedge = (x, y, ang, len, w, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + Math.cos(ang + 1.57) * w, y + Math.sin(ang + 1.57) * w); ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); ctx.lineTo(x - Math.cos(ang + 1.57) * w, y - Math.sin(ang + 1.57) * w); ctx.closePath(); ctx.fill(); };
+  // 柔柔的光暈：每個顏色先畫一次存起來，之後只貼圖
+  const glows = new Map();
+  function glow(col) {
+    let c = glows.get(col); if (c) return c;
+    c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), gr = g.createRadialGradient(48, 48, 4, 48, 48, 48);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, col); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
+    glows.set(col, c); return c;
+  }
+  // 角色後面：蓄力時光點往身上收，出手時爆開
+  function castBack(c, h, x, y, t, f) {
+    const col = HERO_COLOR[h.key] || '#fff', cy = y - 48, big = c.ult ? 1.45 : 1;
+    ctx.save();
+    if (c.t < c.ct) {
+      const u = c.t / c.ct;
+      const gr = (40 + 42 * u) * big; ctx.globalAlpha = 0.35 + 0.6 * u; ctx.drawImage(glow(col), x - gr, cy - gr, gr * 2, gr * 2);
+      for (let i = 0; i < 9; i++) { const a = i * 0.7 + h.id, q = (u * 1.3 + i * 0.13) % 1, d = 88 * big * (1 - q); ctx.globalAlpha = q; ctx.fillStyle = i % 2 ? '#fff' : col; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 3 + 4 * q, 0, 7); ctx.fill(); }
+    } else {
+      const k = (c.t - c.ct) / 0.26;
+      if (k < 1 && c.kind !== 'sneak') { // 一圈長短不一的光芒，不用細光圈（會像呼拉圈）
+        const e = ease.outCubic(k); ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + h.id, r0 = 34 + 44 * e * big, l = (i % 2 ? 30 : 52) * big * (1 - k * 0.6); wedge(x + Math.cos(a) * r0, cy + Math.sin(a) * r0, a, l, 7 * (1 - k), i % 2 ? '#fff' : col); }
+      }
+    }
+    ctx.restore();
+  }
+  // 角色前面：出手方向的氣流，還有每招自己的小道具
+  function castFront(c, h, x, y, t, f) {
+    const col = HERO_COLOR[h.key] || '#fff', r = c.t - c.ct, k = r / 0.24, ang = Math.atan2(c.dy, c.dx), cy = y - 46;
+    ctx.save();
+    if (r >= 0 && k < 1 && ['throw', 'toss', 'spray', 'dash', 'fly', 'hug', 'pounce'].includes(c.kind)) {
+      const back = c.kind === 'dash' || c.kind === 'fly' || c.kind === 'pounce'; // 衝刺的氣流留在身後
+      ctx.globalAlpha = 1 - k;
+      for (let i = -2; i <= 2; i++) { const a = ang + (back ? Math.PI : 0) + i * (back ? 0.1 : 0.24), d = 34 + 40 * ease.outCubic(k); wedge(x + Math.cos(a) * d + (back ? -Math.sin(ang) * i * 13 : 0), cy + Math.sin(a) * d + (back ? Math.cos(ang) * i * 13 : 0), a, (62 - Math.abs(i) * 12) * (1 - k * 0.4), 8 * (1 - k), i % 2 ? '#fff' : col); }
+    }
+    if (c.kind === 'slam' && r >= 0 && r < 0.4) { // 地面裂開、揚塵
+      const q = r / 0.4; ctx.globalAlpha = (1 - q) * 0.9; ctx.strokeStyle = 'rgba(61,43,34,0.8)'; ctx.lineWidth = 5 * (1 - q) + 1; ctx.lineJoin = 'round';
+      for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, L = 95 * ease.outCubic(Math.min(1, q * 3)); ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 26, y + Math.sin(a) * 14); ctx.lineTo(x + Math.cos(a + 0.14) * L * 0.6, y + Math.sin(a + 0.14) * L * 0.4); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L * 0.6); ctx.stroke(); }
+      ctx.fillStyle = '#f5ecd5'; for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, d = 30 + (i * 11) + 50 * q; ctx.globalAlpha = (1 - q) * 0.8; ctx.beginPath(); ctx.arc(x + s * d, y - 4 + (i * 13 % 17) - 24 * q * (0.5 + (i * 7 % 5) / 5), (9 + i * 5 % 9) * (1 - q * 0.6), 0, 7); ctx.fill(); }
+    }
+    if (c.kind === 'bell') { // 手邊搖一顆大鐘
+      const s = ease.outBack(clamp(c.t / 0.18, 0, 1)), sw = r > 0 ? Math.sin(r * 19) * Math.exp(-r * 2.4) * 0.8 : -0.4 * s;
+      ctx.translate(x - f * 54, y - 84); ctx.rotate(sw); ctx.scale(s, s); ctx.fillStyle = '#ffd25a'; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.arc(0, 38, 8, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-32, 34); ctx.quadraticCurveTo(-24, 26, -22, 6); ctx.quadraticCurveTo(-20, -20, 0, -20); ctx.quadraticCurveTo(20, -20, 22, 6); ctx.quadraticCurveTo(24, 26, 32, 34); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(-10, 0, 4, 11, 0.2, 0, 7); ctx.fill();
+    }
+    if (c.kind === 'snack') { // 手上的瓜子越咬越小
+      const left = clamp(1 - c.t / 0.7, 0, 1); if (left > 0) { ctx.save(); ctx.translate(x + f * 12, y - 36); ctx.rotate(0.3 * f); ctx.scale(0.45 + left * 0.75, 0.45 + left * 0.75); ctx.fillStyle = '#3a3230'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -20); ctx.bezierCurveTo(17, -8, 14, 14, 0, 18); ctx.bezierCurveTo(-14, 14, -17, -8, 0, -20); ctx.fill(); ctx.stroke(); ctx.restore(); }
+      for (let i = 0; i < 5; i++) { const q = (c.t * 2.4 + i * 0.2) % 1; ctx.globalAlpha = (1 - q) * left; ctx.fillStyle = '#e8c98a'; ctx.beginPath(); ctx.arc(x + f * 12 + (i - 2) * 11 * q, y - 34 + 26 * q * q, 3, 0, 7); ctx.fill(); }
+    }
+    if (c.kind === 'hug' && r > 0) for (let i = 0; i < 5; i++) { const q = clamp(r / 0.55 - i * 0.07, 0, 1); if (q > 0) heart(x + c.dx * 26 + (i - 2) * 17, y - 82 - q * 44, 9 + (i % 2) * 4, 1 - q); }
+    if (c.kind === 'shout' && r > 0) { // 叫聲：短短的弧線一波一波出去
+      ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const q = (r * 2.6 + i / 3) % 1; ctx.globalAlpha = (1 - q) * clamp((0.6 - r) * 5, 0, 1); ctx.lineWidth = 8 * (1 - q) + 2; ctx.beginPath(); ctx.arc(x, y - 66, 40 + q * 70, s > 0 ? -0.5 : Math.PI - 0.5, s > 0 ? 0.5 : Math.PI + 0.5); ctx.stroke(); }
+    }
+    if (c.kind === 'shake' && r > 0) for (let i = 0; i < 12; i++) { const q = clamp(r / 0.45 - (i % 4) * 0.1, 0, 1), a = i * 0.53; if (q <= 0) continue; ctx.globalAlpha = 1 - q; ctx.fillStyle = i % 3 ? '#e7c27a' : '#fff3cf'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * (34 + 74 * q), y - 50 + Math.sin(a) * (34 + 50 * q), 6 * (1 - q * 0.5), 0, 7); ctx.fill(); }
+    if (c.kind === 'roll') for (let i = 0; i < 4; i++) { const q = (c.t * 4 + i * 0.25) % 1; ctx.globalAlpha = (1 - q) * 0.7; ctx.fillStyle = '#f0dfb8'; ctx.beginPath(); ctx.arc(x - c.dx * (24 + 40 * q), y - 4 - c.dy * 30 * q - 12 * q, 11 * (1 - q * 0.4), 0, 7); ctx.fill(); }
+    if (c.kind === 'raise' && r > 0) for (let i = 0; i < 7; i++) { const q = clamp(r / 0.5 - i * 0.04, 0, 1); if (q > 0) twinkleA(x + Math.cos(i * 0.9) * 46, y - 60 - q * 74, 10 * (1 - q * 0.5), i % 2 ? '#fff' : col, 1 - q); }
+    ctx.restore();
+  }
+  // 呼嚕毛炸開、栗栗豎刺：效果還在的期間，身體後面一圈尖尖的
+  function spikes(x, y, key, t) {
+    ctx.save(); ctx.fillStyle = key === 'lili' ? '#b98a5e' : '#5a4a48'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.beginPath();
+    const n = key === 'lili' ? 20 : 26, long = key === 'lili' ? 70 : 60;
+    for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - Math.PI / 2, rr = i % 2 ? 46 : long + Math.sin(t * 9 + i) * 3; ctx.lineTo(x + Math.cos(a) * rr * 0.86, y - 48 + Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
   function stars(x, y, t) { for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; twinkle(x + Math.cos(a) * 22, y + Math.sin(a) * 7, 7, '#ffe14d'); } }
   function vines(x, y, t) { ctx.save(); ctx.strokeStyle = '#4f9a55'; ctx.lineWidth = 4; for (let i = 0; i < 4; i++) { const a = i * 1.6 + 0.3; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 30, y + 4); ctx.quadraticCurveTo(x + Math.cos(a) * 16, y - 30 + Math.sin(t * 3 + i) * 4, x + Math.cos(a + 0.5) * 10, y - 46); ctx.stroke(); } ctx.fillStyle = '#ff8fab'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x - 20 + i * 20, y - 40 + (i % 2) * 8, 5, 0, 7); ctx.fill(); } ctx.restore(); }
@@ -540,12 +653,21 @@ export function createRenderer(cv, T, map, heroArt) {
     ctx.restore();
   }
 
-  function drawFx(V, t, me) {
+  const GROUND_FX = new Set(['boom', 'healAoe']);
+  function drawFx(V, t, me, ground) {
     for (const f of R.fx) {
+      if (GROUND_FX.has(f.k) !== ground) continue;
       const k = f.t / f.life;
       ctx.save();
       switch (f.k) {
         case 'poof': for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.globalAlpha = (1 - k) * 0.8; ctx.fillStyle = '#f5ecd5'; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * 30 * ease.outCubic(k), f.y - 20 + Math.sin(a) * 15 * ease.outCubic(k), 12 * (1 - k * 0.5), 0, 7); ctx.fill(); } break;
+        case 'alert': { const u = V.byId.get(f.id); if (!u || u.dead) break; const s = ease.outBack(clamp(k * 4, 0, 1)); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.translate(u.x, u.y - 72 - s * 8); ctx.scale(s, s); ctx.font = '900 30px "jf-openhuninn", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = INK; ctx.strokeText('!', 0, 0); ctx.fillStyle = '#ffcf3a'; ctx.fillText('!', 0, 0); break; }
+        case 'ko': { // 被打倒：往後翻一圈飛出去再消失
+          const sp = f.kind === 'creep' ? A.creeps[f.team][f.type] : A.rts.U[f.type]; if (!sp) break;
+          const sc = 0.8, w = (sp.w || sp.W) * sc, hh = (sp.h || sp.H) * sc;
+          ctx.globalAlpha = k > 0.5 ? (1 - k) * 2 : 1; ctx.translate(f.x + f.dir * 46 * ease.outCubic(k), f.y - 24 - Math.sin(k * Math.PI) * 44); ctx.rotate(f.dir * k * 3.4); ctx.scale(1 - k * 0.35, 1 - k * 0.35);
+          ctx.drawImage(sp.c, -w / 2, -hh * 0.62, w, hh); break;
+        }
         case 'puff': for (let i = 0; i < 8; i++) { const a = i * 0.8; ctx.globalAlpha = (1 - k) * 0.7; ctx.fillStyle = HERO_COLOR[f.hero] || '#fff'; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * 40 * k, f.y - 40 + Math.sin(a) * 30 * k, 10 * (1 - k), 0, 7); ctx.fill(); } break;
         case 'stars': for (let i = 0; i < 7; i++) { const a = i * 0.9 + k * 2; twinkleA(f.x + Math.cos(a) * 60 * ease.outCubic(k), f.y - 60 + Math.sin(a) * 40 * ease.outCubic(k) - k * 30, 10 * (1 - k), '#ffe14d', 1 - k); } break;
         case 'sparkle': for (let i = 0; i < 6; i++) twinkleA(f.x + Math.cos(i) * 30, f.y - 60 - k * 40 + Math.sin(i) * 20, 8 * (1 - k), '#fff3b0', 1 - k); break;
@@ -639,16 +761,19 @@ export function createRenderer(cv, T, map, heroArt) {
     const k = s.t, inK = ease.outBack(clamp(k / 0.35, 0, 1)), outK = k > 1.3 ? ease.outCubic(clamp((k - 1.3) / 0.4, 0, 1)) : 0;
     const h = Math.min(H * 0.42, 300), w = art.ult.width * h / art.ult.height;
     const fromLeft = s.team === 0;
+    // 彩帶只到畫面中間的英雄旁邊為止，不要蓋住正在放大絕的人（手機螢幕矮，特別容易擋到）
+    const rib = Math.min(W * 0.62, W / 2 - 80);
     const x = fromLeft ? -w + inK * (w + 30) - outK * (w + 60) : W - inK * (w + 30) + outK * (w + 60);
     const y = H * 0.22;
     ctx.save();
     // 底下彩帶
     ctx.globalAlpha = 0.9 * (1 - outK);
     ctx.fillStyle = T.teams[s.team].color;
-    ctx.beginPath(); if (fromLeft) { ctx.moveTo(0, y + h * 0.55); ctx.lineTo(W * 0.62 * inK, y + h * 0.45); ctx.lineTo(W * 0.6 * inK, y + h * 0.75); ctx.lineTo(0, y + h * 0.8); } else { ctx.moveTo(W, y + h * 0.55); ctx.lineTo(W - W * 0.62 * inK, y + h * 0.45); ctx.lineTo(W - W * 0.6 * inK, y + h * 0.75); ctx.lineTo(W, y + h * 0.8); } ctx.closePath(); ctx.fill();
+    ctx.beginPath(); if (fromLeft) { ctx.moveTo(0, y + h * 0.55); ctx.lineTo(rib * inK, y + h * 0.45); ctx.lineTo(rib * 0.97 * inK, y + h * 0.75); ctx.lineTo(0, y + h * 0.8); } else { ctx.moveTo(W, y + h * 0.55); ctx.lineTo(W - rib * inK, y + h * 0.45); ctx.lineTo(W - rib * 0.97 * inK, y + h * 0.75); ctx.lineTo(W, y + h * 0.8); } ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1 - outK;
     ctx.drawImage(art.ult, x, y, w, h);
     ctx.font = `900 ${Math.round(h * 0.16)}px "jf-openhuninn", system-ui, sans-serif`; ctx.textAlign = fromLeft ? 'left' : 'right';
+    { const room = rib - w - 46, tw = ctx.measureText(s.name).width; if (tw > room) ctx.font = `900 ${Math.max(15, Math.floor(h * 0.16 * room / tw))}px "jf-openhuninn", system-ui, sans-serif`; }
     const tx = fromLeft ? x + w + 10 : x - 10, ty = y + h * 0.68;
     ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.strokeText(s.name, tx, ty); ctx.fillStyle = '#fff'; ctx.fillText(s.name, tx, ty);
     ctx.restore();

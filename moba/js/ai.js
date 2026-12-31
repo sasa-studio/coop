@@ -150,7 +150,7 @@ function think(G, h, P) {
     const power = (L) => L.reduce((s, a) => s + a.hp * (1 + a.level * 0.08) + (a.atk || 0) * 8, 0);
     const ratio = power(allies) / Math.max(1, power(enemies));
     const low = target.hp / target.maxHp;
-    let good = ratio >= 1.05 || (low < 0.3 && hp > 0.4) || (ratio >= 0.85 && hp > 0.6 && low < 0.6);
+    let good = ratio >= 0.95 || (low < 0.3 && hp > 0.4) || (ratio >= 0.85 && hp > 0.6 && low < 0.6);
     if (good && !fightOk(G, h, target, hp)) good = false;
     // 追不到的不追：離得遠、對方血又還多
     if (good && low > 0.35 && DIST(h, target) > h.range + 520) good = false;

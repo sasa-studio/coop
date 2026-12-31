@@ -8,7 +8,7 @@ import { clamp } from '../../rts/js/util.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { createGuide } from './guide.js';
 
-const V_ = '20261231a';
+const V_ = '20261231c';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DT = 1 / 30;
@@ -257,7 +257,7 @@ function towerWarn(V, me) {
 let toastEl = null, toastT = 0;
 function toast(text, cls = '', sec = 2) {
   // 小提示用 tip 區塊顯示在畫面中下
-  if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toastline'; Object.assign(toastEl.style, { position: 'absolute', left: '50%', bottom: IS_TOUCH ? '45%' : '120px', transform: 'translateX(-50%)', background: '#fbf3e2', border: '2.5px solid #3d2b22', borderRadius: '12px', padding: '4px 14px', fontWeight: '900', fontSize: '15px', boxShadow: '0 3px 0 rgba(43,34,48,.45)', pointerEvents: 'none', zIndex: 15 }); $('#hud').appendChild(toastEl); }
+  if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toastline'; Object.assign(toastEl.style, { position: 'absolute', left: '50%', bottom: IS_TOUCH ? '20%' : '120px', transform: 'translateX(-50%)', background: '#fbf3e2', border: '2.5px solid #3d2b22', borderRadius: '12px', padding: '4px 14px', fontWeight: '900', fontSize: '15px', boxShadow: '0 3px 0 rgba(43,34,48,.45)', pointerEvents: 'none', zIndex: 15 }); $('#hud').appendChild(toastEl); }
   toastEl.textContent = text; toastEl.style.background = cls === 'warn' ? '#ffe1d6' : cls === 'good' ? '#e2f7ee' : '#fbf3e2'; toastEl.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, sec * 1000);
 }

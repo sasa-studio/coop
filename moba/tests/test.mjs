@@ -4,6 +4,7 @@ import { createGame, step, applyCmd, defaultSlots, get, damage, protectedBuildin
 import { aiInit, aiStep } from '../js/ai.js';
 import { cleanCmd, applySnapshot } from '../js/net.js';
 import { aiGame } from './ai_metrics.mjs';
+import { MOVES, castPose, castLife, hitPose } from '../js/anim.js';
 
 globalThis.performance ??= { now: () => Date.now() };
 const T = JSON.parse(readFileSync(new URL('../data/tuning.json', import.meta.url)));
@@ -71,6 +72,110 @@ console.log('小兵不會一路追到底');
   h.x = c.x + 90; h.y = c.y; run(G, 0.6);
   ok(c.target !== h.id && c.stray, `小兵離開自己的路超過 ${LE.lane} 就不追英雄`);
   ok(LE.notice < LE.chase, '盯上的距離比放手的距離短（不會放了又追）');
+}
+
+console.log('小兵挑目標');
+{
+  // 擺一個乾淨的場面：只留指定的小兵
+  const scene = () => {
+    const G = game('sasa', 1); G.nextWave = 1e9; run(G, 1);
+    const [a, b] = G.heroes; a.stunT = b.stunT = 999; a.x = a.y = 100; b.x = b.y = 200;
+    G.nextWave = 0; step(G, 1 / 30); G.nextWave = 1e9; run(G, 4);
+    const mid = (t, ty) => G.ents.filter((e) => !e.dead && e.kind === 'creep' && e.lane === 'mid' && e.team === t && e.type === ty);
+    const put = (e, x, y) => { e.x = x; e.y = y; e.hp = e.maxHp = 1e6; e.target = 0; e.prio = 9; e.slot = null; };
+    const keep = [...mid(0, 'melee'), ...mid(0, 'ranged'), ...mid(1, 'melee')];
+    for (const e of G.ents) if (e.kind === 'creep' && !keep.includes(e)) e.dead = true;
+    keep.forEach((e, i) => put(e, 1700 + (e.team ? 160 : 0) + (i % 3) * 20, 1900 - (e.team ? 160 : 0) + (i % 3) * 30));
+    return { G, me: a, foe: b, mine: mid(0, 'melee'), theirs: mid(1, 'melee') };
+  };
+  {
+    const { G, me, foe, mine } = scene(); run(G, 3);
+    ok(mine.every((c) => { const t = get(G, c.target); return t && t.kind === 'creep'; }), '兩邊小兵碰到就互打');
+    let near = 1e9; for (const c of mine) for (const o of mine) if (c !== o) near = Math.min(near, Math.hypot(c.x - o.x, c.y - o.y));
+    ok(near > 28, '圍攻時站開，不會疊成一團', near.toFixed(0));
+    // 敵方英雄走過來但沒動手：不理他
+    foe.x = foe.px = 1840; foe.y = 1880; me.x = 1650; me.y = 1950; foe.hp = me.hp = foe.maxHp = me.maxHp = 1e6; run(G, 1);
+    ok(mine.every((c) => c.target !== foe.id), '敵方英雄只是站在旁邊，小兵繼續打小兵');
+    // 範圍技能掃到我方英雄：不引小兵；普攻：小兵一起轉頭
+    damage(G, foe, me, 10, 'spell', { skill: true }); run(G, 0.5);
+    ok(mine.every((c) => c.target !== foe.id), '範圍技能打到英雄，不會引來小兵');
+    for (let i = 0; i < 4; i++) { damage(G, foe, me, 10, 'atk'); run(G, 0.3); }
+    ok(mine.filter((c) => c.target === foe.id).length >= 2, '敵方英雄普攻我方英雄，小兵轉頭幫忙', mine.map((c) => c.target).join());
+    run(G, 5);
+    ok(mine.every((c) => c.target !== foe.id), '他停手幾秒後，小兵回去打小兵');
+  }
+  {
+    // 不會一直換目標
+    const { G, mine } = scene(); run(G, 2); let sw = 0; const last = mine.map((c) => c.target);
+    for (let i = 0; i < 20; i++) { run(G, 0.5); mine.forEach((c, j) => { if (c.target !== last[j]) sw++; last[j] = c.target; }); }
+    ok(sw <= 3, '目標還活著就專心打，10 秒內幾乎不換', sw + ' 次');
+  }
+  {
+    // 出兵排隊：近戰先走、遠程在後
+    const G = game(); run(G, 13);
+    const q = G.ents.filter((e) => e.kind === 'creep' && e.team === 0 && e.lane === 'mid').map((e) => [e.type, e.x - e.y]).sort((a, b) => b[1] - a[1]);
+    ok(q.length === 4 && q[3][0] === 'ranged' && q[0][1] - q[3][1] > 200, '小兵排成一隊走，遠程在最後面', JSON.stringify(q));
+  }
+  {
+    // 沙堡先打大塊頭、近戰，英雄最後
+    const { G, me, mine } = scene(); const tw = G.ents.find((e) => e.kind === 'tower' && e.team === 1 && e.lane === 'mid' && e.tier === 't1');
+    const r = G.ents.find((e) => !e.dead && e.kind === 'creep' && e.team === 0 && e.type === 'ranged');
+    for (const c of G.ents) if (c.kind === 'creep' && c !== r && c !== mine[0]) c.dead = true;
+    r.x = tw.x - 60; r.y = tw.y + 60; mine[0].x = tw.x - 200; mine[0].y = tw.y + 200; me.x = tw.x - 30; me.y = tw.y + 90; me.maxHp = me.hp = 1e6; tw.target = 0;
+    run(G, 0.3); tw.target = 0; run(G, 0.1); ok(tw.target === mine[0].id, '沙堡先打近戰小兵，再來遠程，最後才打英雄', JSON.stringify([tw.target, r.id, mine[0].id, me.id, mine[0].dead, mine[0].x - tw.x, mine[0].y - tw.y]));
+  }
+}
+
+console.log('野怪');
+{
+  const G = game('mimi', 1); G.nextWave = 1e9; run(G, 31); const h = G.me; h.maxHp = h.hp = 1e6;
+  const c = G.camps[0], n = get(G, c.ids[0]);
+  h.x = c.x + 200; h.y = c.y; h.stunT = 999; damage(G, h, n, 50, 'atk'); run(G, 1);
+  ok(c.ids.every((id) => get(G, id).aggro === h.id), '打一隻，整個營地一起反擊');
+  h.x = c.x + 900; h.y = c.y + 100; run(G, 7);
+  ok(c.foes.size === 0 && c.ids.every((id) => !get(G, id).aggro), '人跑遠了，耐心用完就放手回家');
+  run(G, 6);
+  ok(c.ids.every((id) => { const e = get(G, id); return Math.hypot(e.x - e.hx, e.y - e.hy) < 25 && e.hp > e.maxHp * 0.95; }) && !c.back, '回到營地而且補滿血');
+}
+
+console.log('放招動作');
+{
+  const ids = Object.keys(T.heroes).flatMap((h) => SKEYS.map((k) => h + k));
+  ok(ids.every((id) => MOVES[id]), '30 招都有指定動作', ids.filter((id) => !MOVES[id]).join());
+  const bad = [], still = [];
+  for (const id of ids) {
+    const d = T.heroes[id.slice(0, -1)][id.slice(-1)], ct = (T.hero.castTime[d.type] || 0) + (id.endsWith('R') && T.hero.castTime[d.type] ? T.hero.castTime.ultExtra : 0);
+    let big = 0; const L = castLife(MOVES[id], ct);
+    for (let t = 0; t < L; t += 1 / 60) {
+      const p = castPose(MOVES[id], t, ct, 1, 0);
+      if (![p.x, p.y, p.rot, p.sx, p.sy, p.up, p.turn].every(Number.isFinite) || p.sx < 0.6 || p.sy < 0.6 || p.sx > 1.4 || p.sy > 1.4) bad.push(id);
+      big = Math.max(big, Math.hypot(p.x, p.y) + p.up + Math.abs(p.rot) * 60 + Math.abs(1 - p.turn) * 40 + Math.abs(1 - p.sy) * 60);
+    }
+    const e = castPose(MOVES[id], L - 0.001, ct, 1, 0);
+    if (Math.abs(e.x) > 2 || Math.abs(e.rot) > 0.06 || e.up > 3) bad.push(id + '收尾');
+    if (big < 14) still.push(id);
+  }
+  ok(!bad.length, '姿勢數字正常、收尾會回到站姿', [...new Set(bad)].join());
+  ok(!still.length, '每一招都看得出明顯在動', still.join());
+  ok(hitPose(0.28, 0.3, 1, 0, true).x < -5 && hitPose(0.36, 0.3, 1, 0, true).x > 10, '普攻先收手再打出去');
+}
+
+console.log('起手');
+{
+  const G = game('hulu', 1), h = G.me, foe = G.heroes[1]; G.nextWave = 1e9;
+  addXp(G, h, 1e6); for (const k of ['R', 'Q', 'W']) learn(G, h, k);
+  h.x = 1800; h.y = 1800; foe.x = 1900; foe.y = 1800; foe.hp = foe.maxHp = 1e6; foe.stunT = 9; run(G, 0.3);
+  const hp0 = foe.hp; C(G, { c: 'cast', k: 'R', x: h.x, y: h.y }); run(G, 0.1);
+  ok(h.casting && foe.hp >= hp0 && h.cdT.R > 0, '拍地震波先跳起來，還沒落地不會有傷害');
+  C(G, { c: 'cast', k: 'W', x: h.x, y: h.y }); run(G, 0.5);
+  ok(!h.casting && foe.hp < hp0, '落地那一刻打到人');
+  ok(h.buffs.some((b) => b.k === 'W'), '起手中按下一招會接著放');
+  C(G, { c: 'joy', x: 1, y: 0 }); h.cdT.Q = 0; run(G, 0.5); const x0 = h.x; run(G, 0.3); ok(h.x > x0 + 40, '手指按著搖桿會一直走');
+  const G2 = game('sasa', 1), s = G2.me; learn(G2, s, 'Q'); s.x = 1800; s.y = 1800; C(G2, { c: 'joy', x: 1, y: 0 }); C(G2, { c: 'cast', k: 'Q', x: 2000, y: 1800 }); run(G2, 0.4); const x1 = s.x; run(G2, 0.3);
+  ok(s.x > x1 + 40, '衝刺完手指沒放開搖桿，會繼續跑');
+  const G3 = game('shishi', 1), q = G3.me, f3 = G3.heroes[1]; learn(G3, q, 'W'); q.x = 1800; q.y = 1800; f3.x = 2100; f3.y = 1800; f3.stunT = 9; run(G3, 0.3); q.stunT = 0;
+  C(G3, { c: 'cast', k: 'W', x: f3.x, y: f3.y, t: f3.id }); run(G3, 0.35);
+  ok(Math.hypot(q.x - f3.x, q.y - f3.y) < 100, '石石飛撲真的會撲到對方身邊', Math.hypot(q.x - f3.x, q.y - f3.y).toFixed(0));
 }
 
 console.log('防偷拆');
