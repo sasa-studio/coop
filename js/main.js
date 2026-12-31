@@ -195,6 +195,13 @@ function updateTouch() {
   $('tp-act').textContent = who ? partnerOf(LEVELS[G.levelIndex]).act : '翻滾';
 }
 
+// 手機按鍵壓到機關、橋面或角色時，底色放淡看得到底下（一秒看四次就夠）
+let seeT = 0;
+function seeThrough(dt) {
+  if (!touchOn || (seeT += dt) < 0.25) return; seeT = 0;
+  for (const b of document.querySelectorAll('#touch-pad .tp')) b.classList.toggle('see', G.renderer.covers(b.getBoundingClientRect()));
+}
+
 // ---------- 標題畫面 ----------
 // 標題畫面放不下時整塊等比縮小（2026-12-11 稽查：1280×720、1366 筆電上「開始」被切到畫面外、又不能捲動）
 function fitTitle() {
@@ -612,6 +619,7 @@ function frame(now) {
   }
   if (G.mode === 'title' && !$('screen-title').classList.contains('hidden')) drawTitleStage(dt);
   if (G.sim && G.mode !== 'title') {
+    seeThrough(dt);
     G.renderer.draw(G.mode === 'pause' ? 0 : dt, { solo: G.solo, active: G.active, hint: G.hint, you: NET.session ? NET.me : -1 });
     // clear 狀態也讓規則繼續跑（角色歡呼）；連線時由 netFrame 跑
     if (G.mode === 'clear' && !NET.session) { G.sim.step(0, 0); }

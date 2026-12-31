@@ -106,7 +106,8 @@ export class NightFx {
   drawShadow(c, R, p, row) {
     const L = lightAt(this.lights, p.x, p.y - p.h * 0.6), S = R.cam.s.value, k = Math.max(0.3, 1 - (row - p.y) / 6), [x, y] = R.toScreen(p.x, row);
     const reach = clampReach((q, r) => { const t = R.sim.tileAt(q, r); return t !== '.' && t !== '~'; }, p.x, row, shadowReach(L)) * k, w = p.w * S * 0.62 * k;
-    c.fillStyle = 'rgba(24,18,46,.4)'; c.beginPath(); c.ellipse(x, y, w, S * 0.11 * k, 0, 0, TAU); c.fill();
+    // 雪地上腳底要深一點的藍灰色，白色的角色才站得住
+    c.fillStyle = this.theme === 'snow' ? 'rgba(30,42,84,.66)' : 'rgba(24,18,46,.4)'; c.beginPath(); c.ellipse(x, y, w * (this.theme === 'snow' ? 1.12 : 1), S * 0.11 * k, 0, 0, TAU); c.fill();
     if (Math.abs(reach) < 0.15) return; const s = Math.sign(reach), x0 = x - s * w * 0.5, x1 = x + reach * S + s * w * 0.4, h = S * 0.24 * k, g = c.createLinearGradient(x, 0, x1, 0); const al = 0.62 * Math.min(1, L.k * 2.5); g.addColorStop(0, `rgba(24,18,46,${al})`); g.addColorStop(0.65, `rgba(24,18,46,${al * 0.7})`); g.addColorStop(1, 'rgba(24,18,46,0)');
     c.fillStyle = g; c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo(x0 + s * w * 0.3, y - h * 0.45, x + s * w, y - h * 0.3); c.lineTo(x1, y - h * 0.1); c.lineTo(x1, y + h * 0.9); c.lineTo(x + s * w * 0.8, y + h * 0.8); c.quadraticCurveTo(x0, y + h * 0.7, x0, y); c.fill();
   }

@@ -612,6 +612,13 @@ export class Renderer {
   textPop(x, y, txt, big = false) { this.texts.push({ x, y, txt, t: 0, dur: big ? 1.1 : 0.7, big }); }
 
   // ---------- 座標 ----------
+  // 手機按鍵底下壓到機關、橋面或角色：回傳要不要把那顆的底色再放淡。b＝按鍵在網頁上的方框
+  covers(b) {
+    const sim = this.sim; if (!sim) return false; const r = innerWidth / VW, S = this.cam.s.value * r;
+    const hit = (x, y, w, h) => { const [a, t] = this.toScreen(x, y); return a * r + w * S > b.left && a * r < b.right && t * r + h * S > b.top && t * r < b.bottom; };
+    return sim.players.some((p) => p.state === 'play' && hit(p.x - p.w / 2, p.y - p.h, p.w, p.h)) || sim.plates.some((q) => hit(q.x, q.y + 0.6, q.w, 0.4)) || sim.switches.some((q) => hit(q.x, q.y, 1, 1))
+      || sim.wheels.some((q) => hit(q.x, q.y, 1, 1)) || sim.bridges.some((q) => hit(q.x, q.y, q.w, 0.4)) || sim.lifts.some((q) => hit(q.x, q.y, q.w, 0.6));
+  }
   toScreen(x, y) { return [VW / 2 + (x - this.cam.x.value) * this.cam.s.value + this.sx, VH / 2 + (y - this.cam.y.value) * this.cam.s.value + this.sy]; }
 
   updateCamera(dt) {
@@ -1289,8 +1296,8 @@ export class Renderer {
     else if (spr) {
       // 沒有紙偶零件的朋友（呱滴）：直接用官方立繪整張畫，靠彈簧壓扁伸長做動作（不分件、不變形臉）
       const key = pose === 'win' || f.laughT > 0 ? 'laugh' : pose === 'bubble' || pose === 'carried' ? 'surprised' : 'stand';
-      const img = this.art[id + '_' + key] || spr, w = hpx * img.width / img.height;
-      c.drawImage(img, -w / 2, -hpx, w, hpx);
+      const img = this.art[id + '_' + key] || spr, w = hpx * img.width / img.height, nite = this.night && RIM[id] && nightSprite(img);
+      if (nite) { const g = nite.pad * hpx / img.height; c.drawImage(nite.pic, -w / 2 - g, -hpx - g, w + g * 2, hpx + g * 2); } else c.drawImage(img, -w / 2, -hpx, w, hpx);
     } else { c.fillStyle = i ? '#3b3533' : '#cfd2d9'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.roundRect(-p.w * S / 2, -p.h * S, p.w * S, p.h * S, S * 0.3); c.fill(); c.stroke(); }
     c.restore();
     };
@@ -1405,7 +1412,7 @@ export class Renderer {
       if (p.k === 'spark') { p.vx *= Math.pow(0.05, dt); p.vy = p.vy * Math.pow(0.05, dt) + 2 * dt; }
       if (p.k === 'rock') { p.vy += 30 * dt; p.rot += dt * 8; }
       const [x, y] = this.toScreen(p.x, p.y);
-      if (p.k === 'dust') { c.fillStyle = `rgba(${p.col || DUST[this.theme] || DUST.town},${0.9 * (1 - k)})`; c.beginPath(); c.arc(x, y, p.r * S * (0.6 + Ease.outCubic(k) * 0.8), 0, 7); c.fill(); }
+      if (p.k === 'dust') { const nite = this.night && this.theme === 'snow'; c.fillStyle = `rgba(${p.col || (nite ? '186,204,240' : DUST[this.theme]) || DUST.town},${(nite ? 0.6 : 0.9) * (1 - k)})`; c.beginPath(); c.arc(x, y, p.r * S * (0.6 + Ease.outCubic(k) * 0.8), 0, 7); c.fill(); }
       else if (p.k === 'spark') { this.drawStar(c, x, y, p.r * S * (1 - Ease.inCubic(k)), p.col); }
       else if (p.k === 'rock') { c.save(); c.translate(x, y); c.rotate(p.rot); c.fillStyle = '#e8c48a'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.roundRect(-p.r * S, -p.r * S, p.r * S * 2, p.r * S * 2, 4); c.fill(); c.stroke(); c.restore(); }
     }
@@ -1586,6 +1593,17 @@ function pill(c, x, y, w, h, fill = PAPER) {
   c.fillStyle = fill; c.strokeStyle = INK; c.lineWidth = 5;
   c.save(); c.shadowColor = '#ffffff'; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill(); c.restore();
   c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.stroke();
+}
+// 夜裡會融進背景的夥伴（藍色的嘎嘎、綠色的呱滴）：立繪先提亮一點、外面描一圈暖光，畫好一張存著，每格只貼圖
+const RIM = { gaga: 1, guadi: 1 }, rimmed = new WeakMap();
+function nightSprite(img) {
+  if (rimmed.has(img)) return rimmed.get(img);
+  const w = img.width, h = img.height, e = h * 0.02, pad = Math.ceil(e * 1.5), mk = () => { const c = document.createElement('canvas'); c.width = w + pad * 2; c.height = h + pad * 2; return [c, c.getContext('2d')]; };
+  const [pic, o] = mk(), [flat, f] = mk();
+  f.drawImage(img, pad, pad); f.globalCompositeOperation = 'source-in'; f.fillStyle = '#ffe2a6'; f.fillRect(0, 0, flat.width, flat.height);
+  for (let i = 0; i < 16; i++) o.drawImage(flat, Math.cos(i * Math.PI / 8) * e, Math.sin(i * Math.PI / 8) * e);
+  o.drawImage(img, pad, pad); o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.15; o.drawImage(img, pad, pad);
+  const r = { pic, pad }; rimmed.set(img, r); return r;
 }
 function haloArt() {
   const n = 128, a = document.createElement('canvas'); a.width = a.height = n;
