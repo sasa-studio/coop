@@ -2,7 +2,7 @@
 import { createMatch, step, STEP } from './engine.js';
 import { makeAi, aiInput } from './ai.js';
 import { safetyNet } from './assist.js';
-import { Renderer } from './render.js?v=20261231e';
+import { Renderer } from './render.js?v=20261231f';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { pressBounce } from './feel.js';

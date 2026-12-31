@@ -2,7 +2,7 @@
 import { Ease, Spring } from './feel.js';
 import { W, D } from './engine.js';
 import { HitFx } from './hitfx.js?v=20261231';
-import { StageFx } from './stagefx.js?v=20261231';
+import { Pace, StageFx } from './stagefx.js?v=20261231f';
 
 export const VW = 1280, VH = 720;
 const INK = '#3b2a22', SAND = '#f3dcae', SAND_D = '#e2c48c', CREAM = '#fff8ea';
@@ -18,6 +18,7 @@ export class Renderer {
     this.cam = { x: new Spring(W / 2, 40, 12), zoom: new Spring(0.96, 40, 12) };
     this.hfx = new HitFx(hitfx);   // 打擊畫面（hitfx.js）
     const fx = this.stage && this.stage.fx; this.stfx = fx && art[fx.image] ? new StageFx(this.stage) : null;   // 會動的場地（stagefx.js）；少了圖就用原本那張不會動的背景
+    this.speed = new Pace(); this.tier = 0;   // 畫不動時自動降級：1＝光先畫好貼上、角色不另外疊光；2、3＝再降解析度
     this.shake = 0; this.parts = []; this.sparks = []; this.banners = []; this.time = 0;
     this.fx = new Map();       // 每位角色的 Q 彈狀態
     this.imbShow = [new Spring(0, 30, 11), new Spring(0, 30, 11)];   // 失衡條的白色殘影：慢一點的彈簧跟上
@@ -33,7 +34,7 @@ export class Renderer {
     this.resize();
   }
   resize() {
-    const r = Math.min(innerWidth / VW, innerHeight / VH), dpr = Math.min(2, devicePixelRatio || 1);
+    const r = Math.min(innerWidth / VW, innerHeight / VH), dpr = Math.min(2, devicePixelRatio || 1) * [1, 1, 0.8, 0.65][this.tier];
     this.cv.style.width = VW * r + 'px'; this.cv.style.height = VH * r + 'px';
     this.cv.width = Math.round(VW * r * dpr); this.cv.height = Math.round(VH * r * dpr); this.px = r * dpr;
   }
@@ -100,7 +101,8 @@ export class Renderer {
 
   draw(G, dt) {
     this.time += dt;
-    const c = this.cx, t0 = performance.now(); c.setTransform(this.px, 0, 0, this.px, 0, 0);
+    this.pace(performance.now());   // 要在畫之前：換解析度會清空畫布
+    const c = this.cx; c.setTransform(this.px, 0, 0, this.px, 0, 0);
     // 鏡頭：跟著兩人中點，距離遠就拉遠一點
     const [a, b] = G.fighters; const mid = (a.x + b.x) / 2, gap = Math.abs(a.x - b.x);
     this.cam.x.target = W / 2 + (mid - W / 2) * (this.touch ? 0.32 : 0.12); this.cam.zoom.target = gap < 260 ? 1.0 : 0.96;   // 兩側邊緣要一直看得到，才知道快被推下去
@@ -126,13 +128,9 @@ export class Renderer {
     c.restore();
     this.stepCooldowns(G, dt);
     this.drawHud(c, G, dt); this.drawMoveBar(c, G); this.drawBanners(c, dt); this.drawTips(c, dt);
-    this.pace(t0);
   }
-  // 慢的手機自動收掉「角色另外疊光」這一項，其他照舊；看真正的格間時間，連續慢一陣子才收，切走分頁不算
-  pace(now) {
-    const gap = now - (this.lastT || now); this.lastT = now; if (gap <= 0 || gap > 250) return;
-    this.gap = (this.gap || 16) * 0.98 + gap * 0.02; if (this.gap > 26) this.lite = true;
-  }
+  // 看真正的格間時間決定要不要降級（stagefx.js 的 Pace）
+  pace(now) { const t = this.speed.step(now); if (t !== this.tier) { this.tier = t; this.resize(); } }
 
   drawStage(c) {
     const st = this.stage, bg = st && this.art[this.stfx ? st.fx.image : st.image];
@@ -163,15 +161,36 @@ export class Renderer {
 
   // 有 Gemini 背景圖：圖當牆與地板，沙台用同色系程式畫（要跟引擎的場地大小一致）
   drawStageArt(c, st, bg) {
-    const K = st.colors, zoom = this.cam.zoom.value;
-    const sc = Math.max(VW / bg.width, VH / bg.height) * st.cover * zoom;
-    const ctr = this.proj(W / 2, D / 2, 0), par = st.parallax;
-    const ax = VW / 2 + (ctr.x - VW / 2) * par, ay = ctr.y;
-    const bw = bg.width * sc, bh = bg.height * sc, m = 24;   // m＝留給畫面震動的邊
-    const x0 = Math.min(-m, Math.max(VW + m - bw, ax - bw * st.anchor[0])), y0 = Math.min(-m, Math.max(VH + m - bh, ay - bh * st.anchor[1]));
-    c.drawImage(bg, x0, y0, bw, bh); this.bgBox = { x: x0, y: y0, s: sc, px: this.px };
-    if (this.stfx) this.stfx.drawBack(c, this.art, this.bgBox);
-    const l = this.proj(0, 0, 0), r = this.proj(W, 0, 0), lf = this.proj(0, D, 0), rf = this.proj(W, D, 0);
+    const z = this.cam.zoom.value, b = this.bgBox = this.boxAt(st, bg, z, this.cam.x.value), F = this.stfx;
+    if (!F) { c.drawImage(bg, b.x, b.y, b.w, b.h); return this.drawTable(c, st, (x, y) => this.proj(x, y, 0)); }
+    const S = this.still(st, bg), o = this.proj(0, 0, 0);
+    c.drawImage(this.tier ? S.wall : bg, b.x, b.y, b.w, b.h); F.drawBack(c, this.art, b);
+    c.drawImage(S.table, o.x - S.mx * z, o.y - S.my * z, S.w * z, S.h * z); F.drawMarks(c, (x, y, h) => this.proj(x, y, h));
+    if (!this.tier) F.drawBeam(c, b);
+  }
+  // 背景圖在畫面上的位置（z＝鏡頭縮放、cx＝鏡頭中心）
+  boxAt(st, bg, z, cx) {
+    const s = Math.max(VW / bg.width, VH / bg.height) * st.cover * z, w = bg.width * s, h = bg.height * s, m = 24;   // m＝留給畫面震動的邊
+    const ax = VW / 2 + (W / 2 - cx) * z * st.parallax, ay = FLOOR_Y + D * DEPTH / 2;
+    return { x: Math.min(-m, Math.max(VW + m - w, ax - w * st.anchor[0])), y: Math.min(-m, Math.max(VH + m - h, ay - h * st.anchor[1])), s, w, h };
+  }
+  // 不會動的沙浴台先照螢幕大小畫好一張，每格只貼一次；降級時牆壁連同窗光也畫好一張
+  still(st, bg) {
+    const key = this.px + '|' + (this.tier ? 1 : 0); if (this.stillKey === key) return this.stillPic; this.stillKey = key;
+    const mk = (w, h) => { const k = document.createElement('canvas'), g = k.getContext('2d'); k.width = Math.ceil(w * this.px); k.height = Math.ceil(h * this.px); g.scale(k.width / w, k.height / h); return [k, g]; };
+    const rim = st.rimWidth, mx = rim + 8, my = rim + 8, w = W + mx * 2 + 12, h = D * DEPTH + my * 2 + st.sideHeight + 24, [table, t] = mk(w, h), at = (x, y) => ({ x: mx + x, y: my + y * DEPTH, s: 1 });
+    this.drawTable(t, st, at); let wall = null;
+    if (this.tier) {
+      const b = this.boxAt(st, bg, 1, W / 2), q = this.boxAt(st, bg, 1, W / 2); let g; [wall, g] = mk(b.w, b.h); q.x = q.y = 0;
+      g.drawImage(bg, 0, 0, b.w, b.h); this.stfx.drawBeam(g, q, 0.86);
+      q.x = b.x - (VW / 2 - W / 2) + mx; q.y = b.y - FLOOR_Y + my;   // 窗光照在台子上的那一段
+      const o = at(0, 0), e = at(W, D); t.beginPath(); t.roundRect(o.x - rim, o.y - rim, e.x - o.x + rim * 2, e.y - o.y + rim * 2, st.cornerRadius + rim); t.clip(); this.stfx.drawBeam(t, q, 0.86);
+    }
+    return (this.stillPic = { table, wall, mx, my, w, h });
+  }
+  // 沙浴台本體。at＝場地座標 → 畫布座標
+  drawTable(c, st, at) {
+    const K = st.colors, l = at(0, 0), r = at(W, 0), lf = at(0, D), rf = at(W, D);
     const rim = st.rimWidth * l.s, th = st.sideHeight * l.s, rad = st.cornerRadius * l.s;
     const rr = (x0, y0, x1, y1, k) => { c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, k); };
     // 地上的影子、側面木板、木框、沙
@@ -185,19 +204,18 @@ export class Renderer {
       c.strokeStyle = 'rgba(95,48,30,.55)'; c.lineWidth = 2.5; for (let i = 1; i < 8; i++) { const x = lf.x + (rf.x - lf.x) * i / 8; c.beginPath(); c.moveTo(x, rf.y); c.lineTo(x, rf.y + rim + th); c.stroke(); } c.restore();
     }
     c.fillStyle = K.rim; rr(lf.x - rim, l.y - rim, rf.x + rim, rf.y + rim, rad + rim); c.fill(); c.stroke();
-    if (this.stfx) this.stfx.drawSand(c, (x, y, z) => this.proj(x, y, z));
+    if (this.stfx) c.drawImage(this.stfx.bake().sand, l.x, l.y, r.x - l.x, rf.y - l.y);
     else {
       c.fillStyle = K.sand; rr(l.x, l.y, r.x, rf.y, rad); c.fill();
       c.save(); c.clip();
       c.fillStyle = K.sandDot;
-      for (let i = 0; i < 90; i++) { const x = (i * 197) % W, y = (i * 83) % D; const p = this.proj(x, y, 0); c.beginPath(); c.ellipse(p.x, p.y, 10 * p.s, 3 * p.s, 0, 0, 7); c.fill(); }
+      for (let i = 0; i < 90; i++) { const x = (i * 197) % W, y = (i * 83) % D; const p = at(x, y); c.beginPath(); c.ellipse(p.x, p.y, 10 * p.s, 3 * p.s, 0, 0, 7); c.fill(); }
       c.restore();
     }
     c.lineWidth = 4; c.strokeStyle = K.ink; rr(l.x, l.y, r.x, rf.y, rad); c.stroke();
     // 左右兩端沒有欄杆：淡紅虛線提醒
     c.setLineDash([12, 12]); c.strokeStyle = 'rgba(255,95,109,.5)'; c.lineWidth = 4;
     c.beginPath(); c.moveTo(l.x + 6, l.y + rad); c.lineTo(lf.x + 6, lf.y - rad); c.moveTo(r.x - 6, r.y + rad); c.lineTo(rf.x - 6, rf.y - rad); c.stroke(); c.setLineDash([]);
-    if (this.stfx) this.stfx.drawBeam(c, this.bgBox);
   }
 
   drawShadow(c, f) {
@@ -212,7 +230,7 @@ export class Renderer {
 
   // 角色吃到窗光：先畫在另一層，再疊上靠窗那側的暖光、背光那側的淡褐，才貼回去
   drawLit(c, G, f, dt) {
-    if (!this.stfx || this.lite) return this.drawFighter(c, G, f, dt);
+    if (!this.stfx || this.tier) return this.drawFighter(c, G, f, dt);
     // 這一層只開角色那麼大，不開整個畫面：手機每格少搬很多點
     const L = this.layer || (this.layer = document.createElement('canvas')), g = this.lc || (this.lc = L.getContext('2d'));
     const p = this.proj(f.x, f.y, f.z), h = BASE_H * f.def.scale * p.s, m = c.getTransform(), q = m.transformPoint({ x: p.x, y: p.y });
