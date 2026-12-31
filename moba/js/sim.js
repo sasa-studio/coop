@@ -84,7 +84,7 @@ export function createGame(T, opts = {}) {
   const G = {
     T, map, t: 0, nextId: 1, ents: [], byId: new Map(), events: [], over: false, winner: -1,
     rand: rng(opts.seed || 12345), diff: opts.diff || 'normal', teams: [0, 1].map(() => ({ kills: 0, reinfCd: 0, reinf: { top: 0, mid: 0, bot: 0 } })),
-    waveN: 0, nextWave: T.creeps.firstWave, vis: [new Set(), new Set()], visT: 0, camps: [], streak: new Map(), firstBlood: false,
+    waveN: 0, spawnQ: [], nextWave: T.creeps.firstWave, vis: [new Set(), new Set()], visT: 0, camps: [], streak: new Map(), firstBlood: false,
     opts,
   };
   // 建築
@@ -104,7 +104,7 @@ export function createGame(T, opts = {}) {
     }
   }
   // 野怪營地
-  T.neutral.camps.forEach((c, i) => G.camps.push({ i, x: c.x, y: c.y, kind: c.kind, ids: [], respawnAt: 30 }));
+  T.neutral.camps.forEach((c, i) => G.camps.push({ i, x: c.x, y: c.y, kind: c.kind, ids: [], respawnAt: 30, foes: new Map(), pat: 1, back: false, hitT: 0 }));
   // 英雄
   const slots = opts.slots || defaultSlots(T, opts.hero || 'sasa');
   G.heroes = slots.map((s, i) => spawnHero(G, s, i));
@@ -283,7 +283,7 @@ export function damage(G, src, tgt, amt, kind = 'atk', opts = {}) {
   if (tgt.kind === 'hero') { tgt.calmT = 0; if (tgt.recallT > 0) { tgt.recallT = 0; G.events.push({ e: 'recallStop', id: tgt.id }); } }
   if (sh) {
     sh.dmgDone += amt;
-    if (tgt.kind === 'hero') { tgt.dmgBy = tgt.dmgBy || new Map(); tgt.dmgBy.set(sh.id, G.t); sh.hotT = G.t; }
+    if (tgt.kind === 'hero') { tgt.dmgBy = tgt.dmgBy || new Map(); tgt.dmgBy.set(sh.id, G.t); sh.hotT = G.t; if (kind === 'atk' || opts.targeted) callForHelp(G, sh, tgt); }
     if (kind === 'atk' && sh.lifesteal) sh.hp = Math.min(sh.maxHp, sh.hp + amt * sh.lifesteal);
     if (kind === 'spell' && G.T.heroes[sh.key].passive.manaOnHit && opts.skill) sh.mp = Math.min(sh.maxMp, sh.mp + G.T.heroes[sh.key].passive.manaOnHit);
   }
@@ -297,7 +297,7 @@ export function damage(G, src, tgt, amt, kind = 'atk', opts = {}) {
   }
   if (amt >= 1) G.events.push({ e: 'hit', id: tgt.id, amt: Math.round(amt), crit: !!opts.crit, spell: kind === 'spell', x: tgt.x, y: tgt.y, by: sh ? sh.id : 0, team: tgt.team });
   // 中立怪：被打就反擊
-  if (tgt.kind === 'neutral' && src && !tgt.aggro) { const a = sh || src; if (a.kind !== 'proj') tgt.aggro = a.id; }
+  if (tgt.kind === 'neutral' && sh) provoke(G, tgt, sh);
   if (tgt.kind === 'creep' && sh && sh.team !== tgt.team) tgt.lastHeroHit = G.t;
   if (tgt.hp <= 0) kill(G, tgt, src);
   return amt;
@@ -321,7 +321,7 @@ function kill(G, v, src) {
   if (v.dead) return;
   const T = G.T, killer = heroOf(G, src);
   if (v.kind === 'hero') {
-    v.hp = 0; v.deaths++; v.respawnT = T.hero.respawnBase + T.hero.respawnPerLv * v.level; v.buffs = []; v.slows = []; v.stunT = 0; v.rootT = 0; v.dash = null; v.combo = null; v.order = null; v.recallT = 0; v.shield = 0;
+    v.hp = 0; v.deaths++; v.respawnT = T.hero.respawnBase + T.hero.respawnPerLv * v.level; v.buffs = []; v.slows = []; v.stunT = 0; v.rootT = 0; v.dash = null; v.combo = null; v.casting = null; v.castQ = null; v.order = null; v.recallT = 0; v.shield = 0;
     const killTeam = 1 - v.team;
     G.teams[killTeam].kills++;
     const assists = [];
@@ -348,7 +348,7 @@ function kill(G, v, src) {
     }
     if (v.kind === 'creep') shareXp(G, 1 - v.team, v.x, v.y, def.xp);
     else if (killer) shareXp(G, killer.team, v.x, v.y, def.xp);
-    G.events.push({ e: 'die', id: v.id, kind: v.kind, x: v.x, y: v.y });
+    G.events.push({ e: 'die', id: v.id, kind: v.kind, type: v.type, team: v.team, x: v.x, y: v.y });
   } else if (v.kind === 'tower') {
     const team = 1 - v.team;
     if (v.tier === 't2') G.teams[v.team].lostT2 = (G.teams[v.team].lostT2 || 0) + 1;
@@ -367,12 +367,13 @@ function stun(G, u, t) { if (u.kind === 'tower' || u.kind === 'core') return; u.
 function slow(G, u, amt, t) { u.slows = (u.slows || []).filter((s) => s.until > G.t); u.slows.push({ amt, until: G.t + t }); }
 
 // ================== 小兵、野怪 ==================
-function spawnCreep(G, team, lane, type) {
+function spawnCreep(G, team, lane, type, n = 0) {
   const T = G.T, d = T.creeps[type], pts = lanePts(T, lane, team);
   const grow = 1 + T.creeps.growPerMin * (G.t / 60);
-  const off = (G.rand() - 0.5) * 60;
-  const [x, y] = pointAlong(pts, 220 + G.rand() * 40);
-  return add(G, { kind: 'creep', type, team, lane, wp: 1, x: x + off, y: y - off, r: d.r, hp: d.hp * grow, maxHp: d.hp * grow, atk: d.atk * grow, cd: d.cd, range: d.range, speed: d.speed, armor: d.armor, atkT: 0.3 + G.rand() * 0.3, wind: 0, target: 0, stunT: 0, rootT: 0, slows: [], buffs: [], face: team ? -1 : 1, thinkT: G.rand() * 0.2 });
+  // 走路時左右錯開一點點，排成隊伍又不會疊在一起
+  const off = (n % 2 ? 1 : -1) * (type === 'heavy' ? 0 : type === 'ranged' ? 16 : 24);
+  const [x, y] = pointAlong(pts, 230);
+  return add(G, { kind: 'creep', type, team, lane, off, x, y, r: d.r, hp: d.hp * grow, maxHp: d.hp * grow, atk: d.atk * grow, cd: d.cd, range: d.range, speed: d.speed, armor: d.armor, atkT: 0.3 + G.rand() * 0.3, wind: 0, target: 0, stunT: 0, rootT: 0, slows: [], buffs: [], face: team ? -1 : 1, thinkT: G.rand() * 0.2, prio: 9, stuckT: 0, skip: 0, skipT: 0, help: 0, helpT: 0 });
 }
 function spawnWave(G) {
   const T = G.T, C = T.creeps; G.waveN++;
@@ -381,12 +382,14 @@ function spawnWave(G) {
     if (G.waveN % C.heavyEvery === 0) list.push('heavy');
     const r = G.teams[team].reinf[lane]; for (let i = 0; i < r; i++) list.push('heavy');
     G.teams[team].reinf[lane] = 0;
-    for (const ty of list) spawnCreep(G, team, lane, ty);
+    // 一隻接一隻走出來：近戰在前、大塊頭在中間、遠程在後面，走到前線就是一條隊伍
+    const rank = { melee: 0, heavy: 1, ranged: 2 };
+    list.sort((a, b) => rank[a] - rank[b]).forEach((ty, i) => G.spawnQ.push({ at: G.t + i * (C.spawnGap || 0), team, lane, ty, i }));
   }
   G.events.push({ e: 'wave', n: G.waveN });
 }
 function spawnCamp(G, c) {
-  const T = G.T; c.ids = [];
+  const T = G.T; c.ids = []; c.foes = new Map(); c.pat = 1; c.back = false; c.hitT = 0;
   for (const g of T.neutral[c.kind]) for (let i = 0; i < g.n; i++) {
     const d = T.neutral[g.u], a = (i / g.n) * Math.PI * 2 + c.i, rr = g.n > 1 ? 55 : 0;
     const e = add(G, { kind: 'neutral', type: g.u, team: 2, camp: c.i, hx: c.x + Math.cos(a) * rr, hy: c.y + Math.sin(a) * rr, x: c.x + Math.cos(a) * rr, y: c.y + Math.sin(a) * rr, r: d.r, hp: d.hp, maxHp: d.hp, atk: d.atk, cd: d.cd, range: d.range, speed: d.speed, armor: d.armor, atkT: 0, wind: 0, target: 0, aggro: 0, stunT: 0, rootT: 0, slows: [], buffs: [], face: 1 });
@@ -418,10 +421,11 @@ function doAttack(G, u, t, dt) {
   }
   if (dd > R) return false;
   if (Math.abs(t.x - u.x) > 2) u.face = t.x > u.x ? 1 : -1;
-  if (u.atkT <= 0 && u.stunT <= 0) { u.wind = Math.max(0.12, atkInterval(G, u) * 0.28); u.windT = u.wind; u.windTarget = t.id; G.events.push({ e: 'swing', id: u.id }); }
+  if (u.atkT <= 0 && u.stunT <= 0) { u.wind = Math.max(0.12, atkInterval(G, u) * 0.28); u.windT = u.wind; u.windTarget = t.id; G.events.push({ e: 'swing', id: u.id, tgt: t.id, w: +u.wind.toFixed(2) }); }
   return true;
 }
 function fireAt(G, u, t) {
+  u.hitOn = t.id; u.hitAt = G.t; // 小兵 AI 用：誰正在打誰
   let amt = u.atk, crit = false, extra = 0;
   if (u.kind === 'hero') {
     // 隱身打出第一下
@@ -513,6 +517,8 @@ export function whyCant(G, h, k) {
 // 施放技能（x, y：瞄準點；tid：點到的單位）
 export function cast(G, h, k, x, y, tid) {
   const why = whyCant(G, h, k);
+  // 上一招還在起手：先記著，出手後馬上接（連按才順）
+  if (h.casting && !why) { h.castQ = { k, x, y, tid }; return true; }
   if (why) { G.events.push({ e: 'err', id: h.id, why, k }); return false; }
   const L = h.skills[k], d = G.T.heroes[h.key][k];
   const R = d.range || 0;
@@ -556,12 +562,17 @@ function enemiesIn(G, team, x, y, r) {
 export { enemiesIn };
 function applyHit(G, h, e, d, L, extra = {}) {
   const dmg = lv(d.dmg, L);
-  if (dmg) damage(G, h, e, dmg, 'spell', { skill: true });
+  if (dmg) damage(G, h, e, dmg, 'spell', { skill: true, targeted: !!extra.targeted });
   if (e.dead || (e.kind === 'hero' && e.respawnT > 0)) return;
   if (d.stun) stun(G, e, lv(d.stun, L));
   if (d.slow) slow(G, e, d.slow, d.slowDur || 2);
   if (d.root) { e.rootT = Math.max(e.rootT || 0, lv(d.root, L)); G.events.push({ e: 'root', id: e.id, t: lv(d.root, L) }); }
   if (extra.knock) { const dx = e.x - extra.kx, dy = e.y - extra.ky, l = Math.hypot(dx, dy) || 1; for (let i = 0; i < 6; i++) tryMove(G, e, e.x + (dx / l) * extra.knock / 6, e.y + (dy / l) * extra.knock / 6); }
+}
+// 起手時間：要丟、要拍地、要抱人的招式先擺動作再出手（數值在 tuning.json 的 hero.castTime）；衝刺、瞬移、強化是馬上生效
+export function castTimeOf(T, d, k) {
+  const C = T.hero.castTime || {}; const c = C[d.type] || 0;
+  return c ? c + (k === 'R' ? C.ultExtra || 0 : 0) : 0;
 }
 function doCast(G, h, k, L, d, x, y, t, ux = 0, uy = 0) {
   h.mp -= lv(d.mp, L); h.cdT[k] = cdOf(G, h, k); h.pending = null; h.calmT = 0;
@@ -569,12 +580,34 @@ function doCast(G, h, k, L, d, x, y, t, ux = 0, uy = 0) {
   // 出手會現身
   if (d.type !== 'buff' || !d.invis) h.buffs = h.buffs.filter((b) => !b.invis);
   if (Math.abs(x - h.x) > 4) h.face = x > h.x ? 1 : -1;
-  G.events.push({ e: 'cast', id: h.id, k, x, y, type: d.type, hero: h.key, ult: k === 'R' });
+  G.events.push({ e: 'cast', id: h.id, k, x, y, type: d.type, hero: h.key, ult: k === 'R', ct: castTimeOf(G.T, d, k) });
+  h.wind = 0;
+  const ct = castTimeOf(G.T, d, k);
+  if (ct > 0) { h.casting = { k, L, x, y, tid: t ? t.id : 0, ux, uy, left: ct }; h.moving = false; return true; }
+  return release(G, h, k, L, d, x, y, t, ux, uy);
+}
+// 起手結束，真的放出來。起手中被暈不會取消（精力已經付了），只有倒下才會
+function stepCasting(G, h, dt) {
+  const c = h.casting; c.left -= dt; h.moving = false;
+  if (c.left > 1e-6) return;
+  h.casting = null;
+  const d = G.T.heroes[h.key][c.k];
+  let t = c.tid ? get(G, c.tid) : null;
+  if (d.type === 'target' && (!t || (t.kind === 'hero' && t.respawnT > 0))) {
+    t = pickNear(G, h, c.x, c.y, (d.range || 0) + h.r + 30, true);
+    if (!t) { h.cdT[c.k] = 0; h.mp = Math.min(h.maxMp, h.mp + lv(d.mp, c.L)); return; } // 目標先倒了：退還
+  }
+  G.events.push({ e: 'release', id: h.id, k: c.k });
+  release(G, h, c.k, c.L, d, t ? t.x : c.x, t ? t.y : c.y, t, c.ux, c.uy);
+  const q = h.castQ; h.castQ = null;
+  if (q) cast(G, h, q.k, q.x, q.y, q.tid);
+}
+function release(G, h, k, L, d, x, y, t, ux, uy) {
   switch (d.type) {
     case 'dash': {
       const len = Math.hypot(x - h.x, y - h.y) || 1, vx = (x - h.x) / len, vy = (y - h.y) / len;
       h.dash = { vx, vy, left: Math.max(len, d.range * 0.5), speed: 1500, hit: new Set(), k, L };
-      h.order = null; h.joy = null; h.wind = 0;
+      h.order = null; h.wind = 0; // 搖桿不清掉：手指還按著，衝完要繼續跑
       if (d.nextHit) h.nextHit = lv(d.nextHit, L);
       break;
     }
@@ -641,14 +674,14 @@ function doCast(G, h, k, L, d, x, y, t, ux = 0, uy = 0) {
       break;
     }
     case 'target': {
-      if (d.blinkTo) {
+      if (d.blinkTo != null) { // 數值檔寫 0（貼到身邊），不能只看真假，不然永遠不會撲過去
         const a = Math.atan2(h.y - t.y, h.x - t.x), rr = t.r + h.r + 8;
         let bx = t.x + Math.cos(a) * rr, by = t.y + Math.sin(a) * rr;
         if (blockedAt(G, bx, by)) { bx = t.x; by = t.y; }
         G.events.push({ e: 'blink', id: h.id, x0: h.x, y0: h.y, x: bx, y: by }); h.x = bx; h.y = by; h.path = [];
       }
       if (d.hits > 1) { h.combo = { tid: t.id, left: d.hits, next: 0, k, L }; }
-      else applyHit(G, h, t, d, L);
+      else applyHit(G, h, t, d, L, { targeted: true });
       h.order = { t: 'attack', id: t.id };
       break;
     }
@@ -736,7 +769,9 @@ export function step(G, dt, cmds = []) {
   for (const c of cmds) applyCmd(G, c);
   const T = G.T;
   if (G.t >= G.nextWave) { spawnWave(G); G.nextWave += T.creeps.every; }
+  if (G.spawnQ.length) G.spawnQ = G.spawnQ.filter((q) => { if (q.at > G.t) return true; spawnCreep(G, q.team, q.lane, q.ty, q.i); return false; });
   for (const c of G.camps) {
+    stepCamp(G, c, dt);
     const alive = c.ids.some((id) => get(G, id));
     if (!alive && c.ids.length && !c.respawnAt) c.respawnAt = G.t + T.neutral.respawn;
     if (c.respawnAt && G.t >= c.respawnAt) {
@@ -840,10 +875,11 @@ function stepHero(G, h, dt) {
     if (!t || (t.kind === 'hero' && t.respawnT > 0) || h.stunT > 0) h.combo = null;
     else {
       c.next -= dt;
-      if (c.next <= 0) { applyHit(G, h, t, T.heroes[h.key][c.k], c.L); G.events.push({ e: 'claw', id: h.id, tgt: t.id, x: t.x, y: t.y }); c.left--; c.next = T.heroes[h.key][c.k].hitGap || 0.2; if (c.left <= 0) h.combo = null; }
+      if (c.next <= 0) { applyHit(G, h, t, T.heroes[h.key][c.k], c.L, { targeted: true }); G.events.push({ e: 'claw', id: h.id, tgt: t.id, x: t.x, y: t.y }); c.left--; c.next = T.heroes[h.key][c.k].hitGap || 0.2; if (c.left <= 0) h.combo = null; }
       return;
     }
   }
+  if (h.casting) { stepCasting(G, h, dt); return; }
   if (h.stunT > 0) { h.moving = false; return; }
   // 等著要放的技能
   if (h.pending) {
@@ -895,68 +931,199 @@ function autoTarget(G, u, R) {
   return best;
 }
 
-const LEASH0 = { notice: 420, chase: 520, lane: 420 };
+// ---------- 小兵的腦袋 ----------
+// 每 0.25 秒想一次，照「優先順序」挑目標，只會換到更優先的，同級不換（才不會一直改變心意）：
+//   1 正在打我方英雄的敵方英雄（英雄被打會呼救，附近的小兵一起轉頭幫忙）
+//   2 正在打我方英雄的敵方小兵   3 正在打我方小兵的敵方小兵   4 正在打我方小兵的沙堡
+//   5 最近的敵方小兵   6 最近的建築   7 最近的敵方英雄
+// 用技能範圍掃到英雄不會引來小兵，普攻和指定目標的技能才會。
+const LEASH0 = { notice: 420, chase: 520, lane: 420, see: 520, help: 620, helpSec: 2.2, giveUp: 3 };
+const leashOf = (G) => ({ ...LEASH0, ...(G.T.creeps.leash || {}) }); // 瀏覽器還留著舊的數值檔時補上缺的
+
+// 英雄打英雄 → 被打的那一邊，附近的小兵過來幫忙
+function callForHelp(G, bad, victim) {
+  const LE = leashOf(G);
+  for (const c of G.ents) {
+    if (c.dead || c.kind !== 'creep' || c.team !== victim.team) continue;
+    if (d2(c.x, c.y, victim.x, victim.y) > LE.help * LE.help && d2(c.x, c.y, bad.x, bad.y) > LE.help * LE.help) continue;
+    // 已經有一個在追就追到底，不要兩個人輪流打就把小兵耍得團團轉
+    if (c.helpT > G.t && c.help !== bad.id) continue;
+    if (c.helpT <= G.t) c.thinkT = Math.min(c.thinkT, 0.05 + G.rand() * 0.15); // 大家幾乎同時轉頭，但有一點點先後
+    c.help = bad.id; c.helpT = G.t + LE.helpSec;
+  }
+}
+function creepPrio(G, c, e, dd, LE) {
+  const reach = dd < c.range + c.r + e.r + 170; // 太遠的不值得特地換過去
+  const busy = e.hitOn && G.t - e.hitAt < 1.6 ? G.byId.get(e.hitOn) : null;
+  const onMine = busy && !busy.dead && busy.team === c.team ? busy.kind : '';
+  if (e.kind === 'hero') {
+    if (c.stray) return 0;
+    if (c.help === e.id && c.helpT > G.t && dd < LE.chase) return 1;
+    return dd < LE.notice ? 7 : 0;
+  }
+  if (e.kind === 'creep') return reach && onMine === 'hero' ? 2 : reach && onMine === 'creep' ? 3 : 5;
+  if (e.kind === 'tower' || e.kind === 'core') return protectedBuilding(G, e) ? 0 : reach && onMine === 'creep' ? 4 : 6;
+  return 0;
+}
+function pickCreepTarget(G, c, cur, LE) {
+  let best = null, bp = cur ? c.prio : 9, bs = Infinity;
+  const crowd = new Map(); // 每個目標已經有幾個自己人圍著：太擠就挑旁邊那隻
+  if (c.range < 200) for (const o of G.ents) if (o !== c && !o.dead && o.kind === 'creep' && o.team === c.team && o.range < 200 && o.target) crowd.set(o.target, (crowd.get(o.target) || 0) + 1);
+  for (const e of G.ents) {
+    if (e.dead || e === cur || e.team === c.team || e.team === 2 || !(e.kind === 'creep' || e.kind === 'hero' || e.kind === 'tower' || e.kind === 'core')) continue;
+    if (e.id === c.skip && c.skipT > G.t) continue;
+    if (!targetable(G, c, e)) continue;
+    const dd = Math.sqrt(d2(c.x, c.y, e.x, e.y));
+    if (dd - e.r > LE.see && !(c.help === e.id && c.helpT > G.t)) continue;
+    const p = creepPrio(G, c, e, dd, LE);
+    if (!p || p > bp || (cur && p >= bp)) continue;
+    const s = dd - e.r + (e.kind === 'creep' ? Math.max(0, (crowd.get(e.id) || 0) - 1) * 70 : 0);
+    if (p < bp || s < bs) { bp = p; bs = s; best = e; }
+  }
+  if (best && bp === 1) G.events.push({ e: 'alert', id: c.id, x: c.x, y: c.y });
+  if (best) { c.target = best.id; c.prio = bp; c.stuckT = 0; c.slot = null; return best; }
+  return cur;
+}
+// 圍攻的站位：繞著目標排開，不擠成一團。遠程排在後面、也左右散開
+function creepSlot(G, c, t) {
+  const rad = c.range + c.r + t.r - 10, gap = (c.r * 2 + 8) / rad;
+  const base = Math.atan2(c.y - t.y, c.x - t.x), used = [];
+  for (const o of G.ents) if (o !== c && !o.dead && o.kind === 'creep' && o.team === c.team && o.target === t.id && o.slot != null && Math.abs(o.range - c.range) < 60) used.push(o.slot);
+  const diff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (let i = 0; i < 9; i++) {
+    const a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * gap;
+    if (blockedAt(G, t.x + Math.cos(a) * rad, t.y + Math.sin(a) * rad)) continue;
+    if (used.every((u) => diff(u, a) >= gap * 0.95)) return a;
+  }
+  return base;
+}
+// 小兵走路：朝目標點走，前面有自己人站著就從旁邊繞，不推人
+function creepWalk(G, c, x, y, dt) {
+  if (c.rootT > 0) return;
+  let dx = x - c.x, dy = y - c.y; const L = Math.hypot(dx, dy);
+  if (L < 3) { c.moving = false; return; }
+  dx /= L; dy /= L;
+  let ax = 0, ay = 0;
+  for (const o of c.near || []) {
+    if (o.dead || o === c) continue;
+    const ox = o.x - c.x, oy = o.y - c.y, dd = Math.hypot(ox, oy) || 1, room = c.r + o.r + 16;
+    const ahead = (ox * dx + oy * dy) / dd;
+    if (dd > room || ahead < 0.25 || L < dd) continue;
+    const side = (dx * oy - dy * ox) > 0 || ((dx * oy === dy * ox) && c.id % 2) ? -1 : 1, w = (1 - dd / room) * 1.6 + 0.35;
+    ax += -dy * side * w; ay += dx * side * w;
+  }
+  dx += ax; dy += ay; const n = Math.hypot(dx, dy) || 1;
+  // 轉彎要圓一點，不要一格一格折來折去
+  const k = Math.min(1, dt * 12); c.dx = (c.dx ?? dx / n) + (dx / n - (c.dx ?? dx / n)) * k; c.dy = (c.dy ?? dy / n) + (dy / n - (c.dy ?? dy / n)) * k;
+  const sp = Math.min(speedOf(G, c) * dt, L);
+  tryMove(G, c, c.x + c.dx * sp, c.y + c.dy * sp);
+  if (Math.abs(c.dx) > 0.15) c.face = c.dx > 0 ? 1 : -1;
+  c.moving = true;
+}
+// 人在路上的哪裡（走了多遠）：打完架直接回到最近的路上往前走，不會回頭找轉彎點
+function laneProgress(pts, x, y) {
+  let best = Infinity, at = 0, acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], vx = pts[i][0] - ax, vy = pts[i][1] - ay, L = Math.hypot(vx, vy) || 1;
+    const k = clamp(((x - ax) * vx + (y - ay) * vy) / (L * L), 0, 1), dd = d2(x, y, ax + vx * k, ay + vy * k);
+    if (dd < best) { best = dd; at = acc + k * L; }
+    acc += L;
+  }
+  return at;
+}
 function stepCreep(G, c, dt) {
   c.atkT -= dt;
-  if (c.stunT > 0) { c.stunT -= dt; c.wind = 0; return; }
+  if (c.stunT > 0) { c.stunT -= dt; c.wind = 0; c.moving = false; return; }
   if (c.rootT > 0) c.rootT -= dt;
   c.thinkT -= dt;
+  const LE = leashOf(G);
   let t = get(G, c.target);
-  if (t && (!targetable(G, c, t) || d2(c.x, c.y, t.x, t.y) > 900 * 900)) { t = null; c.target = 0; }
-  const LE = G.T.creeps.leash || LEASH0; // 瀏覽器還留著舊的數值檔時用這組，不要整場壞掉
-  if (c.thinkT <= 0) {
+  if (c.target && (!t || !targetable(G, c, t) || d2(c.x, c.y, t.x, t.y) > 900 * 900)) { t = null; c.target = 0; c.prio = 9; c.slot = null; if (c.wind <= 0) c.thinkT = 0; } // 目標倒了馬上找下一個
+  if (c.thinkT <= 0 && !(t && c.wind > 0)) { // 手已經舉起來就打完這一下再想
     c.thinkT = 0.25;
-    // 追英雄只追一小段：人跑遠了、或自己離開路太遠，就放手回路上（不然會一路追進人家的沙浴池）
+    c.near = G.ents.filter((o) => o !== c && !o.dead && o.kind === 'creep' && o.team === c.team && d2(o.x, o.y, c.x, c.y) < 140 * 140);
     c.stray = distToPoly(G.T.lanes[c.lane].pts, c.x, c.y) > LE.lane;
-    if (t && t.kind === 'hero' && (c.stray || d2(c.x, c.y, t.x, t.y) > LE.chase * LE.chase)) { t = null; c.target = 0; }
-    // 有英雄在附近打我方英雄 → 改打他
-    let best = null, bs = Infinity;
-    for (const e of G.ents) {
-      if (e.dead || e.team === c.team || e.team === 2 || !(e.kind === 'creep' || e.kind === 'hero' || e.kind === 'tower' || e.kind === 'core')) continue;
-      if (!targetable(G, c, e)) continue;
-      const dd = Math.sqrt(d2(c.x, c.y, e.x, e.y));
-      if (dd > 560) continue;
-      let s = dd;
-      if (e.kind === 'hero') {
-        const bully = e.hotT && G.t - e.hotT < 2;
-        // 離開路太遠時不找英雄；平常要夠近才盯上（比放手的距離短，才不會放了又追）
-        if (c.stray || (!bully && dd > LE.notice)) continue;
-        s += bully ? -200 : 260;
-      }
-      if (e.kind === 'tower' || e.kind === 'core') s += 120;
-      if (s < bs) { bs = s; best = e; }
+    if (t && t.kind === 'hero') {
+      // 追英雄只追一小段：人跑遠了、或自己離開路太遠，就放手回路上
+      if (c.stray || d2(c.x, c.y, t.x, t.y) > LE.chase * LE.chase) { t = null; c.target = 0; c.prio = 9; }
+      else if (c.prio === 1 && c.helpT <= G.t) c.prio = 7; // 他停手了：變回最不重要的目標，旁邊有小兵就回去打小兵
     }
-    if (best && (!t || (t.kind !== 'hero' && best.kind === 'hero' && bs < 0) || (t.kind === 'tower' && best.kind !== 'tower'))) { c.target = best.id; t = best; }
+    // 追了好一陣子都打不到：先放棄這個，找別的
+    if (t && c.stuckT > LE.giveUp) { c.skip = t.id; c.skipT = G.t + 3; t = null; c.target = 0; c.prio = 9; }
+    // 正在拆沙堡時不理呼救，專心拆
+    const sieging = t && (t.kind === 'tower' || t.kind === 'core') && d2(c.x, c.y, t.x, t.y) <= attackRange(G, c, t) ** 2;
+    if (sieging && c.help) c.helpT = 0;
+    t = pickCreepTarget(G, c, t, LE);
+    if (t && c.slot == null) c.slot = creepSlot(G, c, t);
   }
   if (t) {
-    if (!doAttack(G, c, t, dt)) { c.wind = 0; stepToward(G, c, t.x, t.y, dt, c.range + c.r + t.r - 8); }
+    const rad = c.range + c.r + t.r - 10, a = c.slot ?? Math.atan2(c.y - t.y, c.x - t.x);
+    const inR = d2(c.x, c.y, t.x, t.y) <= attackRange(G, c, t) ** 2;
+    // 打得到了，但跟旁邊的人疊在一起：再挪一下站到自己的位置（最多挪 0.8 秒就開打）
+    if (inR && c.wind <= 0 && c.atkT <= 0.35 && (c.fixT || 0) < 0.8 && (c.near || []).some((o) => !o.dead && !o.moving && o.id < c.id && d2(o.x, o.y, c.x, c.y) < ((c.r + o.r) * 0.95) ** 2)) {
+      c.fixT = (c.fixT || 0) + dt; creepWalk(G, c, t.x + Math.cos(a) * rad, t.y + Math.sin(a) * rad, dt); return;
+    }
+    if (doAttack(G, c, t, dt)) { c.moving = false; c.stuckT = 0; return; }
+    c.fixT = 0; c.wind = 0; c.stuckT += dt;
+    creepWalk(G, c, t.x + Math.cos(a) * rad, t.y + Math.sin(a) * rad, dt);
     return;
   }
-  c.wind = 0;
-  const pts = lanePts(G.T, c.lane, c.team);
-  const [wx, wy] = pts[Math.min(c.wp, pts.length - 1)];
-  if (d2(c.x, c.y, wx, wy) < 130 * 130 && c.wp < pts.length - 1) c.wp++;
-  stepToward(G, c, wx, wy, dt, 10);
+  c.wind = 0; c.fixT = 0;
+  const pts = lanePts(G.T, c.lane, c.team), at = laneProgress(pts, c.x, c.y);
+  const [x0, y0] = pointAlong(pts, at + 150), [x1, y1] = pointAlong(pts, at + 190);
+  const l = Math.hypot(x1 - x0, y1 - y0);
+  if (l < 1) creepWalk(G, c, x1, y1, dt); else creepWalk(G, c, x0 - ((y1 - y0) / l) * c.off, y0 + ((x1 - x0) / l) * c.off, dt);
 }
 
-function stepNeutral(G, n, dt) {
-  n.atkT -= dt;
-  if (n.stunT > 0) { n.stunT -= dt; n.wind = 0; return; }
-  if (n.rootT > 0) n.rootT -= dt;
-  const far = d2(n.x, n.y, n.hx, n.hy) > G.T.neutral.leash ** 2;
-  let t = get(G, n.aggro);
-  if (t && (t.kind === 'hero' && t.respawnT > 0)) t = null;
-  if (far || !t) {
-    n.aggro = 0;
-    // 回家並補血
-    if (stepToward(G, n, n.hx, n.hy, dt, 6)) { n.hp = Math.min(n.maxHp, n.hp + n.maxHp * 0.25 * dt); n.moving = false; }
-    else n.hp = Math.min(n.maxHp, n.hp + n.maxHp * 0.1 * dt);
-    n.wind = 0;
+// ---------- 野怪的腦袋 ----------
+// 整個營地共用一份「耐心」：被引出地盤、或打一打人跑掉，耐心就一直掉，掉完全體回家補血、不再理人。
+function provoke(G, n, h) {
+  const c = G.camps[n.camp]; if (!c) return;
+  // 回家路上又被打：已經回到地盤裡才會再回頭打（在外面打它沒用，不能一路風箏）
+  if (c.back) { if (d2(n.x, n.y, c.x, c.y) > (G.T.neutral.leash * 0.5) ** 2) return; c.back = false; c.pat = 0.5; }
+  if (!c.foes.size) for (const id of c.ids) { const o = get(G, id); if (o) o.wakeT = o === n ? 0 : 0.12 + G.rand() * 0.2; } // 被打的先跳起來，同伴慢半拍
+  if (!c.foes.size) G.events.push({ e: 'alert', id: n.id, x: n.x, y: n.y });
+  c.foes.set(h.id, G.t); c.hitT = G.t;
+}
+function stepCamp(G, c, dt) {
+  if (!c.foes.size) {
+    // 全部走回家了才算重來
+    if (c.back || c.pat < 1) { if (c.ids.every((id) => { const n = get(G, id); return !n || d2(n.x, n.y, n.hx, n.hy) < 20 * 20; })) { c.back = false; c.pat = 1; } }
     return;
   }
-  // 同一營地一起反擊
-  for (const id of G.camps[n.camp].ids) { const o = get(G, id); if (o && !o.aggro) o.aggro = t.id; }
-  if (!doAttack(G, n, t, dt)) { n.wind = 0; stepToward(G, n, t.x, t.y, dt, n.range + n.r + t.r - 8); }
+  const mates = c.ids.map((id) => get(G, id)).filter(Boolean);
+  if (!mates.length) { c.foes.clear(); return; }
+  for (const id of [...c.foes.keys()]) { const h = get(G, id); if (!h || h.respawnT > 0) c.foes.delete(id); }
+  const out = Math.max(...mates.map((n) => Math.hypot(n.x - c.x, n.y - c.y))) / G.T.neutral.leash;
+  const calm = G.t - c.hitT;
+  if (out > 0.75) c.pat -= dt * (0.35 + Math.max(0, out - 0.75) * 3); // 離家越遠掉越快
+  else if (calm > 3) c.pat -= dt * 0.4;
+  else c.pat = Math.min(1, c.pat + dt * 0.25);
+  if (c.pat <= 0 || !c.foes.size) { c.back = true; c.foes.clear(); for (const n of mates) { n.aggro = 0; n.wind = 0; } }
+}
+function stepNeutral(G, n, dt) {
+  n.atkT -= dt;
+  if (n.stunT > 0) { n.stunT -= dt; n.wind = 0; n.moving = false; return; }
+  if (n.rootT > 0) n.rootT -= dt;
+  const c = G.camps[n.camp];
+  if (!c.foes.size) {
+    n.aggro = 0; n.wind = 0;
+    // 回家並補血：走路時慢慢補，到家快快補
+    if (stepToward(G, n, n.hx, n.hy, dt * (c.back ? 1.25 : 1), 6)) { n.hp = Math.min(n.maxHp, n.hp + n.maxHp * 0.25 * dt); n.moving = false; }
+    else n.hp = Math.min(n.maxHp, n.hp + n.maxHp * 0.06 * dt);
+    return;
+  }
+  if (n.wakeT > 0) { n.wakeT -= dt; return; }
+  // 打最近的那個；要明顯比較近才換人
+  let t = get(G, n.aggro); if (t && !c.foes.has(t.id)) t = null;
+  if (n.wind <= 0) {
+    let bd = t ? Math.sqrt(d2(n.x, n.y, t.x, t.y)) - 90 : Infinity;
+    for (const id of c.foes.keys()) { const h = get(G, id); if (!h || h === t || invisible(h)) continue; const dd = Math.sqrt(d2(n.x, n.y, h.x, h.y)); if (dd < bd) { bd = dd; t = h; } }
+  }
+  if (!t || invisible(t)) { n.aggro = 0; n.wind = 0; n.moving = false; return; }
+  n.aggro = t.id;
+  if (doAttack(G, n, t, dt)) n.moving = false;
+  else { n.wind = 0; stepToward(G, n, t.x, t.y, dt, n.range + n.r + t.r - 8); }
 }
 
 function stepTower(G, tw, dt) {
@@ -973,7 +1140,8 @@ function stepTower(G, tw, dt) {
     for (const e of G.ents) {
       if (e.dead || e.team === tw.team || e.team === 2 || !(e.kind === 'creep' || e.kind === 'hero')) continue;
       if (!inR(e)) continue;
-      const s = d2(tw.x, tw.y, e.x, e.y) + (e.kind === 'hero' ? 1e6 : 0);
+      // 先打大塊頭，再打近戰、遠程，最後才是英雄；同一種挑最近的
+      const s = d2(tw.x, tw.y, e.x, e.y) + (e.kind === 'hero' ? 4e6 : e.type === 'heavy' ? 0 : e.type === 'melee' ? 1e6 : 2e6);
       if (s < bs) { bs = s; best = e; }
     }
     if (best) { t = best; tw.target = best.id; }
