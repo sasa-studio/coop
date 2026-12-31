@@ -1,0 +1,22 @@
+# 今天不放晴（nosun/）的 PR 自動檢查：規則、撕卡、五種玩家代打的勝率。不開瀏覽器，約半分鐘。
+name: 今天不放晴檢查
+on:
+  pull_request:
+    paths:
+      - 'nosun/**'
+      - '.github/workflows/nosun-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: nosun-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node nosun/tests/sim_test.mjs 0 & a=$!; node nosun/tests/sim_test.mjs 1 & b=$!; node nosun/tests/sim_test.mjs 2 && wait $a && wait $b

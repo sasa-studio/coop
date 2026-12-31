@@ -105,6 +105,13 @@
   單拍一段或一張截圖、找精彩鏡頭看 `tools/film.cjs` 開頭；`tools/cut.cjs` 負責接片、上字幕、用遊戲自己的音效程式重算聲音。改過規則或數值後，同一秒的畫面會不一樣，要重新 `scan`。
 - 認真版試玩：`HARD=1 node return/tests/playtest.cjs desk tiger`。電腦版（Windows）外殼在 sasa-studio 的 `products/return-steam/`，它會檢查 index.html 的網路字型、計數、LINE 小卡各剛好一處。
 
+## 今天不放晴（nosun/，反生存玩法原型）
+網址 https://sasa-games.web.app/nosun/ 。反過來玩的生存遊戲：電腦扮演想活到天亮的沙沙、米米、石石，玩家當天氣妖怪，丟怪把他趕回家。一局最多 150 秒。原型先不給搜尋引擎收錄（`noindex`）。正本就在這裡。
+- 兩個核心：妖怪被打倒會掉寶石、餵他升級（亂丟等於幫他練功）；他升級抽三張卡時，玩家撕掉一張，那張的背面變成自己的強化。
+- 規則 `js/sim.js`（不碰畫面、固定種子可重播，主角的走位在 `think()`）；數值、三位主角的個性、卡片、台詞在 `data/game.json`（改超過 2 倍要在 PR 列出）；畫面 `js/render.js`，場地借 `survive/js/scene.js`、圖借 `survive/assets/`，改那邊的檔名會影響這裡。
+- 測試：`node nosun/tests/sim_test.mjs [0-2]`（規則＋五種玩家代打，發呆一定輸、只丟便宜怪不能常贏、會看時機要能贏）；`node nosun/tests/balance.mjs 20 0`（勝率表）；`SPEED=3 node nosun/tests/play.cjs phone|small|land|desk 0`（真的開瀏覽器打一局，截圖在 /tmp）。
+- 計數代號：nosunv 進站、nosun 開始、nosunclear 趕走第三位。改 `js/`、`data/`、`style.css` 後所有 `?v=` 一起加一號。
+
 ## 沙沙寫天氣（skywrite/，試玩版）
 網址 https://sasa-games.web.app/skywrite/ 。在起霧的玻璃上寫「火日雨雷風冰」，寫什麼就來什麼天氣，八波打到颱風眼。單人、免登入、手機直拿橫拿都可以。正本就在這裡。試玩版先不給搜尋引擎收錄（`noindex`），正式推出時拿掉並加進 `sitemap.xml`。
 - 辨識：`skywrite/js/recognize.js`，在手機上比對筆畫，不連網、不用 AI。`js/decide.js` 決定直接放、讓玩家二選一、還是請他重寫，以及停筆多久算寫完。加新字：把筆畫放進 `data/glyphs.json`（來自 npm `hanzi-writer-data` 的 medians，y 要改成 900−y），再跑辨識測試看會不會跟別的字搞混。

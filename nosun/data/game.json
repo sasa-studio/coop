@@ -1,0 +1,40 @@
+{
+ "arena": { "tall": { "w": 720, "h": 900 }, "wide": { "w": 1180, "h": 600 } },
+ "time": 150,
+ "ink": { "max": 10, "start": 5, "regen": 0.62, "late": 1.1 }, "lateHp": 0.7,
+ "rage": { "need": 60, "grow": 1.35, "kill": 0.6 },
+ "safe": 135, "land": 0.6, "maxMobs": 90,
+ "hero": { "xp0": 7, "xpStep": 6, "xpGrow": 1.12, "gemSec": 14, "healFirst": 14, "healEvery": 20, "healWarn": 3, "heal": 18, "hurtCd": 0.45, "gap": 4 },
+ "mobs": {
+  "slime": { "name": "水滴仔", "short": "水滴", "cost": 2, "n": 4, "hp": 10, "sp": 82, "dmg": 3, "r": 17, "xp": 1, "tip": "一次四隻，便宜。被打死會掉寶石餵他" },
+  "thief": { "name": "寶石小偷", "short": "小偷", "cost": 2, "n": 1, "hp": 30, "sp": 165, "dmg": 0, "r": 19, "xp": 2, "life": 14, "eat": 0.4, "tip": "搶走地上的寶石和補血菇，變成你的雨水" },
+  "hail": { "name": "冰雹衝衝", "short": "冰雹", "cost": 3, "n": 1, "hp": 46, "sp": 70, "dmg": 13, "r": 22, "xp": 3, "aim": 0.75, "rush": 620, "rushT": 0.55, "rest": 1.5, "tip": "瞄準一下，直線撞過去。離遠一點丟更準" },
+  "cloud": { "name": "雷雲", "short": "雷雲", "cost": 4, "n": 1, "hp": 46, "sp": 24, "dmg": 12, "r": 24, "xp": 3, "every": 2.3, "warn": 0.85, "zone": 62, "tip": "站著打雷，打他等一下會到的地方" },
+  "swirl": { "name": "旋風", "short": "旋風", "cost": 3, "n": 1, "hp": 0, "sp": 30, "dmg": 0, "r": 26, "xp": 0, "life": 5, "pull": 150, "reach": 240, "tip": "把他吸住。打不死，也不會掉寶石" },
+  "fog": { "name": "大霧", "short": "大霧", "cost": 3, "n": 1, "hp": 0, "sp": 34, "dmg": 0, "r": 26, "xp": 0, "life": 7, "reach": 150, "blind": 0.42, "slow": 0.78, "tip": "霧裡他看不遠、也跑不快。打不死" },
+  "heat": { "name": "熱浪大個", "short": "熱浪", "cost": 6, "n": 1, "hp": 180, "sp": 50, "dmg": 14, "r": 36, "xp": 8, "aura": 104, "burn": 4, "tip": "很耐打，靠近他就一直燙" },
+  "eye": { "name": "颱風眼", "short": "颱風眼", "cost": 0, "n": 1, "hp": 0, "sp": 120, "dmg": 13, "r": 52, "xp": 0, "life": 8, "pull": 70, "reach": 300, "tip": "怒氣滿了才能放。追著他撞 8 秒" }
+ },
+ "perks": {
+  "count": { "a": "多丟一顆瓜子", "b": "水滴仔一次多一隻", "icon": "icon_seed", "mob": "slime", "max": 3 },
+  "power": { "a": "瓜子更痛", "b": "妖怪都更耐打", "icon": "icon_mushroom", "mob": "heat", "max": 3 },
+  "rate": { "a": "丟得更快", "b": "雨水回得更快", "icon": "icon_feather", "mob": "slime", "max": 3 },
+  "ring": { "a": "橡實繞著轉", "b": "冰雹衝更遠", "icon": "pickup_acorn", "mob": "hail", "max": 3 },
+  "thunder": { "a": "定時放電", "b": "雷雲多打一道", "icon": "icon_thunder", "mob": "cloud", "max": 3 },
+  "speed": { "a": "跑得更快", "b": "妖怪都跑更快", "icon": "icon_tail", "mob": "thief", "max": 3 },
+  "regen": { "a": "自己慢慢回血", "b": "補血菇變得很小顆", "icon": "icon_pillow", "mob": "thief", "max": 2 },
+  "dash": { "a": "翻滾好得更快", "b": "旋風和颱風眼吸更大力", "icon": "icon_leaf", "mob": "swirl", "max": 2 },
+  "armor": { "a": "毛變厚，比較不痛", "b": "妖怪打人都更痛", "icon": "icon_fluff", "mob": "hail", "max": 3 },
+  "magnet": { "a": "撿寶石撿更遠", "b": "小偷搬回更多雨水", "icon": "pickup_magnet", "mob": "thief", "max": 2 }
+ },
+ "levels": [
+  { "id": "sasa", "name": "沙沙", "stage": "forest", "tag": "新手，看到寶石就走過去", "deck": ["slime", "thief", "hail", "cloud"], "hp": 118, "sp": 126, "dmg": 10, "cd": 0.55, "range": 215, "react": 0.34, "fear": 78, "greed": 1.5, "healAt": 0.6, "dashCd": 6.5, "dodge": 0.4, "like": { "magnet": 3, "count": 2, "regen": 2 } },
+  { "id": "mimi", "name": "米米", "stage": "trail", "tag": "什麼都想囤，補血菇一定去搶", "deck": ["slime", "thief", "hail", "cloud", "swirl", "fog"], "hp": 88, "sp": 132, "dmg": 9.5, "cd": 0.5, "range": 225, "react": 0.24, "fear": 95, "greed": 1.7, "healAt": 0.85, "dashCd": 5, "dodge": 0.55, "like": { "count": 3, "magnet": 2, "ring": 2, "armor": 2 } },
+  { "id": "shishi", "name": "石石", "stage": "roof", "tag": "高手，很會閃，只在快不行時補血", "deck": ["slime", "thief", "hail", "cloud", "swirl", "fog", "heat"], "hp": 122, "sp": 152, "dmg": 10, "cd": 0.5, "range": 235, "react": 0.14, "fear": 112, "greed": 1, "healAt": 0.42, "dashCd": 3.8, "dodge": 0.78, "like": { "power": 3, "dash": 3, "thunder": 2, "rate": 2 } }
+ ],
+ "say": {
+  "sasa": { "idle": ["今天好像會放晴", "好安靜喔", "等一下想去沙浴"], "gem": ["那個亮亮的，想要", "寶石耶"], "flee": ["太多了太多了", "先跑先跑"], "heal": ["有菇，我要吃", "先補一下"], "fight": ["一隻一隻來", "看我的瓜子"], "hurt": ["好痛喔", "欸"], "fog": ["看不到了"], "pull": ["走不動"], "lvl": ["我變厲害了"], "gone": ["我的菇呢"], "win": "沙沙曬到太陽了。明天再來攔一次吧。", "lose": "沙沙想了想，今天先回家睡覺。" },
+  "mimi": { "idle": ["先數一下存糧", "還剩兩份點心"], "gem": ["囤起來", "都是我的"], "flee": ["抱著瓜子先跑", "這邊不行"], "heal": ["菇我也要囤", "那顆是我的"], "fight": ["瓜子給你吃", "來啊"], "hurt": ["我的點心", "唉唷"], "fog": ["存糧在哪裡"], "pull": ["不要吸我的瓜子"], "lvl": ["又多囤一招"], "gone": ["誰拿走了"], "win": "米米囤到一整天的太陽。", "lose": "米米把剩下的瓜子抱好，回家了。" },
+  "shishi": { "idle": ["太安靜了", "等著"], "gem": ["順路"], "flee": ["換位置", "退"], "heal": ["補一下"], "fight": ["下一個", "看到了"], "hurt": ["嗯", "失誤"], "fog": ["聽聲音"], "pull": ["麻煩"], "lvl": ["可以"], "gone": ["算了"], "win": "石石看了一眼天空。「晴了。」", "lose": "石石點點頭。「做得好。」然後走了。" }
+ }
+}
