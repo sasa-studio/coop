@@ -55,7 +55,7 @@ const exposure = (p) => Math.max(0.06, 1 - (p.top ? 0.55 : 0) - (p.pants ? 0.2 :
 const W = 400, H = 720;
 const INK = '#3b2a20';
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d', { alpha: false }); // 每一格都整張畫滿，不用透明，貼圖比較快
+let ctx = cv.getContext('2d', { alpha: false }); // 每一格都整張畫滿，不用透明，貼圖比較快
 let view = { s: 1, ox: 0, oy: 0, dpr: 1 };
 const pace = new Pace();
 // 下方動作區（進度點、指示、大按鈕）放在哪：平常跟場景同一個比例；手機橫拿場景縮得很小，就搬到右邊空位放大，大拇指才好按
@@ -281,7 +281,8 @@ function draw() {
   drawLight();
   if (G.green) drawHonk();
   drawReflection();
-  drawScooter();
+  const seat = Math.round(Math.max(0, G.seat.value) * 60) / 60;
+  baked('scooter', [G.scene, G.round, G.step, seat, !!G.parts.noHelmet, !!doing('pants')], [180, 238, 344, 202], () => drawScooter(seat));
   drawSasa();
   // 完成一步的小星星
   for (const f of G.fx) {
@@ -309,6 +310,20 @@ function draw() {
   if (G.flash > 0) { world(); ctx.fillStyle = `rgba(255,255,255,${G.flash})`; ctx.fillRect(-2000, -400, W + 4000, H + 1000); }
 }
 
+// 沒在動的東西先畫好存起來，每一格只貼圖（沒有顯示卡加速的電腦差很多）。
+// key 變了才重畫；box＝世界座標的範圍 [x, y, 寬, 高]；scale 記在 key 裡，轉向、降畫質會自己重畫
+const layers = {};
+function baked(name, key, [x, y, w, h], fn) {
+  const S = view.s * view.dpr, k = `${key}|${S}`;
+  const l = layers[name] || (layers[name] = { c: document.createElement('canvas'), key: '' });
+  if (l.key !== k) {
+    l.key = k; l.c.width = Math.ceil(w * S); l.c.height = Math.ceil(h * S);
+    const main = ctx; ctx = l.c.getContext('2d'); ctx.setTransform(S, 0, 0, S, -x * S, -y * S);
+    try { fn(); } finally { ctx = main; }
+  }
+  ctx.drawImage(l.c, x, y, l.c.width / S, l.c.height / S);
+}
+
 // 一團往外淡掉的光（先畫好存起來，每一格只貼圖）
 const glows = {};
 function glow(x, y, rx, ry, rgb, a) {
@@ -323,15 +338,17 @@ const lampRgb = () => (G.green ? '91,222,130' : '255,92,76');
 // 路燈、紅綠燈照在濕馬路上的光、雨打出來的漣漪（房子和馬路是手繪背景）
 function drawStreet() {
   // 路燈：燈柱在左邊，光灑在沙沙身上
+  baked('lamp', '', [-32, 90, 268, 364], () => {
   const cone = ctx.createLinearGradient(0, 120, 0, 450);
   cone.addColorStop(0, 'rgba(255,222,150,.34)'); cone.addColorStop(1, 'rgba(255,222,150,0)');
   ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(54, 122); ctx.lineTo(84, 122); ctx.lineTo(232, 450); ctx.lineTo(-30, 450); ctx.closePath(); ctx.fill();
-  glow(hxOf(), GROUND + 2, 130, 22, '255,214,140', 0.42);
   const pole = ctx.createLinearGradient(11, 0, 20, 0); pole.addColorStop(0, '#1c202c'); pole.addColorStop(0.45, '#56607a'); pole.addColorStop(1, '#1c202c');
   ctx.fillStyle = pole; ctx.fillRect(11, 120, 9, ROAD - 116); rr(5, ROAD - 8, 21, 12, 4); ctx.fillStyle = '#232838'; ctx.fill();
   ctx.beginPath(); ctx.moveTo(15, 124); ctx.quadraticCurveTo(16, 102, 44, 106); ctx.lineTo(62, 110); stroke(6, '#2a3042');
   rr(46, 106, 44, 14, 7); ctx.fillStyle = '#2a3042'; ctx.fill();
   rr(53, 115, 30, 8, 4); ctx.fillStyle = '#ffe9b0'; ctx.fill(); glow(68, 120, 40, 26, '255,226,160', 0.8);
+  });
+  glow(hxOf(), GROUND + 2, 130, 22, '255,214,140', 0.42);
   // 紅綠燈的顏色映在地上，一路往下拖長
   const rgb = lampRgb(), lx = G.green ? 366 : 326;
   glow(lx, 470, 34, 110, rgb, 0.5);
@@ -396,7 +413,7 @@ function drawHonk() {
 }
 
 // 機車（側面，車頭朝右，停在沙沙後面）。坐墊掀開時往前翹，置物箱裡看得到還沒拿的雨衣。
-function drawScooter() {
+function drawScooter(open) {
   const DARK = '#2b2b33';
   // 烤漆：上面受路燈的光、下面暗下去
   const BODY = ctx.createLinearGradient(0, 314, 0, 402); BODY.addColorStop(0, '#f79a5c'); BODY.addColorStop(0.4, '#e57138'); BODY.addColorStop(1, '#b14c20');
@@ -439,7 +456,6 @@ function drawScooter() {
   // 脫下來的安全帽掛在後照鏡上
   if (G.parts.noHelmet) drawHelmet(356, 286, 0.62, 0.35);
   // 坐墊：用彈簧掀開、蓋上（蓋到底就停，不會穿進車身）；掀開以後看得到置物箱
-  const open = Math.max(0, G.seat.value);
   if (open > 0.15) {
     ctx.fillStyle = '#1c1714'; ctx.beginPath(); ctx.ellipse(SEAT.x, 345, 42, 6, 0, 0, 7); ctx.fill();
     // 還沒拿出來的雨衣、雨褲（第三晚沒有「拿出雨褲」這一步，開始穿褲管就算拿走了）
@@ -479,20 +495,8 @@ function popped(part, u, v, fn) {
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); fn(); ctx.restore();
 }
 
-function drawSasa() {
-  const c = COAT[G.round], p = G.parts, two = twoPiece();
-  const [hx] = P(0.455, 0);
-  // 影子、腳邊的積水（越濕越大攤）
-  glow(hx - 16, GROUND + 13, 96, 15, '255,206,138', 0.3);   // 路燈映在濕地上
-  ctx.fillStyle = 'rgba(14,16,30,.3)'; ctx.beginPath(); ctx.ellipse(hx + 6, GROUND + 3, 74, 11, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(12,14,26,.5)'; ctx.beginPath(); ctx.ellipse(hx, GROUND, 48, 6, 0, 0, 7); ctx.fill();   // 貼著腳底的那一小塊最深
-  if (G.wet > 0.15) { ctx.fillStyle = 'rgba(150,200,255,.3)'; ctx.beginPath(); ctx.ellipse(hx + 2, GROUND + 4, 30 + G.wet * 52, 5 + G.wet * 5, 0, 0, 7); ctx.fill(); }
-  // 整隻跟著彈簧壓扁、拉長（以腳底為中心）
-  const sq = Math.max(-0.08, Math.min(0.08, G.bob.value * 0.012));
-  ctx.save(); ctx.translate(hx, GROUND); ctx.scale(1 / Math.sqrt(1 + sq), 1 + sq); ctx.translate(-hx, -GROUND);
-  const sway = Math.sin(G.t * 3) * 1.2;
-  ctx.translate(0, sway);
-  const im = imgs[G.face] || imgs.hi2;
+// 沙沙的身體、雨褲、鞋套、上衣、安全帽
+function drawBody(c, p, two, im) {
   // 雨褲、鞋套、上衣（由下往上蓋）。正在穿的那一件跟著手上的動作一點一點穿上去：褲子往上拉、鞋套套進去、拉鍊由下往上
   const pantsK = p.pants ? 1 : doing('pants');
   ctx.save();
@@ -511,6 +515,26 @@ function drawSasa() {
   }
   if (p.top) popped('top', 0.45, 0.7, () => (two ? drawJacket(c, p.zip ? 1 : doing('zip')) : drawPoncho(c)));
   if (!p.noHelmet) popped('helmet', 0.455, 0.2, () => drawHelmet(...P(0.455, 0.2), SZ / 196));
+}
+function drawSasa() {
+  const c = COAT[G.round], p = G.parts, two = twoPiece();
+  const [hx] = P(0.455, 0);
+  // 影子、腳邊的積水（越濕越大攤）
+  glow(hx - 16, GROUND + 13, 96, 15, '255,206,138', 0.3);   // 路燈映在濕地上
+  ctx.fillStyle = 'rgba(14,16,30,.3)'; ctx.beginPath(); ctx.ellipse(hx + 6, GROUND + 3, 74, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(12,14,26,.5)'; ctx.beginPath(); ctx.ellipse(hx, GROUND, 48, 6, 0, 0, 7); ctx.fill();   // 貼著腳底的那一小塊最深
+  if (G.wet > 0.15) { ctx.fillStyle = 'rgba(150,200,255,.3)'; ctx.beginPath(); ctx.ellipse(hx + 2, GROUND + 4, 30 + G.wet * 52, 5 + G.wet * 5, 0, 0, 7); ctx.fill(); }
+  // 整隻跟著彈簧壓扁、拉長（以腳底為中心）
+  const sq = Math.max(-0.08, Math.min(0.08, G.bob.value * 0.012));
+  ctx.save(); ctx.translate(hx, GROUND); ctx.scale(1 / Math.sqrt(1 + sq), 1 + sq); ctx.translate(-hx, -GROUND);
+  const sway = Math.sin(G.t * 3) * 1.2;
+  ctx.translate(0, sway);
+  const im = imgs[G.face] || imgs.hi2;
+  // 身體和雨具：剛穿上正在彈的時候每一格重畫，其他時候貼存好的那張（穿到哪也記在 key 裡）
+  const busy = ['pants', 'shoeL', 'shoeR', 'top', 'helmet'].some((q) => G.on[q] < 1);
+  const ready = im.complete && im.naturalWidth > 0;
+  if (busy || !ready) drawBody(c, p, two, im);
+  else baked('sasa', [im.src, G.round, two, ...['pants', 'shoeL', 'shoeR', 'top', 'zip', 'noHelmet'].map((q) => (p[q] ? 1 : doing(q).toFixed(2)))], [SX - 24, SY - 16, SZ + 48, SZ + 34], () => drawBody(c, p, two, im));
   // 淋濕：水珠從頭上、身上滑下來
   if (G.wet > 0.2) {
     ctx.fillStyle = '#9fd0ff';
