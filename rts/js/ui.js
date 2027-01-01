@@ -129,7 +129,7 @@ export function createUI(app) {
     return tuning.resources[e.type].name;
   }
   function picOf(e) {
-    if (e.kind === 'unit') { const s = R.getSpr(e.type, e.team); return tuning.units[e.type].role === 'hero' ? pic[e.type] : (s && s.url) || (s && (s.url = s.c.toDataURL())) || pic[e.type]; }
+    if (e.kind === 'unit') { const s = R.getSpr(e.type, e.team); return tuning.units[e.type].role === 'hero' ? pic[e.type] : (s && s.url) || (s && (s.url = trimURL(s.c))) || pic[e.type]; }
     if (e.kind === 'building') return pic['b_' + R.bKey(e)];
     return pic['r_' + e.type];
   }
@@ -173,7 +173,7 @@ export function createUI(app) {
       html += statChips(e);
       const role = tuning.roleNames[d.role] || '';
       const ctr = tuning.counters[d.role];
-      html += `<p class="role">${role}${ctr ? '・' + ctr : ''}${d.bonusBuilding ? '・拆房子很快' : ''}</p>`;
+      html += `<div class="rs"><p class="role">${role}${ctr ? '・' + ctr : ''}${d.bonusBuilding ? '・拆房子很快' : ''}</p>`;
       if (e.team === G.me) {
         let st = e.order ? STATUS[e.order.type] || '' : (d.role === 'worker' ? '閒著，派點事給我做吧' : '待命');
         if (e.carry && e.carry.n > 0) st += `・背著 ${e.carry.n} ${RES_NAME[e.carry.res]}`;
@@ -181,6 +181,7 @@ export function createUI(app) {
         if (e.stunUntil > G.t) st = '暈眩中';
         html += `<div class="status ${!e.order && d.role === 'worker' ? 'warn' : ''}">${st}</div>`;
       }
+      html += '</div>';
       html += `<p class="desc">${esc(d.desc)}${d.skill ? `<br><b>${esc(d.skill.name)}</b>：${esc(d.skill.desc)}` : ''}</p>`;
     } else {
       const d = tuning.buildings[e.type];
@@ -271,7 +272,7 @@ export function createUI(app) {
     const q = tw && tw.queue && tw.queue[0];
     setT(ov.tower, !tw ? '沒有主堡了' : q ? (q.kind === 'unit' ? '訓練中：' + tuning.units[q.id].name : '研究中：' + tuning.research[q.id].name) : '閒著，可以練工人');
     setT(ov.wn, `工人 ${workers.length}`);
-    setT(ov.jobs, workers.length ? ['food', 'wood', 'sand'].map((k) => `${RES_NAME[k]} ${jobs[k]}`).join('・') + (jobs.build ? `・蓋房子 ${jobs.build}` : '') : '一個都沒有，快到主堡練');
+    setT(ov.jobs, workers.length ? ['food', 'wood', 'sand'].map((k) => `${RES_NAME[k]}\u00a0${jobs[k]}`).join('・\u200b') + (jobs.build ? `・\u200b蓋房子\u00a0${jobs.build}` : '') : '一個都沒有，快到主堡練');
     ov.idleBtn.hidden = jobs.idle === 0;
     setT(ov.idle, `閒著 ${jobs.idle}`);
     setT(ov.an, `隊伍 ${army.length}`);

@@ -8,12 +8,19 @@ import { clamp } from '../../rts/js/util.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { createGuide } from './guide.js';
 
-const V_ = '20261231c';
+const V_ = '20270101';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DT = 1 / 30;
 const URLQ = new URLSearchParams(location.search);
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || URLQ.has('touch');
+
+// 介面倍率：跟 style.css 的 --u 同一條公式（要一起改）。畫在畫布上的字、血條用它換算
+const uiScale = () => (!IS_TOUCH && innerWidth >= 861 && innerHeight >= 720 ? clamp(Math.min(innerHeight / 720, innerWidth / 1280), 1, 1.6) : 1);
+// 大螢幕鏡頭稍微拉近，最多 1.2 倍：再近的話，看得到的範圍會比小螢幕的人少
+const homeZoom = () => (IS_TOUCH ? 0.78 : clamp(Math.min(innerHeight / 900, innerWidth / 1500), 1, 1.2));
+// 地面圖的倍率：電腦版等於平常鏡頭的比例（貼圖不用縮放，又快又清楚）；手機 0.75 省記憶體
+const groundScale = () => { const z = homeZoom() * Math.min(2, window.devicePixelRatio || 1); return IS_TOUCH ? 0.75 : z <= 1.5 ? z : 1.25; };
 
 const app = { T: null, art: null, R: null, sfx: new Sfx(), sess: null, screen: 'title', pick: { hero: localStorage.getItem('moba-hero') || 'sasa', diff: 'normal', size: 5, nocd: false } };
 window.__moba = app; // 測試用
@@ -123,12 +130,12 @@ function startSession(sess, opts = {}) {
     // 連線的客人要等第一份快照到了才知道自己是誰
     if (!sess.me) { if (app.sess === sess) requestAnimationFrame(go); return; }
     const cv = $('#cv');
-    if (!app.R) app.R = createRenderer(cv, T, sess.V.map, app.art);
+    if (!app.R) app.R = createRenderer(cv, T, sess.V.map, app.art, groundScale());
     const R = app.R;
     R.fx = []; R.texts = []; R.splash = null;
     const me = sess.me;
     if (me) { R.cam.x = me.x; R.cam.y = me.y; }
-    R.cam.z = IS_TOUCH ? 0.78 : 1; app.lock = true;
+    R.cam.z = homeZoom(); R.ui = uiScale(); app.lock = true;
     $('#loading').hidden = true;
     $('#hud').hidden = false;
     $('#touch').hidden = !IS_TOUCH;
@@ -257,8 +264,8 @@ function towerWarn(V, me) {
 let toastEl = null, toastT = 0;
 function toast(text, cls = '', sec = 2) {
   // 小提示用 tip 區塊顯示在畫面中下
-  if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toastline'; Object.assign(toastEl.style, { position: 'absolute', left: '50%', bottom: IS_TOUCH ? '20%' : '120px', transform: 'translateX(-50%)', background: '#fbf3e2', border: '2.5px solid #3d2b22', borderRadius: '12px', padding: '4px 14px', fontWeight: '900', fontSize: '15px', boxShadow: '0 3px 0 rgba(43,34,48,.45)', pointerEvents: 'none', zIndex: 15 }); $('#hud').appendChild(toastEl); }
-  toastEl.textContent = text; toastEl.style.background = cls === 'warn' ? '#ffe1d6' : cls === 'good' ? '#e2f7ee' : '#fbf3e2'; toastEl.hidden = false;
+  if (!toastEl) { toastEl = document.createElement('div'); $('#hud').appendChild(toastEl); }
+  toastEl.textContent = text; toastEl.className = 'toastline ' + cls; toastEl.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, sec * 1000);
 }
 function feed(k, v, e) {
@@ -325,7 +332,7 @@ function showTip(el, html) {
   if (IS_TOUCH) return;
   const t = $('#tip'); t.innerHTML = html; t.hidden = false;
   const r = el.getBoundingClientRect();
-  t.style.left = clamp(r.left + r.width / 2 - 140, 8, innerWidth - 290) + 'px';
+  t.style.left = clamp(r.left + r.width / 2 - t.offsetWidth / 2, 8, innerWidth - t.offsetWidth - 10) + 'px';
   t.style.top = 'auto'; t.style.bottom = (innerHeight - r.top + 10) + 'px';
 }
 function hideTip() { $('#tip').hidden = true; }
@@ -468,7 +475,7 @@ function bindDesktop() {
     }
   });
   window.addEventListener('pointerup', (e) => { if (e.button === 2) rightHeld = false; });
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); const c = app.R.cam; c.z = clamp(c.z * (e.deltaY > 0 ? 0.92 : 1.08), 0.6, 1.3); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); const c = app.R.cam; c.z = clamp(c.z * (e.deltaY > 0 ? 0.92 : 1.08), 0.6, 1.5); }, { passive: false });
   window.addEventListener('keydown', (e) => {
     if (!app.sess || app.screen !== 'none') return;
     if (e.target && e.target.tagName === 'INPUT') return;
@@ -516,7 +523,7 @@ function bindDesktop() {
   });
   mini.addEventListener('pointermove', (e) => { if (miniDrag) { const [x, y] = miniPt(e); app.R.cam.x = x; app.R.cam.y = y; } });
   mini.addEventListener('pointerup', () => { miniDrag = false; });
-  window.addEventListener('resize', () => app.R && app.R.resize());
+  window.addEventListener('resize', () => { if (app.R) { app.R.ui = uiScale(); app.R.resize(); } });
 }
 
 // ---------- 手機：搖桿＋技能鍵 ----------

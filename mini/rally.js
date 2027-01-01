@@ -69,6 +69,7 @@ const base = () => CLOUD_CONFIG.databaseURL.replace(/\/$/, '');
 export async function increment(path, n) {
   const tok = await token();
   const r = await fetch(`${base()}/${path}.json?auth=${encodeURIComponent(tok)}`, {
+    keepalive: true,   // 點了連結馬上換頁，這一筆也送得完
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ '.sv': { increment: n } }),
   });
   if (!r.ok) throw new Error('save ' + r.status);
