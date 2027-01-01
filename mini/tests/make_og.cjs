@@ -76,7 +76,7 @@ async function laundryHtml(browser) {
   await game.close();
   return quizHtml({
     k: '沙沙小檢定・天氣系列', title: ['午後雷陣雨', '收衣服檢定'], lines: ['西北雨說來就來。', '雲飄到陽台前，你收得完嗎？'], cta: '免費玩・一分鐘',
-    shot: `data:image/png;base64,${shot.toString('base64')}`, top: 76, bg: '#9fd6f5', face: dataUri('mini/art/sasa_wow2_512.webp', 'image/webp'),
+    shot: `data:image/png;base64,${shot.toString('base64')}`, top: 76, bg: '#c5e1ec', face: dataUri('mini/art/sasa_wow2_512.webp', 'image/webp'),
   });
 }
 async function raincoatHtml(browser) {
@@ -88,7 +88,7 @@ async function raincoatHtml(browser) {
   await game.close();
   return quizHtml({
     k: '沙沙小檢定・天氣系列', title: ['紅燈 60 秒', '穿雨衣檢定'], lines: ['騎到一半下雨，前面剛好紅燈。', '綠燈亮之前，你穿得好嗎？'], cta: '免費玩・一分鐘',
-    shot: `data:image/png;base64,${shot.toString('base64')}`, top: 40, bg: '#343949', face: dataUri('mini/art/sasa_wow2_512.webp', 'image/webp'),
+    shot: `data:image/png;base64,${shot.toString('base64')}`, top: 40, bg: '#343a56', face: dataUri('mini/art/sasa_wow2_512.webp', 'image/webp'),
   });
 }
 

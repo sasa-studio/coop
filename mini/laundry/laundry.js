@@ -7,6 +7,7 @@ import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
 import { setupQuiz } from '../quiz.js?v=809eb69f';
+import { Backdrop, Aside, Pace, dprCap, phrases, drawLit } from '../scene.js?v=43d738a4';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=fc5b3f03';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -17,9 +18,9 @@ const ROUNDS = [
     desc: '沙沙天氣台：南邊有一朵雲在長大，大概八秒後到你家。',
     cloudT: 8, wind: 0,
     items: [
-      { t: 'tee', p: 0, c: '#6fa8dc' }, { t: 'towel', p: 0, c: '#f2c14e' }, { t: 'tee', p: 0, c: '#e06666' },
-      { t: 'jeans', p: 1 }, { t: 'sock', p: 1, g: 1, c: '#ffffff' }, { t: 'sock', p: 1, g: 1, c: '#ffffff' },
-      { t: 'shorts', p: 1, c: '#93c47d' }, { t: 'towel', p: 1, c: '#8e7cc3' }, { t: 'tee', p: 1, c: '#f6b26b' },
+      { t: 'tee', p: 0, c: '#7ba7cb' }, { t: 'towel', p: 0, c: '#ecbd62' }, { t: 'tee', p: 0, c: '#da7466' },
+      { t: 'jeans', p: 1 }, { t: 'sock', p: 1, g: 1, c: '#fbf7ee' }, { t: 'sock', p: 1, g: 1, c: '#fbf7ee' },
+      { t: 'shorts', p: 1, c: '#9abb82' }, { t: 'towel', p: 1, c: '#9a8abf' }, { t: 'tee', p: 1, c: '#eca76c' },
     ],
     lines: { start: '雲在南邊，還有一點時間。', soon: '雲快到了，手腳快一點。' },
   },
@@ -28,10 +29,10 @@ const ROUNDS = [
     desc: '今天起風了，衣服會晃。章魚夾上掛了一整排襪子。',
     cloudT: 7.5, wind: 0.65,
     items: [
-      { t: 'uniform', p: 0 }, { t: 'tee', p: 0, c: '#76a5af' }, { t: 'towel', p: 0, c: '#e06666' }, { t: 'tee', p: 0, c: '#ffd966' },
-      { t: 'sock', p: 1, g: 1, c: '#444444' }, { t: 'sock', p: 1, g: 1, c: '#ffffff' }, { t: 'sock', p: 1, g: 1, c: '#6fa8dc' },
-      { t: 'sock', p: 1, g: 1, c: '#444444' }, { t: 'sock', p: 1, g: 1, c: '#ffffff' }, { t: 'sock', p: 1, g: 1, c: '#6fa8dc' },
-      { t: 'jeans', p: 1 }, { t: 'towel', p: 1, c: '#93c47d' }, { t: 'tee', p: 1, c: '#c27ba0' },
+      { t: 'uniform', p: 0 }, { t: 'tee', p: 0, c: '#7aa9a8' }, { t: 'towel', p: 0, c: '#da7466' }, { t: 'tee', p: 0, c: '#efd27c' },
+      { t: 'sock', p: 1, g: 1, c: '#575b68' }, { t: 'sock', p: 1, g: 1, c: '#fbf7ee' }, { t: 'sock', p: 1, g: 1, c: '#7ba7cb' },
+      { t: 'sock', p: 1, g: 1, c: '#575b68' }, { t: 'sock', p: 1, g: 1, c: '#fbf7ee' }, { t: 'sock', p: 1, g: 1, c: '#7ba7cb' },
+      { t: 'jeans', p: 1 }, { t: 'towel', p: 1, c: '#9abb82' }, { t: 'tee', p: 1, c: '#c889a4' },
     ],
     lines: { start: '風很大，看準了再點。', soon: '雲到頭頂了。' },
   },
@@ -40,9 +41,9 @@ const ROUNDS = [
     desc: '被單今天剛洗。還有，隔壁阿伯的花襯衫被風吹到你家竹竿上了，那件別收。',
     cloudT: 7, wind: 1,
     items: [
-      { t: 'sheet', p: 0, c: '#b4d7a8' }, { t: 'uniform', p: 0 }, { t: 'aloha', p: 0 },
-      { t: 'sock', p: 1, g: 1, c: '#ffffff' }, { t: 'sock', p: 1, g: 1, c: '#e06666' }, { t: 'sock', p: 1, g: 1, c: '#ffffff' }, { t: 'sock', p: 1, g: 1, c: '#e06666' },
-      { t: 'jeans', p: 1 }, { t: 'tee', p: 1, c: '#6fa8dc' }, { t: 'towel', p: 1, c: '#f2c14e' }, { t: 'tee', p: 1, c: '#ffffff' },
+      { t: 'sheet', p: 0, c: '#b5d1a6' }, { t: 'uniform', p: 0 }, { t: 'aloha', p: 0 },
+      { t: 'sock', p: 1, g: 1, c: '#fbf7ee' }, { t: 'sock', p: 1, g: 1, c: '#da7466' }, { t: 'sock', p: 1, g: 1, c: '#fbf7ee' }, { t: 'sock', p: 1, g: 1, c: '#da7466' },
+      { t: 'jeans', p: 1 }, { t: 'tee', p: 1, c: '#7ba7cb' }, { t: 'towel', p: 1, c: '#ecbd62' }, { t: 'tee', p: 1, c: '#fbf7ee' },
     ],
     lines: { start: '西北雨來得快，被單先收。', soon: '要下了要下了。' },
   },
@@ -69,15 +70,25 @@ const POLES = [150, 322];
 const BASKET = { x: 236, y: 640 };
 const INK = '#3b2a20';
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false }); // 每一格都整張畫滿，不用透明，貼圖比較快
 let view = { s: 1, ox: 0, oy: 0, dpr: 1 };
+const pace = new Pace();
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const dpr = dprCap(pace.tier);
   const cw = innerWidth, ch = innerHeight;
   cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
   const s = Math.min(cw / W, ch / H);
   view = { s, ox: (cw - W * s) / 2, oy: (ch - H * s) / 2, dpr };
+  cloths.clear();
 }
+// 手繪的頂樓。基準線是女兒牆的上緣；壓成 webp 一張不到 100 KB，直拿只載直的那張
+const roof = new Backdrop({
+  tall: { src: 'bg_tall.webp?v=ed4f8d34', key: 0.686 }, wide: { src: 'bg_wide.webp?v=4db8953c', key: 0.688 },
+  y: 500, floor: '#c9c2b4', storm: '#7d879f',
+});
+const cloudIm = new Image(); cloudIm.src = 'cloud.webp?v=61ca4e1f';
+const aside = new Aside({ bottom: 706, maxUp: 132 });
+const cloths = new Map(); // 畫好的衣服（見 cloth）
 addEventListener('resize', resize); resize();
 
 const imgs = {};
@@ -191,7 +202,7 @@ function say(text, face = 'hi2') { G.bubble = { text, t: 0, face }; }
 // ───────── 輸入 ─────────
 function toWorld(ev) {
   const r = cv.getBoundingClientRect();
-  return { x: (ev.clientX - r.left - view.ox) / view.s, y: (ev.clientY - r.top - view.oy) / view.s };
+  return { x: (ev.clientX - r.left - view.ox - aside.x) / view.s, y: (ev.clientY - r.top - view.oy - aside.y) / view.s };
 }
 function hit(it, p) {
   // 轉回衣服自己的座標（以掛點為原點，考慮擺動角度）
@@ -228,6 +239,8 @@ function tapItem(it, p) {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const tier = pace.tier; if (pace.step(now) !== tier) resize();
+  aside.step(dt, view, openPanel());
   update(dt); draw();
   requestAnimationFrame(frame);
 }
@@ -318,43 +331,41 @@ function mix(c1, c2, t) {
   const a = p(c1), b = p(c2);
   return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`;
 }
-function rr(x, y, w, h, r) {
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+function rr(x, y, w, h, r, c = ctx) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
-function stroke(lw = 3) { ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
+function stroke(lw = 3, c = ctx) { c.lineWidth = lw; c.strokeStyle = INK; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); }
+// 上亮下暗的漸層（竹竿、鐵架、籃子用）
+function shade(y0, y1, ...stops) { const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach(([p, c]) => g.addColorStop(p, c)); return g; }
+
+// 雲跟著處境變：dark 0＝晴天、1＝烏雲蓋頂。風也是，天越暗吹得越大（只影響布料的飄法，點得到的範圍不變）
+function mood(def) {
+  if (G.scene !== 'play') return { dark: 0, gust: 0.25 };
+  const dark = Ease.inOutCubic((G.t - def.cloudT * 0.35) / (def.cloudT * 0.65));
+  return { dark, gust: 0.25 + def.wind * 0.35 + dark * 0.75 };
+}
 
 function draw() {
   const { s, ox, oy, dpr } = view;
-  const def = ROUNDS[G.round];
-  const dark = G.scene === 'play' ? Math.min(1, Math.max(0, (G.t - def.cloudT * 0.45) / (def.cloudT * 0.55))) : 0;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = mix('#9fd6f5', '#5f6b78', dark);
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
-
-  // 遠方樓房剪影
-  ctx.fillStyle = mix('#c7e4f3', '#7d8792', dark);
-  [[-420, 440, 90, 330], [-330, 490, 110, 280], [-220, 420, 70, 350], [-150, 480, 150, 290], [400, 460, 100, 310], [500, 410, 80, 360], [580, 480, 130, 290], [710, 440, 90, 330],
-   [0, 470, 70, 250], [62, 430, 60, 290], [118, 500, 80, 220], [190, 450, 56, 270], [240, 490, 90, 230], [322, 420, 78, 300]]
-    .forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h + 400));
-  // 雲
-  drawCloud(G.cloudX, dark);
-  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,240,${G.flash * 0.7})`; ctx.fillRect(-200, -200, W + 400, H + 400); }
-
-  // 鐵窗上框與兩側
-  ctx.fillStyle = '#d9cbb4';
-  rr(8, 96, 384, 16, 4); ctx.fill(); stroke(3);
-  // 竹竿托架（從鐵窗上框垂下來）
-  for (const hx of [22, 378]) {
-    ctx.fillStyle = '#9aa3ad'; rr(hx - 4, 108, 8, POLES[1] - 100, 3); ctx.fill(); stroke(2.5);
+  const def = ROUNDS[G.round], { dark, gust } = mood(def);
+  const rainI = G.rainT < 0 ? 0 : Math.min(1, G.rainT / RAIN_RAMP);
+  const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (ox + aside.x), dpr * (oy + aside.y));
+  // 背景圖還沒到（或正在淡進來）：先用純色的天空、女兒牆、地板頂著，可以直接玩
+  const up = roof.pick(cv) && roof.born && performance.now() - roof.born > 400;
+  if (!up) {
+    world();
+    ctx.fillStyle = mix('#c5e1ec', '#68758a', dark); ctx.fillRect(-2000, -2000, W + 4000, 2500);
+    ctx.fillStyle = mix('#ddd6c3', '#7b7e86', dark); ctx.fillRect(-2000, 500, W + 4000, 110);
+    ctx.fillStyle = mix('#c9c2b4', '#6c7180', dark); ctx.fillRect(-2000, 610, W + 4000, 1400);
   }
-  // 竹竿
-  for (const y of POLES) {
-    ctx.fillStyle = '#c9b26b'; rr(10, y - 7, 380, 12, 6); ctx.fill(); stroke(3);
-    ctx.strokeStyle = 'rgba(59,42,32,.45)'; ctx.lineWidth = 2;
-    for (let x = 60; x < 390; x += 70) { ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 4); ctx.stroke(); }
-  }
+  roof.draw(ctx, cv, view, dark, aside.y);
+  world();
+  drawCloud(G.cloudX);
+  if (rainI > 0) { ctx.fillStyle = `rgba(120,134,160,${0.2 * rainI})`; ctx.fillRect(-2000, -400, W + 4000, 1000); } // 遠處被雨幕蓋住
+  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,240,${G.flash * 0.7})`; ctx.fillRect(-2000, -400, W + 4000, H + 1400); }
+
+  drawRack(dark);
   // 章魚夾的圈
   const rings = new Map();
   for (const it of G.items) if (it.ring && !rings.has(it.ring)) rings.set(it.ring, it);
@@ -362,183 +373,284 @@ function draw() {
     const py = it.y - 36;
     ctx.beginPath(); ctx.moveTo(it.ringX, py + 2); ctx.lineTo(it.ringX, py + 20); stroke(2.5);
     ctx.beginPath(); ctx.ellipse(it.ringX, py + 26, 34, 7, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#f4a7b9'; ctx.fill(); stroke(2.5);
+    ctx.fillStyle = shade(py + 19, py + 33, [0, '#f8c3cf'], [1, '#dd8fa4']); ctx.fill(); stroke(2.4);
   }
   // 衣服：掛著的與飛行中的
-  for (const it of G.items) if (it.state === 'hang') drawItem(it, it.x, it.y, it.swing.value + it.jig.value * 0.12, 1);
-  // 陽台牆
-  ctx.fillStyle = mix('#efe0c4', '#a89c88', dark * 0.6);
-  ctx.fillRect(-2000, 560, W + 4000, 600);
-  ctx.beginPath(); ctx.moveTo(-2000, 560); ctx.lineTo(W + 2000, 560); stroke(3);
-  ctx.strokeStyle = 'rgba(59,42,32,.22)'; ctx.lineWidth = 1.5;
-  for (let y = 590; y < 1100; y += 30) { ctx.beginPath(); ctx.moveTo(-2000, y); ctx.lineTo(W + 2000, y); ctx.stroke(); }
-  for (let y = 560, r = 0; y < 1100; y += 30, r++) for (let x = -2002 + (r % 2) * 22; x < W + 2000; x += 44) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 30); ctx.stroke(); }
+  for (const it of G.items) if (it.state === 'hang') drawItem(it, it.x, it.y, it.swing.value + it.jig.value * 0.12, 1, gust);
+  if (gust > 0.5 && G.scene === 'play') drawLeaves(gust, def.wind);
+  drawShadow(BASKET.x, BASKET.y + 35, 84, 9);
   drawBasket();
+  if (G.scene !== 'result' && (G.scene !== 'title' || innerWidth > innerHeight)) drawSasa(); // 直拿開場時沙沙站在卡片上緣，不重複畫
   for (const it of G.items) if (it.state === 'fly') {
     const f = it.fly, e = Ease.outCubic(f.t);
     const x = lerp(f.x0, BASKET.x, e), y = lerp(f.y0, BASKET.y - 40, e) - Math.sin(Math.PI * f.t) * 70;
-    drawItem(it, x, y, f.rot0 + f.t * 2.4, lerp(1, 0.45, e));
+    drawItem(it, x, y, f.rot0 + f.t * 2.4, lerp(1, 0.45, e), 0);
   }
   // 夾子飛出去
-  for (const pn of G.pins) {
-    ctx.save(); ctx.translate(pn.x, pn.y); ctx.rotate(pn.r);
-    ctx.fillStyle = '#7fb3e0'; rr(-3, -9, 6, 18, 2); ctx.fill(); stroke(2); ctx.restore();
-  }
-  // 雨
+  for (const pn of G.pins) { ctx.save(); ctx.translate(pn.x, pn.y); ctx.rotate(pn.r); drawPin(-5, -12, 10, '#4f9ad6'); ctx.restore(); }
+  // 雨：遠近兩層，落地有水花
   if (G.drops.length) {
-    ctx.strokeStyle = 'rgba(230,240,255,.75)'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (const d of G.drops) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 4, d.y - 18); }
+    const wide = Math.max(1, innerWidth / s / (W + 120)), lean = 0.12 * (0.4 + def.wind) + 0.06;
+    // 衣服和夾子前面的雨畫淡一點，點得準；兩側和地面的雨照樣很大
+    for (const [near, calm, color, lw, len] of [[0, 0, 'rgba(214,226,246,.42)', 1.4, 15], [1, 1, 'rgba(236,243,255,.46)', 1.6, 22], [1, 0, 'rgba(236,243,255,.85)', 2, 24]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath();
+      G.drops.forEach((d, i) => {
+        if (i % 3 === 0 ? near : !near) return;
+        const x = (d.x - W / 2) * wide + W / 2;
+        if (near && (x > 10 && x < W - 10 && d.y > 170 && d.y < 530) !== !!calm) return;
+        ctx.moveTo(x, d.y); ctx.lineTo(x + len * lean, d.y - len);
+      });
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(236,243,255,.6)'; ctx.lineWidth = 1.4; ctx.beginPath();
+    for (let i = 0; i < 16 * rainI; i++) {
+      const k = (G.t * 2.6 + i * 0.37) % 1, n = Math.floor(G.t * 2.6 + i * 0.37) * 31 + i * 17;
+      const x = (((n * 137) % 1000) / 1000 - 0.5) * W * 1.1 * wide + W / 2, y = 622 + ((n * 71) % 92), r = 2 + 8 * k;
+      ctx.moveTo(x + r, y); ctx.ellipse(x, y, r, r * 0.32, 0, 0, 7);
+    }
     ctx.stroke();
   }
+  drawCount();
   if (G.scene === 'play') drawHud(def);
 }
 
-function drawCloud(x, dark) {
-  ctx.save(); ctx.translate(x, 0);
-  ctx.fillStyle = mix('#8d96a3', '#4a525c', dark);
-  const blobs = [[60, 40, 90], [170, 20, 110], [290, 50, 95], [380, 30, 80], [120, 110, 80], [250, 120, 90], [360, 110, 70]];
-  ctx.beginPath();
-  for (const [bx, by, r] of blobs) { ctx.moveTo(bx + r, by); ctx.arc(bx, by, r, 0, Math.PI * 2); }
-  ctx.fill();
-  ctx.restore();
+function drawShadow(x, y, rx, ry) { ctx.fillStyle = 'rgba(52,46,60,.26)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+
+// 手繪的烏雲從左邊推過來，前緣照 G.cloudX 走；蓋過竹竿以後繼續慢慢往右蓋
+function drawCloud(x) {
+  if (!cloudIm.complete || !cloudIm.naturalWidth) return;
+  const { s, ox, oy } = view, L = -(ox + aside.x) / s, R = (innerWidth - ox - aside.x) / s, T = -(oy + aside.y) / s;
+  const past = G.scene === 'play' ? Math.max(0, G.t - ROUNDS[G.round].cloudT) : 0;
+  const lead = x + 470 + (R > W + 60 ? Ease.outCubic(past / 3) * (R - 400) : 0);
+  if (lead < L) return;
+  const k = 0.76, w = cloudIm.naturalWidth * k, h = cloudIm.naturalHeight * k, y = T - 8 - h * 0.06;
+  ctx.drawImage(cloudIm, lead - w, y, w, h);
+  // 寬螢幕一片不夠寬：左邊接一片左右相反的，接縫對得起來
+  if (lead - w > L) { ctx.save(); ctx.translate(lead - w + 1, y); ctx.scale(-1, 1); ctx.drawImage(cloudIm, 0, 0, w, h); ctx.restore(); }
+}
+
+// 曬衣架：兩支不鏽鋼立架站在頂樓地板上，架兩根竹竿
+function drawRack(dark) {
+  for (const hx of [22, 378]) {
+    drawShadow(hx, 654, 30, 5);
+    ctx.beginPath(); ctx.moveTo(hx, 606); ctx.lineTo(hx - 22, 653); ctx.moveTo(hx, 606); ctx.lineTo(hx + 22, 653);
+    stroke(8); ctx.lineWidth = 3.6; ctx.strokeStyle = mix('#b9c2ca', '#8c95a5', dark); ctx.stroke();
+    const g = ctx.createLinearGradient(hx - 5, 0, hx + 5, 0);
+    g.addColorStop(0, mix('#8d98a3', '#6b7484', dark)); g.addColorStop(0.35, mix('#eef3f5', '#b3bcca', dark)); g.addColorStop(1, mix('#87929d', '#636c7c', dark));
+    ctx.fillStyle = g; rr(hx - 5, 126, 10, 488, 4); ctx.fill(); stroke(2.4);
+    for (const y of POLES) { ctx.beginPath(); ctx.arc(hx, y, 9, 0.1, Math.PI - 0.1); stroke(7); ctx.lineWidth = 3; ctx.strokeStyle = '#aab4bd'; ctx.stroke(); }
+  }
+  for (const y of POLES) {
+    ctx.fillStyle = shade(y - 7, y + 5, [0, mix('#ead694', '#b0a683', dark)], [0.45, mix('#d3b66a', '#96895f', dark)], [1, mix('#a88740', '#756945', dark)]);
+    rr(4, y - 7, 392, 12, 6); ctx.fill(); stroke(2.6);
+    for (let x = 58; x < 390; x += 71) {
+      ctx.beginPath(); ctx.moveTo(x, y - 5.5); ctx.quadraticCurveTo(x + 2.5, y - 1, x, y + 3.5); stroke(1.8);
+      ctx.beginPath(); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x + 22, y - 4); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+  }
+}
+
+// 起風了：幾片葉子從左邊吹過去
+function drawLeaves(gust, wind) {
+  const span = innerWidth / view.s + 120, L = -(view.ox + aside.x) / view.s - 60;
+  for (let i = 0; i < 7; i++) {
+    const k = (G.t * (0.16 + 0.05 * (i % 3)) * (0.7 + gust) + i * 0.618) % 1, a = Math.min(1, (gust - 0.5) * 2.4);
+    const x = L + k * span, y = 210 + ((i * 97) % 330) + Math.sin(G.t * (1.8 + wind) + i * 2) * 26;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(G.t * (2 + (i % 3)) + i); ctx.globalAlpha = a; ctx.scale(1, 0.55 + 0.4 * Math.sin(G.t * 5 + i));
+    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.quadraticCurveTo(0, -7, 8, 0); ctx.quadraticCurveTo(0, 7, -8, 0);
+    ctx.fillStyle = i % 3 ? '#7d9a63' : '#b98f4c'; ctx.fill(); stroke(1.5); ctx.restore();
+  }
 }
 
 function drawBasket() {
   const sq = G.basketSq.value;
   ctx.save(); ctx.translate(BASKET.x, BASKET.y); ctx.scale(1 / Math.sqrt(sq), sq);
   // 籃子裡已收的衣服露出一點
-  const inCount = G.items.filter((it) => it.state === 'in').length;
-  const ins = G.items.filter((it) => it.state === 'in').slice(-6);
-  ins.forEach((it, i) => { ctx.fillStyle = wetColor(it.c, 1 - it.dryAtPick, it.t); rr(-62 + i * 20, -44 - (i % 2) * 6, 34, 26, 10); ctx.fill(); stroke(2.5); });
-  ctx.fillStyle = '#e8574f';
-  ctx.beginPath(); ctx.moveTo(-78, -34); ctx.lineTo(78, -34); ctx.lineTo(66, 34); ctx.lineTo(-66, 34); ctx.closePath(); ctx.fill(); stroke(3.5);
-  ctx.fillStyle = 'rgba(59,42,32,.35)';
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) { rr(-58 + c * 20 + r * 4, -18 + r * 22, 12, 9, 3); ctx.fill(); }
+  const own = G.items.filter((it) => !it.neighbor), got = G.items.filter((it) => it.state === 'in');
+  got.slice(-6).forEach((it, i) => {
+    const x = -62 + i * 20, y = -47 - (i % 2) * 7;
+    ctx.fillStyle = wetColor(it.c, 1 - it.dryAtPick, it.t); rr(x, y, 36, 30, 12); ctx.fill(); stroke(2.4);
+    ctx.beginPath(); ctx.moveTo(x + 9, y + 8); ctx.quadraticCurveTo(x + 15, y + 13, x + 14, y + 22); ctx.strokeStyle = 'rgba(59,42,32,.28)'; ctx.lineWidth = 2; ctx.stroke();
+  });
+  ctx.beginPath(); ctx.moveTo(-76, -30); ctx.lineTo(76, -30); ctx.lineTo(66, 30); ctx.quadraticCurveTo(65, 35, 60, 35); ctx.lineTo(-60, 35); ctx.quadraticCurveTo(-65, 35, -66, 30); ctx.closePath();
+  ctx.fillStyle = shade(-30, 35, [0, '#e67368'], [0.55, '#d45a51'], [1, '#b3443f']); ctx.fill(); stroke(3);
+  ctx.fillStyle = 'rgba(84,26,28,.5)';
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) { rr(-56 + c * 20 + r * 2 - (c - 2.5) * r, -14 + r * 21, 11, 12, 4); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(255,214,200,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-64, -16); ctx.lineTo(-57, 24); ctx.stroke();
+  rr(-83, -39, 166, 13, 6.5); ctx.fillStyle = shade(-39, -26, [0, '#f4998c'], [1, '#d9635a']); ctx.fill(); stroke(3);
   ctx.restore();
+}
+// 收了幾件（畫在雨的上面，數字才不會被雨絲劃過去）
+function drawCount() {
+  const own = G.items.filter((it) => !it.neighbor);
   if (G.scene === 'play') {
-    ctx.fillStyle = INK; ctx.font = '700 15px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
-    const own = G.items.filter((it) => !it.neighbor).length;
-    ctx.fillText(`${G.items.filter((it) => it.state === 'in' && !it.neighbor).length} / ${own}`, BASKET.x, BASKET.y + 58);
+    const text = `${own.filter((it) => it.state === 'in').length} / ${own.length}`;
+    ctx.font = '900 17px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fffaf1'; ctx.strokeText(text, BASKET.x, BASKET.y + 60);
+    ctx.fillStyle = INK; ctx.fillText(text, BASKET.x, BASKET.y + 60);
   }
-  return inCount;
 }
 
 function wetColor(c, wet, t) {
-  const base = t === 'jeans' ? '#4f78a8' : t === 'uniform' ? '#ffffff' : t === 'aloha' ? '#d9534f' : c;
+  const base = t === 'jeans' ? '#5a7fa8' : t === 'uniform' ? '#fbf9f2' : t === 'aloha' ? '#d0564c' : c;
   return mix(base.length === 7 ? base : '#ffffff', '#46505c', wet * 0.55);
 }
 
-function drawItem(it, x, y, rot, sc) {
+// 每種衣服的外框（座標以夾住的那一點為原點）
+function outline(c, t, w, h) {
+  c.beginPath();
+  if (t === 'tee' || t === 'uniform' || t === 'aloha') {
+    const body = t === 'tee' ? 0.32 : 0.33, sl = t === 'uniform' ? 39 : 33, sh = t === 'aloha' ? 12 : 14;
+    if (t === 'tee') { c.moveTo(-w * 0.2, 4); c.quadraticCurveTo(0, 15, w * 0.2, 4); } else { c.moveTo(-13, 4); c.lineTo(0, t === 'uniform' ? 22 : 17); c.lineTo(13, 4); }
+    c.quadraticCurveTo(w * 0.36, 6, w / 2, sh); c.quadraticCurveTo(w / 2 + 1, sl - 8, w / 2 - 6, sl + 1); c.quadraticCurveTo(w * 0.4, sl, w * body, sl - 4);
+    c.quadraticCurveTo(w * body - 2, h * 0.7, w * body + 2, h - 1); c.quadraticCurveTo(w * 0.12, h + 3, 0, h - 1); c.quadraticCurveTo(-w * 0.14, h - 4, -w * body - 2, h);
+    c.quadraticCurveTo(-w * body + 2, h * 0.7, -w * body, sl - 4); c.quadraticCurveTo(-w * 0.4, sl, -w / 2 + 6, sl + 1); c.quadraticCurveTo(-w / 2 - 1, sl - 8, -w / 2, sh); c.quadraticCurveTo(-w * 0.36, 6, t === 'tee' ? -w * 0.2 : -13, 4);
+  } else if (t === 'towel') {
+    c.moveTo(-w / 2 + 2, 4); c.quadraticCurveTo(0, 8, w / 2 - 2, 4); c.quadraticCurveTo(w / 2 + 2, h * 0.5, w / 2, h - 2); c.quadraticCurveTo(w * 0.2, h + 3, 0, h - 1); c.quadraticCurveTo(-w * 0.25, h - 4, -w / 2, h); c.quadraticCurveTo(-w / 2 - 2, h * 0.5, -w / 2 + 2, 4);
+  } else if (t === 'shorts') {
+    c.moveTo(-w / 2 + 2, 4); c.lineTo(w / 2 - 2, 4); c.quadraticCurveTo(w / 2, h * 0.5, w / 2 + 3, h - 2); c.quadraticCurveTo(w * 0.28, h + 3, 5, h); c.lineTo(0, h * 0.5); c.lineTo(-5, h); c.quadraticCurveTo(-w * 0.28, h + 3, -w / 2 - 3, h - 2); c.quadraticCurveTo(-w / 2, h * 0.5, -w / 2 + 2, 4);
+  } else if (t === 'jeans') {
+    c.moveTo(-w / 2 + 2, 4); c.lineTo(w / 2 - 2, 4); c.quadraticCurveTo(w / 2 + 2, h * 0.35, w / 2 - 3, h - 1); c.quadraticCurveTo(w * 0.28, h + 3, 6, h); c.quadraticCurveTo(7, h * 0.6, 1, 38);
+    c.quadraticCurveTo(-5, h * 0.6, -4, h); c.quadraticCurveTo(-w * 0.28, h + 3, -w / 2 + 3, h - 1); c.quadraticCurveTo(-w / 2 - 2, h * 0.35, -w / 2 + 2, 4);
+  } else if (t === 'sock') {
+    c.moveTo(-w / 2, 2); c.lineTo(w / 2, 2); c.lineTo(w / 2, h - 12); c.quadraticCurveTo(w / 2, h, w / 2 - 10, h); c.lineTo(-w / 2 - 6, h); c.quadraticCurveTo(-w / 2 - 14, h - 7, -w / 2, h - 16);
+  } else {                                           // 被單：上緣在夾子之間垂下來，下緣波浪
+    c.moveTo(-w / 2, 4);
+    for (let i = 0; i < 3; i++) c.quadraticCurveTo(-w / 2 + (w / 3) * (i + 0.5), 13, -w / 2 + (w / 3) * (i + 1), 4);
+    c.quadraticCurveTo(w / 2 + 4, h * 0.5, w / 2, h);
+    for (let i = 6; i > 0; i--) c.quadraticCurveTo(-w / 2 + (w / 6) * (i - 0.5), h + (i % 2 ? 7 : -6), -w / 2 + (w / 6) * (i - 1), h);
+    c.quadraticCurveTo(-w / 2 - 4, h * 0.5, -w / 2, 4);
+  }
+  c.closePath();
+}
+// 布料的皺摺從哪裡垂到哪裡：[上端 x, 下端 x, 寬]，x 用衣服寬的比例
+const FOLDS = {
+  tee: [[-0.2, -0.24, 5], [0.03, 0.06, 7], [0.22, 0.2, 5]], uniform: [[-0.22, -0.2, 6], [0.2, 0.23, 6]], aloha: [[-0.2, -0.22, 6], [0.2, 0.18, 6]],
+  towel: [[-0.25, -0.3, 5], [0.12, 0.2, 7]], shorts: [[-0.22, -0.3, 5], [0.24, 0.3, 5]], jeans: [[-0.26, -0.28, 6], [0.24, 0.3, 6]], sock: [[0.05, 0.1, 3]],
+  sheet: [[-0.42, -0.44, 8], [-0.16, -0.24, 10], [-0.15, -0.06, 8], [0.16, 0.1, 9], [0.18, 0.3, 11], [0.42, 0.44, 7]],
+};
+// 畫一件衣服存起來（同一種、同顏色、差不多濕的共用一張），每一格只貼圖
+function cloth(it) {
+  const wet = Math.round(it.wet * 8), key = `${it.t}|${it.c}|${wet}`;
+  const old = cloths.get(key); if (old) return old;
+  const w = it.w, h = it.h, t = it.t, q = Math.min(3, view.s * view.dpr * 1.1), pad = 18;
+  const im = document.createElement('canvas'); im.width = Math.ceil((w + pad * 2) * q); im.height = Math.ceil((h + pad * 2) * q);
+  const c = im.getContext('2d'); c.scale(q, q); c.translate(pad + w / 2, pad);
+  const base = wetColor(it.c, wet / 8, t);
+  outline(c, t, w, h); c.fillStyle = base; c.fill();
+  c.save(); c.clip();
+  // 左上受光、右下背光
+  let g = c.createLinearGradient(-w * 0.5, 0, w * 0.5, h); g.addColorStop(0, 'rgba(255,252,240,.34)'); g.addColorStop(0.45, 'rgba(255,252,240,0)'); g.addColorStop(1, 'rgba(58,44,74,.26)');
+  c.fillStyle = g; c.fillRect(-w, 0, w * 2, h + 10);
+  if (t === 'towel') { c.fillStyle = 'rgba(255,250,238,.62)'; c.fillRect(-w, h - 21, w * 2, 5); c.fillRect(-w, h - 12, w * 2, 2.5); }
+  if (t === 'sheet') { c.fillStyle = 'rgba(255,253,244,.34)'; for (let i = 0; i < 6; i++) c.fillRect(-w / 2 + 11 + i * 25, 0, 9, h + 10); }
+  if (t === 'aloha') {
+    c.fillStyle = mix('#ffe2a0', '#8c8a84', wet / 14);
+    for (const [fx, fy] of [[-18, 34], [10, 48], [-8, 66], [18, 72], [-22, 56], [4, 28], [30, 20], [-32, 20]]) {
+      for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(fx + Math.cos(k * 1.256) * 4, fy + Math.sin(k * 1.256) * 4, 3.6, 2.3, k * 1.256, 0, 7); c.fill(); }
+      c.save(); c.fillStyle = '#c98a3c'; c.beginPath(); c.arc(fx, fy, 1.5, 0, 7); c.fill(); c.restore();
+    }
+  }
+  // 皺摺：一道暗、旁邊一道亮
+  for (const [a, b, r] of FOLDS[t]) {
+    const x0 = a * w, x1 = b * w, fold = (dx, k, color) => {
+      c.beginPath(); c.moveTo(x0 + dx, 6); c.quadraticCurveTo(x0 + dx, h * 0.55, x1 + dx - r * k, h + 6); c.lineTo(x1 + dx + r * k, h + 6); c.quadraticCurveTo(x0 + dx + r * 0.5 * k, h * 0.5, x0 + dx, 6); c.fillStyle = color; c.fill();
+    };
+    fold(0, 1, 'rgba(58,44,74,.15)'); fold(r * 0.35, 0.5, 'rgba(58,44,74,.13)'); fold(-r * 1.1, 0.55, 'rgba(255,253,244,.3)');
+  }
+  g = c.createLinearGradient(0, 0, 0, 16); g.addColorStop(0, 'rgba(58,44,74,.24)'); g.addColorStop(1, 'rgba(58,44,74,0)'); c.fillStyle = g; c.fillRect(-w, 0, w * 2, 16); // 竹竿落在布上的影子
+  // 濕掉的水痕：一攤一攤從下面往上吃
+  if (wet > 1) { c.fillStyle = `rgba(52,66,92,${Math.min(0.36, wet * 0.05)})`; for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(-w * 0.34 + i * w * 0.17, h * (1 - 0.09 * (i % 3)), w * 0.15, h * (0.06 + wet * 0.04 + 0.05 * ((i * 3) % 4)), 0, 0, 7); c.fill(); } }
+  c.restore();
+  // 縫線、領口、口袋
+  const line = (lw, color, ...p) => { c.beginPath(); c.moveTo(p[0], p[1]); if (p.length > 4) c.quadraticCurveTo(p[2], p[3], p[4], p[5]); else c.lineTo(p[2], p[3]); c.lineWidth = lw; c.strokeStyle = color; c.lineCap = 'round'; c.stroke(); };
+  const thin = 'rgba(59,42,32,.42)';
+  if (t === 'tee') { line(1.5, thin, -w * 0.18, 8, 0, 20, w * 0.18, 8); line(1.3, thin, -w * 0.31, h - 6, 0, h - 7, w * 0.31, h - 6); line(1.4, thin, -w * 0.31, 30, -w * 0.34, 16, -w * 0.27, 9); line(1.4, thin, w * 0.31, 30, w * 0.34, 16, w * 0.27, 9); }
+  if (t === 'uniform') {
+    line(1.6, INK, 0, 22, 0, h - 2); c.fillStyle = mix('#2b5fa8', '#46505c', wet / 16); c.font = '700 9px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.fillText('沙沙', -w * 0.17, 44);
+    c.fillStyle = INK; for (const y of [33, 52, 71]) { c.beginPath(); c.arc(4, y, 1.7, 0, 7); c.fill(); }
+    c.beginPath(); c.rect(w * 0.09, 39, 13, 14); c.lineWidth = 1.4; c.strokeStyle = thin; c.stroke();
+  }
+  if (t === 'jeans') {
+    c.setLineDash([3, 2.6]); const gold = '#e3b25c';
+    line(1.4, gold, -w / 2 + 4, 14, w / 2 - 4, 14); line(1.3, gold, -w / 2 + 6, 17, -w * 0.2, 30, -w * 0.16, 16); line(1.3, gold, w / 2 - 6, 17, w * 0.2, 30, w * 0.16, 16); line(1.3, gold, -w / 2 + 6, h - 8, -7, h - 7); line(1.3, gold, 9, h - 7, w / 2 - 6, h - 8); c.setLineDash([]);
+    line(1.5, thin, 1, 15, 1, 37);
+  }
+  if (t === 'shorts') { line(1.5, thin, -w / 2 + 3, 12, w / 2 - 3, 12); line(1.5, thin, 0, 12, 0, h * 0.48); line(1.6, '#fbf7ee', -3, 12, -7, 20, -4, 24); line(1.6, '#fbf7ee', 3, 12, 7, 20, 5, 25); }
+  if (t === 'sock') { line(1.7, thin, -w / 2 + 2, 9, w / 2 - 2, 9); line(1.3, thin, -w / 2 + 2, 13, w / 2 - 2, 13); }
+  outline(c, t, w, h); stroke(t === 'sock' ? 2.3 : 2.7, c);
+  if (t === 'aloha') { rr(-w * 0.42, 2, w * 0.84, 6, 3, c); c.fillStyle = '#9c6b3f'; c.fill(); stroke(2, c); } // 衣架是別人家的（木衣架）
+  const out = { im, x: -pad - w / 2, y: -pad, w: w + pad * 2, h: h + pad * 2 };
+  cloths.set(key, out); return out;
+}
+
+function drawPin(x, y, w, color) {
+  const h = 24, m = x + w / 2;
+  rr(x, y, w, h, 3.5); ctx.fillStyle = color; ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; rr(x + 1.8, y + 2.4, 2.4, h - 5, 1.2); ctx.fill();
+  rr(x, y, w, h, 3.5); stroke(2.3);
+  ctx.beginPath(); ctx.moveTo(m, y + h - 1); ctx.lineTo(m, y + 13.5); stroke(1.5);               // 夾口
+  ctx.beginPath(); ctx.moveTo(x + 1, y + 10); ctx.lineTo(x + w - 1, y + 10); stroke(2.6);     // 彈簧
+}
+function drawItem(it, x, y, rot, sc, gust) {
+  const c = cloth(it);
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
-  const w = it.w, h = it.h, fill = wetColor(it.c, it.wet, it.t);
-  ctx.fillStyle = fill;
-  switch (it.t) {
-    case 'tee': {
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.2, 4); ctx.quadraticCurveTo(0, 14, w * 0.2, 4);
-      ctx.lineTo(w / 2, 14); ctx.lineTo(w / 2 - 6, 34); ctx.lineTo(w * 0.32, 30); ctx.lineTo(w * 0.32, h);
-      ctx.lineTo(-w * 0.32, h); ctx.lineTo(-w * 0.32, 30); ctx.lineTo(-w / 2 + 6, 34); ctx.lineTo(-w / 2, 14); ctx.closePath();
-      ctx.fill(); stroke(3); break;
-    }
-    case 'uniform': {
-      ctx.beginPath();
-      ctx.moveTo(-14, 4); ctx.lineTo(0, 22); ctx.lineTo(14, 4);
-      ctx.lineTo(w / 2, 14); ctx.lineTo(w / 2 - 6, 40); ctx.lineTo(w * 0.33, 36); ctx.lineTo(w * 0.33, h);
-      ctx.lineTo(-w * 0.33, h); ctx.lineTo(-w * 0.33, 36); ctx.lineTo(-w / 2 + 6, 40); ctx.lineTo(-w / 2, 14); ctx.closePath();
-      ctx.fill(); stroke(3);
-      ctx.beginPath(); ctx.moveTo(0, 22); ctx.lineTo(0, h); stroke(2);
-      ctx.fillStyle = '#2b5fa8'; ctx.font = '700 9px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('沙沙', -w * 0.18, 44);
-      ctx.fillStyle = INK; [32, 52, 72].forEach((yy) => { ctx.beginPath(); ctx.arc(4, yy, 2, 0, 7); ctx.fill(); });
-      break;
-    }
-    case 'aloha': {
-      ctx.beginPath();
-      ctx.moveTo(-12, 4); ctx.lineTo(0, 16); ctx.lineTo(12, 4);
-      ctx.lineTo(w / 2, 12); ctx.lineTo(w / 2 - 4, 32); ctx.lineTo(w * 0.33, 30); ctx.lineTo(w * 0.33, h);
-      ctx.lineTo(-w * 0.33, h); ctx.lineTo(-w * 0.33, 30); ctx.lineTo(-w / 2 + 4, 32); ctx.lineTo(-w / 2, 12); ctx.closePath();
-      ctx.fill(); stroke(3);
-      ctx.save(); ctx.clip();
-      ctx.fillStyle = '#ffe08a';
-      [[-18, 34], [10, 48], [-6, 66], [18, 72], [-20, 58], [4, 28]].forEach(([fx, fy]) => {
-        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.ellipse(fx + Math.cos(k * 1.256) * 4, fy + Math.sin(k * 1.256) * 4, 3.4, 2.2, k * 1.256, 0, 7); ctx.fill(); }
-      });
-      ctx.restore();
-      // 衣架是別人家的（藍色木衣架）
-      ctx.fillStyle = '#9c6b3f'; rr(-w * 0.42, 2, w * 0.84, 6, 3); ctx.fill(); stroke(2);
-      break;
-    }
-    case 'towel': {
-      rr(-w / 2, 4, w, h - 4, 4); ctx.fill(); stroke(3);
-      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(-w / 2 + 4, h - 14); ctx.lineTo(w / 2 - 4, h - 14); ctx.stroke();
-      break;
-    }
-    case 'shorts': {
-      ctx.beginPath(); ctx.moveTo(-w / 2, 4); ctx.lineTo(w / 2, 4); ctx.lineTo(w / 2 + 3, h); ctx.lineTo(5, h); ctx.lineTo(0, h * 0.45);
-      ctx.lineTo(-5, h); ctx.lineTo(-w / 2 - 3, h); ctx.closePath(); ctx.fill(); stroke(3); break;
-    }
-    case 'jeans': {
-      ctx.beginPath(); ctx.moveTo(-w / 2, 4); ctx.lineTo(w / 2, 4); ctx.lineTo(w / 2 - 2, h); ctx.lineTo(6, h); ctx.lineTo(1, 36);
-      ctx.lineTo(-4, h); ctx.lineTo(-w / 2 + 2, h); ctx.closePath(); ctx.fill(); stroke(3);
-      ctx.strokeStyle = '#e8b04a'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(-w / 2 + 4, 14); ctx.lineTo(w / 2 - 4, 14); ctx.stroke(); ctx.setLineDash([]);
-      break;
-    }
-    case 'sock': {
-      ctx.beginPath(); ctx.moveTo(-w / 2, 2); ctx.lineTo(w / 2, 2); ctx.lineTo(w / 2, h - 12);
-      ctx.quadraticCurveTo(w / 2, h, w / 2 - 10, h); ctx.lineTo(-w / 2 - 8, h); ctx.quadraticCurveTo(-w / 2 - 14, h - 8, -w / 2, h - 16); ctx.closePath();
-      ctx.fill(); stroke(2.5);
-      ctx.strokeStyle = 'rgba(59,42,32,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-w / 2 + 2, 9); ctx.lineTo(w / 2 - 2, 9); ctx.stroke();
-      break;
-    }
-    case 'sheet': {
-      ctx.beginPath(); ctx.moveTo(-w / 2, 4);
-      for (let i = 0; i <= 6; i++) ctx.lineTo(-w / 2 + (w / 6) * i, 4 + (i % 2) * 2);
-      ctx.lineTo(w / 2, h);
-      for (let i = 6; i >= 0; i--) ctx.lineTo(-w / 2 + (w / 6) * i, h + Math.sin(i * 1.3 + G.t * 2) * 4);
-      ctx.closePath(); ctx.fill(); stroke(3);
-      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
-      for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo(-w / 2 + (w / 6) * i, 12); ctx.lineTo(-w / 2 + (w / 6) * i, h - 8); ctx.stroke(); }
-      break;
-    }
-  }
-  // 濕掉的水痕
-  if (it.wet > 0.25) {
-    ctx.fillStyle = `rgba(40,60,90,${Math.min(0.35, it.wet * 0.35)})`;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(-w * 0.2 + i * w * 0.2, h * (0.5 + 0.15 * (i % 2)), 5, 8, 0, 0, 7); ctx.fill(); }
-  }
+  ctx.save();
+  // 布被風吹得往一邊飄：上緣夾著不動，越下面偏越多
+  if (gust) { const f = G.t * (2.2 + gust * 2.4) + it.phase; ctx.transform(1, 0, gust * (0.05 * Math.sin(f) + 0.03 * Math.sin(f * 2.3) - 0.03), 1 + gust * 0.02 * Math.sin(f * 1.4), 0, 0); }
+  ctx.drawImage(c.im, c.x, c.y, c.w, c.h);
+  ctx.restore();
   // 夾子（剩幾個畫幾個）
-  if (it.state === 'hang' && it.t !== 'aloha') {
-    const n = it.hp;
-    for (let i = 0; i < n; i++) {
-      const px = it.maxHp === 1 ? 0 : -w * 0.38 + (w * 0.76 * i) / (it.maxHp - 1);
-      ctx.fillStyle = it.t === 'sock' ? '#f4a7b9' : '#7fb3e0';
-      rr(px - 3.5, -8, 7, 18, 2.5); ctx.fill(); stroke(2);
-    }
+  if (it.state === 'hang' && it.t !== 'aloha') for (let i = 0; i < it.hp; i++) {
+    const px = it.maxHp === 1 ? 0 : -it.w * 0.38 + (it.w * 0.76 * i) / (it.maxHp - 1);
+    drawPin(px - 5, -12, 10, it.t === 'sock' ? '#f58aa6' : '#4f9ad6');
   }
   ctx.restore();
+}
+
+// 沙沙主播站在竹竿左前方，開局前就在場景裡
+function drawSasa() {
+  const im = imgs[G.scene === 'play' ? G.bubble.face : 'hi2'];
+  if (!im || !im.complete || !im.naturalWidth) return;
+  const sq = 1 + Math.sin(G.t * 2.6) * 0.012;
+  drawShadow(58, 695, 40, 7);
+  ctx.save(); ctx.translate(60, 697); ctx.scale(1 / sq, sq); const { dark } = mood(ROUNDS[G.round]);
+  drawLit(ctx, im, -56, -109, 112, 112, '#4a5678', dark * (G.rainT < 0 ? 0.16 : 0.24)); ctx.restore();
+}
+
+// 手機橫拿時整個場景縮得很小：左邊有空位，就把上面那條資訊搬過去放大
+function hudSpot() {
+  const { s, ox } = view;
+  return s < 0.8 && ox > 230 ? { s: Math.min(1, (ox - 18) / 384), x: 10, y: 10 } : null;
 }
 
 function drawHud(def) {
   // 上方：日期與倒數
-  ctx.fillStyle = 'rgba(255,250,241,.92)'; rr(12, 14, 376, 66, 16); ctx.fill(); stroke(3);
-  ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.font = '800 15px "Noto Sans TC",sans-serif';
-  ctx.fillText(`${def.day}　${def.title}`, 26, 40);
+  const spot = hudSpot(), { dpr } = view;
+  ctx.save();
+  if (spot) ctx.setTransform(dpr * spot.s, 0, 0, dpr * spot.s, dpr * (spot.x - 12 * spot.s), dpr * (spot.y - 14 * spot.s));
+  ctx.fillStyle = 'rgba(255,250,241,.94)'; rr(12, 14, 376, 66, 16); ctx.fill(); stroke(3);
+  ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.font = '700 13px "Noto Sans TC",sans-serif';
+  ctx.fillText(`${def.day}　${def.title}`, 26, 37);
   const left = Math.max(0, def.cloudT - G.t);
-  ctx.font = '700 13px "Noto Sans TC",sans-serif';
-  ctx.fillText(G.rainT < 0 ? `雲到陽台還有 ${left.toFixed(1)} 秒` : '下雨中：還掛著的衣服正在變濕', 26, 64);
+  const font = (w, px) => { ctx.font = `${w} ${px}px "Noto Sans TC",sans-serif`; };
+  if (G.rainT < 0) {
+    // 剩幾秒是最要緊的：字放大，最後三秒轉橘紅
+    const hot = left <= 3 && G.scene === 'play';
+    font(800, 15); ctx.fillText('雲到陽台還有', 26, 65);
+    ctx.fillStyle = hot ? '#cf4520' : INK; font(900, 25); ctx.textAlign = 'right'; ctx.fillText(left.toFixed(1), 168, 67);
+    ctx.textAlign = 'left'; font(800, 15); ctx.fillText('秒', 173, 65);
+  } else { ctx.fillStyle = '#cf4520'; font(800, 16); ctx.fillText('下雨了！掛著的正在變濕', 26, 65); }
   // 雲的進度條
-  ctx.fillStyle = '#e4d6bd'; rr(250, 54, 124, 12, 6); ctx.fill();
-  ctx.fillStyle = G.rainT < 0 ? '#7d8792' : '#46505c'; rr(250, 54, 124 * Math.min(1, G.t / def.cloudT), 12, 6); ctx.fill();
-  rr(250, 54, 124, 12, 6); stroke(2);
-  // 沙沙主播與對話框
+  ctx.fillStyle = '#e4d6bd'; rr(226, 53, 148, 12, 6); ctx.fill();
+  ctx.fillStyle = G.rainT >= 0 ? '#46505c' : left <= 3 ? '#e0662f' : '#7d8792'; rr(226, 53, 148 * Math.min(1, G.t / def.cloudT), 12, 6); ctx.fill();
+  rr(226, 53, 148, 12, 6); stroke(2);
+  ctx.restore();
+  // 沙沙的對話框（橫拿時跟著放大，不然字太小）
+  const big = spot ? Math.min(1.7, 0.9 / view.s) : 1;
   const b = G.bubble, pop = Ease.outBack(Math.min(1, b.t / 0.35));
-  const im = imgs[b.face];
-  if (im && im.complete) ctx.drawImage(im, 4, 588, 112, 112);
   if (b.text) {
-    ctx.save(); ctx.translate(20, 572); ctx.scale(pop, pop);
+    ctx.save(); ctx.translate(20, 572); ctx.scale(pop * big, pop * big);
     ctx.font = '700 14px "Noto Sans TC",sans-serif';
     const tw = Math.min(250, ctx.measureText(b.text).width + 24);
     ctx.fillStyle = '#fffaf1'; rr(0, -34, tw, 34, 12); ctx.fill(); stroke(2.5);
@@ -551,10 +663,12 @@ function drawHud(def) {
 
 // ───────── 畫面切換 ─────────
 const $ = (id) => document.getElementById(id);
+// 現在開著、畫面要讓位給它的說明卡（結果頁蓋滿整個畫面，不用讓）
+function openPanel() { return ['scr-title', 'scr-round'].map($).find((p) => p && !p.hidden) || null; }
 function show(id) { for (const s of ['scr-title', 'scr-round', 'scr-result']) $(s).hidden = s !== id; }
 function showRound(i) {
   const d = ROUNDS[i];
-  $('rd-day').textContent = d.day; $('rd-title').textContent = d.title; $('rd-desc').textContent = d.desc;
+  $('rd-day').textContent = d.day; $('rd-title').textContent = d.title; phrases($('rd-desc'), d.desc);
   G.round = i; G.items = layout(d); G.scene = 'between'; G.t = 0; G.cloudX = -420; G.drops = []; G.saidSoon = false;
   show('scr-round');
 }
