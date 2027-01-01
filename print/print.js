@@ -69,27 +69,31 @@ async function refresh() {
 }
 const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 function report(r) {
-  const s = S.size, li = [], add = (k, t, h) => li.push(`<li class="${k}"><b>${{ ok: '沒問題', fix: '會處理', bad: '要注意' }[k]}</b><span><strong>${t}</strong>${h}</span></li>`);
+  // 每一項第三段寫清楚：印刷檔會修好（does），還是要客人自己處理（todo）。修不了的不可以寫成會修好
+  const s = S.size, li = [], does = (x) => `<span class="does">印刷檔會修好：${x}</span>`, todo = (x) => `<span class="todo">要你決定：${x}</span>`;
+  const add = (k, t, h, d = '') => li.push(`<li class="${k}"><b>${{ ok: '沒問題', fix: '會修好', bad: '要注意' }[k]}</b><span><strong>${t}</strong>${h}${d}</span></li>`);
   const pct = Math.round(Math.max(r.cropX, r.cropY) * 100), fillMm = Math.max(r.fillX, r.fillY), dpi = Math.round(r.dpi), flat = r.suggest === 'vector';
+  const keep = '<button type="button" class="link" data-keep>改成完整保留，補底色</button>';
   // 比例
-  if (pct >= 1) add(pct > 12 ? 'bad' : 'fix', '比例跟成品不同', `填滿 ${s.w}×${s.h} mm 會裁掉${r.cropX > r.cropY ? '左右' : '上下'}合計約 ${pct}%。不想裁，改選「完整保留，補底色」。`);
-  else if (fillMm > 0.5) add('fix', '比例跟成品不同', `會在${r.fillX > r.fillY ? '左右' : '上下'}補上底色${r.solidEdge ? '' : '；這張圖的邊緣不是單一顏色，補的底色看得出來'}。`);
+  if (pct >= 1) add(pct > 12 ? 'bad' : 'fix', '比例跟成品不同', `填滿 ${s.w}×${s.h} mm 會裁掉${r.cropX > r.cropY ? '左右' : '上下'}合計約 ${pct}%。`, pct > 12 ? todo('不想裁這麼多，') + keep : does('放進正確尺寸。') + keep);
+  else if (fillMm > 0.5) add('fix', '比例跟成品不同', `${r.fillX > r.fillY ? '左右' : '上下'}會多出空白。`, does(`補上底色${r.solidEdge ? '' : '。這張圖的邊緣不是單一顏色，補的底色看得出來'}。`));
   // 出血
-  if (s.bleed > 0) add('fix', '沒有出血', `檔案做成 ${+(s.w + 2 * s.bleed).toFixed(1)}×${+(s.h + 2 * s.bleed).toFixed(1)} mm，每邊多 ${s.bleed} mm，${r.solidEdge ? '底色直接延伸' : '邊緣圖案往外延伸'}。`);
-  else add('bad', '出血設成 0', '裁切有誤差時會露白邊，除非印刷廠說不用。');
+  if (s.bleed > 0) add('fix', '沒有出血', '裁切稍微歪一點就會露白邊。', does(`每邊多 ${s.bleed} mm，做成 ${+(s.w + 2 * s.bleed).toFixed(1)}×${+(s.h + 2 * s.bleed).toFixed(1)} mm，${r.solidEdge ? '底色直接延伸' : '邊緣圖案往外延伸'}。`));
+  else add('bad', '出血設成 0', '裁切有誤差時會露白邊。', todo('除非印刷廠說不用，不然請填 1 以上。'));
   // 解析度
-  if (flat) add(dpi >= 300 ? 'ok' : 'fix', `解析度約 ${dpi} dpi`, dpi >= 300 ? '轉成向量後放大也不會糊。' : '印刷要 300 dpi。轉成向量就不受這個限制，但原圖裡糊掉的小字救不回來。');
-  else add(dpi >= 250 ? 'ok' : 'bad', `解析度約 ${dpi} dpi`, dpi >= 250 ? '照片印這個尺寸夠清楚。' : dpi >= 150 ? '印刷要 300 dpi，近看會有點軟。傳單可以接受，名片不建議。' : '印刷要 300 dpi，近看會糊，小字特別明顯。請用 AI 工具輸出更大的圖，或印小一點。');
+  if (flat) add(dpi >= 300 ? 'ok' : 'fix', `解析度約 ${dpi} dpi`, dpi >= 300 ? '印這個尺寸夠清楚。' : '印刷要 300 dpi。', dpi >= 300 ? '<span class="does">印刷檔會轉成向量，放大也不會糊。</span>' : does('轉成向量就不受這個限制。原圖裡已經糊掉的小字救不回來。'));
+  else add(dpi >= 250 ? 'ok' : 'bad', `解析度約 ${dpi} dpi`, dpi >= 250 ? '照片印這個尺寸夠清楚。' : dpi >= 150 ? '印刷要 300 dpi，近看會有點軟。' : '印刷要 300 dpi，近看會糊，小字特別明顯。', dpi >= 250 ? '' : todo(dpi >= 150 ? '傳單可以接受，名片不建議。照片轉檔不會變清楚。' : '請用 AI 工具輸出更大的圖，或印小一點。照片轉檔不會變清楚。'));
   // 顏色
   const off = r.shifts.filter((x) => x.d > 14).slice(0, 3);
-  if (off.length) add('bad', '有些顏色印不出來', `螢幕太亮的顏色會變暗。左邊是螢幕，右邊是印出來：<span class="sw">${off.map((x) => `<span><i style="background:${hex(x.rgb)}"></i>→<i style="background:${hex(x.to)}"></i></span>`).join('')}</span>`);
-  else add('fix', '顏色是 RGB', '會轉成 CMYK，這張圖的顏色印出來差不多。');
+  if (off.length) add('bad', '有些顏色印不出來', `螢幕太亮的顏色會變暗。左邊是螢幕，右邊是印出來：<span class="sw">${off.map((x) => `<span><i style="background:${hex(x.rgb)}"></i>→<i style="background:${hex(x.to)}"></i></span>`).join('')}</span>`, does('轉成 CMYK，用印得出來的最接近顏色。'));
+  else add('fix', '顏色是 RGB', '印刷機用的是 CMYK。', does('轉成 CMYK，這張圖的顏色印出來差不多。'));
   // 安全線
-  if (r.unsafe === null) add('fix', '圖案一路畫到邊', '請對照預覽的藍色虛線，重要的字要在線內。');
-  else if (r.unsafe > 0.002) add('bad', '有東西太靠近裁切線', '預覽裡藍色虛線以外的字或圖，裁切時可能被切到。可以改選「完整保留，補底色」。');
+  if (r.unsafe === null) add('fix', '圖案一路畫到邊', '', todo('對照預覽的藍色虛線，重要的字要在線內。'));
+  else if (r.unsafe > 0.002) add('bad', '有東西太靠近裁切線', '藍色虛線以外的字或圖，裁切時可能被切到。', todo('確認虛線外沒有重要的字。') + ($('#fit').value === 'contain' ? '' : keep));
   else add('ok', '重要內容離裁切線夠遠', '四邊 3 mm 內都是底色。');
   $('#checks').innerHTML = li.join('');
-  const bad = li.filter((x) => x.includes('class="bad"')).length; $('#verdict').textContent = bad ? `檢查結果：${bad} 項要你看一下，其他會自動處理` : '檢查結果：可以直接做成印刷檔';
+  document.querySelectorAll('[data-keep]').forEach((b) => { b.onclick = () => { $('#fit').value = 'contain'; $('#more').open = true; syncSize(false); refresh(); }; });
+  const bad = li.filter((x) => x.includes('class="bad"')).length; $('#verdict').textContent = bad ? `檢查結果：${bad} 項要你看一下，其他印刷檔會修好` : '檢查結果：可以直接做成印刷檔';
 }
 
 // ---------- 預覽 ----------
@@ -127,13 +131,17 @@ async function showOut() {
     if (o.mode === 'vector') g.drawImage(await svgImg(o.proofSvg), 0, 0, c.width, c.height);
     else { const t = document.createElement('canvas'); t.width = S.rep.proof.w; t.height = S.rep.proof.h; t.getContext('2d').putImageData(new ImageData(S.rep.proof.data, t.width, t.height), 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, c.width, c.height); }
     mark(g, c.width, c.height); S.outImg = c; busy(false); paint();
-  } catch (e) { if (seq === S.seq) busy(true, '這張圖太複雜，請把輸出方式改成「照片」或減少顏色數'); }
+  } catch (e) { if (seq === S.seq) busy(true, '這張圖太複雜，請把輸出方式改成「照片」或減少顏色數'), $('#more').open = true; }
 }
 $('#zoom').onclick = () => { if (!S.outImg) return; const i = new Image(); i.alt = '印刷檔放大預覽'; i.src = S.outImg.toDataURL('image/png'); $('#bigbox').replaceChildren(i); $('#big').showModal(); const x = $('#bigbox'); i.decode().then(() => { x.scrollLeft = i.width * 0.33; x.scrollTop = i.height * 0.33; }); };
+
+// 手機先看檢查結果：細部設定收起來。電腦版放得下，直接攤開
+$('#more').open = matchMedia('(min-width: 821px)').matches;
 
 // ---------- 付款與下載 ----------
 const store = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } };
 const save = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) { /* 無痕模式 */ } };
+const getLabel = () => { $('#get').textContent = store().key ? '下載印刷檔' : '下載印刷檔 NT$199'; }; getLabel();
 const cleanKey = (k) => (String(k).toUpperCase().match(/[0-9A-F]{8}(?:-[0-9A-F]{8}){3}/) || [''])[0];
 async function ask(key, inc) {
   const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ product_id: SHOP.id, license_key: key, increment_uses_count: String(inc) }) });
@@ -162,7 +170,7 @@ $('#useKey').onclick = async () => {
     if (!again && a.uses >= SHOP.per) { buyBtn(true); return msg(`這組通行碼的 ${SHOP.per} 張已經用完了。`); }
     b.textContent = '製作中…'; const o = await output(); // 先做成功才扣次數
     if (!again) { a = await ask(key, true); if (!a.ok) return msg(a.why); mine.push(S.hash); }
-    save({ key, done: mine }); deliver(o, Math.max(0, SHOP.per - a.uses));
+    save({ key, done: mine }); getLabel(); deliver(o, Math.max(0, SHOP.per - a.uses));
   } catch (e) { msg(/gumroad|fetch/i.test(e.message) ? '現在連不上付款系統，次數沒有被扣，請稍後再試。' : '檔案沒有做成功，次數沒有被扣。請把輸出方式改成「照片」或減少顏色數再試。'); } finally { b.disabled = false; b.textContent = '用通行碼下載'; }
 };
 export function pack(o, name) {
@@ -177,13 +185,15 @@ function deliver(o, left) {
 }
 
 // ---------- 工作室代做 ----------
+// 接單開關在 index.html 最上面 <html data-orders>：wait＝只留信箱排隊，open＝照常詢價
+const OPEN = document.documentElement.dataset.orders === 'open';
 const askId = (d = new Date()) => { const z = (n) => String(n).padStart(2, '0'), A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${[...crypto.getRandomValues(new Uint8Array(4))].map((v) => A[v % A.length]).join('')}`; };
 $('#ask').onsubmit = async (e) => {
   e.preventDefault(); const m = $('#a-msg'), b = $('#a-send'), email = $('#a-email').value.trim(); m.className = 'msg';
   const { sendOrder, okEmail } = await import('../js/order_store.js?v=20261228');
-  if (!okEmail(email)) { m.textContent = '請填能收信的信箱，我們才能回報價。'; $('#a-email').focus(); return; }
+  if (!okEmail(email)) { m.textContent = OPEN ? '請填能收信的信箱，我們才能回報價。' : '請填能收信的信箱，我們才能通知你。'; $('#a-email').focus(); return; }
   b.disabled = true; const id = askId();
-  try { await sendOrder(id, { src: 'studio', plan: '印得出來：' + $('#a-svc').value, email, note: $('#a-note').value }); m.className = 'msg good'; m.textContent = `收到了，編號 ${id}。一個工作天內回信給你。`; e.target.reset(); } catch (x) { m.textContent = '沒有送出去，請直接寄信到 sasastudio.tw@gmail.com。'; }
+  try { await sendOrder(id, { src: 'studio', plan: (OPEN ? '印得出來：' : '印得出來：排隊通知，') + $('#a-svc').value, email, note: OPEN ? $('#a-note').value : '' }); m.className = 'msg good'; m.textContent = OPEN ? `收到了，編號 ${id}。一個工作天內回信給你。` : '記下來了。可以接的時候會寄信通知你。'; e.target.reset(); } catch (x) { m.textContent = '沒有送出去，請直接寄信到 sasastudio.tw@gmail.com。'; }
   b.disabled = false;
 };
 window.__print = { S, output, pack }; // 自動試玩用

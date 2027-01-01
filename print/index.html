@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-orders="wait"><!-- 代做接單開關：wait＝排隊中只留信箱，open＝照常詢價。logo/ 也有一個，要一起改 -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,12 +16,14 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="art/icon.svg">
-<link rel="stylesheet" href="print.css?v=1">
+<link rel="stylesheet" href="print.css?v=2">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"印得出來：AI 圖轉印刷檔（10 張圖）","description":"把 AI 畫的名片、LOGO、傳單轉成印刷用檔案：含出血的 CMYK PDF、SVG 向量檔、去底 SVG 與給印刷廠的規格說明。一次可處理 10 張圖。","image":["https://sasa-games.web.app/print/art/og.jpg"],"brand":{"@type":"Brand","name":"印得出來"},"offers":{"@type":"Offer","url":"https://sasa-games.web.app/print/","price":"199","priceCurrency":"TWD","availability":"https://schema.org/InStock"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"印刷廠說要 AI 檔，PDF 可以嗎？","acceptedAnswer":{"@type":"Answer","text":"這裡說的「AI 檔」是 Adobe Illustrator 的檔案，不是人工智慧。向量模式輸出的 PDF 裡是真正的曲線，不是貼一張圖。我們用 Inkscape 等四種軟體開過、核對過尺寸與墨量，還沒有在 Illustrator 裡試過。有些印刷廠直接收 PDF，下單前先看該廠的完稿須知。"}},{"@type":"Question","name":"輸出後字還能改嗎？","acceptedAnswer":{"@type":"Answer","text":"不能用打字的方式改，字已經變成曲線（印刷廠稱為「轉外框」），好處是不會缺字型。要改字請先在原圖改好再轉。"}},{"@type":"Question","name":"照片會變清楚嗎？","acceptedAnswer":{"@type":"Answer","text":"不會。照片類的圖只會補出血、轉顏色、放進正確尺寸，原本的解析度不夠就是不夠，檢查結果會直接告訴你印出來大約幾 dpi。"}},{"@type":"Question","name":"印出來的顏色會跟預覽一模一樣嗎？","acceptedAnswer":{"@type":"Answer","text":"會很接近，不會完全相同。預覽是用國際標準的銅版紙印刷特性（FOGRA39）模擬，實際還會受紙張、機器和你的螢幕影響。對顏色很在意，請向印刷廠要打樣。"}},{"@type":"Question","name":"我的圖會被看到嗎？","acceptedAnswer":{"@type":"Answer","text":"不會。檢查、轉檔都在你的瀏覽器裡完成，圖沒有傳出去。只有你請工作室代做、主動寄圖來時，我們才會收到。"}},{"@type":"Question","name":"AI 畫的 LOGO 可以商用嗎？","acceptedAnswer":{"@type":"Answer","text":"要看你用的 AI 工具授權，也要確認沒有跟別人的商標太像。我們只處理檔案格式，沒有替你查商標。請不要拿別人的 LOGO 來轉。"}}]}</script>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="./"><img src="art/icon.svg" alt="" width="30" height="30">印得出來</a>
-  <nav><a href="#how">會幫你處理什麼</a><a href="#price">價格</a><a href="#hand">請工作室代做</a></nav>
+  <nav><a href="#how">會幫你處理什麼</a><a href="#price">價格</a><a href="#hand">工作室代做</a></nav>
 </header>
 
 <main>
@@ -29,13 +31,15 @@
     <div class="say">
       <h1>AI 畫的圖，<br>印刷廠不收？</h1>
       <p>把圖丟進來，馬上看到哪裡不能印、印出來會變什麼顏色。沒問題了再下載印刷檔。</p>
+      <p class="cost"><b>檢查免費</b>，印刷檔 NT$199 可以處理 10 張圖。</p>
     </div>
     <label class="drop" id="drop">
       <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
-      <b>選一張圖，或拖進來</b>
+      <b class="pick"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>選一張圖</b>
+      <em>也可以直接拖進來，或貼上</em>
       <span>PNG、JPG、WebP。圖只在你的瀏覽器裡處理，不會上傳。</span>
     </label>
-    <p class="try">手邊沒有圖？<button type="button" data-sample="card">用名片範例試</button><button type="button" data-sample="flyer">用傳單範例試</button></p>
+    <div class="try"><span>手邊沒有圖？</span><button type="button" data-sample="card">用名片範例試</button><button type="button" data-sample="flyer">用傳單範例試</button></div>
   </section>
 
   <section class="desk" id="desk" hidden>
@@ -60,6 +64,7 @@
           <label>寬（mm）<input id="cw" type="number" min="10" max="1000" step="1" value="100" inputmode="decimal"></label>
           <label>高（mm）<input id="ch" type="number" min="10" max="1000" step="1" value="100" inputmode="decimal"></label>
         </div>
+        <details class="more" id="more"><summary>出血、裁切與輸出方式</summary>
         <div class="row">
           <label>每邊出血（mm）<input id="bleed" type="number" min="0" max="10" step="0.5" value="1" inputmode="decimal"></label>
           <label>圖的比例不合時<select id="fit"><option value="cover">填滿，裁掉多的</option><option value="contain">完整保留，補底色</option></select></label>
@@ -68,14 +73,15 @@
           <label>輸出方式<select id="mode"><option value="vector">向量（字、LOGO）</option><option value="photo">照片（含漸層）</option></select></label>
           <label id="colorsBox">顏色數<select id="colors"><option value="0">自動</option><option value="2">最多 2 色</option><option value="4">最多 4 色</option><option value="8">最多 8 色</option><option value="16">最多 16 色</option><option value="32">最多 32 色</option></select></label>
         </div>
+        </details>
       </fieldset>
 
       <h2 id="verdict">檢查結果</h2>
       <ul class="checks" id="checks" aria-live="polite"></ul>
 
       <div class="buy">
-        <button type="button" class="go" id="get">下載印刷檔</button>
-        <p id="getHint">NT$199 可以處理 10 張圖，同一張圖改尺寸重下載不另計。</p>
+        <button type="button" class="go" id="get">下載印刷檔 NT$199</button>
+        <p id="getHint">一次買 10 張圖的量，同一張圖改尺寸重下載不另計。印刷廠因規格退件，7 天內免費修，修不好退款。</p>
         <button type="button" class="link" id="other">換一張圖</button>
       </div>
     </div>
@@ -83,10 +89,11 @@
 
   <section class="how" id="how">
     <h2>印刷廠退件的五個原因，這裡一次處理</h2>
-    <div class="pair">
-      <figure><img src="art/zoom_before.webp" width="640" height="420" alt="AI 名片原圖放大：字的邊緣糊成鋸齒" loading="lazy"><figcaption>AI 給的圖，放大之後</figcaption></figure>
-      <figure><img src="art/zoom_after.webp" width="640" height="420" alt="轉成向量後放大：字的邊緣平滑銳利" loading="lazy"><figcaption>轉成向量，放多大都銳利</figcaption></figure>
-    </div>
+    <figure class="cmp" style="--x:50%">
+      <div class="cmp-box"><img src="art/zoom_after.webp" width="640" height="420" alt="轉成向量後放大：字的邊緣平滑銳利"><img class="cmp-a" src="art/zoom_before.webp" width="640" height="420" alt="AI 名片原圖放大：字的邊緣糊成鋸齒"><i></i>
+        <input type="range" min="2" max="98" value="50" aria-label="左右拖，比較轉檔前後" oninput="this.closest('.cmp').style.setProperty('--x',this.value+'%')"></div>
+      <figcaption><span>左邊：AI 給的圖，放大後糊掉</span><span>右邊：轉成向量，放多大都銳利</span></figcaption>
+    </figure>
     <dl class="fix">
       <div><dt>沒有出血</dt><dd>裁切會有零點幾公釐的誤差，圖要比成品大一圈。純色底直接延伸，花紋底往外鏡射。</dd></div>
       <div><dt>顏色是 RGB</dt><dd>螢幕上的螢光藍、亮紫印不出來。轉成 CMYK，並先給你看印出來的樣子。</dd></div>
@@ -108,13 +115,24 @@
         <tr><th scope="row">給印刷廠的規格說明</th><td>—</td><td>有</td></tr>
       </tbody>
     </table>
-    <p>在 Gumroad 用信用卡付款，付完馬上拿到通行碼。印刷廠因為檔案規格退件，七天內把退件原因寄給我們，我們免費修改，修不好就退款。</p>
+    <p>用信用卡付款，付完馬上在頁面和信箱看到通行碼，回來貼上就能下載。付款頁是 Gumroad，英文介面，金額會換成美元顯示（NT$199 大約 6 美元）。</p>
+    <p>印刷廠因為檔案規格退件，七天內把退件原因寄給我們，我們免費修改，修不好就退款。</p>
+  </section>
+
+  <section class="faq">
+    <h2>常見問題</h2>
+    <details><summary>印刷廠說要 AI 檔，PDF 可以嗎？</summary><p>這裡說的「AI 檔」是 Adobe Illustrator 的檔案，不是人工智慧。向量模式輸出的 PDF 裡是真正的曲線，不是貼一張圖。我們用 Inkscape 等四種軟體開過、核對過尺寸與墨量，還沒有在 Illustrator 裡試過。有些印刷廠直接收 PDF，下單前先看該廠的完稿須知。</p></details>
+    <details><summary>輸出後字還能改嗎？</summary><p>不能用打字的方式改，字已經變成曲線（印刷廠稱為「轉外框」），好處是不會缺字型。要改字請先在原圖改好再轉。</p></details>
+    <details><summary>照片會變清楚嗎？</summary><p>不會。照片類的圖只會補出血、轉顏色、放進正確尺寸，原本的解析度不夠就是不夠，檢查結果會直接告訴你印出來大約幾 dpi。</p></details>
+    <details><summary>印出來的顏色會跟預覽一模一樣嗎？</summary><p>會很接近，不會完全相同。預覽是用國際標準的銅版紙印刷特性（FOGRA39）模擬，實際還會受紙張、機器和你的螢幕影響。對顏色很在意，請向印刷廠要打樣。</p></details>
+    <details><summary>我的圖會被看到嗎？</summary><p>不會。檢查、轉檔都在你的瀏覽器裡完成，圖沒有傳出去。只有你請工作室代做、主動寄圖來時，我們才會收到。</p></details>
+    <details><summary>AI 畫的 LOGO 可以商用嗎？</summary><p>要看你用的 AI 工具授權，也要確認沒有跟別人的商標太像。我們只處理檔案格式，沒有替你查商標。請不要拿別人的 LOGO 來轉。</p></details>
   </section>
 
   <section class="hand" id="hand">
     <div>
       <h2>圖很複雜，或字是錯的？</h2>
-      <p>AI 常把中文字畫錯，或把照片和字混在一起，這種圖自動轉不漂亮。交給工作室代做：重打文字、重描 LOGO、重排版面，逐張檢查後交件。</p>
+      <p>AI 常把中文字畫錯，或把照片和字混在一起，這種圖自動轉不漂亮，要請工作室代做：重打文字、重描 LOGO、重排版面，逐張檢查後交件。</p>
       <ul>
         <li>單一 LOGO 重描成向量　<b>NT$490 起</b></li>
         <li>名片、貼紙整理成完稿，含重打文字　<b>NT$690 起</b></li>
@@ -123,27 +141,19 @@
       <p>先報價，你確認後才付款。做好先給你看，修改兩次以內不加錢。</p>
     </div>
     <form id="ask" novalidate>
+      <p class="if-wait wait"><b>代做目前排隊中</b>留信箱，可以接的時候寄信通知你。現在不用付款。</p>
       <label>要處理什麼<select id="a-svc"><option>單一 LOGO 重描</option><option>名片或貼紙完稿</option><option>A4 傳單完稿</option><option>其他</option></select></label>
       <label>你的信箱<input id="a-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
-      <label>尺寸、數量、想改的地方<textarea id="a-note" rows="4" maxlength="560"></textarea></label>
+      <label class="if-open">尺寸、數量、想改的地方<textarea id="a-note" rows="4" maxlength="560"></textarea></label>
       <p class="msg" id="a-msg" role="status"></p>
-      <button class="go" type="submit" id="a-send">詢問報價</button>
-      <p class="fine">一個工作天內回信，圖檔在回信時再附就好。</p>
+      <button class="go dark" type="submit" id="a-send"><span class="if-open">詢問報價</span><span class="if-wait">排到我時通知我</span></button>
+      <p class="fine if-open">一個工作天內回信，圖檔在回信時再附就好。</p>
+      <p class="fine if-wait">信箱只用來通知這件事。</p>
     </form>
-  </section>
-
-  <section class="faq">
-    <h2>常見問題</h2>
-    <details><summary>印刷廠說要 AI 檔，PDF 可以嗎？</summary><p>這裡說的「AI 檔」是 Adobe Illustrator 的檔案，不是人工智慧。向量模式輸出的 PDF 裡是真正的曲線，不是貼一張圖。我們用 Inkscape 等四種軟體開過、核對過尺寸與墨量，還沒有在 Illustrator 裡試過。有些印刷廠直接收 PDF，下單前先看該廠的完稿須知。</p></details>
-    <details><summary>輸出後字還能改嗎？</summary><p>不能用打字的方式改，字已經變成曲線（印刷廠稱為「轉外框」），好處是不會缺字型。要改字請先在原圖改好，或請工作室代做。</p></details>
-    <details><summary>照片會變清楚嗎？</summary><p>不會。照片類的圖只會補出血、轉顏色、放進正確尺寸，原本的解析度不夠就是不夠，檢查結果會直接告訴你印出來大約幾 dpi。</p></details>
-    <details><summary>印出來的顏色會跟預覽一模一樣嗎？</summary><p>會很接近，不會完全相同。預覽是用國際標準的銅版紙印刷特性（FOGRA39）模擬，實際還會受紙張、機器和你的螢幕影響。對顏色很在意，請向印刷廠要打樣。</p></details>
-    <details><summary>我的圖會被看到嗎？</summary><p>不會。檢查、轉檔都在你的瀏覽器裡完成，圖沒有傳出去。只有你請工作室代做、主動寄圖來時，我們才會收到。</p></details>
-    <details><summary>AI 畫的 LOGO 可以商用嗎？</summary><p>要看你用的 AI 工具授權，也要確認沒有跟別人的商標太像。我們只處理檔案格式，沒有替你查商標。請不要拿別人的 LOGO 來轉。</p></details>
   </section>
 </main>
 
-<footer><p>自己動手：<a href="guide/">AI 圖被印刷廠退件的五個原因</a>　<a href="logo/">AI 畫的 LOGO 怎麼轉向量檔</a></p><p>印得出來，由沙漏工作室製作　<a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>　<a href="../privacy/">隱私權政策</a></p><p>範例名片與傳單是虛構店家。各印刷廠規格不同，送印前請以該廠的完稿須知為準。</p></footer>
+<footer><p>自己動手：<a href="guide/">AI 圖被印刷廠退件的五個原因</a>　<a href="logo/">AI 畫的 LOGO 怎麼轉向量檔</a></p><p>印得出來，由沙漏工作室製作　<a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>　<a href="../privacy/">隱私權政策</a></p><p>範例名片與傳單是虛構店家。各印刷廠規格不同，送印前請以該廠的完稿須知為準。</p><p>© 2027 沙漏工作室</p></footer>
 
 <dialog id="pay" aria-labelledby="payT">
   <form method="dialog"><button class="x" aria-label="關閉">×</button></form>
@@ -151,8 +161,8 @@
   <div id="payAsk">
     <p>你會拿到一個壓縮檔：<span id="payList"></span></p>
     <a class="go" id="payBuy" target="_blank" rel="noopener">用信用卡購買通行碼 NT$199</a>
-    <p id="paySoon" hidden>線上付款還沒開放。急著要檔案，請先到下方「詢問報價」留信箱，我們直接幫你做。</p>
-    <p class="fine" id="payFine">付款完成後，Gumroad 頁面和信件裡會有一組通行碼，貼回這裡。可以處理 10 張圖。</p>
+    <p id="paySoon" hidden>線上付款還沒開放。急著要檔案，請寫信到 sasastudio.tw@gmail.com。</p>
+    <p class="fine" id="payFine">付款完成後，頁面和信件裡會有一組通行碼，貼回這裡。付款頁是英文，金額會換成美元顯示（大約 6 美元）。</p>
     <label>通行碼<input id="key" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"></label>
     <p class="msg" id="payMsg" role="status"></p>
     <button type="button" class="go dark" id="useKey">用通行碼下載</button>
@@ -160,7 +170,7 @@
   <div id="payDone" hidden><p>已經開始下載。沒有跳出來的話，<a id="again" download>點這裡再下載一次</a>。</p><p id="left"></p><p class="fine">上傳到印刷廠時用「印刷檔.pdf」，說明文字檔可以一起附上。</p></div>
 </dialog>
 <dialog id="big" aria-label="放大預覽"><form method="dialog"><button class="x" aria-label="關閉">×</button></form><div class="bigbox" id="bigbox"></div></dialog>
-<script type="module" src="print.js?v=2"></script>
+<script type="module" src="print.js?v=3"></script>
 <script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('print', { try: '#file, [data-sample]', get: '#get', ask: '#a-send' })).catch(() => {});</script>
 </body>
 </html>
