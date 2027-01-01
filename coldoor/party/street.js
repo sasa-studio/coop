@@ -14,4 +14,12 @@ const toggle = (b, i, on = !b.firstElementChild.classList.contains('open')) => {
   b.firstElementChild.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on));
   if (on) $('street-hint').textContent = SAY[i];
 };
-doors.forEach((b, i) => b.addEventListener('click', () => toggle(b, i)));
+// 進站後自動開最左和最右兩扇當示範，不用點就看得懂規則。客人先動手就不演
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let mine = false;
+doors.forEach((b, i) => b.addEventListener('click', () => { mine = true; toggle(b, i); }));
+(async () => {
+  await wait(900); if (mine) return; toggle(doors[0], 0, true);
+  await wait(1500); if (mine) return; toggle(doors[4], 4, true);
+  await wait(2200); if (!mine) $('street-hint').textContent = '左邊擠滿人，5 分。右邊沒人想到，100 分。中間三扇點點看。';
+})();

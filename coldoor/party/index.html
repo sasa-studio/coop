@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-orders="wait"><!-- 客製題目包接單開關：wait＝排隊中只留信箱，open＝照常接單。party/ 與 box/ 兩頁要一起改 -->
 <head>
 <meta charset="utf-8">
 <script>/* 下單收款頁不放 GitHub Pages（其規定不可當主要網路商店），自動轉到 Firebase 主機 */if(location.hostname.endsWith("github.io"))location.replace("https://sasa-games.web.app"+location.pathname.replace(/^\/coop/,"")+location.search+location.hash);</script>
@@ -23,17 +23,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+TC&display=swap">
-<link rel="stylesheet" href="party.css?v=2">
+<link rel="stylesheet" href="party.css?v=3">
+<!-- 接單開關改成 open 時，下面的 OutOfStock 也要改成 InStock（party_playtest 會檢查） -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"開冷門客製題目包","description":"尾牙、春酒用的手機猜答案遊戲。五題裡有三題寫你們公司的事，附專屬連結和 QR code 圖檔，不限人數。","image":["https://sasa-games.web.app/coldoor/party/og.jpg"],"brand":{"@type":"Brand","name":"開冷門"},"offers":{"@type":"Offer","url":"https://sasa-games.web.app/coldoor/party/","price":"299","priceCurrency":"TWD","availability":"https://schema.org/OutOfStock"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"不想自己想題目，有現成的嗎？","acceptedAnswer":{"@type":"Answer","text":"有。派對題目盒一次 8 包，春酒、婚禮、同學會、過年都有，買了馬上能玩。"}},{"@type":"Question","name":"春酒、婚禮、同學會也能用嗎？","acceptedAnswer":{"@type":"Answer","text":"可以，價格一樣。把三題換成你們的回憶就好。"}},{"@type":"Question","name":"怎麼付款？可以退嗎？","acceptedAnswer":{"@type":"Answer","text":"用轉帳，跟你確認題目和日期之後才付款。還沒開始做之前可以全額退。交件後屬於客製的數位內容，不適用七天鑑賞期；如果是我們的問題，讓你活動當天打不開，全額退給你。"}},{"@type":"Question","name":"可以開發票嗎？","acceptedAnswer":{"@type":"Answer","text":"我們是個人工作室，目前不能開統一發票，可以給收據。需要報帳的話，先問一下公司會計收不收。"}},{"@type":"Question","name":"題目是 AI 出的嗎？","acceptedAnswer":{"@type":"Answer","text":"公司題用你給的資料。題庫是用 AI 協助整理的，冷門熱門是我們估的，不是真人投票。覺得哪個答案該算對，試玩時跟我們說，我們會補進去。"}},{"@type":"Question","name":"活動快到了，來得及嗎？","acceptedAnswer":{"@type":"Answer","text":"客製的從收到資料和款項起算要 3 個工作天，排隊期間會更久。近期的活動請用現成的題目盒，買了馬上能玩。"}}]}</script>
 </head>
 <body>
-<header class="top"><a class="brand" href="../">開冷門</a><nav><a href="#sample">題目長怎樣</a><a href="#order">我要一包</a></nav></header>
+<header class="top"><a class="brand" href="../">開冷門</a><nav><a href="#sample">題目長怎樣</a><a href="#order"><span class="if-open">我要一包</span><span class="if-wait">客製排隊</span></a></nav></header>
 
 <section class="hero">
   <h1>尾牙那天，<br>考考同事多了解公司</h1>
   <p class="lead">一扇門一個題目，30 秒內講出對的答案。<br>越少人想到的，分數越高。</p>
   <div id="street" class="street"></div>
   <p class="hint" id="street-hint">點點看：越冷門的答案，門後的人越少。</p>
-  <div class="go"><a class="btn main" id="try" href="../?pack=weiya">免費玩尾牙範例</a><a class="btn" href="#order">訂一包 NT$299</a></div>
+  <div class="go"><a class="btn main" id="try" href="../?pack=weiya">免費玩尾牙範例</a><a class="btn if-open" href="#order">訂一包 NT$299</a><a class="btn if-wait" href="../box/?for=weiya">現成題目盒 NT$149</a></div>
+  <p class="note if-wait">想把公司的事寫進題目，<a href="#order">客製題目包目前排隊中</a>。題目盒買了馬上能玩。</p>
 </section>
 
 <main>
@@ -67,6 +71,7 @@
         <li>交件前給你試玩，可以改一次</li>
         <li>連結留到 2027 年底，春酒可以再用</li>
         <li>資料給齊、收到款項後，3 個工作天內交件</li>
+        <li class="if-wait"><b>目前排隊中</b>，可以訂的時候寄信通知你</li>
       </ul>
     </div>
     <div>
@@ -82,17 +87,21 @@
 
   <section class="paper" id="order">
     <form id="ask" novalidate>
-      <h2>訂一包</h2>
-      <p>現在不用付款。我們一個工作天內回信，跟你確認題目和日期，也會附上轉帳帳號。</p>
+      <div class="if-wait">
+        <h2>客製題目包目前排隊中</h2>
+        <p>留信箱，可以訂的時候寄信通知你，現在不用付款。活動快到了的話，<a href="../box/?for=weiya">現成的題目盒 NT$149</a> 買了馬上能玩。</p>
+      </div>
+      <h2 class="if-open">訂一包</h2>
+      <p class="if-open">現在不用付款。我們一個工作天內回信，跟你確認題目和日期，也會附上轉帳帳號。</p>
       <div class="fields">
-        <label>怎麼稱呼你<input id="a-name" maxlength="20" autocomplete="name"></label>
+        <label class="if-open">怎麼稱呼你<input id="a-name" maxlength="20" autocomplete="name"></label>
         <label>信箱<input id="a-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
-        <label>公司或團體名稱（會放在遊戲標題，可留空）<input id="a-shop" maxlength="30" autocomplete="organization"></label>
-        <label>活動日期<input id="a-date" type="date"></label>
-        <label class="wide">想考同事什麼？（可以之後再給）<textarea id="a-note" rows="4" maxlength="500" placeholder="例如：員工旅遊去過哪裡、茶水間有什麼、我們賣過的產品"></textarea></label>
+        <label class="if-open">公司或團體名稱（會放在遊戲標題，可留空）<input id="a-shop" maxlength="30" autocomplete="organization"></label>
+        <label>活動日期（可留空）<span class="date"><input id="a-date" type="date"><i id="a-date-t" aria-hidden="true">年／月／日</i></span></label>
+        <label class="wide if-open">想考同事什麼？（可以之後再給）<textarea id="a-note" rows="4" maxlength="500" placeholder="例如：員工旅遊去過哪裡、茶水間有什麼、我們賣過的產品"></textarea></label>
       </div>
       <p id="a-msg" class="msg" role="status"></p>
-      <button class="btn main" type="submit" id="a-send">送出，先不用付款</button>
+      <button class="btn main" type="submit" id="a-send"><span class="if-open">送出，先不用付款</span><span class="if-wait">可以訂的時候通知我</span></button>
       <p class="fine">也可以直接寫信到 <a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>。</p>
     </form>
   </section>
@@ -100,15 +109,15 @@
   <section class="paper faq">
     <h2>常見問題</h2>
     <details><summary>不想自己想題目，有現成的嗎？</summary><p>有。<a href="../box/">派對題目盒</a>一次 8 包，春酒、婚禮、同學會、過年都有，買了馬上能玩。</p></details>
-    <details><summary>春酒、婚禮、同學會也能用嗎？</summary><p>可以，價格一樣。把三題換成你們的回憶就好，填表時寫一下是什麼場合。</p></details>
-    <details><summary>怎麼付款？可以退嗎？</summary><p>用轉帳，回信會附帳號。還沒開始做之前可以全額退。交件後屬於客製的數位內容，不適用七天鑑賞期；如果是我們的問題，讓你活動當天打不開，全額退給你。</p></details>
+    <details><summary>春酒、婚禮、同學會也能用嗎？</summary><p>可以，價格一樣。把三題換成你們的回憶就好。</p></details>
+    <details><summary>怎麼付款？可以退嗎？</summary><p>用轉帳，跟你確認題目和日期之後才付款。還沒開始做之前可以全額退。交件後屬於客製的數位內容，不適用七天鑑賞期；如果是我們的問題，讓你活動當天打不開，全額退給你。</p></details>
     <details><summary>可以開發票嗎？</summary><p>我們是個人工作室，目前不能開統一發票，可以給收據。需要報帳的話，先問一下公司會計收不收。</p></details>
     <details><summary>題目是 AI 出的嗎？</summary><p>公司題用你給的資料。題庫是用 AI 協助整理的，冷門熱門是我們估的，不是真人投票。覺得哪個答案該算對，試玩時跟我們說，我們會補進去。</p></details>
-    <details><summary>活動快到了，來得及嗎？</summary><p>把日期填上，回信時我們會直接說來不來得及，來不及就不收錢。</p></details>
+    <details><summary>活動快到了，來得及嗎？</summary><p>客製的從收到資料和款項起算要 3 個工作天，排隊期間會更久。近期的活動請用<a href="../box/?for=weiya">現成的題目盒</a>，買了馬上能玩。</p></details>
   </section>
 </main>
-<footer><p><a href="../">玩今天的五扇門</a>　<a href="../../store/">沙漏工作室的其他作品</a>　<a href="../../privacy/">隱私權</a></p></footer>
-<script type="module" src="party.js?v=2"></script>
+<footer><p><a href="../">玩今天的五扇門</a>　<a href="../../store/">沙漏工作室的其他作品</a>　<a href="../../privacy/">隱私權</a></p><p>© 2027 沙漏工作室</p></footer>
+<script type="module" src="party.js?v=3"></script>
 <script type="module">import('../../js/shop_count.js?v=1').then((m) => m.track('coldoorpack', { try: '#try' })).catch(() => {});</script>
 </body>
 </html>
