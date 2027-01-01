@@ -180,6 +180,8 @@
 ## 開冷門（coldoor/，每日猜答案，獨立品牌，不放沙沙）
 - https://sasa-games.web.app/coldoor/ 每天五扇門，每扇一題 30 秒，講出對的答案就開門；越少人想到的分數越高（5／25／50／80／100）。可以「再推一次」賭 15 秒，沒推開歸零。大家同一天同一組題目，台北半夜 12 點換。
 - 題庫：`data/bank-1～7.txt` 題目（1～3 是前 14 天；4 起每五天一個檔，網頁只載入當天那一檔，見 `core.js` 的 `BANKS`、`banksFor`，加新天數照這樣開新檔）（格式寫在 `js/core.js` 開頭；1 最熱門、5 最冷門）、`data/sets.txt`＋`data/derived.txt` 從國家、鄉鎮市區等資料挑出來的題。`data/days.json` 是每天的題目，第 1 天是 2026-12-28，排完會自動把全部題目重新洗牌。冷熱是編輯估的，畫面上有寫明。
+- **客製題目包接單開關**：`party/index.html` 與 `box/index.html` 最上面的 `<html data-orders="wait">`，改成 `open` 就恢復接單，同時把 party 頁搜尋資料的 `OutOfStock` 改成 `InStock`（party_playtest 會檢查）。排隊的留言在 `orders`，plan「開冷門尾牙題目包 排隊通知」。
+- 題目盒依來源換首屏：`box/?for=代號`，代號 `wedding`、`weiya`、`spring`、`newyear`、`reunion`、`valentine`、`kids`、`latenight`、`retro`，標題在 `box/for.js`。`newyear` 的免費試玩是圍爐包。
 - 專屬題目包：`packs/<代號>.json`（`title`、`note`、`doors` 五個題目代號；要自己出題就把題庫文字放在 `bank`），網址 `?pack=<代號>`。檔案是公開的，不要放客人的私事。銷售頁 `party/`（NT$299，五題裡三題寫客人公司；詢價進 `orders`，src `studio`、plan 開頭「開冷門尾牙題目包」），範例是 `?pack=weiya`。題目包也會被 core_test 檢查。
 - 派對題目盒（NT$149，現成 8 包）：銷售頁 `box/`，Gumroad 商品 `coldoor-box`，買家拿到 `box/my/#鑰匙`（8 包連結、傳給朋友、印 QR code 桌卡）。題目包 `packs/<代號>.json` 和 `box/my/box.json` 都用 AES-GCM 上鎖，網址帶 `&k=鑰匙` 才打得開。題庫原稿、鑰匙在私人 repo sasa-studio 的 `coldoor-packs/`；改題目後跑 `node coldoor/tests/build_box.mjs 原稿資料夾 鑰匙檔.json` 重做（舊鑰匙沿用，賣出的連結不會失效），再跑 `node coldoor/tests/box_playtest.cjs 鑰匙檔.json`。**鑰匙和原稿不可放進這個公開 repo。**
 - 改了 `coldoor/` 裡的 js、css、data，要把 `index.html` 的 `style.css?v=` 和 `app.js?v=` 加一（其他檔跟著 app.js 的號碼）。
@@ -224,6 +226,7 @@
 - `engine.js` 排版、抽主色、轉 CMYK、寫 PDF；`trace.js` 自製描圖（次像素邊界＋貝茲擬合）；`worker.js` 背景計算。全部在瀏覽器內做，圖不上傳。
 - `rgb2cmyk33.bin`（33³×CMYK，總墨量已壓在 248%）與 `cmyk2rgb17.bin`（17⁴×RGB，螢幕模擬用）由 colord 的 FOGRA39L_coated.icc 經 LittleCMS 算出。
 - 教學頁 `print/guide/`（退件五原因）、`print/logo/`（LOGO 轉向量）給搜尋引擎帶人進來，樣式在 `print/guide.css`。價格有改，兩頁的數字要一起改。
+- **代做接單開關**：`print/index.html` 與 `print/logo/index.html` 最上面的 `<html data-orders="wait">`。`wait`＝「目前排隊中，留信箱」，改成 `open`＝照常詢價，兩頁一起改就好，文字與送出內容都會跟著換。排隊的留言在 `orders`，plan 開頭「印得出來：排隊通知，」。
 - 測試：`node print/tests/playtest.cjs`（桌機＋手機整套流程，Gumroad 用假回應）；單張試做 `node print/tests/run.mjs 圖 輸出資料夾 '{"id":"card"}'`。改 JS／CSS 要一起改 `?v=`。
 
 ## 商品頁計數（js/shop_count.js）
