@@ -1,14 +1,14 @@
 // 流程：載入、操作、慢動作、事件變成畫面與聲音、介面。規則在 sim.js、畫面在 render.js。
-import { makeFunnel, ASK } from './funnel.js?v=23'; import { DROP, tally, points, done, prog } from './book.js?v=23'; import { dailyTrial } from './daily.js?v=23'; import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=23';
-import { makeShapes } from './shapes.js?v=23';
-import { makeRender, C, starPath } from './render.js?v=23';
-import { play, music, unlock, setSound, soundOn, rain, hush, air, pulse } from './audio.js?v=23';
-import { tr, apply, isEn, setLang } from './i18n.js?v=23';
+import { makeFunnel, ASK } from './funnel.js?v=24'; import { DROP, tally, points, done, prog } from './book.js?v=24'; import { dailyTrial } from './daily.js?v=24'; import { makeGame, readStroke, readTune, TUNES } from './sim.js?v=24';
+import { makeShapes } from './shapes.js?v=24';
+import { makeRender, C, starPath } from './render.js?v=24';
+import { play, music, unlock, setSound, soundOn, rain, hush, air, pulse } from './audio.js?v=24';
+import { tr, apply, isEn, setLang } from './i18n.js?v=24';
 const $ = (s) => document.querySelector(s), T = new URLSearchParams(location.search), TEST = T.has('test'), touchDev = matchMedia('(pointer: coarse)').matches;
 const KEY = 'sasa-return-v1'; let sv = { best: 0, wins: 0, shake: true, easy: false }; try { sv = { ...sv, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壞檔當沒玩過 */ } const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { /* 無痕 */ } };
 let count = () => {}; const counter = TEST ? Promise.resolve((c) => (window.__sent ||= []).push(c)) : import('../../js/shop_count.js?v=1').then((m) => (count = m.hit)); counter.catch(() => {}); const fn = makeFunnel({ send: (c) => counter.then((h) => h(c)).catch(() => {}), mobile: touchDev, fresh: !sv.runs });
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = u; });
-const V = '?v=23'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, trial = null, tab = '', level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
+const V = '?v=24'; let D, IM, atlas, shapes, R, G = null, mode = 'title', arena = 'wide', deaths = 0, clock = 0, focus = 0, stop = 0, stroke = null, pid = null, sinceHud = 0, tired = false, hard = false, rush = null, trial = null, tab = '', level = 'whale', ptype = 'mouse', total = { caught: 0, best: 0, hits: 0 }, told = {}, cheer = 0;
 const cv = $('#cv'), keys = new Set(), ptr = { x: 0, y: 0 };
 
 async function boot() {
@@ -162,6 +162,7 @@ const ON = {
   fire(e) { play(e.kind === 'hail' || e.kind === 'hailrow' ? 'hail' : 'fire'); R.burst(e.x, e.y, 3, '#bfe0f2', { v: 130 }); if (G.boss) R.recoil(e.kind === 'spiral' || e.kind === 'stream' || e.kind === 'lesson' ? 0.4 : 1); if (e.kind === 'hail' || e.kind === 'hailrow') once('purple', '紫色的收不了，畫一條線擋住', 4); }, wind(e) { play('wind'); }, bigshot(e) { play('bigshot'); R.recoil(1.6); R.shake(6); R.ring(e.x, e.y, C.red, 20, 170, 0.5, 12, 1); once('big', '大水球！畫一個大圈整顆包起來', 4.5); },
   bolt(e) { play('bolt'); R.zap(e.x, e.y, '#c9a6ff'); R.ring(e.x, e.y, '#c9a6ff', 20, e.r * 1.2, 0.35, 12); R.burst(e.x, e.y, 10, '#c9a6ff', { v: 320 }); R.shake(6); R.white(0.1); }, strike(e) { setTimeout(() => { play('strike'); R.zap(e.x, e.y); }, e.d * 1000); }, thunder() { R.white(0.25); R.shake(9); },
   charged() { play('charged'); once('charge', '雷集滿了！畫一個三角形', 4); }, wall() { play('wall'); }, block(e) { play('block'); R.burst(e.x, e.y, 4, e.kind === 'purple' ? C.vio : C.mint, { v: 200 }); }, dash(e) { play('dash'); R.burst(e.x, e.y - 8, 6, '#9fc4d6', { v: 150, up: 60, s: 'dot' }); }, evade(e) { play('evade'); R.text(tr('閃過'), e.x, e.y - 130, { size: 28, col: '#eafffa' }); }, snag(e) { R.burst(e.x, e.y, 5, C.gold); }, chill(e) { R.ring(e.x, e.y, '#d8f4ff', 330, 420, 0.5, 3); }, boltwarn() { if (told.bolt) return; for (const b of G.bolts) b.warn += 1.1; once('bolt', '快離開黑紫色的圈！', 2.3); },
+  soak(e) { play('splash'); R.shake(4); R.burst(e.x, e.y - 40, 14, '#8fd0f5', { v: 320, up: 130, s: 'dot', r: 1.3 }); R.text(tr('沒關係！'), e.x, e.y - 150, { size: 40, col: '#c9fff0' }); say('在紅色水滴外面畫一圈，就能丟回去', 5); }, // 教學還沒圈成功過：只濺水、不扣心
   ouch(e) { total.hits++; play('ouch'); R.shake(12); R.burst(e.x, e.y - 40, 14, '#8fd0f5', { v: 340, up: 120 }); stop = 0.08; $('#hurt').classList.remove('on'); void $('#hurt').offsetWidth; $('#hurt').classList.add('on'); drop(); if (navigator.vibrate && ptype !== 'mouse') navigator.vibrate(60); }, heal(e) { play('heal'); R.burst(e.x, e.y - 30, 8, '#ff9fab', { v: 180, up: 90 }); },
   arrive(e) { play('roar'); R.shake(8); R.ring(e.x, e.y + 60, '#dceefa', 60, 340, 0.6, 12); }, wake() { play('roar'); }, dizzy(e) { play('dizzy'); say('暈了！快打', 2.4); R.shake(16); R.white(0.4); R.burst(e.x, e.y, 34, '#8fd0f5', { v: 560, up: 160, r: 1.5 }); },
   spawn() { play('whoosh'); }, clear() { play('clear'); cheer = 1.2; }, flee() { play('whoosh'); },

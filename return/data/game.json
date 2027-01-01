@@ -44,7 +44,7 @@
   },
   "levels": {
     "whale": { "heat": 0.85, "tough": 0.88, "boss": "雲鯨大王", "place": "雨夜山城", "sheet": "whale", "mouth": [150, 30], "arena": "", "theme": "rain", "win": ["雨停了！", "雲鯨大王把雨還給大家了"], "lose": "淋濕了…", "stages": [
-    { "id": "intro", "need": 2, "say": "圈住紅色水滴，丟回去打大王！" },
+    { "id": "intro", "need": 2, "say": "圈住紅色水滴，丟回去打大王！", "calm": true },
     { "id": "wave1", "name": "調皮雲寶寶", "groups": [["puff","puff"],["puff","puff","puff"],["puff","puff","puff","puff"]] },
     { "id": "pick" },
     { "id": "wave2", "name": "冰雹刺刺", "tip": "purple", "groups": [["hail","puff"],["hail","puff","puff"],["hail","hail","puff","puff"]] },
