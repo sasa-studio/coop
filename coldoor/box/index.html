@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-orders="wait"><!-- 客製題目包接單開關：wait＝排隊中只留信箱，open＝照常接單。party/ 與 box/ 兩頁要一起改 -->
 <head>
 <meta charset="utf-8">
 <script>/* 下單收款頁不放 GitHub Pages（其規定不可當主要網路商店），自動轉到 Firebase 主機 */if(location.hostname.endsWith("github.io"))location.replace("https://sasa-games.web.app"+location.pathname.replace(/^\/coop/,"")+location.search+location.hash);</script>
@@ -23,34 +23,39 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+TC&display=swap">
-<link rel="stylesheet" href="../party/party.css?v=2">
+<link rel="stylesheet" href="../party/party.css?v=3">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"開冷門派對題目盒（8 包 40 題）","description":"8 包 40 題的手機猜答案遊戲：婚禮、春酒、守歲、同學會、情人節、親子、宵夜、回憶。一次買斷，不限人數，附 QR code 桌卡。","image":["https://sasa-games.web.app/coldoor/box/og.jpg"],"brand":{"@type":"Brand","name":"開冷門"},"offers":{"@type":"Offer","url":"https://sasa-games.web.app/coldoor/box/","price":"149","priceCurrency":"TWD","availability":"https://schema.org/InStock"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"一個人買，大家都能玩嗎？","acceptedAnswer":{"@type":"Answer","text":"可以。連結傳給在場的人就好，不用每個人都買。"}},{"@type":"Question","name":"可以退款嗎？","acceptedAnswer":{"@type":"Answer","text":"買了 7 天內打不開、或玩起來有問題，寫信給我們，修不好就退。數位內容拿到後不適用七天鑑賞期，所以建議先玩免費的那一包，喜歡再買。"}},{"@type":"Question","name":"題目是 AI 出的嗎？","acceptedAnswer":{"@type":"Answer","text":"題目和答案由 AI 列出來，再用另一輪 AI 逐題挑錯，拿不準的上網查。有些題目答案列不完，偶爾會漏掉對的，寫信給我們就會補進去。冷門熱門是我們估的，不是真人投票。"}},{"@type":"Question","name":"不能刷卡怎麼辦？","acceptedAnswer":{"@type":"Answer","text":"寫信到 sasastudio.tw@gmail.com，可以用轉帳，收到後把專屬頁面寄給你。"}}]}</script>
 </head>
 <body>
 <header class="top"><a class="brand" href="../">開冷門</a><nav><a href="#packs">8 包有哪些</a><a href="#buy">買一盒</a></nav></header>
 
 <section class="hero">
-  <h1>人到齊了，<br>要玩什麼？</h1>
-  <p class="lead">把連結丟到群組，30 秒內講出對的答案。<br>越少人想到的，分數越高。</p>
+  <h1 id="h-t">人到齊了，<br>要玩什麼？</h1>
+  <p class="lead" id="h-l">把連結丟到群組，30 秒內講出對的答案。<br>越少人想到的，分數越高。</p>
   <div id="street" class="street"></div>
   <p class="hint" id="street-hint">點點看：越冷門的答案，門後的人越少。</p>
   <div class="go"><a class="btn main" id="try" href="../?pack=weiya">先免費玩一包</a><a class="btn buy" href="https://sasastudio.gumroad.com/l/coldoor-box">買一盒 NT$149</a></div>
+  <p class="note">一個人買，全場都能玩。一盒 8 包 40 題。</p>
 </section>
+<script src="for.js?v=1"></script>
 
 <main>
   <section class="paper" id="packs">
     <h2>一盒 8 包，每包五扇門</h2>
     <ul class="box">
-      <li><h3>婚禮包</h3><p>同桌的人互相不認識，也能玩起來。</p><b>說一種花的名字</b></li>
-      <li><h3>春酒包</h3><p>主管和新同事都答得出來。</p><b>說一個有「酒」字的詞或成語</b></li>
-      <li><h3>守歲包</h3><p>年夜飯吃完到放鞭炮之間。</p><b>說出一句有數字的四字成語</b></li>
-      <li><h3>同學會包</h3><p>看誰還記得國文課。</p><b>說出一位金庸小說裡的人物</b></li>
-      <li><h3>情人節包</h3><p>兩個人也能比。</p><b>說出一個天上的星座</b></li>
-      <li><h3>親子包</h3><p>小學生會贏大人的那種。</p><b>寫出一個左邊是三點水的字</b></li>
-      <li><h3>宵夜包</h3><p>等餐的時候來一局。</p><b>說出一種名字有「麵」字的食物</b></li>
-      <li><h3>回憶包</h3><p>八〇、九〇年代，爸媽的主場。</p><b>說出一部80或90年代的香港電影</b></li>
+      <li id="wedding"><h3>婚禮包</h3><p>同桌的人互相不認識，也能玩起來。</p><b>說一種花的名字</b></li>
+      <li id="spring"><h3>春酒包</h3><p>主管和新同事都答得出來。</p><b>說一個有「酒」字的詞或成語</b></li>
+      <li id="newyear"><h3>守歲包</h3><p>年夜飯吃完到放鞭炮之間。</p><b>說出一句有數字的四字成語</b></li>
+      <li id="reunion"><h3>同學會包</h3><p>看誰還記得國文課。</p><b>說出一位金庸小說裡的人物</b></li>
+      <li id="valentine"><h3>情人節包</h3><p>兩個人也能比。</p><b>說出一個天上的星座</b></li>
+      <li id="kids"><h3>親子包</h3><p>小學生會贏大人的那種。</p><b>寫出一個左邊是三點水的字</b></li>
+      <li id="latenight"><h3>宵夜包</h3><p>等餐的時候來一局。</p><b>說出一種名字有「麵」字的食物</b></li>
+      <li id="retro"><h3>回憶包</h3><p>八〇、九〇年代，爸媽的主場。</p><b>說出一部80或90年代的香港電影</b></li>
     </ul>
     <p class="fine">每包列一題給你看，另外四題買了才知道。</p>
   </section>
+  <script>boxFor.packs();</script>
 
   <section class="paper">
     <h2>三步就開始</h2>
@@ -72,12 +77,12 @@
         <li>連結至少留到 2028 年底</li>
       </ul>
       <a class="btn main buy" href="https://sasastudio.gumroad.com/l/coldoor-box">用信用卡買 NT$149</a>
-      <p class="fine">在 Gumroad 結帳，付款頁部分是英文，金額可能顯示成美金（約 US$4.5）。</p>
+      <p class="fine">用信用卡付款，付完馬上在頁面和信箱拿到專屬頁面的連結。付款頁是 Gumroad，英文介面，金額會換成美元顯示（NT$149 大約 4.5 美元）。</p>
     </div>
     <div>
       <h2>先說清楚</h2>
       <ul class="list no">
-        <li>題目是固定的，不能改成你們自己的。想把公司的事寫進題目，請看<a href="../party/">客製題目包 NT$299</a>。</li>
+        <li>題目是固定的，不能改成你們自己的。想把公司的事寫進題目，請看<a href="../party/">客製題目包 NT$299</a><span class="if-wait">（目前排隊中）</span>。</li>
         <li>沒有大螢幕即時排名，分數靠大家自己報。</li>
         <li>同一包玩第二次就知道答案了，所以給了 8 包。</li>
         <li>可以傳給一起玩的人，請不要公開貼出來或轉賣。</li>
@@ -94,8 +99,8 @@
     <details><summary>不能刷卡怎麼辦？</summary><p>寫信到 <a href="mailto:sasastudio.tw@gmail.com">sasastudio.tw@gmail.com</a>，可以用轉帳，收到後把專屬頁面寄給你。</p></details>
   </section>
 </main>
-<footer><p><a href="../">玩今天的五扇門</a>　<a href="../../store/">沙漏工作室的其他作品</a>　<a href="../../privacy/">隱私權</a></p></footer>
-<script type="module" src="../party/street.js?v=1"></script>
+<footer><p><a href="../">玩今天的五扇門</a>　<a href="../../store/">沙漏工作室的其他作品</a>　<a href="../../privacy/">隱私權</a></p><p>© 2027 沙漏工作室</p></footer>
+<script type="module" src="../party/street.js?v=2"></script>
 <script type="module">import('../../js/shop_count.js?v=1').then((m) => m.track('coldoorbox', { try: '#try' })).catch(() => {});</script>
 </body>
 </html>

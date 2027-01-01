@@ -1,15 +1,15 @@
 /* 交換禮物池：沿用 shop.css 的貼紙風，這裡只放抽籤舞台 */
 [hidden] { display: none !important; }
 .step h2 { margin: 0; font-weight: 900; }
-textarea { font: 800 17px/1.5 var(--font); color: var(--text); border: 3px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; width: 100%; min-width: 0; }
+textarea { font: 800 17px/1.5 var(--font); color: var(--text); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; width: 100%; min-width: 0; }
 .form input { width: 100%; min-width: 0; }
-.stepper { display: inline-flex; align-items: center; gap: 10px; background: #fff; border: 3px solid var(--line); border-radius: 999px; padding: 4px; }
-.stepper button { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--line); background: var(--yellow); font: 900 22px/1 var(--font); cursor: pointer; }
+.stepper { display: inline-flex; align-items: center; gap: 10px; background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 4px; }
+.stepper button { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); background: var(--yellow); font: 900 22px/1 var(--font); cursor: pointer; }
 .stepper b { min-width: 2ch; text-align: center; font-size: 22px; }
 .people, .pairs { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-weight: 800; }
 .people { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
-.cta { display: flex; gap: 10px; flex-wrap: wrap; }
+.cta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .center { justify-content: center; text-align: center; }
 .turn { margin: 0; text-align: center; font-size: 22px; font-weight: 900; }
 .result { min-height: 2.6em; margin: 6px 0; text-align: center; font-size: 22px; font-weight: 900; }
@@ -42,5 +42,7 @@ textarea { font: 800 17px/1.5 var(--font); color: var(--text); border: 3px solid
 .order .agree input { width: 20px; height: 20px; margin-top: 2px; flex: none; }   /* 手機上要按得到 */
 .msg { margin: 0; min-height: 1.2em; font-weight: 900; color: #b0413e; }
 .unlock { margin-top: 10px; }
-.unlock input { font: 800 17px var(--font); border: 3px solid var(--line); border-radius: 14px; padding: 8px 10px; width: 12em; }
+.unlock input { font: 800 17px var(--font); border: 2px solid var(--line); border-radius: 14px; padding: 8px 10px; width: 12em; }
 @media (prefers-reduced-motion: reduce) { .hero-sasa { animation: none; } }
+/* 手機首屏留位置給設定區，沙沙小一點 */
+@media (max-width: 600px) { .hero-sasa { width: 112px; height: 112px; } }

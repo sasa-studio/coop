@@ -60,16 +60,18 @@ async function open(browser, { vp = { width: 600, height: 900 }, store = null, a
     const s1 = await t.st();
     ok(s1.y === 0 && !s1.air, '落地了');
     ok(w.fx.has('dust'), '落地有揚起灰塵');
-    ok(s1.bubble.shown && s1.bubble.text === '嗨，我是沙沙', '第一句是自我介紹：' + s1.bubble.text);
-    ok(s1.bubble.queue === 2, '後面還排著兩句教學');
+    ok(s1.bubble.shown && s1.bubble.text === '我是沙沙，陪你專注的', '第一句說自己是誰：' + s1.bubble.text);
+    ok(s1.bubble.queue === 2, '後面還排著兩句');
     const w2 = await t.watch(2500);
     ok(w2.frames.has('wave') && w2.frames.has('hero'), '揮手是兩張圖輪流換（手真的在動）');
     const seen = [];
     for (let i = 0; i < 28; i++) { await t.run(500); const b = (await t.st()).bubble; if (b.shown && seen[seen.length - 1] !== b.text) seen.push(b.text); }
-    ok(seen.includes('點我、摸摸我的頭都可以') && seen.includes('按住還可以把我拎起來喔'), '三句教學都講到了：' + seen.join('｜'));
+    ok(seen.includes('按開始專注，我就安靜陪你 25 分鐘') && seen.includes('做完一次給你一顆金沙'), '三句說明都講到了：' + seen.join('｜'));
     ok(await t.page.evaluate(() => JSON.parse(localStorage.getItem('sasa-desk-v1')).met === true), '記得見過面，下次不再教');
     const w3 = await t.watch(9000, 30);
     ok(w3.frames.has('blink'), '待機會眨眼');
+    ok(await t.page.evaluate(() => { const g = document.querySelector('#weather-tag'); return !g.classList.contains('hidden') && g.textContent === '台北　晴時多雲　22°C'; }), '抓到天氣就掛牌子');
+    ok(await t.page.evaluate(() => ['#btn-sound', '#btn-rain'].every((q) => document.querySelector(q + ' .lbl').offsetWidth > 0)), '提示音、雨聲兩顆鈕都看得到字');
     ok(await t.page.evaluate(() => document.title === '沙沙陪你專注' && !document.body.textContent.includes('試作')), '標題沒有「試作」');
     ok(await t.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '沒有橫向捲軸');
     ok(t.errs.length === 0, '沒有錯誤：' + t.errs.join(' / '));
@@ -77,6 +79,21 @@ async function open(browser, { vp = { width: 600, height: 900 }, store = null, a
   }
 
   const MET = { 'sasa-desk-v1': { met: true } };
+
+  // ---- 1b. 天氣抓不到：不掛牌子、沙沙也不提；手機寬三句話都不出界 ----
+  if (want(1)) {
+    console.log('1b. 天氣抓不到（手機寬）');
+    const t = await open(browser, { vp: { width: 390, height: 844 }, still: false, init: () => { window.fetch = () => Promise.reject(new Error('沒網路')); } });
+    const seen = new Set(); let inside = true;
+    for (let k = 0; k < 40; k++) {
+      await t.run(700); const b = (await t.st()).bubble; if (!b.shown) continue;
+      seen.add(b.text); inside = inside && await t.page.evaluate(() => { const a = document.querySelector('#bubble').getBoundingClientRect(), s = document.querySelector('#scene').getBoundingClientRect(); return a.left >= s.left && a.right <= s.right && a.top >= s.top; });
+    }
+    ok(seen.has('做完一次給你一顆金沙') && inside, '三句都講完、泡泡沒超出場景');
+    ok(await t.page.evaluate(() => document.querySelector('#weather-tag').offsetParent === null) && ![...seen].some((x) => x.includes('天氣')), '沒有「抓不到」的牌子，沙沙也不提：' + [...seen].join('｜'));
+    ok(await t.page.evaluate(() => document.querySelector('#city').offsetWidth > 0 && document.documentElement.scrollWidth <= innerWidth), '縣市還在、沒有橫向捲軸');
+    await t.ctx.close();
+  }
 
   // ---- 2. 摸頭、戳肚子、連戳會生氣 ----
   if (want(2)) {

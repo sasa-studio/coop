@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-intake="paused">
+<!-- 接案開關（2027-01-01 起先排隊）：data-intake="paused" 是「排隊中，留信箱等通知」；要恢復接案，把它改成 "open" 就好，文字、按鈕、表單會一起換回詢價。 -->
 <head>
 <meta charset="utf-8">
 <script>/* 下單收款頁不放 GitHub Pages（其規定不可當主要網路商店），自動轉到 Firebase 主機 */if(location.hostname.endsWith("github.io"))location.replace("https://sasa-games.web.app"+location.pathname.replace(/^\/coop/,"")+location.search+location.hash);</script>
@@ -10,16 +11,16 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="沙沙與朋友們">
 <meta property="og:title" content="沙漏工作室｜小店網站、LINE 貼圖、Q 版頭像接案">
-<meta property="og:description" content="台灣小工作室。幫小店做一頁式網站、客製 LINE 貼圖、Q 版頭像與營業公告圖。價格寫清楚，先報價再付款。">
+<meta property="og:description" content="台灣小工作室。幫小店做一頁式網站、客製 LINE 貼圖、Q 版頭像與營業公告圖。價格、天數、修改次數都寫清楚。">
 <meta property="og:url" content="https://sasa-games.web.app/studio/">
 <meta property="og:image" content="https://sasa-games.web.app/studio/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="台灣小工作室。幫小店做一頁式網站、客製 LINE 貼圖、Q 版頭像與營業公告圖。價格寫清楚，先報價再付款。">
+<meta name="description" content="台灣小工作室。幫小店做一頁式網站、客製 LINE 貼圖、Q 版頭像與營業公告圖。價格、天數、修改次數都寫清楚。">
 <link rel="icon" href="../shop/art/sasa_hi.webp">
-<link rel="stylesheet" href="../shop/shop.css?v=20261223a">
-<link rel="stylesheet" href="studio.css?v=20261217c">
+<link rel="stylesheet" href="../shop/shop.css?v=20270101a">
+<link rel="stylesheet" href="studio.css?v=20270101a">
 </head>
 <body>
 <header class="hero">
@@ -27,12 +28,13 @@
   <div>
     <h1>沙漏工作室</h1>
     <p class="lead">小店需要的圖和網站，我們做。</p>
-    <p>沙沙與朋友的貼圖、小遊戲和公告工具，都是我們自己做的。現在也幫你做：價格先寫清楚，確認報價後才付款。</p>
-    <div class="cta"><a class="btn primary" href="#ask">免費詢價</a><a class="btn" href="#works">看作品</a></div>
+    <p>沙沙與朋友的貼圖、小遊戲和公告工具，都是我們自己做的。<span class="if-open">現在也幫你做：價格先寫清楚，確認報價後才付款。</span><span class="if-paused">想請我們幫你做，目前要先排隊：留下信箱，可以開始接新的案子時寫信通知你。</span></p>
+    <div class="cta"><a class="btn primary" href="#ask"><span class="if-open">免費詢價</span><span class="if-paused">留信箱等通知</span></a><a class="btn" href="#works">看作品</a></div>
   </div>
 </header>
 
 <main class="wrap">
+  <p class="panel queue if-paused"><b>目前排隊中</b>網站、貼圖、頭像暫時不接新的案子，下面的價格與天數給你參考。急著用的話，<a href="../shop/">小店營業公告包</a>是現成的，現在就能買。</p>
   <section class="services">
     <article class="panel svc">
       <h2>店家一頁式網站</h2>
@@ -44,7 +46,7 @@
         <dt>修改</dt><dd>上線前 2 次</dd>
         <dt>另計</dt><dd>網域每年約 NT$400～900，由你自己持有</dd>
       </dl>
-      <div class="cta"><button class="btn primary ask-btn" type="button" data-svc="店家一頁式網站">詢價這個</button><a class="btn ask-btn" href="../demo/bakery/">看網站範例</a></div>
+      <div class="cta"><button class="btn primary ask-btn" type="button" data-svc="店家一頁式網站"><span class="if-open">詢價這個</span><span class="if-paused">開放時通知我</span></button><a class="btn ask-btn" href="../demo/bakery/">看網站範例</a></div>
     </article>
     <article class="panel svc">
       <h2>客製 LINE 貼圖</h2>
@@ -56,7 +58,7 @@
         <dt>修改</dt><dd>角色定稿前 2 次、單張 1 次</dd>
         <dt>價格</dt><dd>毛孩日常限定版 8 張 NT$790（固定八款動作、台詞自訂）；完整客製 8 張 NT$990、16 張 NT$1,760、24 張 NT$2,480</dd>
       </dl>
-      <button class="btn primary ask-btn" type="button" data-svc="客製 LINE 貼圖">詢價這個</button>
+      <button class="btn primary ask-btn" type="button" data-svc="客製 LINE 貼圖"><span class="if-open">詢價這個</span><span class="if-paused">開放時通知我</span></button>
     </article>
     <article class="panel svc">
       <h2>Q 版頭像</h2>
@@ -73,7 +75,7 @@
         <dt>天數</dt><dd>3 個工作天</dd>
         <dt>修改</dt><dd>2 次</dd>
       </dl>
-      <button class="btn primary ask-btn" type="button" data-svc="Q 版頭像">詢價這個</button>
+      <button class="btn primary ask-btn" type="button" data-svc="Q 版頭像"><span class="if-open">詢價這個</span><span class="if-paused">開放時通知我</span></button>
     </article>
   </section>
 
@@ -86,7 +88,7 @@
         <p><b>哪裡最像牠？</b>你挑三個不能畫錯的地方，耳尖的缺角、少一截的白襪都可以。</p>
         <p><b>牠平常會怎麼說？</b>同一張捧碗的臉，你家可以寫「吃飯了嗎」，我家大概是「才這樣？」。</p>
         <p><b>只想給家人用？</b>LINE 貼圖可以設定不顯示在貼圖小舖；也可以不上架，直接拿圖片檔傳。</p>
-        <button class="btn primary ask-btn" type="button" data-svc="毛孩貼圖">想看看我家毛孩畫起來的樣子</button>
+        <button class="btn primary ask-btn" type="button" data-svc="毛孩貼圖"><span class="if-open">想看看我家毛孩畫起來的樣子</span><span class="if-paused">毛孩貼圖開放時通知我</span></button>
       </div>
     </div>
     <img class="pet-strip" src="art/pet_stickers.webp" alt="示範貼圖：柑仔與阿丸各 8 張（揮手、OK、拜託、愛你、開飯、嚇到、偷笑、睡覺）" loading="lazy">
@@ -102,24 +104,34 @@
   <section class="panel works" id="works">
     <h2>我們做過的東西</h2>
     <figure>
-      <img src="art/stickers.webp" alt="沙沙的 LINE 貼圖：吃貨日常與淡定回覆" loading="lazy">
-      <figcaption>沙沙系列 LINE 貼圖已上架 15 組以上（LINE 貼圖小舖搜尋「絨鼠沙沙」）</figcaption>
+      <div class="big-stickers">
+        <img src="art/sticker_food.webp" alt="吃貨日常：珍奶續命" width="370" height="320" loading="lazy">
+        <img src="art/sticker_weather.webp" alt="天氣台：下雨了記得帶傘" width="370" height="320" loading="lazy">
+        <img src="art/sticker_calm.webp" alt="淡定回覆：都行" width="370" height="320" loading="lazy">
+      </div>
+      <figcaption>沙沙系列 LINE 貼圖，已上架 15 組以上。<a href="https://store.line.me/stickershop/author/6827043/zh-Hant" target="_blank" rel="noopener">到 LINE 貼圖小舖看全部</a></figcaption>
     </figure>
     <figure>
-      <img src="art/shop.webp" alt="小店營業公告包：剛出爐、今日完售、開始預訂、明日店休" loading="lazy">
+      <img src="art/shop.webp?v=2" alt="小店營業公告包：剛出爐、今日完售、明日店休、雨天照常營業" loading="lazy">
       <figcaption><a href="../shop/">小店營業公告包</a>：輸入店名就能做出限時動態公告圖</figcaption>
     </figure>
     <p class="links">網頁作品：<a href="../gift/">沙沙的交換禮物池</a>・<a href="../demo/bakery/">小店一頁式網站範例</a>・<a href="../desk/">沙沙陪你專注（番茄鐘）</a>・<a href="../coldoor/party/">《開冷門》尾牙題目包（NT$299）</a>・<a href="../">雙人合作遊戲</a>・<a href="../bakery/">沙沙麵包坊</a>・<a href="../survive/">沙沙生存</a></p>
   </section>
 
   <section class="panel flow">
-    <h2>怎麼下單</h2>
-    <ol>
+    <h2><span class="if-open">怎麼下單</span><span class="if-paused">排隊之後會怎麼進行</span></h2>
+    <ol class="if-open">
       <li>填下面的詢價表單，寫你想做什麼（不用付錢）。</li>
       <li>我們一天內回信：報價、天數、需要你準備的資料。</li>
       <li>你確認報價後付款（目前用轉帳，信用卡付款即將開通）。</li>
       <li>我們先給草稿，你看過再修改。</li>
       <li>定稿交檔；網站上線後 30 天內小修免費。</li>
+    </ol>
+    <ol class="if-paused">
+      <li>填下面的表單，留信箱、選想做的項目（不用付錢，也不算下單）。</li>
+      <li>可以開始接新的案子時，我們寫信通知你。</li>
+      <li>還想做的話回信就好，我們再報價、談天數；確認報價後才付款。</li>
+      <li>不想等了也沒關係，不用理那封信。</li>
     </ol>
   </section>
 
@@ -130,12 +142,13 @@
     <details><summary>可以退款嗎？</summary><p>還沒開始畫或做之前可以全額退款。開始後依完成進度退還；定稿交檔後屬客製數位內容，不適用七天解除權（下單時會請你確認）。</p></details>
     <details><summary>可以開發票嗎？</summary><p>目前是個人工作室，還不能開統一發票，可以提供收據。</p></details>
     <details><summary>網站放在哪裡？之後要付月費嗎？</summary><p>我們幫你放在免月費或低月費的主機，網域登記在你名下。不綁約，想自己改也可以給你原始檔。</p></details>
-    <details><summary>多久回信？</summary><p>通常一天內。急件請在信件標題寫「急」。</p></details>
+    <details><summary>多久回信？</summary><p><span class="if-open">通常一天內。急件請在信件標題寫「急」。</span><span class="if-paused">目前排隊中，不會馬上回覆報價；可以開始接新的案子時會寫信通知你。</span></p></details>
   </section>
 
   <section class="panel">
     <form class="order" id="ask" novalidate>
-      <h3>詢價（免費，不用先付錢）</h3>
+      <h3><span class="if-open">詢價（免費，不用先付錢）</span><span class="if-paused">目前排隊中，留信箱等通知</span></h3>
+      <p class="if-paused">可以開始接新的案子時，我們寫信告訴你。現在不用付錢，也不算下單。</p>
       <div class="order-grid">
         <label>想做什麼
           <select id="a-svc">
@@ -143,25 +156,25 @@
             <option>毛孩貼圖</option>
             <option>客製 LINE 貼圖</option>
             <option>Q 版頭像</option>
-            <option>小店營業公告包</option>
+            <option class="if-open">小店營業公告包</option>
             <option>《開冷門》尾牙題目包 NT$299</option>
             <option>《開冷門》婚禮、店家專屬題目</option>
             <option>其他</option>
           </select>
         </label>
-        <label>怎麼稱呼你<input id="a-name" maxlength="20" autocomplete="name"></label>
-        <label>你的信箱（回覆報價用）<input id="a-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
-        <label>店名或品牌（可留空）<input id="a-shop" maxlength="30" autocomplete="organization"></label>
-        <label class="wide">想做的內容（張數、風格、希望完成日、參考的 IG 或網址）<textarea id="a-note" rows="4" maxlength="600"></textarea></label>
+        <label><span>怎麼稱呼你<span class="if-paused opt">（可留空）</span></span><input id="a-name" maxlength="20" autocomplete="name"></label>
+        <label><span>你的信箱<span class="if-open">（回覆報價用）</span><span class="if-paused">（通知你用）</span></span><input id="a-email" type="email" maxlength="100" autocomplete="email" inputmode="email"></label>
+        <label class="if-open">店名或品牌（可留空）<input id="a-shop" maxlength="30" autocomplete="organization"></label>
+        <label class="wide"><span class="if-open">想做的內容（張數、風格、希望完成日、參考的 IG 或網址）</span><span class="if-paused">想做什麼（可留空，寫一兩句就好）</span><textarea id="a-note" rows="4" maxlength="600"></textarea></label>
       </div>
       <p class="hint" id="a-msg" role="status"></p>
-      <button class="btn primary" type="submit" id="a-send">送出詢價</button>
-      <p class="hint">我們一個工作天內回信給你報價。照片可以在回信時附上。也可以直接寫信到 <b>sasastudio.tw@gmail.com</b>。</p>
+      <button class="btn primary" type="submit" id="a-send"><span class="if-open">送出詢價</span><span class="if-paused">開放時通知我</span></button>
+      <p class="hint"><span class="if-open">我們一個工作天內回信給你報價。照片可以在回信時附上。也可以直接寫信到 sasastudio.tw@gmail.com。</span><span class="if-paused">信箱只用來通知你這件事。想取消通知，寫信到 sasastudio.tw@gmail.com 說一聲就好。</span></p>
     </form>
   </section>
 </main>
-<footer class="foot"><a href="../store/" style="color:inherit">沙漏工作室所有作品</a>　·　<a href="../card/" style="color:inherit">電子賀卡</a>　·　<a href="../print/" style="color:inherit">AI 圖轉印刷檔</a>　·　sasastudio.tw@gmail.com<br>負責人聯絡信箱：<a href="mailto:jacky26822865@gmail.com" style="color:inherit">jacky26822865@gmail.com</a></footer>
-<script src="studio.js?v=20261223a"></script>
+<footer class="foot"><a href="../store/" style="color:inherit">沙漏工作室所有作品</a>　·　<a href="../card/" style="color:inherit">電子賀卡</a>　·　<a href="../print/" style="color:inherit">AI 圖轉印刷檔</a>　·　sasastudio.tw@gmail.com<br>© 2027 沙漏工作室　·　負責人聯絡信箱：<a href="mailto:jacky26822865@gmail.com" style="color:inherit">jacky26822865@gmail.com</a></footer>
+<script src="studio.js?v=20270101a"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
 <script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('studio')).catch(() => {});</script>
