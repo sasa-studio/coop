@@ -210,13 +210,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 .phone .level-chip span { white-space: normal; line-height: 1.15; }   /* 關名長的換成兩行，不要切掉 */
 .phone .mute { right: 40px; bottom: 40px; }
 .phone .mute.off::after { width: 120px; height: 11px; }
-.phone .moves { top: 258px; right: 40px; gap: 14px; font-size: 46px; flex-wrap: nowrap; }
-.phone .moves > span { padding: 10px 26px; white-space: nowrap; }
-.phone .moves b { font-size: 54px; }
-.phone #goalbar { top: 392px; right: 48px; width: calc(var(--side) - 16px); max-width: 560px; padding: 26px 30px 32px; gap: 20px; }
+.phone .moves { top: 258px; right: 40px; gap: 12px; font-size: clamp(44px, calc(var(--side) * .088), 52px); flex-wrap: nowrap; }
+.phone .moves > span { padding: 8px 22px; white-space: nowrap; }
+.phone .moves b { font-size: 1.15em; }
+.phone #goalbar { top: 392px; right: 48px; width: calc(var(--side) - 16px); max-width: 560px; padding: 26px 20px 30px; gap: 20px; }
 .phone .goal-text { font-size: 84px; }
 .phone .goal-text span { font-size: 56px; }
-.phone .sand-rule { font-size: calc(var(--side) * .073); padding: 10px 0; border-width: 5px; }
+.phone .sand-rule { font-size: calc(var(--side) * .081); padding: 10px 0; border-width: 5px; }
 .phone #buddy { left: calc(40px + var(--side) / 2); height: 410px; margin-left: -170px; bottom: 30px; }
 .phone #mimi, .phone #mimi.intro { left: 40px; bottom: 476px; }
 .phone .bubble, .phone #mimi.intro .bubble { font-size: 48px; line-height: 1.36; padding: 24px 32px; border-width: 8px; }

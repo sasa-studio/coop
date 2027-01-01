@@ -222,7 +222,7 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
   .stage .diffs .lbl { width: auto; font-size: 13px; }
   .stage .chip { font-size: 14px; padding: 2px 11px; }
   .stage .card b { font-size: 21px; }
-  .stage .card .moves i { font-size: 13px; padding: 0 5px; }
+  .stage .card .moves i { font-size: 15px; padding: 0 5px; }
   .stage .card .medals { display: none; }
   .stage .acts { margin-top: 8px; gap: 8px; }
   .stage .acts .btn { font-size: 15px; padding: 6px 8px; }
@@ -268,3 +268,4 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
   .stage .acts { margin-top: 6px; }
   .stage .sasa-line { margin-top: 6px; }
 }
+@media (max-height: 520px) and (max-width: 720px) and (orientation: landscape) { .stage .card .plate small { font-size: 12px; white-space: nowrap; letter-spacing: -.3px; } .stage .card .moves i { font-size: 14px; } .stage .plate { gap: 2px 4px; } }

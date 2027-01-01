@@ -586,14 +586,14 @@ function drawBoard(g, t) {
   const wall = (x, y) => x >= 0 && y >= 0 && x < lv.w && y < lv.h && g.shownWalls[y][x];
   const solid = (x, y) => x < 0 || y < 0 || x >= lv.w || y >= lv.h || lv.grid[y][x] === '#';
   // 1~2. 白色貼紙邊＋深色外框：把所有看得到的格子當成一整塊，用圓角粗描邊做出外擴（邊緣乾淨、轉角圓）
-  ctx.beginPath();
-  for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (wall(x, y) || !solid(x, y)) ctx.rect(ox + x * cs, oy + y * cs, cs, cs);
+  const shape = new Path2D();   // 用 Path2D：先建路徑再位移，影子才會真的移開（直接用 ctx 的路徑不會跟著 translate 走）
+  for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (wall(x, y) || !solid(x, y)) shape.rect(ox + x * cs, oy + y * cs, cs, cs);
   ctx.lineJoin = 'round';
-  ctx.save(); ctx.translate(cs * 0.08, cs * 0.2); ctx.globalAlpha *= 0.32;
-  ctx.fillStyle = ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 5; ctx.stroke(); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 5; ctx.stroke(); ctx.fill();
-  ctx.fillStyle = ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 2.7; ctx.stroke(); ctx.fill();
+  // 影子兩層：外圈淡而遠、內圈深而近，機關才像架在木牆前面
+  ctx.fillStyle = ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 5;
+  for (const [dx, dy, a] of [[0.3, 0.6, 0.13], [0.12, 0.26, 0.26]]) { ctx.save(); ctx.translate(cs * dx, cs * dy); ctx.globalAlpha *= a; ctx.stroke(shape); ctx.fill(shape); ctx.restore(); }
+  ctx.fillStyle = ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 5; ctx.stroke(shape); ctx.fill(shape);
+  ctx.fillStyle = ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 2.7; ctx.stroke(shape); ctx.fill(shape);
   // 3. 內部空間
   for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
     if (solid(x, y)) continue;
