@@ -14,7 +14,7 @@ const lv = (v, l) => (Array.isArray(v) ? v[clamp(l - 1, 0, v.length - 1)] : v);
 export { lv as atLevel };
 
 // ================== 地圖 ==================
-function polyLen(pts) { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; }
+export function polyLen(pts) { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; }
 export function pointAlong(pts, d) {
   for (let i = 1; i < pts.length; i++) {
     const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay);

@@ -129,7 +129,7 @@ export function createUI(app) {
     return tuning.resources[e.type].name;
   }
   function picOf(e) {
-    if (e.kind === 'unit') { const s = R.getSpr(e.type, e.team); return tuning.units[e.type].role === 'hero' ? pic[e.type] : (s && s.url) || (s && (s.url = s.c.toDataURL())) || pic[e.type]; }
+    if (e.kind === 'unit') { const s = R.getSpr(e.type, e.team); return tuning.units[e.type].role === 'hero' ? pic[e.type] : (s && s.url) || (s && (s.url = trimURL(s.c))) || pic[e.type]; }
     if (e.kind === 'building') return pic['b_' + R.bKey(e)];
     return pic['r_' + e.type];
   }

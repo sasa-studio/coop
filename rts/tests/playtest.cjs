@@ -164,9 +164,10 @@ const watch = (p, errs, tag = '') => { p.on('pageerror', (e) => errs.push(tag + 
   await slow.goto(URL0 + '?play');
   await slow.waitForFunction(playing); await slow.waitForTimeout(1500);
   const cam = (pg) => pg.evaluate(() => { const V = __rts.V, G = __rts.G, W = G.N * G.T; return { z: V.zoom, tz: V.tz, x: V.x, y: V.y, ok: [V.zoom, V.x, V.y].every(Number.isFinite), cx: V.x + V.w / V.zoom / 2, cy: V.y + V.h / V.zoom / 2, W }; });
+  const z8 = (await cam(slow)).tz; // 開場的鏡頭比例會跟著螢幕大小變，放大要跟它比
   await slow.keyboard.press('+'); await slow.waitForTimeout(2500);
   let c8 = await cam(slow);
-  ok(c8.ok && Math.abs(c8.z - 1.15) < 0.02 && c8.cx > 0 && c8.cx < c8.W && c8.cy > 0 && c8.cy < c8.W, '每秒只有 8 格的慢電腦按一次「+」：放大到 1.15 倍就停，戰場還在', JSON.stringify(c8));
+  ok(c8.ok && Math.abs(c8.z - z8 * 1.15) < 0.02 && c8.cx > 0 && c8.cx < c8.W && c8.cy > 0 && c8.cy < c8.W, '每秒只有 8 格的慢電腦按一次「+」：放大成開場的 1.15 倍就停，戰場還在', JSON.stringify(c8));
   for (let i = 0; i < 10; i++) { await slow.keyboard.press('+'); await slow.waitForTimeout(70); }
   for (let i = 0; i < 10; i++) { await slow.keyboard.press('-'); await slow.waitForTimeout(70); }
   await slow.waitForTimeout(2500);

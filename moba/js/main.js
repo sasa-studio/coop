@@ -8,7 +8,7 @@ import { clamp } from '../../rts/js/util.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { createGuide } from './guide.js';
 
-const V_ = '20261231c';
+const V_ = '20270101';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DT = 1 / 30;
@@ -19,6 +19,8 @@ const IS_TOUCH = matchMedia('(pointer: coarse)').matches || URLQ.has('touch');
 const uiScale = () => (!IS_TOUCH && innerWidth >= 861 && innerHeight >= 720 ? clamp(Math.min(innerHeight / 720, innerWidth / 1280), 1, 1.6) : 1);
 // 大螢幕鏡頭稍微拉近，最多 1.2 倍：再近的話，看得到的範圍會比小螢幕的人少
 const homeZoom = () => (IS_TOUCH ? 0.78 : clamp(Math.min(innerHeight / 900, innerWidth / 1500), 1, 1.2));
+// 地面圖的倍率：電腦版等於平常鏡頭的比例（貼圖不用縮放，又快又清楚）；手機 0.75 省記憶體
+const groundScale = () => { const z = homeZoom() * Math.min(2, window.devicePixelRatio || 1); return IS_TOUCH ? 0.75 : z <= 1.5 ? z : 1.25; };
 
 const app = { T: null, art: null, R: null, sfx: new Sfx(), sess: null, screen: 'title', pick: { hero: localStorage.getItem('moba-hero') || 'sasa', diff: 'normal', size: 5, nocd: false } };
 window.__moba = app; // 測試用
@@ -128,7 +130,7 @@ function startSession(sess, opts = {}) {
     // 連線的客人要等第一份快照到了才知道自己是誰
     if (!sess.me) { if (app.sess === sess) requestAnimationFrame(go); return; }
     const cv = $('#cv');
-    if (!app.R) app.R = createRenderer(cv, T, sess.V.map, app.art);
+    if (!app.R) app.R = createRenderer(cv, T, sess.V.map, app.art, groundScale());
     const R = app.R;
     R.fx = []; R.texts = []; R.splash = null;
     const me = sess.me;
