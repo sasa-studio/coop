@@ -80,7 +80,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
   if (out) fs.writeFileSync(path.join(out, 'card.png'), Buffer.from(await p.evaluate(async () => { const a = new Uint8Array(await (await fetch(document.getElementById('sh-img').src)).arrayBuffer()); return Array.from(a); })));
   check(await p.evaluate(() => { const i = document.getElementById('sh-img'); return i.decode().then(() => i.naturalWidth === 1080 && i.naturalHeight === 1350); }), '成績圖做得出來');
   await p.evaluate(() => document.querySelectorAll('#e-list details').forEach((d) => { d.open = true; }));
-  check((await p.getAttribute('#pack', 'href')) === '?pack=weiya' && await p.isVisible('#e-next a[href="party/"]'), '結果頁有尾牙包和訂購入口'); await p.evaluate(() => document.querySelector('#e-next').scrollIntoView()); await shot(p, 'next');
+  check((await p.getAttribute('#pack', 'href')) === '?pack=weiya' && await p.isVisible('#e-next a[href="box/#buy"]'), '結果頁有尾牙包和訂購入口'); await p.evaluate(() => document.querySelector('#e-next').scrollIntoView()); await shot(p, 'next');
   check((await p.locator('#e-list .more p').count()) >= 20, '每題都看得到其他答案'); await p.evaluate(() => document.querySelector('#e-list').scrollIntoView()); await shot(p, 'list');
   check(await p.evaluate(() => document.getElementById('s-end').scrollWidth <= innerWidth), '結果頁沒有左右超出');
 
@@ -93,6 +93,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
   q = await phone(null, '?pack=cny', ctx); check(/圍爐包/.test(await q.textContent('#h-note')), '題目包打得開');
   await q.click('#start'); for (let i = 0; i < 5; i++) { await q.click('#skip'); await q.click('#next'); }
   check((await q.textContent('#e-score')) === '0' && /pack%3Dcny/.test(await q.getAttribute('#sh-line', 'href')), '題目包全跳過是 0 分，分享連結帶題目包');
+  check(await q.isVisible('#e-next a[href="box/#buy"]'), '免費包玩完看得到買一盒');
   await q.click('#old'); check(await q.isVisible('#start'), '題目包可以再玩一次');
   check(q.errs.length === 0, '沒有程式錯誤 ' + q.errs.join());
 

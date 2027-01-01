@@ -257,6 +257,7 @@ function showEnd(fresh) {
   $('e-mail').href = `mailto:${MAIL}?subject=${encodeURIComponent('開冷門 ' + label() + ' 答案回報')}&body=${encodeURIComponent(missed.length ? '我覺得這些應該算對：\n' + missed.join('\n') : '我覺得這個答案應該算對：\n')}`;
   $('e-streak').textContent = pack ? '' : streak() > 1 ? `你已經連續 ${streak()} 天來敲門了。` : '';
   $('pack').textContent = pack ? '玩今天的門' : '玩尾牙包'; $('pack').href = pack ? './' : '?pack=weiya';
+  if ($('e-buy')) $('e-buy').hidden = !!(pack && pack.k);   // 已經是買來的題目包，就不再推銷
   $('old').textContent = pack ? '再玩一次這包' : '舊的門';
   count();
 }
