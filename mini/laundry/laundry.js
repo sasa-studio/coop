@@ -410,6 +410,7 @@ function draw() {
     }
     ctx.stroke();
   }
+  drawCount();
   if (G.scene === 'play') drawHud(def);
 }
 
@@ -478,6 +479,10 @@ function drawBasket() {
   ctx.strokeStyle = 'rgba(255,214,200,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-64, -16); ctx.lineTo(-57, 24); ctx.stroke();
   rr(-83, -39, 166, 13, 6.5); ctx.fillStyle = shade(-39, -26, [0, '#f4998c'], [1, '#d9635a']); ctx.fill(); stroke(3);
   ctx.restore();
+}
+// 收了幾件（畫在雨的上面，數字才不會被雨絲劃過去）
+function drawCount() {
+  const own = G.items.filter((it) => !it.neighbor);
   if (G.scene === 'play') {
     const text = `${own.filter((it) => it.state === 'in').length} / ${own.length}`;
     ctx.font = '900 17px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';

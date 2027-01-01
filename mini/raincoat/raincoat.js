@@ -493,9 +493,17 @@ function drawSasa() {
   const sway = Math.sin(G.t * 3) * 1.2;
   ctx.translate(0, sway);
   const im = imgs[G.face] || imgs.hi2;
-  if (im.complete && im.naturalWidth) drawLit(ctx, im, SX, SY, SZ, SZ, '#39406e', 0.13);
   // 雨褲、鞋套、上衣（由下往上蓋）。正在穿的那一件跟著手上的動作一點一點穿上去：褲子往上拉、鞋套套進去、拉鍊由下往上
   const pantsK = p.pants ? 1 : doing('pants');
+  ctx.save();
+  // 穿雨褲的時候，貼圖最底下那條腳掌先收起來，改成左右各一隻、對齊褲管的腳掌（每張表情的腳位置都不一樣，不收會從兩條褲管中間露出來）
+  if (pantsK) { const [cx0, cy0] = P(-0.1, 0.885), [cx1, cy1] = P(0.765, 1.1); ctx.beginPath(); ctx.rect(-400, -400, 1400, 1600); ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0); ctx.clip('evenodd'); }
+  if (im.complete && im.naturalWidth) drawLit(ctx, im, SX, SY, SZ, SZ, '#39406e', 0.13);
+  ctx.restore();
+  if (pantsK) {
+    const feet = [[0.27, 'shoeL', -1], [0.63, 'shoeR', 1]].filter(([, part]) => !p[part] && !doing(part));
+    for (const white of [1, 0]) for (const [u, , d] of feet) drawPaw(...P(u, 0.945), d, white);
+  }
   if (pantsK) popped('pants', 0.45, 0.82, () => drawPants(c, pantsK));
   for (const [part, u0, u1] of [['shoeL', 0.18, 0.425], ['shoeR', 0.475, 0.72]]) {
     const k = p[part] ? 1 : doing(part);
@@ -619,12 +627,30 @@ function drawPants(c, k = 1) {
   }
   ctx.restore();
 }
-// 鞋套。k＝套到哪（小於 1 是還在套，從腳尖一點一點套進去）
+// 沙沙的腳掌（跟貼圖同樣的粉紅色、三根腳趾），d＝朝哪邊。white：先鋪一圈貼圖的白邊
+function drawPaw(x, y, d, white) {
+  ctx.beginPath(); ctx.moveTo(x - d * 15, y + 5);
+  ctx.bezierCurveTo(x - d * 16, y - 8, x + d * 12, y - 9, x + d * 18, y - 1);
+  ctx.bezierCurveTo(x + d * 22, y + 6, x + d * 12, y + 8, x + d * 4, y + 7.5); ctx.lineTo(x - d * 11, y + 7.5); ctx.closePath();
+  if (white) { stroke(9, '#fffdf8'); return; }
+  paint('#f2bcb9', 2.4);
+  for (const q of [7, 13]) { ctx.beginPath(); ctx.moveTo(x + d * q, y + 6); ctx.lineTo(x + d * (q + 1), y + 1.5); stroke(1.7); }
+}
+// 鞋套。k＝套到哪（小於 1 是還在套，從腳尖一點一點套進去）：腳踝窄、鞋頭往外圓圓鼓出去、鞋底一條深色
 function drawBoot(u0, u1, k = 1) {
-  const [x0, y0] = P(u0, 0.878), [x1, y1] = P(u1, 0.976), q = 0.45 + 0.55 * Ease.outCubic(k);
-  ctx.save(); ctx.translate((x0 + x1) / 2, y1); ctx.scale(q, q); ctx.translate(-(x0 + x1) / 2, -y1);
-  rr(x0, y0, x1 - x0, y1 - y0, 9); paint('#5bb3a8');
-  ctx.beginPath(); ctx.moveTo(x0 + 9, y0 + 5.5); ctx.lineTo(x1 - 14, y0 + 5.5); stroke(2.5, 'rgba(255,255,255,.55)');
+  const d = u0 < 0.45 ? -1 : 1, [x, y1] = P(d < 0 ? 0.285 : 0.615, 0.98), q = 0.45 + 0.55 * Ease.outCubic(k);
+  ctx.save(); ctx.translate(x, y1); ctx.scale(d * q, q);
+  const shape = () => {
+    ctx.beginPath(); ctx.moveTo(-17, -25); ctx.quadraticCurveTo(0, -29, 14, -25);
+    ctx.bezierCurveTo(15, -17, 31, -18, 31, -6); ctx.quadraticCurveTo(31, 0, 24, 0); ctx.lineTo(-15, 0); ctx.quadraticCurveTo(-21, 0, -20, -6); ctx.closePath();
+  };
+  shape(); stroke(8, '#fffdf8');
+  const g = ctx.createLinearGradient(0, -26, 0, 0); g.addColorStop(0, '#7accc0'); g.addColorStop(0.6, '#54aa9f'); g.addColorStop(1, '#3a8178');
+  shape(); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = '#27534f'; ctx.fillRect(-30, -4.5, 70, 6); ctx.restore();
+  shape(); stroke(2.8);
+  ctx.beginPath(); ctx.moveTo(-17, -20); ctx.quadraticCurveTo(0, -24, 14, -20); stroke(2.2, '#2f6f68');        // 束口
+  ctx.beginPath(); ctx.moveTo(13, -14); ctx.quadraticCurveTo(22, -14, 25, -9); stroke(2.6, 'rgba(255,255,255,.6)'); // 鞋頭的亮光
   ctx.restore();
 }
 // 撐開的雨衣（套頭那一步在頭上晃的、按鈕裡示意的都用這個）：中間是頭要鑽進去的領口。hit＝現在點就套得到
