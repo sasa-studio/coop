@@ -105,6 +105,19 @@ export function phrases(el, text) {
   el.textContent = '';
   for (const t of text.match(/[^，。：！]+[，。：！]*/g) || [text]) { const b = document.createElement('span'); b.style.display = 'inline-block'; b.textContent = t; el.appendChild(b); }
 }
+// 沙沙站在暗的場景裡：同一張圖罩一層環境光的顏色（先畫好存起來），k＝罩多重。原圖不動
+const tinted = new Map();
+export function drawLit(ctx, im, x, y, w, h, color, k) {
+  ctx.drawImage(im, x, y, w, h);
+  if (k <= 0.02) return;
+  let c = tinted.get(im.src + color);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    tinted.set(im.src + color, c);
+  }
+  ctx.save(); ctx.globalAlpha *= k; ctx.drawImage(c, x, y, w, h); ctx.restore();
+}
 // 每一級的解析度：第 0 級照螢幕（最高 2.5 倍）；高解析度螢幕降到 1.5、1 倍，本來就 1 倍的電腦降到八成、六成五
 export function dprCap(tier) {
   const d = Math.min(window.devicePixelRatio || 1, 2.5);

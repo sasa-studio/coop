@@ -7,7 +7,7 @@ import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
 import { setupQuiz } from '../quiz.js?v=809eb69f';
-import { Backdrop, Aside, Pace, dprCap, phrases } from '../scene.js?v=dee469fc';
+import { Backdrop, Aside, Pace, dprCap, phrases, drawLit } from '../scene.js?v=43d738a4';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=fc5b3f03';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -387,15 +387,18 @@ function draw() {
     drawItem(it, x, y, f.rot0 + f.t * 2.4, lerp(1, 0.45, e), 0);
   }
   // 夾子飛出去
-  for (const pn of G.pins) { ctx.save(); ctx.translate(pn.x, pn.y); ctx.rotate(pn.r); drawPin(-3, -9, 6, '#7fb0d6'); ctx.restore(); }
+  for (const pn of G.pins) { ctx.save(); ctx.translate(pn.x, pn.y); ctx.rotate(pn.r); drawPin(-5, -12, 10, '#4f9ad6'); ctx.restore(); }
   // 雨：遠近兩層，落地有水花
   if (G.drops.length) {
     const wide = Math.max(1, innerWidth / s / (W + 120)), lean = 0.12 * (0.4 + def.wind) + 0.06;
-    for (const [near, color, lw, len] of [[0, 'rgba(214,226,246,.42)', 1.4, 15], [1, 'rgba(236,243,255,.8)', 2, 24]]) {
+    // 衣服和夾子前面的雨畫淡一點，點得準；兩側和地面的雨照樣很大
+    for (const [near, calm, color, lw, len] of [[0, 0, 'rgba(214,226,246,.42)', 1.4, 15], [1, 1, 'rgba(236,243,255,.46)', 1.6, 22], [1, 0, 'rgba(236,243,255,.85)', 2, 24]]) {
       ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath();
       G.drops.forEach((d, i) => {
-        if (i % 3 === 0 ? !near : near) return;
-        const x = (d.x - W / 2) * wide + W / 2; ctx.moveTo(x, d.y); ctx.lineTo(x + len * lean, d.y - len);
+        if (i % 3 === 0 ? near : !near) return;
+        const x = (d.x - W / 2) * wide + W / 2;
+        if (near && (x > 10 && x < W - 10 && d.y > 170 && d.y < 530) !== !!calm) return;
+        ctx.moveTo(x, d.y); ctx.lineTo(x + len * lean, d.y - len);
       });
       ctx.stroke();
     }
@@ -577,10 +580,12 @@ function cloth(it) {
 }
 
 function drawPin(x, y, w, color) {
-  rr(x, y, w, 18, 2.5); ctx.fillStyle = color; ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(x + 1.4, y + 2, 1.6, 13);
-  rr(x, y, w, 18, 2.5); stroke(1.9);
-  ctx.beginPath(); ctx.moveTo(x + 1, y + 8); ctx.lineTo(x + w - 1, y + 8); stroke(1.4);
+  const h = 24, m = x + w / 2;
+  rr(x, y, w, h, 3.5); ctx.fillStyle = color; ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; rr(x + 1.8, y + 2.4, 2.4, h - 5, 1.2); ctx.fill();
+  rr(x, y, w, h, 3.5); stroke(2.3);
+  ctx.beginPath(); ctx.moveTo(m, y + h - 1); ctx.lineTo(m, y + 13.5); stroke(1.5);               // 夾口
+  ctx.beginPath(); ctx.moveTo(x + 1, y + 10); ctx.lineTo(x + w - 1, y + 10); stroke(2.6);     // 彈簧
 }
 function drawItem(it, x, y, rot, sc, gust) {
   const c = cloth(it);
@@ -593,7 +598,7 @@ function drawItem(it, x, y, rot, sc, gust) {
   // 夾子（剩幾個畫幾個）
   if (it.state === 'hang' && it.t !== 'aloha') for (let i = 0; i < it.hp; i++) {
     const px = it.maxHp === 1 ? 0 : -it.w * 0.38 + (it.w * 0.76 * i) / (it.maxHp - 1);
-    drawPin(px - 3.5, -8, 7, it.t === 'sock' ? '#f0a3b6' : '#7fb0d6');
+    drawPin(px - 5, -12, 10, it.t === 'sock' ? '#f58aa6' : '#4f9ad6');
   }
   ctx.restore();
 }
@@ -604,7 +609,8 @@ function drawSasa() {
   if (!im || !im.complete || !im.naturalWidth) return;
   const sq = 1 + Math.sin(G.t * 2.6) * 0.012;
   drawShadow(58, 695, 40, 7);
-  ctx.save(); ctx.translate(60, 697); ctx.scale(1 / sq, sq); ctx.drawImage(im, -56, -109, 112, 112); ctx.restore();
+  ctx.save(); ctx.translate(60, 697); ctx.scale(1 / sq, sq); const { dark } = mood(ROUNDS[G.round]);
+  drawLit(ctx, im, -56, -109, 112, 112, '#4a5678', dark * (G.rainT < 0 ? 0.16 : 0.24)); ctx.restore();
 }
 
 // 手機橫拿時整個場景縮得很小：左邊有空位，就把上面那條資訊搬過去放大
@@ -619,15 +625,21 @@ function drawHud(def) {
   ctx.save();
   if (spot) ctx.setTransform(dpr * spot.s, 0, 0, dpr * spot.s, dpr * (spot.x - 12 * spot.s), dpr * (spot.y - 14 * spot.s));
   ctx.fillStyle = 'rgba(255,250,241,.94)'; rr(12, 14, 376, 66, 16); ctx.fill(); stroke(3);
-  ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.font = '800 15px "Noto Sans TC",sans-serif';
-  ctx.fillText(`${def.day}　${def.title}`, 26, 40);
+  ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.font = '700 13px "Noto Sans TC",sans-serif';
+  ctx.fillText(`${def.day}　${def.title}`, 26, 37);
   const left = Math.max(0, def.cloudT - G.t);
-  ctx.font = '700 13px "Noto Sans TC",sans-serif';
-  ctx.fillText(G.rainT < 0 ? `雲到陽台還有 ${left.toFixed(1)} 秒` : '下雨中：還掛著的衣服正在變濕', 26, 64);
+  const font = (w, px) => { ctx.font = `${w} ${px}px "Noto Sans TC",sans-serif`; };
+  if (G.rainT < 0) {
+    // 剩幾秒是最要緊的：字放大，最後三秒轉橘紅
+    const hot = left <= 3 && G.scene === 'play';
+    font(800, 15); ctx.fillText('雲到陽台還有', 26, 65);
+    ctx.fillStyle = hot ? '#cf4520' : INK; font(900, 25); ctx.textAlign = 'right'; ctx.fillText(left.toFixed(1), 168, 67);
+    ctx.textAlign = 'left'; font(800, 15); ctx.fillText('秒', 173, 65);
+  } else { ctx.fillStyle = '#cf4520'; font(800, 16); ctx.fillText('下雨了！掛著的正在變濕', 26, 65); }
   // 雲的進度條
-  ctx.fillStyle = '#e4d6bd'; rr(250, 54, 124, 12, 6); ctx.fill();
-  ctx.fillStyle = G.rainT < 0 ? '#7d8792' : '#46505c'; rr(250, 54, 124 * Math.min(1, G.t / def.cloudT), 12, 6); ctx.fill();
-  rr(250, 54, 124, 12, 6); stroke(2);
+  ctx.fillStyle = '#e4d6bd'; rr(226, 53, 148, 12, 6); ctx.fill();
+  ctx.fillStyle = G.rainT >= 0 ? '#46505c' : left <= 3 ? '#e0662f' : '#7d8792'; rr(226, 53, 148 * Math.min(1, G.t / def.cloudT), 12, 6); ctx.fill();
+  rr(226, 53, 148, 12, 6); stroke(2);
   ctx.restore();
   // 沙沙的對話框（橫拿時跟著放大，不然字太小）
   const big = spot ? Math.min(1.7, 0.9 / view.s) : 1;

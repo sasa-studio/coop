@@ -7,7 +7,7 @@ import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
 import { setupQuiz } from '../quiz.js?v=809eb69f';
-import { Backdrop, Aside, Pace, dprCap, phrases } from '../scene.js?v=dee469fc';
+import { Backdrop, Aside, Pace, dprCap, phrases, drawLit } from '../scene.js?v=43d738a4';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=961ad875';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -403,6 +403,7 @@ function drawScooter() {
   const BODY_D = ctx.createLinearGradient(0, 372, 0, 404); BODY_D.addColorStop(0, '#d9692f'); BODY_D.addColorStop(1, '#94401d');
   const c = COAT[G.round];
   ctx.fillStyle = 'rgba(20,22,32,.34)'; ctx.beginPath(); ctx.ellipse(296, 426, 98, 8, 0, 0, 7); ctx.fill();
+  for (const wx of [232, 360]) { ctx.fillStyle = 'rgba(12,14,26,.55)'; ctx.beginPath(); ctx.ellipse(wx, 425, 25, 5, 0, 0, 7); ctx.fill(); }
   // 車頭燈的光：越遠越淡（電腦、平板的畫面比 400 寬，光束尾端看得到，不能是一刀切的硬邊）
   const beam = ctx.createLinearGradient(368, 0, 520, 0);
   beam.addColorStop(0, 'rgba(255,243,196,.24)'); beam.addColorStop(0.55, 'rgba(255,243,196,.1)'); beam.addColorStop(1, 'rgba(255,243,196,0)');
@@ -482,7 +483,9 @@ function drawSasa() {
   const c = COAT[G.round], p = G.parts, two = twoPiece();
   const [hx] = P(0.455, 0);
   // 影子、腳邊的積水（越濕越大攤）
-  ctx.fillStyle = 'rgba(20,22,32,.36)'; ctx.beginPath(); ctx.ellipse(hx + 6, GROUND + 3, 66, 9, 0, 0, 7); ctx.fill();
+  glow(hx - 16, GROUND + 13, 96, 15, '255,206,138', 0.3);   // 路燈映在濕地上
+  ctx.fillStyle = 'rgba(14,16,30,.3)'; ctx.beginPath(); ctx.ellipse(hx + 6, GROUND + 3, 74, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(12,14,26,.5)'; ctx.beginPath(); ctx.ellipse(hx, GROUND, 48, 6, 0, 0, 7); ctx.fill();   // 貼著腳底的那一小塊最深
   if (G.wet > 0.15) { ctx.fillStyle = 'rgba(150,200,255,.3)'; ctx.beginPath(); ctx.ellipse(hx + 2, GROUND + 4, 30 + G.wet * 52, 5 + G.wet * 5, 0, 0, 7); ctx.fill(); }
   // 整隻跟著彈簧壓扁、拉長（以腳底為中心）
   const sq = Math.max(-0.08, Math.min(0.08, G.bob.value * 0.012));
@@ -490,7 +493,7 @@ function drawSasa() {
   const sway = Math.sin(G.t * 3) * 1.2;
   ctx.translate(0, sway);
   const im = imgs[G.face] || imgs.hi2;
-  if (im.complete && im.naturalWidth) ctx.drawImage(im, SX, SY, SZ, SZ);
+  if (im.complete && im.naturalWidth) drawLit(ctx, im, SX, SY, SZ, SZ, '#39406e', 0.13);
   // 雨褲、鞋套、上衣（由下往上蓋）。正在穿的那一件跟著手上的動作一點一點穿上去：褲子往上拉、鞋套套進去、拉鍊由下往上
   const pantsK = p.pants ? 1 : doing('pants');
   if (pantsK) popped('pants', 0.45, 0.82, () => drawPants(c, pantsK));
@@ -516,6 +519,26 @@ function drawSasa() {
   drawHeld(c);
 }
 
+// 雨具的布：底色之外，左上受路燈的光、右側和下襬暗下去，看起來包著圓圓的身體
+function garment(build, color, [x0, y0], [x1, y1]) {
+  build(); ctx.fillStyle = color; ctx.fill();
+  ctx.save(); ctx.clip();
+  const side = ctx.createLinearGradient(x0, 0, x1, 0);
+  side.addColorStop(0, 'rgba(24,18,52,.12)'); side.addColorStop(0.2, 'rgba(255,244,214,.3)'); side.addColorStop(0.5, 'rgba(255,244,214,0)'); side.addColorStop(1, 'rgba(24,18,52,.34)');
+  ctx.fillStyle = side; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const low = ctx.createLinearGradient(0, y0, 0, y1); low.addColorStop(0.55, 'rgba(24,18,52,0)'); low.addColorStop(1, 'rgba(24,18,52,.24)');
+  ctx.fillStyle = low; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+  build(); stroke(3);
+}
+// 手臂在袖子裡：袖子的輪廓線加一圈袖口
+function drawSleeves(c, v0, v1) {
+  for (const d of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.235, v0)); ctx.quadraticCurveTo(...P(0.45 + d * 0.175, (v0 + v1) / 2), ...P(0.45 + d * 0.205, v1)); stroke(2.4, c[1]);
+    const cuff = () => { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.2, v1)); ctx.quadraticCurveTo(...P(0.45 + d * 0.27, v1 + 0.022), ...P(0.45 + d * 0.335, v1 - 0.012)); };
+    cuff(); stroke(7.5); cuff(); stroke(3.6, c[2]);
+  }
+}
 // 領子：沿著領口一圈亮色的滾邊
 function drawCollar(c) {
   const line = () => { ctx.beginPath(); ctx.moveTo(...P(0.2, 0.584)); ctx.quadraticCurveTo(...P(0.45, 0.676), ...P(0.7, 0.584)); };
@@ -523,6 +546,7 @@ function drawCollar(c) {
 }
 // 一件式雨衣：從脖子罩到腳，下襬波浪
 function drawPoncho(c) {
+  garment(() => {
   ctx.beginPath();
   ctx.moveTo(...P(0.19, 0.575));
   ctx.quadraticCurveTo(...P(0.45, 0.665), ...P(0.71, 0.575));
@@ -532,7 +556,8 @@ function drawPoncho(c) {
   ctx.quadraticCurveTo(...P(0.355, 0.93), ...P(0.26, 0.892));
   ctx.quadraticCurveTo(...P(0.165, 0.93), ...P(0.07, 0.888));
   ctx.bezierCurveTo(...P(0.025, 0.79), ...P(0.07, 0.63), ...P(0.19, 0.575));
-  ctx.closePath(); paint(c[0]);
+  ctx.closePath();
+  }, c[0], P(0.03, 0.57), P(0.87, 0.93));
   // 垂下來的摺線、亮部、中線、兩顆釦子
   for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.2, 0.67)); ctx.quadraticCurveTo(...P(0.45 + d * 0.27, 0.78), ...P(0.45 + d * 0.25, 0.875)); stroke(2, c[1]); }
   ctx.beginPath(); ctx.moveTo(...P(0.1, 0.74)); ctx.quadraticCurveTo(...P(0.105, 0.665), ...P(0.17, 0.63)); stroke(5, c[2]);
@@ -543,15 +568,18 @@ function drawPoncho(c) {
 // 兩件式的上衣：左右兩片前襟。k＝拉鍊拉到哪（0 整個開著、看得到肚子；1 拉到頂），由下往上合起來
 function drawJacket(c, k) {
   const top = 0.045 * (1 - Math.max(0, k * 2 - 1)), bot = 0.065 * (1 - Math.min(1, k * 2));
-  for (const d of [-1, 1]) {
+  // 下襬落在雨褲上的影子
+  if (G.parts.pants) { ctx.beginPath(); ctx.moveTo(...P(0.14, 0.818)); ctx.quadraticCurveTo(...P(0.45, 0.85), ...P(0.76, 0.818)); stroke(9, 'rgba(18,16,40,.3)'); }
+  for (const d of [-1, 1]) garment(() => {
     ctx.beginPath();
     ctx.moveTo(...P(0.45 + d * 0.26, 0.575));
     ctx.quadraticCurveTo(...P(0.45 + d * 0.13, 0.628), ...P(0.45 + d * top, 0.645));
     ctx.lineTo(...P(0.45 + d * bot, 0.824));
     ctx.quadraticCurveTo(...P(0.45 + d * 0.23, 0.832), ...P(0.45 + d * 0.35, 0.805));
     ctx.bezierCurveTo(...P(0.45 + d * 0.4, 0.73), ...P(0.45 + d * 0.37, 0.62), ...P(0.45 + d * 0.26, 0.575));
-    ctx.closePath(); paint(c[0]);
-  }
+    ctx.closePath();
+  }, c[0], P(0.07, 0.57), P(0.83, 0.84));
+  drawSleeves(c, 0.655, 0.752);
   ctx.beginPath(); ctx.moveTo(...P(0.115, 0.735)); ctx.quadraticCurveTo(...P(0.115, 0.665), ...P(0.175, 0.63)); stroke(5, c[2]);
   // 下襬的鬆緊帶
   for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * (bot + 0.03), 0.8)); ctx.quadraticCurveTo(...P(0.45 + d * 0.22, 0.806), ...P(0.45 + d * 0.33, 0.785)); stroke(2, c[1]); }
@@ -568,20 +596,27 @@ function drawJacket(c, k) {
 function drawPants(c, k = 1) {
   ctx.save();
   if (k < 1) { const [x, y] = P(0.45, 0.918); ctx.translate(x, y); ctx.scale(1 + 0.06 * (1 - k), 0.34 + 0.66 * Ease.outCubic(k)); ctx.translate(-x, -y); }
+  garment(() => {
   ctx.beginPath();
-  ctx.moveTo(...P(0.16, 0.705));
-  ctx.quadraticCurveTo(...P(0.45, 0.74), ...P(0.74, 0.705));
-  ctx.bezierCurveTo(...P(0.82, 0.77), ...P(0.8, 0.875), ...P(0.73, 0.918));
-  ctx.lineTo(...P(0.52, 0.918));
-  ctx.quadraticCurveTo(...P(0.5, 0.86), ...P(0.45, 0.842));
-  ctx.quadraticCurveTo(...P(0.4, 0.86), ...P(0.38, 0.918));
-  ctx.lineTo(...P(0.17, 0.918));
-  ctx.bezierCurveTo(...P(0.1, 0.875), ...P(0.08, 0.77), ...P(0.16, 0.705));
-  ctx.closePath(); paint(c[1]);
-  // 褲頭的鬆緊帶、中線、褲管的摺痕
-  ctx.beginPath(); ctx.moveTo(...P(0.17, 0.735)); ctx.quadraticCurveTo(...P(0.45, 0.768), ...P(0.73, 0.735)); stroke(2.5, c[2]);
-  ctx.beginPath(); ctx.moveTo(...P(0.45, 0.765)); ctx.lineTo(...P(0.45, 0.842)); stroke(2);
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.2, 0.895)); ctx.lineTo(...P(0.45 + d * 0.12, 0.895)); stroke(2, c[2]); }
+  ctx.moveTo(...P(0.175, 0.69));
+  ctx.quadraticCurveTo(...P(0.45, 0.735), ...P(0.725, 0.69));
+  ctx.bezierCurveTo(...P(0.815, 0.75), ...P(0.82, 0.85), ...P(0.755, 0.915));
+  ctx.quadraticCurveTo(...P(0.64, 0.938), ...P(0.525, 0.915));
+  ctx.quadraticCurveTo(...P(0.515, 0.845), ...P(0.45, 0.822));
+  ctx.quadraticCurveTo(...P(0.385, 0.845), ...P(0.375, 0.915));
+  ctx.quadraticCurveTo(...P(0.26, 0.938), ...P(0.145, 0.915));
+  ctx.bezierCurveTo(...P(0.08, 0.85), ...P(0.085, 0.75), ...P(0.175, 0.69));
+  ctx.closePath();
+  }, c[1], P(0.08, 0.69), P(0.82, 0.935));
+  // 褲頭（一圈厚鬆緊帶＋抽繩）、中線、褲管的收口和膝蓋的摺痕
+  const waist = () => { ctx.beginPath(); ctx.moveTo(...P(0.18, 0.706)); ctx.quadraticCurveTo(...P(0.45, 0.75), ...P(0.72, 0.706)); };
+  waist(); stroke(11); waist(); stroke(6, c[2]);
+  ctx.beginPath(); ctx.moveTo(...P(0.45, 0.752)); ctx.lineTo(...P(0.45, 0.822)); stroke(2);
+  for (const d of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.012, 0.732)); ctx.quadraticCurveTo(...P(0.45 + d * 0.05, 0.75), ...P(0.45 + d * 0.04, 0.776)); stroke(2.2, '#fffaf1');
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.095, 0.896)); ctx.quadraticCurveTo(...P(0.45 + d * 0.19, 0.913), ...P(0.45 + d * 0.3, 0.894)); stroke(2, c[2]);
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.3, 0.8)); ctx.quadraticCurveTo(...P(0.45 + d * 0.25, 0.822), ...P(0.45 + d * 0.2, 0.815)); stroke(2, 'rgba(20,16,44,.35)');
+  }
   ctx.restore();
 }
 // 鞋套。k＝套到哪（小於 1 是還在套，從腳尖一點一點套進去）
@@ -660,12 +695,12 @@ function drawAction() {
   const n = d.steps.length, gap = Math.min(34, 320 / n);
   for (let i = 0; i < n; i++) {
     const x = W / 2 - (n - 1) * gap / 2 + i * gap;
-    ctx.beginPath(); ctx.arc(x, 494, i === G.step && !G.endT ? 9 : 8, 0, 7); ctx.fillStyle = i < G.step ? '#2f8f5b' : i === G.step ? '#e8743b' : '#fffaf1'; ctx.fill(); stroke(2, i === G.step ? '#fff3dc' : '#12151f');
+    ctx.beginPath(); ctx.arc(x, 492, i === G.step && !G.endT ? 8.5 : 7, 0, 7); ctx.fillStyle = i < G.step ? '#2f8f5b' : i === G.step ? '#e8743b' : '#fffaf1'; ctx.fill(); stroke(2, i === G.step ? '#fff3dc' : '#12151f');
   }
   // 濕度條
-  ctx.fillStyle = PAPER; ctx.font = '800 15px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`淋濕 ${Math.round(G.wet * 100)}%`, 30, 530);
-  ctx.fillStyle = 'rgba(255,244,222,.24)'; rr(122, 519, 248, 13, 6.5); ctx.fill();
-  ctx.fillStyle = G.wet < 0.3 ? '#6fa8dc' : G.wet < 0.6 ? '#e8a33b' : '#c8402f'; rr(122, 519, 248 * G.wet + 0.1, 13, 6.5); ctx.fill();
+  ctx.fillStyle = PAPER; ctx.font = '800 15px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`淋濕 ${Math.round(G.wet * 100)}%`, 30, 524);
+  ctx.fillStyle = 'rgba(255,244,222,.24)'; rr(122, 513, 248, 13, 6.5); ctx.fill();
+  ctx.fillStyle = G.wet < 0.3 ? '#6fa8dc' : G.wet < 0.6 ? '#e8a33b' : '#c8402f'; rr(122, 513, 248 * G.wet + 0.1, 13, 6.5); ctx.fill();
   if (G.endT) {
     // 這一晚的結語和成績
     const r = G.results[G.results.length - 1], k = Ease.outBack(G.endT / 0.3);
@@ -682,7 +717,7 @@ function drawAction() {
   }
   // 指示文字
   ctx.fillStyle = PAPER; ctx.font = '900 21px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(s.label, W / 2, 556);
+  ctx.fillText(s.label, W / 2, 551);
   const sq = G.btnSq.value;
   ctx.save(); ctx.translate(W / 2, BTN.y + BTN.h / 2); ctx.scale(1 / Math.sqrt(sq), sq); ctx.translate(-W / 2, -(BTN.y + BTN.h / 2));
   if (s.k === 'alt') {
