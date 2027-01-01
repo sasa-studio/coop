@@ -106,6 +106,9 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .paybox li b { display: block; } .paybox li > span { color: var(--soft); }
 @media (max-width: 480px) { .paybox { grid-template-columns: 1fr; } .payshot { max-width: 260px; } }
 #tpl-tip { margin-top: 12px; }
+.go-write { margin-top: 12px; padding: 8px 0; font-size: 15px; color: var(--ink); }
+.pv-buy { display: grid; justify-items: center; gap: 8px; padding-top: 4px; } .pv-buy .btn { font-size: 15px; }
+.buy-facts { margin-bottom: 12px; }
 .unlock { display: grid; gap: 6px; margin-bottom: 10px; font-weight: 800; }
 .buy { border-top: 1px dashed var(--line); padding-top: 10px; margin-bottom: 8px; }
 .buy summary { font-weight: 900; cursor: pointer; margin-bottom: 10px; }

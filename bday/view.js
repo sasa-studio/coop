@@ -1,7 +1,7 @@
 // 生日氣象站觀看頁：溫馨篇《零點，替你留一盞星光》7 幕＋紀念卡。
 // 使用者內容一律用 textContent 放進畫面（網址可被任何人改，當不可信資料）。
-import { decode, clean, station, forecast, dateText, isGumroadKey, stampOk, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20270101a';
-import { LINES } from './scripts.js?v=20270101a';
+import { decode, clean, station, forecast, dateText, isGumroadKey, stampOk, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20270101b';
+import { LINES } from './scripts.js?v=20270101b';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -98,9 +98,18 @@ function say(img, text) {
 }
 const scene = $('#scene'), next = $('#next');
 function setScene(html) { scene.innerHTML = html; scene.firstElementChild && scene.firstElementChild.classList.add('fade-in'); }
-function nextBtn(label = t('下一幕', 'Next')) {
-  next.textContent = label; next.hidden = false; next.classList.remove('in'); void next.offsetWidth; next.classList.add('in');
-  return new Promise((r) => next.addEventListener('click', () => { next.hidden = true; chime(79); r(); }, { once: true }));
+// 公開範例中途的「我也要做」：只有確認是範例才建立，只在指定幕次、劇情走完時出現
+const ctrl = document.querySelector('.ctrl');
+let mine = null;
+function showMine(on) {
+  if (!DEMO) return;
+  if (!mine) { mine = el('a', 'mine', t('我也要做', 'Make one')); mine.href = `./?s=${D.s}#who`; mine.target = '_top'; next.before(mine); }
+  mine.hidden = !on; ctrl.classList.remove('two');
+  if (on && ctrl.scrollWidth > ctrl.clientWidth) ctrl.classList.add('two'); // 一排放不下：進度點移到上面
+}
+function nextBtn(label = t('下一幕', 'Next'), withMine = false) {
+  next.textContent = label; next.hidden = false; showMine(withMine); next.classList.remove('in'); void next.offsetWidth; next.classList.add('in');
+  return new Promise((r) => next.addEventListener('click', () => { next.hidden = true; showMine(false); chime(79); r(); }, { once: true }));
 }
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -135,7 +144,7 @@ const SCENES = [
     tap.remove(); glow = 1; confetti();
     scene.querySelector('.sub').textContent = T('cdDone');
     say('mimi_laugh', T('cdSay2'));
-    await nextBtn(t('看今天的天氣', 'See today’s weather'));
+    await nextBtn(PREVIEW ? t('看看後面還有什麼', 'See what comes next') : t('看今天的天氣', 'See today’s weather'));
   },
   async function weather() {
     const box = el('div', 'wx'); box.append(el('h3', '', T('wxTitle')), el('p', 'date', t(`${dateText(D)}　發布：生日氣象站`, `${dateText(D)} · Issued by the Birthday Station`)));
@@ -147,7 +156,7 @@ const SCENES = [
       await wait(60); dt.classList.add('on'); dd.classList.add('on');
       if (c) await countUp(dd, v); else await wait(380);
     }
-    await nextBtn();
+    await nextBtn(undefined, true);
   },
   async function clouds() {
     setScene('<div class="cloudbox" id="cb"></div>');
@@ -164,7 +173,7 @@ const SCENES = [
       cb.append(b);
     }));
     say('sasa_wow2', T('cloudDone'));
-    await nextBtn();
+    await nextBtn(undefined, true);
   },
   async function star() {
     setScene(`<div><button type="button" class="star-btn" id="st" aria-label="${t('點亮星星', 'Light the star')}">${starSVG('', 1)}</button><p class="star-name" id="sn"></p><p class="sub" id="hint">${t('點一下，把它點亮', 'Tap to light it up')}</p></div>`);
@@ -172,7 +181,7 @@ const SCENES = [
     const st = $('#st'); await new Promise((r) => st.addEventListener('click', r, { once: true }));
     st.classList.add('lit'); glow = 2; chime(88); const sn = $('#sn'); sn.textContent = T('starName'); sn.classList.add('on'); $('#hint').textContent = T('starHint');
     say('sasa_love2', T('starSay2'));
-    await nextBtn(T('starBtn'));
+    await nextBtn(T('starBtn'), true);
   },
   async function alert() {
     const a = el('div', 'alert'), bar = el('div', 'bar'), sp = el('span', '', T('ticker')); bar.append(sp);
@@ -252,46 +261,79 @@ function wrap(x, text, w) {
 const img = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(new Image()); i.src = src; });
 
 async function ending() {
+  document.body.classList.add('ended');
   setScene(`<div class="end-card"><p class="sub">${H('endSub')}</p></div>`);
   say('mimi_laugh', T('endSay'));
   const url = await card(); const box = scene.querySelector('.end-card');
   const im = el('img'); im.src = url; im.alt = t(`${station(D)}紀念卡`, `${station(D)} keepsake card`); box.append(im);
   const row = el('div', 'row2'); const dl = el('a', 'btn', t('下載紀念卡', 'Download card')); dl.href = url; dl.download = t(`${N}的生日氣象站.png`, `${N}-birthday-station.png`);
   const again = el('button', 'btn ghost', t('再看一次', 'Watch again')); again.type = 'button'; again.addEventListener('click', () => run(0));
-  const mk = el('a', 'btn ghost', t('也幫朋友開一座', 'Make one for a friend')); mk.href = DEMO ? `./?s=${D.s}#make` : './'; mk.target = '_top'; // 首屏的範例是內嵌的，不能在小手機裡開製作頁
-  row.append(dl, again, mk); box.append(row);
+  row.append(dl, again);
+  // 「也幫朋友開一座」只放在公開範例；壽星收到的正式連結從頭到尾都不導購
+  if (DEMO) { const mk = el('a', 'btn ghost', t('也幫朋友開一座', 'Make one for a friend')); mk.href = `./?s=${D.s}#make`; mk.target = '_top'; row.append(mk); } box.append(row);
 }
-// 試看結束：列出後面還有什麼，放一張用他自己填的內容做的紀念卡小圖（縮小＋「試看」字樣，不給原尺寸）
+// 試看結尾：先讓客人看到自己寫的那段話長什麼樣子，再談解鎖。只給靜態片段，正式播報留在完整版
+const REP_LINES = 4, REP_CHARS = 48;
+// 最多 48 字、4 個實際排出來的行（空行也算一行），先到先停；短句完整顯示。回傳有沒有截斷
+function fitReport(box, text) {
+  const ch = [...text], lh = parseFloat(getComputedStyle(box).lineHeight), fits = () => box.scrollHeight <= lh * REP_LINES + 2;
+  let n = Math.min(ch.length, REP_CHARS);
+  box.textContent = text; if (n === ch.length && fits()) return false;
+  do { box.textContent = ch.slice(0, n).join('').trimEnd() + '…'; } while (!fits() && --n > 0);
+  return true;
+}
 async function thumbCard() {
   const src = await img(await card()), c = document.createElement('canvas'); c.width = 324; c.height = 405; const x = c.getContext('2d');
   x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, 324, 405);
   x.translate(162, 200); x.rotate(-.35); x.textAlign = 'center'; x.font = '900 64px "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif'; x.fillStyle = 'rgba(255,246,227,.42)'; x.fillText(t('試看', 'PREVIEW'), 0, 22, 300);
   return c.toDataURL('image/jpeg', .85);
 }
+// 嵌在製作頁右邊時，捲到同一頁的那一步，不重新載入；另開分頁時回製作頁（草稿存在裝置上，內容還在）
+function makerLink(text, cls, hash) {
+  const a = el('a', cls, text); a.target = '_top'; a.href = './' + hash;
+  try { if (parent !== window) a.href = parent.location.href.split('#')[0] + hash; } catch { /* 被別的網站嵌入 */ }
+  return a;
+}
+function previewEnd() {
+  const box = el('div', 'pend'), wrote = !!D.m.trim();
+  const say1 = el('div', 'psay'), face = el('img'); face.src = 'art/sasa_hi2.webp'; face.alt = t('沙沙', 'Sasa');
+  say1.append(face, el('p', '', T('repSay')));
+  const rep = el('div', 'rep'), bar = el('div', 'rbar'); bar.append(el('b', '', t('生日特報', 'Birthday report')), el('span', '', t('試看', 'PREVIEW')));
+  const body = el('p', 'rtext'), in1 = el('div', 'rin'); in1.append(el('p', 'rto', t(`給${N}`, `To ${N}`)), body); rep.append(bar, in1);
+  if (D.f) in1.append(el('p', 'rfrom', `— ${D.f}`));
+  in1.append(el('p', 'rfoot', t('私房特報・試看', 'Private report · preview')));
+  box.append(say1, rep);
+  const buy = (c) => makerLink(t('NT$99 解鎖完整版', 'Unlock it all · NT$99'), c, '#unlock'), edit = (x, c) => makerLink(x, c, '#words');
+  if (wrote) box.append(el('h2', '', t(`這段話，讓沙沙替你播給${N}聽。`, `Let Sasa read this to ${N}.`)),
+    el('p', 'pd', t(`完整版裡，${N}會先找到自己的星星，再收到你寫的特報，最後許個願，留下一張生日紀念卡。`, `In the full version, ${N} finds a star, hears your report, makes a wish and keeps a birthday card.`)),
+    buy('btn main'), el('p', 'ps', t('付款後拿到通行碼，回來貼上就能產生連結。可以產生 3 次，打錯字也能改。', 'After paying you get a pass code. Paste it to create the link. It works 3 times, so typos can be fixed.')), edit(t('再改一下祝福', 'Edit my message'), 'btn ghost sub2'));
+  else box.append(el('h2', '', t(`有沒有一句話，想讓${N}聽見？`, `Is there something you’d like ${N} to hear?`)),
+    el('p', 'pd', t('寫一句你平常不太好意思說的話，沙沙會替你放進生日特報。', 'Write something you’d normally be too shy to say. Sasa will put it in the birthday report.')),
+    edit(t('回去寫一句', 'Write a line'), 'btn main'), buy('btn ghost sub2'));
+  const more = el('div', 'rest'), ol = el('ol'), im = el('img'); im.alt = t('紀念卡縮圖', 'Keepsake card thumbnail'); im.width = 324; im.height = 405; thumbCard().then((u) => { im.src = u; });
+  L.lockList.forEach((x) => ol.append(el('li', '', fill(t(...x))))); more.append(im, ol);
+  box.append(el('p', 'pmore', t('完整版還有這些', 'Also in the full version')), more);
+  document.body.classList.add('locked'); setScene(''); scene.append(box); box.classList.add('fade-in'); scene.scrollTop = 0;
+  const note = el('p', 'rnote'); body.after(note);
+  const layout = () => {
+    const cut = fitReport(body, wrote ? D.m : t(`${N}，生日快樂！`, `Happy birthday, ${N}!`));
+    note.textContent = wrote ? (cut ? t('完整祝福會在正式版播出', 'Your full message airs in the full version') : '') : t('這是示意文字，換成你想說的話吧。', 'Sample text. Swap in your own words.');
+  };
+  layout(); addEventListener('resize', layout);
+}
 function lockPanel() {
-  const box = el('div', 'lock'), a = el('a', 'btn'); a.target = '_top';
-  if (PREVIEW) {
-    box.classList.add('more'); document.body.classList.add('locked');
-    box.append(el('p', 'big', t(`後面還有 ${L.lockList.length} 幕`, `${L.lockList.length} more scenes to go`)));
-    const row = el('div', 'rest'), ol = el('ol');
-    L.lockList.forEach((x) => ol.append(el('li', '', fill(t(...x))))); ol.append(el('li', 'gift', t('最後送一張紀念卡', 'Plus a keepsake card')));
-    const im = el('img'); im.alt = t('紀念卡縮圖', 'Keepsake card thumbnail'); im.width = 324; im.height = 405; thumbCard().then((u) => { im.src = u; });
-    row.append(im, ol); box.append(row);
-    a.textContent = t('NT$99 解鎖完整版', 'Unlock it all · NT$99'); a.href = './#unlock';
-    // 嵌在製作頁右邊時，直接捲到同一頁的第 4 步，不重新載入
-    try { if (parent !== window) a.href = parent.location.href.split('#')[0] + '#unlock'; } catch { /* 被別的網站嵌入 */ }
-  } else {
-    box.append(el('p', 'big', t('播報先到這裡', 'The broadcast pauses here')), el('p', 'sub', t('這座氣象站還沒解鎖完整版，請送禮的人到製作頁輸入通行碼。', 'This station isn’t fully unlocked yet. Ask the sender to enter a pass code on the maker page.')));
-    a.textContent = t('我也要開一座', 'Make my own'); a.href = './';
-  }
-  box.append(a); setScene(''); scene.append(box); box.classList.add('fade-in');
+  if (PREVIEW) { previewEnd(); return; }
+  // 沒解鎖就傳出去的連結：看的人是壽星，只說明狀況，不放任何導購
+  const box = el('div', 'lock');
+  box.append(el('p', 'big', t('播報先到這裡', 'The broadcast pauses here')), el('p', 'sub', t('這座氣象站還沒完全準備好，請跟送你的人說一聲。', 'This station isn’t quite ready yet. Please let the sender know.')));
+  setScene(''); scene.append(box); box.classList.add('fade-in');
   say('sasa_hi2', T('lockSay'));
 }
 
 const dots = $('#dots'); dots.innerHTML = SCENES.map(() => '<i></i>').join('');
 let runId = 0;
 async function run(from) {
-  const id = ++runId; glow = from ? glow : 0; $('#sign').classList.toggle('on', from > 0);
+  const id = ++runId; document.body.classList.remove('ended'); glow = from ? glow : 0; $('#sign').classList.toggle('on', from > 0);
   for (let i = from; i < SCENES.length; i++) {
     [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
     if (!paid && i >= FREE_SCENES) { lockPanel(); return; }

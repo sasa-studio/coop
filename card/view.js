@@ -1,7 +1,7 @@
 // 看卡頁：讀網址 # 後面的卡片內容，依版型播放互動，最後打開成信紙。
 // 卡片內容是陌生人可以改的網址，所有文字一律用 textContent 放進畫面，不用 innerHTML。
-import { decode, occ, tpl, isPaidOk, openTime, pages, isGumroadKey, GUMROAD, L, T, isEn } from './lib.js?v=20270101a';
-import { motif } from './art.js?v=20270101a';
+import { decode, occ, tpl, isPaidOk, openTime, pages, isGumroadKey, GUMROAD, L, T, isEn } from './lib.js?v=20270101b';
+import { motif } from './art.js?v=20270101b';
 
 const $ = (s) => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,7 +29,7 @@ function start(d) {
   for (const [k, v] of Object.entries(c)) root.setProperty('--' + k, v);
   document.querySelector('meta[name=theme-color]').content = c.bg;
   document.title = d.to ? T(`給${d.to}的卡片`, `A card for ${d.to}`) : T('有人寫了一張卡片給你', 'Someone wrote you a card');
-  if (demo) { $('#ribbon').textContent = T('範例', 'Sample'); $('#ribbon').hidden = false; $('#make').textContent = T('我也要做一張', 'Make one too'); }
+  if (demo) { $('#ribbon').textContent = T('範例', 'Sample'); $('#ribbon').hidden = false; $('#make').textContent = T('用這款做一張', 'Make one like this'); $('#make').href = `./?t=${d.t}&o=${d.o}#make`; }
   else if (!isPaidOk(d)) $('#ribbon').hidden = false;
   if (preview) { $('#make').hidden = true; $('.brand').hidden = true; }
   fillSheet(d, o);
@@ -98,7 +98,7 @@ function secretBox(d, o) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); if (busy || !pw.value) return;
     busy = true; go.disabled = true; msg.textContent = T('解鎖中…', 'Unlocking…');
-    const { unseal } = await import('./secret.js?v=20270101a');
+    const { unseal } = await import('./secret.js?v=20270101b');
     // 每猜錯一次多等一下，手動亂猜會越來越慢
     if (tries) await wait(Math.min(4000, 400 * 2 ** (tries - 1)));
     const text = await unseal(d.sx, pw.value);

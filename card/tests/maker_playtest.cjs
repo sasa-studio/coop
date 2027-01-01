@@ -146,9 +146,24 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     check(await p.isVisible('#tpl-tip') && await p.frameLocator('#pv').locator('#stage').isVisible(), `${vp.width} 選互動版照樣能預覽，並說明最後才要通行碼`);
     const pvOn = () => p.evaluate(() => { const b = document.querySelector('#see-pv'); return getComputedStyle(b).display !== 'none' && b.classList.contains('on') && !b.inert; });
     const at = async (sel) => { await p.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), sel); await p.waitForTimeout(300); return pvOn(); };
-    const got = [await at('.hero'), await at('#occ-chips'), await at('#send'), await at('#faq')];
+    const got = [await at('.hero'), await at('#f-m'), await at('#send'), await at('#faq')];
     check(JSON.stringify(got) === JSON.stringify([false, !!vp.isMobile, false, false]), `${vp.width} 「看預覽」該出現時才出現 ${got}`);
-    if (vp.isMobile) { await at('#occ-chips'); await p.click('#see-pv'); await p.waitForTimeout(1200); check(await p.evaluate(() => { const r = document.querySelector('#pv').getBoundingClientRect(); return r.top < innerHeight / 2 && r.bottom > innerHeight / 2; }) && !(await pvOn()), '390 按「看預覽」捲到預覽，按鈕收起來'); }
+    if (vp.isMobile) { await at('#f-m'); await p.click('#see-pv'); await p.waitForTimeout(1200); check(await p.evaluate(() => { const r = document.querySelector('#pv').getBoundingClientRect(); return r.top < innerHeight / 2 && r.bottom > innerHeight / 2; }) && !(await pvOn()), '390 按「看預覽」捲到預覽，按鈕收起來'); }
+    // 2027-01-01 第二輪：範例的款式帶得回來、預覽下面直接有購買的路
+    await p.evaluate(() => localStorage.clear()); await p.goto('about:blank'); await p.goto(BASE); await p.waitForTimeout(500);
+    check((await p.$$eval('.sample', (e) => e.slice(0, 3).map((x) => x.getAttribute('href')))).map((h) => inLink(new URL(h, BASE).href.replace('&demo=1', '')).t).join() === 'letter,candle,bouquet', `${vp.width} 前三張範例：拆信、蠟燭、花束`);
+    await p.fill('#f-m', '我自己寫的'); await p.waitForTimeout(500);
+    for (const i of [2, 6]) {
+      const h = new URL(await p.locator('.sample').nth(i).getAttribute('href'), BASE).href, want = inLink(h.replace('&demo=1', ''));
+      const q = await ctx.newPage(); await q.goto(h); await q.waitForTimeout(600); const a = await q.evaluate(() => [document.querySelector('#make').textContent, document.querySelector('#make').href]);
+      await q.goto(a[1]); await q.waitForTimeout(500); const dr = await q.evaluate(() => JSON.parse(localStorage.getItem('sasa-card-draft-v1')));
+      check(a[0] === '用這款做一張' && dr.t === want.t && dr.o === want.o && await q.inputValue('#f-m') === '我自己寫的' && !/[?&][to]=/.test(q.url()), `${vp.width} 看完範例按「用這款做一張」，款式場合帶回來、自己寫的字還在 ${dr.t}`);
+      if (i === 6) { check(await q.isVisible('#pv-buy'), `${vp.width} 互動版預覽下面有購買的路`); await q.click('#pv-go'); await q.waitForTimeout(1000); check(await q.evaluate(() => { const r = document.querySelector('#buy-gumroad').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `${vp.width} 按下去直接看到購買鈕`);
+        await q.click('#go-write'); await q.waitForTimeout(900); check(await q.evaluate(() => { const r = document.querySelector('#f-to').getBoundingClientRect(); return document.activeElement.id === 'f-to' && r.top >= 0 && r.bottom < innerHeight; }), `${vp.width} 「接著寫祝福」跳到文字欄`);
+        await q.click('.tpl:nth-child(1)'); await q.waitForTimeout(200); check(await q.isHidden('#pv-buy'), `${vp.width} 免費版型不推購買`); }
+      await q.close();
+    }
+    if (vp.isMobile) { await p.evaluate(() => document.querySelector('.tpl:nth-child(4)').scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(400); check(!await pvOn(), '390 選版型時「看預覽」不會壓到版型標籤'); }
     const schema = await p.$$eval('script[type="application/ld+json"]', (e) => e.map((x) => JSON.parse(x.textContent)));
     const faq = await p.$$eval('.faq details', (e) => e.map((x) => [x.querySelector('summary').textContent, x.querySelector('p').textContent]));
     check(schema[0].offers.price === '150' && JSON.stringify(schema[1].mainEntity.map((q) => [q.name, q.acceptedAnswer.text])) === JSON.stringify(faq), `${vp.width} 搜尋用的價格與問答跟頁面一字不差`);

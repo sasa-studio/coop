@@ -1,9 +1,9 @@
 // 賀卡製作頁：選版型、場合，寫字，右邊即時預覽，最後產生連結（付費版型要賀卡碼）。
 // 草稿只存在這台裝置的 localStorage；訂單只送張數與 email，不送卡片內容。
-import { SECRET_MAX, PW_MIN } from './secret.js?v=20270101a';
-import { L, T, isEn } from './lib.js?v=20270101a';
-import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20270101a';
-import { thumb } from './art.js?v=20270101a';
+import { SECRET_MAX, PW_MIN } from './secret.js?v=20270101b';
+import { L, T, isEn } from './lib.js?v=20270101b';
+import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20270101b';
+import { thumb } from './art.js?v=20270101b';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'sasa-card-draft-v1';
@@ -24,20 +24,20 @@ let lastD = '';
 // ---- 首頁三張疊起來的示意卡、範例 ----
 const SAMPLES_ZH = [
   { t: 'letter', o: 'newyear', to: '阿公阿嬤', fx: 'lantern', st: 'sasa_congrats', m: '阿公阿嬤新年快樂！\n羊年身體健康，天天都睡得好。\n除夕下午就到家，記得幫我留一塊蘿蔔糕。', f: '孫子小宇' },
-  { t: 'letter', o: 'bday', to: '小安', m: '二十五歲生日快樂！\n今年換你許三個願望，我負責幫你吹蠟燭。\n晚上七點，老地方見。', f: '阿哲' },
-  { t: 'fold', o: 'thanks', to: '王老師', ti: '謝謝老師', m: '高三那年您說「慢慢來比較快」，\n我後來才懂。\n考上了，第一個想告訴您。', f: '307 的小瑜' },
   { t: 'candle', o: 'bday', n: 5, to: '阿嬤', ti: '阿嬤生日快樂', m: '阿嬤，今年過年我會早點回去。\n幫我留一碗妳煮的麻油雞。\n要健健康康的喔！', f: '乖孫 小宇' },
   { t: 'bouquet', o: 'valentine', to: '小安', fx: 'petal', m: '第一次見面，你遲到了十分鐘\n\n但我一點都不在意\n\n因為你笑起來很好看\n\n往後的每個情人節\n\n都想跟你一起過', f: '阿哲' },
+  { t: 'letter', o: 'bday', to: '小安', m: '二十五歲生日快樂！\n今年換你許三個願望，我負責幫你吹蠟燭。\n晚上七點，老地方見。', f: '阿哲' },
+  { t: 'fold', o: 'thanks', to: '王老師', ti: '謝謝老師', m: '高三那年您說「慢慢來比較快」，\n我後來才懂。\n考上了，第一個想告訴您。', f: '307 的小瑜' },
   { t: 'scratch', o: 'love', to: '你', ti: '其實……', m: '其實從去年冬天，\n你借我那把傘開始，\n我就一直想跟你說：\n我喜歡你。', f: '' },
   { t: 'capsule', o: 'newyear', to: '明年的我們', ti: '新年快樂', at: '2028-01-01T00:00', m: '如果你在 2028 年第一天打開這顆膠囊：\n我們今年說好的事，做到幾件了？', f: '2027 年的我們' },
   { t: 'stars', o: 'xmas', to: '芊芊', m: '今年辛苦了。\n你說想看雪，\n明年我們存錢去北海道吧。\n聖誕快樂。', f: '大熊' },
 ];
 const SAMPLES_EN = [
   { t: 'letter', o: 'newyear', to: 'Grandma & Grandpa', fx: 'lantern', st: 'sasa_congrats', m: 'Happy New Year!\nWishing you good health and good sleep all through the Year of the Goat.\nI’ll be home on New Year’s Eve. Save me a slice of radish cake.', f: 'Your grandson Leo' },
-  { t: 'letter', o: 'bday', to: 'Anne', m: 'Happy 25th birthday!\nThis year you get three wishes, and I’ll blow out the candles for you.\n7 pm, our usual place.', f: 'Jay' },
-  { t: 'fold', o: 'thanks', to: 'Ms. Wang', ti: 'Thank you, Ms. Wang', m: 'In senior year you told me “slow is smooth.”\nIt took me a while to get it.\nI got in, and you were the first person I wanted to tell.', f: 'Yu from class 307' },
   { t: 'candle', o: 'bday', n: 5, to: 'Grandma', ti: 'Happy Birthday, Grandma', m: 'Grandma, I’ll come home early this New Year.\nSave me a bowl of your sesame-oil chicken.\nStay healthy!', f: 'Your grandson Leo' },
   { t: 'bouquet', o: 'valentine', to: 'Anne', fx: 'petal', m: 'The first time we met, you were ten minutes late\n\nI didn’t mind at all\n\nbecause your smile is lovely\n\nEvery Valentine’s Day from now on\n\nI want to spend with you', f: 'Jay' },
+  { t: 'letter', o: 'bday', to: 'Anne', m: 'Happy 25th birthday!\nThis year you get three wishes, and I’ll blow out the candles for you.\n7 pm, our usual place.', f: 'Jay' },
+  { t: 'fold', o: 'thanks', to: 'Ms. Wang', ti: 'Thank you, Ms. Wang', m: 'In senior year you told me “slow is smooth.”\nIt took me a while to get it.\nI got in, and you were the first person I wanted to tell.', f: 'Yu from class 307' },
   { t: 'scratch', o: 'love', to: 'you', ti: 'Actually…', m: 'Ever since last winter,\nwhen you lent me that umbrella,\nI’ve wanted to tell you:\nI like you.', f: '' },
   { t: 'capsule', o: 'newyear', to: 'Us, next year', ti: 'Happy New Year', at: '2028-01-01T00:00', m: 'If you open this on the first day of 2028:\nhow many of this year’s promises did we keep?', f: 'Us, in 2027' },
   { t: 'stars', o: 'xmas', to: 'Chloe', m: 'You worked so hard this year.\nYou said you wanted to see snow,\nso let’s save up for Hokkaido next year.\nMerry Christmas.', f: 'Bear' },
@@ -45,7 +45,7 @@ const SAMPLES_EN = [
 const SAMPLES = isEn() ? SAMPLES_EN : SAMPLES_ZH;
 const sampleUrl = (s) => `view.html#d=${encode(s)}&demo=1`;
 const deck = $('#hero-deck');
-for (const i of [4, 0, 5]) { const s = SAMPLES[i]; const a = el('a', 'mini'); a.href = sampleUrl(s); a.target = '_blank'; a.innerHTML = thumb(s.t, occ(s.o).c); deck.appendChild(a); }
+for (const i of [2, 0, 5]) { const s = SAMPLES[i]; const a = el('a', 'mini'); a.href = sampleUrl(s); a.target = '_blank'; a.innerHTML = thumb(s.t, occ(s.o).c); deck.appendChild(a); }
 const srow = $('#sample-row');
 SAMPLES.forEach((s) => {
   const t = tpl(s.t), a = el('a', 'sample'); a.href = sampleUrl(s); a.target = '_blank'; a.rel = 'noopener';
@@ -113,6 +113,8 @@ document.querySelectorAll('[data-idea]').forEach((b) => b.addEventListener('clic
 let pvTimer = 0, pvN = 0;
 function refreshPreview() { $('#pv').onload = sendPhotos; $('#pv').src = `view.html?pv=${++pvN}#d=${encode(payload(hasSecret() ? { ...draft, sx: 'preview' } : draft))}&p=1`; }
 $('#replay').addEventListener('click', refreshPreview);
+$('#pv-go').addEventListener('click', () => $('#send').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+$('#go-write').addEventListener('click', () => { $('#f-to').focus({ preventScroll: true }); $('#f-to').closest('.step').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 function changed() {
   save();
   const t = tpl(draft.t), o = occ(draft.o);
@@ -122,6 +124,7 @@ function changed() {
   $('#x-capsule').hidden = t.id !== 'capsule';
   $('#x-delivery').hidden = t.id !== 'delivery';
   $('#tpl-tip').hidden = t.free || unlocked();
+  $('#pv-buy').hidden = t.free || unlocked();
   $('#page-tip').hidden = !['story', 'ticket', 'bouquet'].includes(t.id);
   const ok = (t.free && !hasSecret() && !photos.length) || unlocked();
   $('#send-free').hidden = !ok; $('#send-paid').hidden = ok;
@@ -156,7 +159,7 @@ function renderPhotos() {
 $('#ph-file').addEventListener('change', async (e) => {
   const files = [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, MAX_PHOTOS - photos.length);
   e.target.value = ''; $('#ph-msg').textContent = files.length ? T('處理中…', 'Processing…') : '';
-  const { shrinkPhoto } = await import('./pack.js?v=20270101a');
+  const { shrinkPhoto } = await import('./pack.js?v=20270101b');
   for (const f of files) { try { photos.push(await shrinkPhoto(f)); } catch { $('#ph-msg').textContent = T(`有一張讀不了（${f.name}），換一張試試。`, `Couldn’t read ${f.name}. Try another photo.`); } }
   if ($('#ph-msg').textContent === T('處理中…', 'Processing…')) $('#ph-msg').textContent = '';
   renderPhotos(); changed();
@@ -168,7 +171,7 @@ $('#dl').addEventListener('click', async () => {
   const b = $('#dl'), msg = $('#dl-msg'); if (!lastD) return;
   b.disabled = true; msg.textContent = T('打包中…', 'Packing…');
   try {
-    const { buildHtml } = await import('./pack.js?v=20270101a');
+    const { buildHtml } = await import('./pack.js?v=20270101b');
     const html = await buildHtml({ d: lastD, sticker: draft.st, photos, lang: isEn() ? 'en' : 'zh' });
     const who = (draft.to || T('你', 'you')).replace(/[\\/:*?"<>|\s]/g, '');
     const name = T(`給${who}的卡片.html`, `card-for-${who}.html`);
@@ -191,7 +194,7 @@ function payload(d) {
 async function linkFor() {
   let d = draft;
   if (hasSecret()) {
-    const { seal } = await import('./secret.js?v=20270101a');
+    const { seal } = await import('./secret.js?v=20270101b');
     d = { ...draft, sx: await seal(secret.text, secret.pw) };
   }
   lastD = encode(payload(d));
@@ -360,16 +363,24 @@ $('#year').textContent = new Date().getFullYear();
 // 手機：選版型、場合、動態時看不到預覽，右下放一顆「看預覽」；看得到預覽、離開製作區、正在打字時收起來
 {
   const b = $('#see-pv'), vis = new Set(); let typing = false;
-  const sync = () => { const on = vis.has($('.steps')) && !vis.has($('.preview')) && !vis.has($('#send')) && !typing; b.classList.toggle('on', on); b.inert = !on; };
+  const sync = () => { const on = vis.has($('.steps')) && !vis.has(grid) && !vis.has($('.preview')) && !vis.has($('#send')) && !typing; b.classList.toggle('on', on); b.inert = !on; };
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((es) => { es.forEach((e) => (e.isIntersecting ? vis.add(e.target) : vis.delete(e.target))); sync(); }, { rootMargin: '-25% 0px' });
     ['.steps', '.preview', '#send'].forEach((s) => io.observe($(s)));
+    new IntersectionObserver((es) => { es.forEach((e) => (e.isIntersecting ? vis.add(grid) : vis.delete(grid))); sync(); }).observe(grid); // 版型卡還在畫面上就不顯示，免得壓到標籤
   }
   $('.steps').addEventListener('focusin', (e) => { if (e.target.matches('textarea, select, input:not([type=file])')) { typing = true; sync(); } });
   $('.steps').addEventListener('focusout', () => { typing = false; sync(); });
   b.addEventListener('click', () => { $('.preview').scrollIntoView({ block: 'center' }); refreshPreview(); });
 }
-// 從範例或總站帶 ?t=版型 進來
-const qt = new URLSearchParams(location.search).get('t');
-if (qt && TEMPLATES.some((t) => t.id === qt)) { draft.t = qt; renderTpl(); changed(); }
+// 從範例或總站帶 ?t=版型、?o=場合 進來：選好就從網址拿掉，之後自己改選，重新整理才不會被改回去。已經寫的字不動
+{
+  const u = new URL(location.href), qt = u.searchParams.get('t'), qo = u.searchParams.get('o');
+  if (qt !== null || qo !== null) {
+    if (TEMPLATES.some((t) => t.id === qt)) draft.t = qt;
+    if (OCCASIONS.some((o) => o.id === qo)) draft.o = qo;
+    renderTpl(); renderOcc(); changed();
+    u.searchParams.delete('t'); u.searchParams.delete('o'); history.replaceState(history.state, '', u);
+  }
+}
 window.__card = { draft, linkFor };
