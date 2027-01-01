@@ -57,4 +57,8 @@ for (const level of (process.argv[3] || Object.keys(D.levels).join()).split(',')
   g = T({ job: { on: 'capture', min: { n: 3 }, need: 2 } }); dot(g, 2); g.capture(box(600, 500, 80)); assert.equal(g.job, 0); for (const n of [1, 2]) { g.bullets.length = 0; dot(g, 4); g.capture(box(600, 500, 80)); assert.equal(g.job, n); } run(g, 4); assert.equal(g.over, 'win', '任務做完就過關');
   assert(D.trials.length === 24 && new Set(D.trials.map((t) => t.id)).size === 24 && D.trials.every((t) => D.levels[t.lv] && t.name.length <= 6 && t.goal.length <= 20 && t.gold)); }
 { const n = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8').match(/ORDER = \[([^\]]+)\]/)[1].split(',').length, w = readFileSync(new URL('../assets/kings.webp', import.meta.url)); assert.equal(w.readUIntLE(27, 3) + 1, Math.ceil(n / 4) * 240, '新增大王後要重跑 tools/bake_kings.cjs'); }
+{ // 第一關教學：還沒圈成功過，被打到不扣心、不算被打；圈成功一次之後照常扣；別的大王的教學不變
+  const red = (g) => { g.hero.inv = 0; g.bullets.length = 0; g.bullets.push({ id: 7e5, x: g.hero.x, y: g.hero.y - 26, vx: 0, vy: 0, r: 13, kind: 'red', age: 1 }); g.step(1 / 60); }, g = makeGame(D, { stage: 0 }), h0 = g.hero.hp;
+  red(g); assert(g.hero.hp === h0 && !g.hits && g.ev.some((e) => e.k === 'soak'), '教學第一次不扣心'); g.caps = 1; red(g); assert(g.hero.hp < h0 && g.hits === 1, '圈成功過就照常扣');
+  const f = makeGame(D, { level: 'fox', stage: 0 }); red(f); assert.equal(f.hits, 1, '別的大王不變'); const w = makeGame(D, { stage: 1 }); red(w); assert.equal(w.hits, 1, '小怪關照常扣'); }
 assert.equal(bad, 0, '每種玩家最後都要能破關'); console.log('全部通過');

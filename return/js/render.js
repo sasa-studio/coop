@@ -1,9 +1,9 @@
 // 畫面：雨夜山城。背景、角色是圖；水滴、魔法線、光、雨、水面都用程式畫，放大不糊、跟著規則動。
-import { nearPath, inPoly, TUNES } from './sim.js?v=23';
+import { nearPath, inPoly, TUNES } from './sim.js?v=24';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a);
 const back = (u) => 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2; // 彈出來
 const out3 = (u) => 1 - (1 - u) ** 3;
-import { DROP } from './book.js?v=23';
+import { DROP } from './book.js?v=24';
 export const C = { ink: '#2b1d26', mint: '#67E6D3', red: '#FF665D', gold: '#FFC85A', vio: '#B59BEC', cream: '#FFF3D9', deep: '#162D40' };
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
@@ -39,7 +39,7 @@ export function makeRender(cv, IM, atlas) {
   R.level = (lv) => { LV = lv; sand = lv.theme === 'sand'; snow = lv.theme === 'snow' || lv.theme === 'aurora'; cave = lv.theme === 'cave' || lv.theme === 'mirror'; market = lv.theme === 'market' || lv.theme === 'festival' || lv.theme === 'amber' || lv.theme === 'thunder' || lv.theme === 'dawn'; aurora = lv.theme === 'aurora'; dusk = lv.theme === 'dusk' || cave || market; BS = lv.sheet; dawn = 0; wx = -1; ripples.length = 0; };
   R.resize = (w, h, arena) => {
     W = w; H = h; dpr = Math.min(window.devicePixelRatio || 1, low ? 1.25 : 2, Math.sqrt((low ? 1.3e6 : 3.7e6) / (w * h))); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; A = arena; const tall = A.h > A.w;
-    k = tall ? Math.min(W / (A.w * 0.97), H / (A.h * 0.86)) : Math.min(W / (A.w * 0.955), H / (A.h * 0.945)); ox = (W - A.w * k) / 2; oy = tall ? (H - A.h * k) * 0.42 : (H - A.h * k) * 0.45;
+    k = tall ? Math.min(W / (A.w * 0.97), H / (A.h * 0.86)) : Math.min(W / (A.w * 0.955), H / (A.h * 0.945)); fig = tall && k < 0.62 ? 1.14 : 1; ox = (W - A.w * k) / 2; oy = tall ? (H - A.h * k) * 0.42 : (H - A.h * k) * 0.45;
     const im = IM[LV.arena + (tall ? 'tall' : 'wide')]; bg = canvas(cv.width, cv.height); const b = bg.getContext('2d'); b.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy); b.imageSmoothingQuality = 'high';
     // 超出場地的地方：同一張圖放大、模糊、壓暗當遠景，場地邊緣漸層淡進去，看不到接縫
     b.setTransform(dpr, 0, 0, dpr, 0, 0); const tiny = canvas(96, 96 * im.height / im.width), t1 = canvas(tiny.width / 3, tiny.height / 3); t1.getContext('2d').drawImage(im, 0, 0, t1.width, t1.height); const tg = tiny.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(t1, 0, 0, tiny.width, tiny.height); const cs = Math.max(W / A.w, H / A.h) * 1.06; b.drawImage(tiny, (W - A.w * cs) / 2, (H - A.h * cs) / 2, A.w * cs, A.h * cs); b.fillStyle = sand ? 'rgba(74,38,30,.34)' : 'rgba(22,45,64,.34)'; b.fillRect(0, 0, W, H);
@@ -50,7 +50,7 @@ export function makeRender(cv, IM, atlas) {
     lamp = A.lamps || []; const n = Math.round(W * H / (low ? 9000 : 5200)); streaks = Array.from({ length: Math.min(230, n) }, () => ({ x: Math.random() * (W + 200), y: Math.random() * H, z: Math.random() })); ripples.length = 0;
   };
   R.toWorld = (x, y) => [(x - ox) / k, (y - oy) / k]; R.toScreen = (x, y) => [x * k + ox, y * k + oy];
-  const dep = (y) => 0.86 + 0.24 * clamp(y / A.h, 0, 1);
+  let fig = 1; const dep = (y) => (0.86 + 0.24 * clamp(y / A.h, 0, 1)) * fig; // fig：手機直拿時角色畫大一點（只改畫面，碰撞不變）
 
   // ── 特效 ──
   R.burst = (x, y, n, col, o = {}) => { if (low) n = Math.ceil(n * 0.5); if (parts.length > 420) return; for (let i = 0; i < n; i++) { const a = o.a != null ? o.a + rand(-0.6, 0.6) : rand(0, TAU), v = rand(0.35, 1) * (o.v || 260); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up || 0), t: 0, l: rand(0.35, 0.75) * (o.l || 1), r: rand(3, 7) * (o.r || 1), col, s: o.s || (Math.random() < 0.35 ? 'star' : 'dot'), g: o.g ?? 420, w: rand(-7, 7), a: rand(0, 6) }); } };

@@ -670,6 +670,14 @@ async function useVrm(buf, { keep = true } = {}) {
     window.__game && (window.__game.vrm = vrm);
   } catch (e) { msg.textContent = '讀不了這個檔案：' + (e.message || e); }
 }
+// 手機：進階功能收進右上角的「更多」，標題那一欄留給「出發」；移出那一欄也就不會跟著 fitTitle 縮到按不到
+const vrmRow = document.querySelector('#scr-title .vrm-row');
+if (vrmRow && document.body.classList.contains('touchmode')) {
+  const box = document.createElement('div'), more = document.createElement('button');
+  box.className = 'title-more'; more.className = 'btn small'; more.id = 'btn-more'; more.textContent = '更多'; more.setAttribute('aria-expanded', 'false');
+  box.append(more, vrmRow); $('scr-title').append(box);
+  more.addEventListener('click', () => more.setAttribute('aria-expanded', String(box.classList.toggle('open'))));
+}
 $('btn-vrm').addEventListener('click', () => $('vrm-file').click());
 $('vrm-file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) await useVrm(await f.arrayBuffer()); e.target.value = ''; });
 $('btn-vrm-clear').addEventListener('click', async () => { player.setCustomRider(null); await clearVrm(); $('vrm-msg').textContent = ''; $('btn-vrm-clear').classList.add('hidden'); });

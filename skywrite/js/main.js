@@ -30,7 +30,7 @@ const sasa = { pose: 'hi2', until: 0, sq: new Spring(1, 420, 15) };
 // ───── 版面 ─────
 function layout() {
   const vw = innerWidth, vh = innerHeight, wide = vw > vh * 1.05;
-  W = wide ? Math.min(vw, vh * 2.4, 1240) : Math.min(vw, vh * 0.72); H = vh;
+  W = wide ? Math.min(vw, vh * 2.4, 1920) : Math.min(vw, vh * 0.72); H = vh;
   stage.style.width = W + 'px'; stage.style.height = H + 'px';
   dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);

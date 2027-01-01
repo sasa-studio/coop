@@ -180,7 +180,11 @@ body.touchmode .keys { display: none; }
   .toasts { left: 208px; right: 118px; width: auto; max-width: none; transform: none; }
   .toast { white-space: normal; text-align: center; }
 }
-body.touchmode .vrm-row .btn.small { font-size: 12px; padding: 5px 12px; border-width: 2px; box-shadow: 0 0 0 2px #fff, 0 3px 0 2px var(--line); opacity: .92; }
+/* 手機：右上角「更多」打開才看得到，按鈕至少 44px 高 */
+.title-more { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); display: grid; gap: 10px; justify-items: end; z-index: 2; }
+.title-more .btn.small { min-height: 44px; font-size: 15px; padding: 6px 16px; border-width: 3px; box-shadow: 0 0 0 2px #fff, 0 4px 0 2px var(--line); }
+.title-more .vrm-row { display: none; } .title-more.open .vrm-row { display: flex; flex-direction: column; align-items: flex-end; margin: 0; max-width: calc(100vw - 24px); animation: moreIn .32s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes moreIn { from { transform: translateY(-10px) scale(.85); opacity: 0; } }
 /* 用我自己的角色（.vrm） */
 .vrm-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-top: 6px; }
 .vrm-msg { color: #fff; font-size: 14px; text-shadow: 0 2px 0 var(--line); }
