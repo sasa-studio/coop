@@ -91,8 +91,8 @@ function coach() { // 第一次玩：該知道的時候才講
 // 標題：沙沙站的地方和妖怪探頭的位置，跟著字與主角列走
 function titleSpots() {
   const W = innerWidth, H = innerHeight, top = $('#levels').getBoundingClientRect().top, wide = W > H;
-  if (wide) { const foot = top - H * 0.035, h = Math.min(H * 0.3, foot * 0.42), cx = W * 0.72; return [{ cx, foot, h }, [{ k: 'cloudB', x: W * 0.55, y: H * 0.205, h: H * 0.27, col: '#8f86ff' }, { k: 'eye', x: cx + W * 0.03, y: foot - h * 1.28, h: Math.min(H * 0.46, foot - h * 1.1), col: '#7fb6ff' }]]; }
-  const q = $('#tt').getBoundingClientRect(), foot = top - H * 0.025, h = Math.min((foot - q.bottom) * 0.66, W * 0.42); return [{ cx: W * 0.5, foot, h }, [{ k: 'cloudB', x: W * 0.17, y: q.top - H * 0.02, h: W * 0.3, col: '#8f86ff' }, { k: 'eye', x: W * 0.62, y: q.top + H * 0.005, h: Math.min(W * 0.62, q.top * 1.02), col: '#7fb6ff' }]];
+  if (wide) { const foot = top - H * 0.035, h = Math.max(40, Math.min(H * 0.3, foot * 0.42)), cx = W * 0.72; return [{ cx, foot, h }, [{ k: 'cloudB', x: W * 0.55, y: H * 0.205, h: H * 0.27, col: '#8f86ff' }, { k: 'eye', x: cx + W * 0.03, y: foot - h * 1.28, h: Math.min(H * 0.46, foot - h * 1.1), col: '#7fb6ff' }]]; }
+  const q = $('#tt').getBoundingClientRect(), foot = top - H * 0.025, h = Math.max(40, Math.min((foot - q.bottom) * 0.66, W * 0.42)); return [{ cx: W * 0.5, foot, h }, [{ k: 'cloudB', x: W * 0.17, y: q.top - H * 0.02, h: W * 0.3, col: '#8f86ff' }, { k: 'eye', x: W * 0.62, y: q.top + H * 0.005, h: Math.min(W * 0.62, Math.max(q.top * 1.02, H * 0.24)), col: '#7fb6ff' }]];
 }
 // 畫不動時自動降級（跟合作、格鬥同一支 Pace）：1＝收掉妖怪的光暈，2、3＝降解析度
 let P = null; import('../../js/pace.js').then((m) => { P = new m.Pace(3); }).catch(() => {});
