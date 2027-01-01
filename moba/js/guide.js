@@ -35,12 +35,14 @@ export function createGuide(app, IS_TOUCH) {
   const G = {
     off: false,
     onEvent(e, me) {
+      if (e.e === 'hit' && e.id === me.id) s.hurt = performance.now();   // 正在挨打：教學卡先變淡，別擋著
       if (e.e === 'cast' && e.id === me.id) s.casts++;
       if (e.e === 'hit' && e.by === me.id) { const t = app.sess.V.byId.get(e.id); if (t && (t.kind === 'tower' || t.kind === 'core')) s.towerHit++; }
       if (e.e === 'immune' && STEPS[s.i].t === '一起推塔') { const me2 = app.sess.me; if ((e.x - me2.x) ** 2 + (e.y - me2.y) ** 2 < 900 * 900) s.towerHit++; }
     },
     update(V, me) {
       if (G.off || !me) return;
+      el.classList.toggle('calm', performance.now() - (s.hurt || -9e9) < 2500);
       if (STEPS[s.i].done(V, me, s)) {
         s.i++;
         if (s.i >= STEPS.length) { finish(); return; }

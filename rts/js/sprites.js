@@ -188,7 +188,7 @@ function dune(k) {
 // 建築圖：寬 = 佔地寬，往上長高。ax/ay 是佔地底邊中心。
 export function bcv(wT, hT, up, T = 40) {
   const W = wT * T + 16, H = hT * T + up;
-  const [c, g] = cv(W, H);
+  const [c, g] = cv(W, H + 20); // 底下多留一點，圓形平台的下緣才不會被切平
   return { c, g, W, H, ox: 8, base: H - 4 };
 }
 
@@ -427,7 +427,7 @@ function sporetower() {
 // 小圖示（資源列、按鈕用）
 export function iconCanvas(kind, size = 40) {
   const c = document.createElement('canvas'); c.width = c.height = size * 2;
-  const g = c.getContext('2d'); g.scale(size / 20, size / 20); g.lineJoin = 'round'; g.lineCap = 'round';
+  const g = c.getContext('2d'); g.scale(size / 10, size / 10); g.lineJoin = 'round'; g.lineCap = 'round';
   if (kind === 'food') {
     sticker(g, (g) => ell(g, 10, 11, 6.5, 7), lin(g, 0, 4, 0, 18, [[0, '#ff7a8a'], [1, '#d23c5a']]), 1.6, 2.4);
     sticker(g, (g) => { g.beginPath(); g.moveTo(10, 5); g.quadraticCurveTo(14, 1, 16, 3); g.quadraticCurveTo(13, 6, 10, 5); g.closePath(); }, '#7fbf6a', 1.2, 1.8);
