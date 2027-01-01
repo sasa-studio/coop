@@ -24,6 +24,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
     const p = await c.newPage(); p.errs = [];
     p.on('pageerror', (e) => p.errs.push(e.message));
     await p.route(/firebasedatabase|identitytoolkit|securetoken/, (r) => r.abort());
+    await p.route(/js\/shop_count\.js/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const hit = (c) => (window.__hits = window.__hits || []).push(c);' }));
     await p.clock.install({ time: T0 });
     await p.goto(base + q); await p.waitForFunction(() => document.getElementById('app').dataset.screen !== 'load');
     return p;
@@ -65,7 +66,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
   console.log('硬核：全部賭一次再推，最冷的不能再賭');
   p = await phone(); await p.click('#start');
   await type(p, ans(D3[0], 3)); await p.clock.runFor(2500); await opened(p); await p.click('#again');
-  await type(p, ans(D3[0], 3)); check(/剛剛講過/.test(await p.textContent('#msg')), '同一個答案不能再用');
+  await type(p, ans(D3[0], 3)); check(/剛剛答過/.test(await p.textContent('#msg')), '同一個答案不能再用');
   await type(p, ans(D3[0], 5)); await p.clock.runFor(2500); await opened(p); await p.clock.runFor(1000);
   check((await p.textContent('#v-score')) === '+100' && await p.isHidden('#again'), '賭贏拿 100，而且不能再賭');
   await p.click('#next'); await type(p, ans(D3[1], 4)); await p.clock.runFor(2500); await opened(p); await p.click('#again');
@@ -80,7 +81,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
   if (out) fs.writeFileSync(path.join(out, 'card.png'), Buffer.from(await p.evaluate(async () => { const a = new Uint8Array(await (await fetch(document.getElementById('sh-img').src)).arrayBuffer()); return Array.from(a); })));
   check(await p.evaluate(() => { const i = document.getElementById('sh-img'); return i.decode().then(() => i.naturalWidth === 1080 && i.naturalHeight === 1350); }), '成績圖做得出來');
   await p.evaluate(() => document.querySelectorAll('#e-list details').forEach((d) => { d.open = true; }));
-  check((await p.getAttribute('#pack', 'href')) === '?pack=weiya' && await p.isVisible('#e-next a[href="box/#buy"]'), '結果頁有尾牙包和訂購入口'); await p.evaluate(() => document.querySelector('#e-next').scrollIntoView()); await shot(p, 'next');
+  check((await p.getAttribute('#pack', 'href')) === '?pack=weiya' && await p.getAttribute('#eo-go', 'href') === 'box/#packs' && /整桌掃碼/.test(await p.textContent('#eo-t')) && await p.isHidden('#e-say'), '每日題結果有尾牙包入口，題目盒連到八包介紹'); await p.evaluate(() => document.querySelector('#e-next').scrollIntoView()); await shot(p, 'next');
   check((await p.locator('#e-list .more p').count()) >= 20, '每題都看得到其他答案'); await p.evaluate(() => document.querySelector('#e-list').scrollIntoView()); await shot(p, 'list');
   check(await p.evaluate(() => document.getElementById('s-end').scrollWidth <= innerWidth), '結果頁沒有左右超出');
 
@@ -93,9 +94,29 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? '  
   q = await phone(null, '?pack=cny', ctx); check(/圍爐包/.test(await q.textContent('#h-note')), '題目包打得開');
   await q.click('#start'); for (let i = 0; i < 5; i++) { await q.click('#skip'); await q.click('#next'); }
   check((await q.textContent('#e-score')) === '0' && /pack%3Dcny/.test(await q.getAttribute('#sh-line', 'href')), '題目包全跳過是 0 分，分享連結帶題目包');
-  check(await q.isVisible('#e-next a[href="box/#buy"]'), '免費包玩完看得到買一盒');
+  check(await q.getAttribute('#eo-go', 'href') === 'box/#buy' && /40 題都跟這包不同/.test(await q.textContent('#eo-t')), '免費包玩完看得到買一盒');
   await q.click('#old'); check(await q.isVisible('#start'), '題目包可以再玩一次');
   check(q.errs.length === 0, '沒有程式錯誤 ' + q.errs.join());
+
+  console.log('題目盒入口：位置、計數');
+  const hits = (x) => x.evaluate(() => (window.__hits || []).join());
+  const noGo = (x) => x.evaluate(() => document.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); }));
+  for (const [w, h] of [[390, 844], [390, 664], [320, 480], [844, 340], [1366, 700]]) {
+    q = await phone({ width: w, height: h }); await noGo(q); await q.waitForTimeout(800); await shot(q, `home-${w}x${h}`);
+    if (h === 480) { await q.clock.runFor(1500); check((await hits(q)) === '', '小手機還沒滑到入口，不算看到'); }
+    await q.locator('#h-offer a').scrollIntoViewIfNeeded(); await q.evaluate(() => document.getElementById('s-home').scrollTo(0, 9999)); await q.waitForTimeout(150);
+    check(!(await inside(q, ['#h-offer a'])).length, `${w}×${h} 首頁滑得到題目盒入口`);
+    await q.clock.runFor(1100); await q.click('#h-offer a'); await q.waitForTimeout(50); check((await hits(q)) === 'cdhomev,cdhomego', '首頁入口記到看到和點了');
+    await q.evaluate(() => { document.getElementById('s-home').scrollTop = 0; });
+    await q.click('#start'); for (let i = 0; i < 5; i++) { await q.click('#skip'); await q.click('#next'); }
+    await q.clock.runFor(1500); await q.waitForTimeout(900); await shot(q, `end-${w}x${h}`);
+    check(!(await inside(q, ['#eo-go'])).length, `${w}×${h} 結算不用滑就看到題目盒按鈕（上緣 ${await q.evaluate(() => Math.round(document.getElementById('eo-go').getBoundingClientRect().top))}）`);
+    await q.clock.runFor(1100); await q.click('#eo-go'); await q.waitForTimeout(50); check((await hits(q)) === 'cdhomev,cdhomego,cddayv,cddaygo', '每日結算記到看到和點了');
+    check(!q.errs.length, '沒有程式錯誤 ' + q.errs.join()); await q.context().close();
+  }
+  q = await phone({ width: 390, height: 844 }, '?pack=weiya'); await q.click('#start'); for (let i = 0; i < 5; i++) { await q.click('#skip'); await q.click('#next'); }
+  await q.clock.runFor(1500); await q.waitForTimeout(900); await q.clock.runFor(1100); check((await hits(q)) === 'cdpackv', '尾牙包結算用自己的代號'); await shot(q, 'end-weiya'); await q.context().close();
+  q = await phone(undefined, '?pack=wedding'); check(await q.isHidden('#h-offer'), '買家連結少一段時，不推銷'); await q.context().close();
 
   console.log('搗蛋：亂改網址、壞掉的存檔、奇怪的字');
   for (const u of ['?d=99999&v=9999', '?d=-1&v=<b>', '?pack=../../x', '?pack=nope', '?d=abc']) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>開冷門｜每天五扇門，越少人想到越高分</title>
-<meta name="description" content="免費的每日猜答案小遊戲。每扇門一個題目、30 秒，講出一個對的答案就能推開。越少人想到的答案，門後越冷清，分數越高。手機打開就能玩，不用下載、不用登入。">
+<meta name="description" content="免費的每日猜答案小遊戲。每扇門一個題目、30 秒，打出一個對的答案就能推開。越少人想到的答案，門後越冷清，分數越高。手機打開就能玩，不用下載、不用登入。">
 <link rel="canonical" href="https://sasa-games.web.app/coldoor/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="開冷門｜你住在冷門街幾號？">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+TC&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="app" data-screen="load">
@@ -34,11 +34,12 @@
 
   <main id="s-home" class="screen" hidden>
     <h1 class="neon">開冷門</h1>
-    <p class="sub">講一個對的答案就能推開門。<br>越少人想到的，門後越冷清，分數越高。</p>
+    <p class="sub">30 秒內打出答案，按「推門」。<br>越少人想到的，門後越冷清，分數越高。</p>
     <div id="street" aria-hidden="true"></div>
     <p id="h-friend" class="friend" hidden></p>
     <button type="button" id="start" class="btn main">敲第一扇門</button>
     <p id="h-note" class="small"></p>
+    <section id="h-offer" hidden><h2>聚餐又輪到你想遊戲？</h2><p>8 包共 40 題，挑一包丟到群組就能玩。</p><a class="btn" href="box/#packs">看派對題目盒｜NT$149</a></section>
   </main>
 
   <main id="s-play" class="screen" hidden>
@@ -63,8 +64,9 @@
 
   <main id="s-end" class="screen" hidden>
     <section class="plate big"><small id="e-day"></small><h2>冷門街 <b id="e-score">0</b> 號</h2><p id="e-grade"></p></section>
-    <p id="e-say"></p>
     <p id="e-friend" class="friend" hidden></p>
+    <p id="e-say"></p>
+    <section id="e-offer" hidden><p id="eo-t"></p><a id="eo-go" class="btn main" href="box/#buy"></a></section>
     <div id="e-share">
       <div class="row"><a id="sh-line" class="btn line" target="_blank" rel="noopener">傳到 LINE</a><a id="sh-th" class="btn dark" target="_blank" rel="noopener">發到 Threads</a></div>
       <div class="row"><button type="button" id="sh-copy" class="btn">複製成績</button><button type="button" id="sh-pic" class="btn">存成圖片</button></div>
@@ -74,9 +76,7 @@
     <h3>門後是什麼</h3>
     <ul id="e-list"></ul>
     <section id="e-next"><p id="e-count"></p><p id="e-streak" class="small"></p>
-      <div class="row"><button type="button" id="old" class="btn">舊的門</button><a id="pack" class="btn" href="?pack=weiya">玩尾牙包</a></div>
-      <div id="e-buy"><p id="party" class="small">過年、春酒、婚禮要用？一盒有 8 包 40 題，一個人買，全場都能玩。</p>
-      <a class="btn main" href="box/#buy">買一盒 NT$149</a></div></section>
+      <div class="row"><button type="button" id="old" class="btn">舊的門</button><a id="pack" class="btn" href="?pack=weiya">玩尾牙包</a></div></section>
     <p class="small">冷熱是我們編輯估的，不是真人投票。覺得哪個答案應該算對，<a id="e-mail">寫信告訴我們</a>。</p>
     <footer class="small"><a href="games/">尾牙小遊戲 10 招</a>　<a href="../store/">沙漏工作室的其他作品</a>　<a href="../privacy/">隱私權</a></footer>
   </main>
@@ -84,6 +84,6 @@
 
 <div id="sheet" hidden><div id="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h2 id="sheet-t"></h2><div id="sheet-body"></div><button type="button" id="sheet-x" class="btn main">好</button></div></div>
 <noscript>這個遊戲需要開啟 JavaScript 才能玩。</noscript>
-<script type="module" src="js/app.js?v=5"></script>
+<script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>
