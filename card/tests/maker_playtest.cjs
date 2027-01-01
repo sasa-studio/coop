@@ -137,6 +137,21 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
     await p.fill('#f-m', '最後一張'); await p.waitForTimeout(100); await p.click('#code-go'); await p.waitForTimeout(300);
     check(await p.isVisible('#make-link') && /已經用完/.test(await p.textContent('#key-note')), `${vp.width} 改回原本那張又拿得到`);
     await p.unroute('https://api.gumroad.com/**');
+    // 2027-01-01 精修
+    await p.evaluate(() => localStorage.clear()); await p.goto('about:blank'); await p.goto(BASE); await p.waitForTimeout(700);
+    check((await p.$$eval('#occ-chips .chip', (e) => e.map((x) => x.textContent))).slice(0, 3).join() === '生日,新年,情人節', `${vp.width} 場合順序照接下來的節日`);
+    const s0 = await p.getAttribute('.sample', 'href'); check(inLink(new URL(s0, BASE).href.replace('&demo=1', '')).o === 'newyear' && await p.locator('.sample').count() === 8, `${vp.width} 第一張範例是新年拜年`);
+    check(await p.isHidden('#tpl-tip'), `${vp.width} 免費版型不提通行碼`);
+    await p.click('.tpl:nth-child(4)'); await p.waitForTimeout(700);
+    check(await p.isVisible('#tpl-tip') && await p.frameLocator('#pv').locator('#stage').isVisible(), `${vp.width} 選互動版照樣能預覽，並說明最後才要通行碼`);
+    const pvOn = () => p.evaluate(() => { const b = document.querySelector('#see-pv'); return getComputedStyle(b).display !== 'none' && b.classList.contains('on') && !b.inert; });
+    const at = async (sel) => { await p.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), sel); await p.waitForTimeout(300); return pvOn(); };
+    const got = [await at('.hero'), await at('#occ-chips'), await at('#send'), await at('#faq')];
+    check(JSON.stringify(got) === JSON.stringify([false, !!vp.isMobile, false, false]), `${vp.width} 「看預覽」該出現時才出現 ${got}`);
+    if (vp.isMobile) { await at('#occ-chips'); await p.click('#see-pv'); await p.waitForTimeout(1200); check(await p.evaluate(() => { const r = document.querySelector('#pv').getBoundingClientRect(); return r.top < innerHeight / 2 && r.bottom > innerHeight / 2; }) && !(await pvOn()), '390 按「看預覽」捲到預覽，按鈕收起來'); }
+    const schema = await p.$$eval('script[type="application/ld+json"]', (e) => e.map((x) => JSON.parse(x.textContent)));
+    const faq = await p.$$eval('.faq details', (e) => e.map((x) => [x.querySelector('summary').textContent, x.querySelector('p').textContent]));
+    check(schema[0].offers.price === '150' && JSON.stringify(schema[1].mainEntity.map((q) => [q.name, q.acceptedAnswer.text])) === JSON.stringify(faq), `${vp.width} 搜尋用的價格與問答跟頁面一字不差`);
     check(!errs.length, `${vp.width} 沒有錯誤 ${errs.join('|')}`);
     await p.evaluate(() => localStorage.clear()); await ctx.close();
   }

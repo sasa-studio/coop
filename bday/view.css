@@ -80,6 +80,16 @@ body { background: linear-gradient(180deg, var(--night) 0%, var(--night2) 70%, #
 .end-card .row2 { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .lock { display: grid; gap: 12px; justify-items: center; background: rgba(255,246,227,.1); border: 1.5px solid rgba(255,215,122,.4); border-radius: 20px; padding: 20px; }
 .lock p { margin: 0; }
+/* 試看結束：左邊紀念卡小圖、右邊還沒看到的幾幕 */
+.lock.more { background: rgba(24,22,58,.78); width: 100%; padding: 16px; gap: 14px; }
+.lock.more .big { font-size: 24px; }
+.rest { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center; width: 100%; }
+.rest img { width: 104px; height: auto; border-radius: 10px; transform: rotate(-3deg); box-shadow: 0 12px 24px -12px rgba(0,0,0,.8); }
+.rest ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; text-align: left; font-size: 15px; line-height: 1.4; }
+.rest li { padding-left: 18px; position: relative; } .rest li::before { content: ""; position: absolute; left: 2px; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.rest li.gift { color: var(--gold); font-weight: 800; }
+body.locked .ctrl { display: none; }
+@media (max-width: 300px) { body.locked .cast { display: none; } .rest { grid-template-columns: 72px 1fr; gap: 10px; } .rest img { width: 72px; } .rest ol { font-size: 13px; gap: 4px; } .lock.more { padding: 12px; gap: 10px; } .lock.more .big { font-size: 20px; } .lock.more .btn { padding: 10px 18px; font-size: 14px; } }
 @media (max-height: 640px) { .cast { min-height: 100px; grid-template-columns: 86px 1fr; } .who { width: 86px; height: 96px; } .bubble { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

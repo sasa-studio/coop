@@ -1,6 +1,6 @@
 /* 賀卡製作頁：文具店風（米白紙、深咖啡字、磚紅主色），不用沙沙貼紙風，任何人送都合適 */
 :root {
-  --bg: #f5efe6; --paper: #fffcf6; --ink: #3b2f27; --soft: #8a7868; --accent: #c0573e; --line: #e3d6c4;
+  --bg: #f5efe6; --paper: #fffcf6; --ink: #3b2f27; --soft: #6f5f51; --accent: #c0573e; --line: #e3d6c4;
   --spring: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.22, 1, .36, 1);
   --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif; --hand: "LXGW WenKai TC", "Kaiti TC", serif;
   --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
@@ -47,12 +47,12 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 
 .samples { max-width: 1120px; margin: 0 auto; padding: 18px 20px 8px; }
 .samples h2 { font-size: 22px; margin: 0 0 12px; }
-.sample-row { display: grid; grid-template-columns: repeat(6, minmax(140px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.sample-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
 .sample { scroll-snap-align: start; display: grid; gap: 6px; text-decoration: none; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 8px; transition: transform .35s var(--spring); }
 .sample:hover { transform: translateY(-4px) rotate(-1deg); }
 .sample svg { width: 100%; height: auto; border-radius: 10px; display: block; }
 .sample b { font-size: 15px; }
-.sample span { font-size: 12px; color: var(--soft); }
+.sample span { font-size: 13px; color: var(--soft); }
 .tag { display: inline-block; font-size: 11px; font-weight: 900; padding: 1px 8px; border-radius: 999px; border: 1.5px solid currentColor; margin-left: 4px; vertical-align: 1px; }
 .tag.free { color: #4f8a4a; }
 .tag.paid { color: var(--accent); }
@@ -68,7 +68,7 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .tpl[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 .tpl svg { width: 100%; height: auto; display: block; border-radius: 10px; }
 .tpl b { font-size: 15px; }
-.tpl span { font-size: 12px; color: var(--soft); line-height: 1.45; }
+.tpl span { font-size: 13px; color: var(--soft); line-height: 1.45; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: transform .3s var(--spring); }
 .chip i { width: 12px; height: 12px; border-radius: 50%; }
@@ -90,6 +90,22 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row input { flex: 1; min-width: 0; }
 .paid-head { margin: 0 0 12px; }
+.paid-price { margin: 0 0 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.paid-price b { font-family: var(--serif); font-size: 22px; font-weight: 900; color: var(--accent); } .paid-price span { font-weight: 700; color: var(--soft); }
+.paynote { text-wrap: balance; margin: 12px 0; font-size: 14px; font-weight: 700; }
+.payhelp { border: 2px solid var(--line); border-radius: 12px; padding: 0 14px; margin-bottom: 14px; }
+.paynote span { display: inline-block; }
+.payhelp summary { padding: 11px 0; font-size: 14px; font-weight: 800; cursor: pointer; }
+.paybox { display: grid; grid-template-columns: 220px 1fr; gap: 20px; padding: 6px 0 14px; align-items: start; }
+.payshot { position: relative; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.payshot img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.payshot i, .paybox li::before { font: 800 13px/24px var(--sans); width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; text-align: center; }
+.payshot i { position: absolute; right: 8px; margin-top: -12px; box-shadow: 0 0 0 3px #fff; }
+.paybox ol { list-style: none; counter-reset: p; margin: 0 0 12px; padding: 0; display: grid; gap: 12px; }
+.paybox li { position: relative; padding-left: 34px; font-size: 14px; } .paybox li::before { counter-increment: p; content: counter(p); position: absolute; left: 0; top: 0; }
+.paybox li b { display: block; } .paybox li > span { color: var(--soft); }
+@media (max-width: 480px) { .paybox { grid-template-columns: 1fr; } .payshot { max-width: 260px; } }
+#tpl-tip { margin-top: 12px; }
 .unlock { display: grid; gap: 6px; margin-bottom: 10px; font-weight: 800; }
 .buy { border-top: 1px dashed var(--line); padding-top: 10px; margin-bottom: 8px; }
 .buy summary { font-weight: 900; cursor: pointer; margin-bottom: 10px; }
@@ -123,6 +139,13 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .faq details { border-top: 1px solid var(--line); padding: 12px 0; }
 .faq summary { font-weight: 800; cursor: pointer; }
 .faq p { margin: 8px 0 0; color: #5a4a3e; }
+/* 手機右下的「看預覽」（電腦版預覽一直在右邊，不需要） */
+.see-pv { display: none; }
+@media (max-width: 900px) {
+  .see-pv { display: inline-flex; position: fixed; z-index: 20; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateY(90px); opacity: 0; transition: transform .5s var(--spring), opacity .25s var(--out); }
+  .see-pv.on { transform: none; opacity: 1; }
+}
+.foot p { margin: 0 0 8px; }
 .foot { text-align: center; font-size: 13px; color: var(--soft); padding: 20px 16px 40px; }
 
 @media (max-width: 900px) {
@@ -134,7 +157,7 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 @media (max-width: 560px) {
   .tpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .two { grid-template-columns: 1fr; }
-  .sample-row { grid-template-columns: repeat(6, 42%); }
+  .sample-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42%; }
   .top nav { gap: 12px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } html { scroll-behavior: auto; } }
