@@ -23,7 +23,7 @@ export function addPayButton(box, plan, orderId, links = PAY_LINKS) {
   a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = `前往綠界付款（${plan.match(/NT\$[\d,]+/)[0]}）`;
   p.append(a);
   const h = document.createElement('p'); h.className = 'hint';
-  h.textContent = `付款頁由綠界科技提供，可用 ATM 轉帳或到超商繳費（目前還不能刷卡）。付款頁的備註欄請填訂單編號 ${orderId}，信箱填跟這張訂單一樣的，我們才對得到你的款項。`;
+  h.textContent = `付款頁由綠界科技提供，可以刷卡、用 ATM 轉帳或到超商繳費。付款頁的備註欄請填訂單編號 ${orderId}，信箱填跟這張訂單一樣的，我們才對得到你的款項。`;
   box.append(p, h);
   return true;
 }

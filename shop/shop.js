@@ -335,7 +335,7 @@ if (orderForm) {
       orderForm.innerHTML = `<h3>收到了！訂單編號 ${o.id}</h3><p>我們會在一個工作天內寄信到 <b></b>，告訴你付款方式。現在不用付款。</p><p class="hint">沒收到信的話，看一下垃圾信件匣，或寫信到 sasastudio.tw@gmail.com 並附上訂單編號。</p>`;
       orderForm.querySelector('b').textContent = o.email;
       const bought = document.createElement('p'); bought.className = 'hint'; bought.textContent = `${o.plan}｜${o.shop}｜${o.sub || '不放小字'}｜${o.store}、${o.style}、${ACCENT_NAMES[o.accent]}`;
-      const { addPayButton } = await import('../js/pay_links.js?v=1').catch(() => ({}));
+      const { addPayButton } = await import('../js/pay_links.js?v=2').catch(() => ({}));
       if (addPayButton && addPayButton(orderForm, o.plan, o.id)) orderForm.querySelector('p').textContent = `可以直接在下面付款；付款確認後 3 個工作天內把圖檔寄到 ${o.email}。`;
       const { addCopyId } = await import('./copy_id.js?v=1').catch(() => ({}));
       if (addCopyId) addCopyId(orderForm, o.id);
