@@ -312,12 +312,13 @@ svg{display:block}
   #home .topbar,#map .topbar{padding:6px 12px}
   .homeBody{flex-direction:row;align-items:center;justify-content:center;gap:16px;padding:0 14px 8px}
   .sceneBox{width:min(42vw,calc((100vh - 76px) * 1.5));max-width:none}
-  .sceneBubble{font-size:13px;padding:4px 10px;top:6px}
+  .sceneBubble{font-size:15px;padding:5px 11px;top:6px}
   .homeBtns{width:min(46vw,380px);max-width:none;gap:8px}
   .homeBtns .btn.big{min-height:50px;font-size:20px;padding:8px 20px}
   .homeBtns .row{gap:8px}
   .homeBtns .row .btn{min-height:42px;padding:6px 8px;font-size:16px}
-  .progressLine{font-size:13px}
+  .progressLine,.onlineBar,.onlineBar .hl{font-size:15px}
+  .onlineBar .netChip{font-size:14px}
   #modal{padding:8px}
   .card{max-width:min(620px,96vw);max-height:calc(100% - 4px);padding:12px 16px}
   .card h2{font-size:22px;margin:0 0 6px}
@@ -2248,7 +2249,7 @@ function homeOnlineHTML() {
   const gifts = pendingGifts().length;
   return `<div class="onlineBar">${netChipHTML()}
     <span class="hl">${on.length ? '線上：' : '目前沒有其他朋友在線上'}</span>${on.slice(0, 6).map(id => avatarChip(id, true)).join('')}${on.length > 6 ? `<span class="av sm more">+${on.length - 6}</span>` : ''}
-    <span class="hl">｜小屋收到 <b>${likesOf(Net.me)}</b> 個讚</span>
+    <span class="hl">小屋收到 <b>${likesOf(Net.me)}</b> 個讚</span>
     ${gifts ? `<button class="btn green small" id="hGifts">收禮物 ×${gifts}</button>` : ''}</div>`;
 }
 function openFriends() {
