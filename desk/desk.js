@@ -475,7 +475,7 @@ function weatherKind(code) {
   return ['晴天', 'clear'];
 }
 function weatherLine() {
-  if (!weather.ok) return '天氣抓不到，但我們還是可以專心';
+  if (!weather.ok) return pick(LINES.chat);   // 抓不到天氣就聊別的
   const t = weather.temp;
   if (weather.rain) return '外面在下雨，剛好待在室內專心';
   if (t >= 31) return '好熱…我先在旁邊沙浴降溫';
@@ -487,6 +487,7 @@ function weatherLine() {
 // 天氣有變才提一句，免得每 20 分鐘重複同一句話
 let weatherKey = '';
 function weatherRemark() {
+  if (!weather.ok) return;
   const key = [weather.ok, weather.rain, weather.night, weather.temp >= 31, weather.temp <= 13].join();
   if (key === weatherKey) return;
   const first = !weatherKey; weatherKey = key;
@@ -512,20 +513,23 @@ function applyAppWeather() {
 async function loadWeather() {
   if (APP) { applyAppWeather(); return; }
   const c = CITIES.find((x) => x[0] === S.city) || CITIES[0];
-  if (!weatherKey) $('#weather-tag').textContent = `${c[0]}　讀取中…`;
+  const tag = $('#weather-tag');
+  if (tag.dataset.city !== c[0]) tag.classList.add('hidden');   // 換縣市：新的還沒到之前，不要掛著舊縣市的天氣
   try {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&current=temperature_2m,weather_code,is_day&timezone=Asia%2FTaipei`;
     const r = await fetch(u); if (!r.ok) throw new Error(r.status);
     const j = await r.json(), cur = j.current;
+    if (S.city !== c[0]) return;                       // 等的時候又換了縣市，這一份不用了
     const [label, kind] = weatherKind(cur.weather_code);
     Object.assign(weather, { ok: true, temp: Math.round(cur.temperature_2m), code: cur.weather_code, night: !cur.is_day, rain: kind === 'rain' });
     scene.className = `scene ${weather.night ? 'night' : 'day'} ${kind}${weather.temp >= 31 && kind === 'clear' && !weather.night ? ' hot' : ''}`;
-    $('#weather-tag').textContent = `${c[0]}　${label}　${weather.temp}°C`;
+    tag.textContent = `${c[0]}　${label}　${weather.temp}°C`; tag.dataset.city = c[0]; tag.classList.remove('hidden');
   } catch (e) {
+    if (S.city !== c[0]) return;
     weather.ok = false;
     const h = hourTW(); weather.night = h < 6 || h >= 18;
     scene.className = `scene ${weather.night ? 'night' : 'day'} clear`;
-    $('#weather-tag').textContent = `${c[0]}　天氣暫時抓不到`;
+    tag.classList.add('hidden');                       // 抓不到就不掛牌子，只留右上角的縣市
   }
   weatherRemark();
 }
@@ -867,7 +871,7 @@ function loop() {
 }
 
 // ---------- 進場 ----------
-// 沙沙從上面跳進來、落地、揮手打招呼。第一次見面會教怎麼跟他玩。
+// 沙沙從上面跳進來、落地、揮手打招呼。第一次見面用三句話說明這是什麼（老闆 12/22：看不懂桌寵是什麼）。
 function enter(resumeLine) {
   const first = !S.met; if (first) { S.met = true; save(); }
   if (!CALM) { sasa.setBase(T.running ? 'idle' : 'cheer'); sasa.dropFrom(APP ? 250 : 215); }
@@ -875,7 +879,7 @@ function enter(resumeLine) {
     await a.landed(g); await a.sleep(0.3, g);
     if (T.running) { say('歡迎回來，計時還在跑喔'); return; }
     await a.pose('idle', g);
-    if (first) saySeq(APP ? ['嗨，我搬來你的桌面了', '按住我可以拖著走', '按右鍵有選單可以用'] : ['嗨，我是沙沙', '點我、摸摸我的頭都可以', '按住還可以把我拎起來喔']);
+    if (first) saySeq(APP ? ['嗨，我搬來你的桌面了', '按住我可以拖著走', '按右鍵有選單可以用'] : ['我是沙沙，陪你專注的', '按開始專注，我就安靜陪你 25 分鐘', '做完一次給你一顆金沙']);
     else say(resumeLine || helloLine());
     await waveHand(a, g, 3); await a.sleep(0.5, g);
   });
@@ -912,7 +916,7 @@ function init() {
   else if ('documentPictureInPicture' in window) $('#btn-pip').addEventListener('click', () => openPip().then(reschedule).catch(() => {}));
   else $('#btn-pip').classList.add('hidden'); // 手機與 Safari 沒有小窗，乾脆不顯示
   const sb = $('#btn-sound');
-  const syncSound = () => { sb.classList.toggle('off', !S.sound); sb.textContent = S.sound ? '🔔' : '🔕'; };
+  const syncSound = () => { sb.classList.toggle('off', !S.sound); sb.setAttribute('aria-pressed', S.sound); $('.ico', sb).textContent = S.sound ? '🔔' : '🔕'; };
   sb.addEventListener('click', () => { S.sound = !S.sound; save(); syncSound(); sfx.pop(); }); syncSound();
   $('#btn-rain').addEventListener('click', toggleRain);
 
