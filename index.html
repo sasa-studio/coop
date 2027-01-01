@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20270101">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -100,6 +100,7 @@
 <!-- 過關 -->
 <section id="screen-clear" class="screen dim hidden">
   <div class="card clear">
+    <div class="clear-cast" aria-hidden="true"><img id="clear-p0" class="hidden" alt=""><img id="clear-p1" class="hidden" alt=""></div>
     <h2 class="pop" id="clear-title">過關！</h2>
     <div class="stats">
       <div><span id="clear-l1">金沙</span><b id="clear-gold">0</b></div>
@@ -132,7 +133,7 @@
 </div>
 
 <canvas id="wipe"></canvas>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=20270101"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="js/line_promo.js?v=20261218" data-into="#screen-title .title-right" data-compact></script>
 <!-- 遊戲計數：幾個人打開、幾個人開始玩（只加總數，不記是誰） -->

@@ -10,8 +10,8 @@ import { Sfx } from './audio.js';
 // 寬的螢幕（電腦、平板橫放）：高度固定 1280，寬度跟著螢幕伸縮，盤面放中間變大，朋友站左邊、步數與目標放右邊。
 const W_TALL = 720, H_BASE = 1280, H_MAX = 1600;
 const W_WIDE = [1600, 3100];             // 寬版舞台的最窄與最寬
-const CELL = { tall: 78, wide: 112 };    // 一格最大多少
-let W = W_TALL, H = H_BASE, WIDE = false;
+const CELL = { tall: 78, wide: 112, phone: 128 };    // 一格最大多少
+let W = W_TALL, H = H_BASE, WIDE = false, PHONE = false;   // PHONE＝手機橫拿：一樣是寬版，但字和按鈕放大到手指按得到
 const TICK = 0.05;                       // 20 tick/秒（關卡規格）
 const FAST = 2.5;                        // 按住空白處快轉的倍率
 const HITSTOP = 0.05;                    // 拔栓頓幀（秒）：約 3 幀
@@ -54,22 +54,24 @@ let timeScale = 1;       // 測試用加速
 // ---------------------------------------------------------------- 版面
 function fit() {
   const iw = Math.max(1, innerWidth), ih = Math.max(1, innerHeight);
-  // 矮的觸控螢幕（手機橫拿）維持直的舞台加轉直提示：寬版的字在那麼矮的畫面會太小
-  const wide = iw / ih >= 1.25 && ih > 500;
+  // 矮的螢幕（手機橫拿按了「橫的也要玩」）：用寬版，按鈕移到盤面兩側的空地並放大（原本塞在直的舞台裡只有 26px）
+  const wide = iw / ih >= 1.25, phone = wide && ih <= 500;
   const w = wide ? Math.round(Math.min(W_WIDE[1], Math.max(W_WIDE[0], H_BASE * iw / ih))) : W_TALL;
   const h = wide ? H_BASE : Math.round(Math.min(H_MAX, Math.max(H_BASE, W_TALL * ih / iw)));
-  if (h !== H || w !== W || wide !== WIDE) {
+  if (h !== H || w !== W || wide !== WIDE || phone !== PHONE) {
     const flip = wide !== WIDE;
-    H = h; W = w; WIDE = wide;
-    if (wide) { BOARD.w = Math.min(1040, W - 2 * 500); BOARD.x = (W - BOARD.w) / 2; BOARD.y = 52; BOARD.h = 1166; }
+    H = h; W = w; WIDE = wide; PHONE = phone;
+    if (phone) { BOARD.w = Math.min(1040, W - 2 * 560); BOARD.x = (W - BOARD.w) / 2; BOARD.y = 24; BOARD.h = 1232; }
+    else if (wide) { BOARD.w = Math.min(1040, W - 2 * 500); BOARD.x = (W - BOARD.w) / 2; BOARD.y = 52; BOARD.h = 1166; }
     else { BOARD.x = 28; BOARD.y = 196; BOARD.w = 664; BOARD.h = 818 + (H - H_BASE); }
-    cellMax = wide ? CELL.wide : CELL.tall;
+    cellMax = phone ? CELL.phone : wide ? CELL.wide : CELL.tall;
     stage.style.width = W + 'px'; stage.style.height = H + 'px';
     stage.style.setProperty('--extra', (H - H_BASE) + 'px');
     stage.style.setProperty('--side', Math.round(Math.min(560, BOARD.x - 84)) + 'px');
-    stage.style.setProperty('--k', wide ? Math.min(1, (W - 1050) / 1230).toFixed(3) : 1);   // 標題大合照跟著寬度縮
+    stage.style.setProperty('--k', phone ? Math.min(1, (W - 1270) / 1500).toFixed(3) : wide ? Math.min(1, (W - 1050) / 1230).toFixed(3) : 1);   // 標題大合照跟著寬度縮
     stage.classList.toggle('wide', wide);
-    stage.classList.toggle('snug', wide && BOARD.x - 84 < 520);                              // 兩側比較窄（4:3、16:10）
+    stage.classList.toggle('phone', phone);
+    stage.classList.toggle('snug', wide && !phone && BOARD.x - 84 < 520);                              // 兩側比較窄（4:3、16:10）
     if (G) layout(G);
     if (flip && sceneNow) setScene(sceneNow);
   }
@@ -83,7 +85,7 @@ let sceneNow = null;     // 現在是哪位朋友的房間（換直橫版時要�
 addEventListener('resize', fit);
 fit();
 
-// 手機橫拿時請玩家轉直：直的舞台塞進橫的手機只剩三成大（844×390 時過關按鈕 55×24px、字約 7px）。
+// 手機橫拿時請玩家轉直：直的畫面盤面比較大。按「橫的也要玩」就用上面的手機橫版。
 // 只在觸控的矮螢幕出現（電腦視窗再扁也不跳）；按「橫的也要玩」之後這次開網頁就不再提醒。
 // 玩家的瀏覽器可能還留著舊的 index.html（沒有提示那一塊）卻抓到新的這支程式：找不到就什麼都不做，不能讓整個遊戲開不起來。
 const rotateTip = () => {
@@ -1198,6 +1200,7 @@ window.__sasa = {
   },
   speed: (s) => { timeScale = s; },
   wipeBusy: () => wipe.busy,
+  get boardX() { return G && [G.ox + G.bounds[0] * G.cs, G.ox + (G.bounds[2] + 0.6) * G.cs]; },   // 盤面左右緣（含插銷把手）
   get stageW() { return W; },   // 舞台寬：直版 720，寬版跟著螢幕變
 };
 

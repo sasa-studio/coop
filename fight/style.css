@@ -257,3 +257,14 @@ body.ended #touch { display: none !important; }   /* 打完：收起觸控按鈕
 .stage .card .moves { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 3px 6px; }
 /* 選手站在沙浴場的地上，不是站在介紹卡上：腳離卡片一點，腳底一圈柔影 */
 .stage .card img { box-sizing: content-box; margin-bottom: .6vh; padding-bottom: 1.8vh; filter: none; background: radial-gradient(ellipse 41% 2.4vh at 50% calc(100% - 2.5vh), rgba(59, 36, 20, .42), rgba(59, 36, 20, .3) 45%, rgba(59, 36, 20, 0) 100%) no-repeat; }
+
+/* 手機：難度、看電腦對打加到 42px 高，手指才按得準（放最後面，才會蓋過前面的尺寸） */
+@media (pointer: coarse), (max-height: 520px) {
+  .stage .chip { min-height: 42px; min-width: 62px; }
+  .stage .acts .btn, .stage .acts #watch { min-height: 42px; }
+}
+@media (max-height: 520px) {
+  .stage .diffs { padding: 3px 10px; }
+  .stage .acts { margin-top: 6px; }
+  .stage .sasa-line { margin-top: 6px; }
+}

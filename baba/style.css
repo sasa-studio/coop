@@ -199,3 +199,45 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2019; fon
 .snug .sand-rule { font-size: 28px; }
 .snug .bubble, .snug #mimi.intro .bubble { font-size: 34px; padding: 22px 28px; }
 .snug #screen-title { padding-left: 60px; padding-right: 70px; column-gap: 30px; }
+
+/* ───────── 手機橫拿（按了「橫的也要玩」）：寬版縮到三成大，所以按鈕和字都要放大。
+ * 換算：390 高時 1px＝舞台 3.3、340 高時 3.8；按鈕 176 → 54／47px，字 46 → 14／12px ───────── */
+.phone .hud { top: 34px; left: 40px; right: 40px; gap: 26px; }
+.phone .hud .icon-btn, .phone .mute { width: 176px; height: 176px; border-radius: 50px; border-width: 8px; box-shadow: 0 0 0 8px #fff, 0 12px 0 8px var(--line); }
+.phone .hud .icon-btn svg, .phone .mute svg { width: 96px; height: 96px; }
+.phone .level-chip { height: auto; min-height: 150px; max-width: calc(var(--side) - 176px); flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; font-size: 48px; padding: 14px 22px 16px; border-width: 7px; border-radius: 46px; box-shadow: 0 0 0 7px #fff; }
+.phone .level-chip b { font-size: 44px; padding: 4px 20px 8px; }
+.phone .level-chip span { white-space: normal; line-height: 1.15; }   /* 關名長的換成兩行，不要切掉 */
+.phone .mute { right: 40px; bottom: 40px; }
+.phone .mute.off::after { width: 120px; height: 11px; }
+.phone .moves { top: 258px; right: 40px; gap: 14px; font-size: 46px; flex-wrap: nowrap; }
+.phone .moves > span { padding: 10px 26px; white-space: nowrap; }
+.phone .moves b { font-size: 54px; }
+.phone #goalbar { top: 392px; right: 48px; width: calc(var(--side) - 16px); max-width: 560px; padding: 26px 30px 32px; gap: 20px; }
+.phone .goal-text { font-size: 84px; }
+.phone .goal-text span { font-size: 56px; }
+.phone .sand-rule { font-size: calc(var(--side) * .073); padding: 10px 0; border-width: 5px; }
+.phone #buddy { left: calc(40px + var(--side) / 2); height: 410px; margin-left: -170px; bottom: 30px; }
+.phone #mimi, .phone #mimi.intro { left: 40px; bottom: 476px; }
+.phone .bubble, .phone #mimi.intro .bubble { font-size: 48px; line-height: 1.36; padding: 24px 32px; border-width: 8px; }
+/* 過關卡：寬一點、按鈕大一點 */
+.phone .card { scale: 1; width: 1120px; margin-top: 110px; padding: 130px 60px 64px; border-width: 9px; border-radius: 70px; }
+.phone #panel-sasa { width: 330px; height: 330px; top: -208px; margin-left: -165px; }
+.phone #panel-mimi { width: 220px; height: 220px; right: 110px; top: -112px; }
+.phone .card h2 { font-size: 118px; margin-bottom: 30px; -webkit-text-stroke-width: 20px; }
+.phone .stars { gap: 30px; margin-bottom: 24px; }
+.phone .stars i { width: 160px; height: 160px; }
+.phone .stars i.on::after { inset: 14px; }
+.phone #panel-text { font-size: 50px; margin-bottom: 40px; }
+.phone .card .row { gap: 44px; }
+.phone .card .btn { font-size: 62px; padding: 0 74px; min-height: 176px; border-width: 9px; box-shadow: 0 0 0 9px #fff, 0 14px 0 9px var(--line); white-space: nowrap; }
+/* 標題：選關的格子 47px 以上 */
+.phone #screen-title { grid-template-columns: minmax(0, 1fr) 1110px; padding: 60px 70px 0 60px; column-gap: 30px; }
+.phone .logo { font-size: 158px; }
+.phone .subtitle { font-size: 48px; margin-top: 30px; white-space: nowrap; }
+.phone #title-cast { height: 800px; }
+.phone #level-grid { grid-template-columns: repeat(5, 176px); gap: 34px 24px; padding: 48px 40px 42px; margin: 0; }
+.phone .lv { height: 190px; font-size: 54px; border-width: 7px; }
+.phone .lv .st i { width: 38px; height: 38px; }
+.phone .lv-face { width: 116px; height: 116px; top: -52px; }
+.phone #btn-start { margin: 50px 0 60px; font-size: 76px; min-height: 180px; padding: 0 170px; border-width: 9px; }

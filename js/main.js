@@ -199,7 +199,9 @@ function updateTouch() {
 let seeT = 0;
 function seeThrough(dt) {
   if (!touchOn || (seeT += dt) < 0.25) return; seeT = 0;
-  for (const b of document.querySelectorAll('#touch-pad .tp')) b.classList.toggle('see', G.renderer.covers(b.getBoundingClientRect()));
+  const list = [...document.querySelectorAll('#touch-pad .tp')].map((b) => [b, b.getBoundingClientRect()]);
+  if (G.renderer.toView) G.renderer.pads = list.filter(([, r]) => r.width).map(([, r]) => G.renderer.toView(r));   // 看板要避開的按鍵
+  for (const [b, r] of list) b.classList.toggle('see', G.renderer.covers(r));
 }
 
 // ---------- 標題畫面 ----------
@@ -291,6 +293,17 @@ function begin() {
 }
 
 // ---------- 過關 ----------
+// 卡片上緣的沙沙和這一關的夥伴。瀏覽器留著舊網頁時沒有這一塊，跳過就好
+const castImgs = () => ['clear-p0', 'clear-p1'].map($).filter(Boolean);
+function clearCast(lv) {
+  const art = (G.renderer && G.renderer.art) || {};
+  // 呼嚕、米米用開心的頭像；其他朋友的頭像下緣是平切的，改用笑著的全身圖
+  const full = (lv.partner || 'hulu') + '_laugh', p1 = art[full] ? full : partnerOf(lv).face;
+  ['sasa_head_win', p1].forEach((n, i) => { const im = $('clear-p' + i); if (!im) return; if (art[n]) im.src = art[n].src; im.classList.toggle('hidden', !art[n]); im.classList.toggle('full', n === full); im.classList.remove('hop'); });
+}
+function hopCast(k) {
+  castImgs().forEach((im, i) => setTimeout(() => { im.classList.remove('hop'); void im.offsetWidth; im.classList.add('hop'); }, (i === k % 2 ? 0 : 70)));
+}
 function onClear() {
   const lv = LEVELS[G.levelIndex], s = G.sim, secs = (s.tick - G.startTick) / 60;
   const prev = save.best[lv.id];
@@ -307,8 +320,10 @@ function onClear() {
   $('clear-bottles').classList.toggle('stars', shop);
   $('clear-gold').textContent = shop ? `${s.served} 瓶` : `${s.goldCount} / ${s.golds.length}`;
   $('clear-time').textContent = shop ? String(s.score) : `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
+  clearCast(lv);
+  // 瓶子一個一個蓋章；每蓋一個，上面的兩位就跟著跳一下
   const bt = $('clear-bottles'); bt.innerHTML = '';
-  for (let k = 0; k < 3; k++) { const e = document.createElement('i'); bt.appendChild(e); if (k < s.bottleCount) setTimeout(() => { e.classList.add('on'); sfx.play('star', { i: k }); }, 500 + k * 260); }
+  for (let k = 0; k < 3; k++) { const e = document.createElement('i'); bt.appendChild(e); if (k < s.bottleCount) setTimeout(() => { if (!e.isConnected) return; e.classList.add('on'); sfx.play('star', { i: k }); hopCast(k); }, 650 + k * 340); }
   // 掉坑王（好笑的頒獎）：誰掉最多次；一次都沒掉就誇默契
   const fb = G.renderer.fallCount || [0, 0], aw = $('clear-award');
   aw.classList.toggle('hidden', shop);

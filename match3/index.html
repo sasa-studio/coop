@@ -81,6 +81,10 @@ svg{display:block}
   .homeBtns{width:320px}
 }
 
+/* 樹屋招牌的字跟著小屋縮放：手機上小屋只有 354px 寬，字和木牌都要放大，實際大小才有 13px 以上 */
+.signTx{font-size:13px}.signBd{display:none}
+.sceneBubble{width:max-content}   /* 左邊界在中線，不寫的話只會用到一半寬、折成兩行蓋住招牌 */
+@media (max-width:899px),(max-height:500px){.signTx{font-size:16px}.signBd{display:block}}
 /* ---------- map ---------- */
 .mapScroll{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch}
 .mapInner{position:relative;margin:0 auto;width:100%;max-width:520px}
@@ -94,7 +98,15 @@ svg{display:block}
 .node .st svg{width:18px;height:18px}
 .chapter{position:absolute;left:50%;transform:translateX(-50%);background:var(--cream);border:3px solid var(--plum);border-radius:16px;
   padding:6px 18px;font-weight:900;font-size:17px;white-space:nowrap;box-shadow:0 4px 0 var(--plum);text-align:center}
-.chapter small{display:block;font-size:12px;opacity:.75}
+.chapter small{display:block;font-size:13px;opacity:.8}
+/* 電腦、平板：路線拉寬、關卡圓點放大（每關的間距在 MAP 裡一起換） */
+.mapInner.big{max-width:900px}
+.big .node{width:88px;height:88px;margin:-44px 0 0 -44px;border-width:5px;font-size:34px;box-shadow:0 6px 0 var(--plum);transition:transform .22s cubic-bezier(.34,1.56,.64,1)}
+.big .node:not(.lock):hover{transform:scale(1.08)}
+.big .node .st{bottom:-26px;gap:2px;filter:drop-shadow(0 1px 0 var(--plum))}
+.big .node .st svg{width:28px;height:28px}
+.big .chapter{padding:10px 28px;font-size:24px;border-radius:20px}
+.big .chapter small{font-size:16px}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 
 /* ---------- game ---------- */
@@ -276,9 +288,9 @@ svg{display:block}
 .btn.small{min-height:44px;font-size:14px;padding:4px 12px}
 .mapAv{position:absolute;display:flex;gap:2px;pointer-events:none;z-index:1}
 .lb{background:var(--cream);border:3px solid var(--plum);border-radius:16px;padding:6px 10px;margin:8px 0 0;text-align:left}
-.lbT{font-weight:900;font-size:15px;margin-bottom:4px}
-.lbE{font-size:13px;opacity:.75}
-.lbR{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:2px 0}
+.lbT{font-weight:900;font-size:16px;margin-bottom:4px}
+.lbE{font-size:14px;opacity:.8}
+.lbR{display:flex;align-items:center;gap:7px;font-size:16px;font-weight:700;padding:2px 0}
 .lbR.me{background:#F7E9B5;border-radius:10px}
 .lbR b{width:18px;text-align:center}
 .lbR .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2214,7 +2226,7 @@ function leaderboardHTML(li) {
   let html = '<div class="lb"><div class="lbT">朋友排行</div>';
   if (!rows.length) html += '<div class="lbE">還沒有朋友玩過這關。</div>';
   rows.slice(0, 6).forEach((r, i) => {
-    html += `<div class="lbR${r.id === Net.me ? ' me' : ''}"><b>${i + 1}</b>${avatarChip(r.id, true)}<span class="nm">${esc(pname(r.id))}</span>${starIcons(r.s, 14)}<span class="sc">${r.b}</span></div>`;
+    html += `<div class="lbR${r.id === Net.me ? ' me' : ''}"><b>${i + 1}</b>${avatarChip(r.id, true)}<span class="nm">${esc(pname(r.id))}</span>${starIcons(r.s, 16)}<span class="sc">${r.b}</span></div>`;
   });
   return html + '</div>';
 }
@@ -2226,7 +2238,7 @@ function mapAvatarsHTML(nodeY, H, xs) {
   for (const f in by) {
     const ids = by[f];
     const chips = ids.slice(0, 3).map(id => avatarChip(id, true)).join('') + (ids.length > 3 ? `<span class="av sm more">+${ids.length - 3}</span>` : '');
-    html += `<div class="mapAv" style="left:calc(${xs(+f)}% + 34px);top:${nodeY(+f, H) - 14}px">${chips}</div>`;
+    html += `<div class="mapAv" style="left:calc(${xs(+f)}% + ${MAP.av}px);top:${nodeY(+f, H) - 14}px">${chips}</div>`;
   }
   return html;
 }
@@ -2555,7 +2567,8 @@ function homeSceneSVG(fresh, decorSet) {
     <rect x="135" y="62" width="60" height="18" rx="7" fill="#C8935A" stroke="${P}" stroke-width="3"/>`;
   return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">
     ${painted ? artImg('scene_home') : tree}
-    <text x="165" y="${painted ? 71.4 : 75.5}" text-anchor="middle" font-size="11" font-weight="900" fill="${P}" font-family="${getComputedStyle(document.documentElement).getPropertyValue('--font') || 'sans-serif'}">沙沙之家</text>
+    <g class="signBd"><rect x="127" y="${painted ? 56.5 : 60.5}" width="76" height="22" rx="7" fill="#C8935A" stroke="${P}" stroke-width="2.6"/><path d="M134 ${painted ? 61 : 65} H196" stroke="#E0B27C" stroke-width="2" stroke-linecap="round"/></g>
+    <text class="signTx" x="165" y="${painted ? 72.1 : 76.2}" text-anchor="middle" font-weight="900" fill="${P}" font-family="${getComputedStyle(document.documentElement).getPropertyValue('--font') || 'sans-serif'}">沙沙之家</text>
     ${painted ? '' : md}
     ${sceneItems(done, fresh)}
     ${sasa}
@@ -2678,12 +2691,17 @@ function openSettings(inGame) {
 }
 
 // ======================= MAP =======================
-function nodeY(i, H) { return H - 150 - i * 88 - Math.floor(i / 10) * 90; }
+// 電腦、平板（寬 900、高 600 以上）用大圓點，間距跟著加
+const MAP_S = { step: 88, gap: 90, foot: 150, line: 16, sep: 52, av: 34 }, MAP_L = { step: 132, gap: 130, foot: 190, line: 24, sep: 68, av: 52 };
+let MAP = MAP_S;
+const mapSize = () => (innerWidth >= 900 && innerHeight >= 600 ? MAP_L : MAP_S);
+function nodeY(i, H) { return H - MAP.foot - i * MAP.step - Math.floor(i / 10) * MAP.gap; }
 function openMap() {
   closeModal();
+  MAP = mapSize();
   const el = $('#map');
   const N = LEVELS.length;
-  const H = 150 + (N - 1) * 88 + Math.floor((N - 1) / 10) * 90 + 110;
+  const H = MAP.foot + (N - 1) * MAP.step + Math.floor((N - 1) / 10) * MAP.gap + 110;
   const xs = i => 50 + Math.sin(i * 0.85) * 28;
   let pts = [];
   for (let i = 0; i < N; i++) pts.push(xs(i).toFixed(2) + ',' + nodeY(i, H));
@@ -2699,14 +2717,14 @@ function openMap() {
   for (let k = 0; k < 3; k++) {
     const yb = nodeY(k * 10, H) + 95, yt = k < 2 ? nodeY(k * 10 + 10, H) + 95 : 0;
     bandSvg += `<rect x="0" y="${yt}" width="100" height="${yb - yt + (k === 0 ? 200 : 0)}" fill="${bands[k]}" opacity="0"/>`;
-    chaps += `<div class="chapter" style="top:${nodeY(k * 10, H) + 52}px">${CHAPTERS[k].name}<small>${CHAPTERS[k].sub}</small></div>`;
+    chaps += `<div class="chapter" style="top:${nodeY(k * 10, H) + MAP.sep}px">${CHAPTERS[k].name}<small>${CHAPTERS[k].sub}</small></div>`;
   }
   el.innerHTML = `<div class="topbar"><button class="ibtn" id="mBack" aria-label="回小屋">${icon('house')}</button><div class="title">關卡地圖</div>${netChipHTML()}
     <span class="chip">${icon('star')}${totalStars()}</span></div>
-    <div class="mapScroll"><div class="mapInner" style="height:${H}px">
+    <div class="mapScroll"><div class="mapInner${MAP === MAP_L ? ' big' : ''}" style="height:${H}px">
       <svg class="path" viewBox="0 0 100 ${H}" preserveAspectRatio="none" style="height:${H}px">${bandSvg}
-        <polyline points="${pts.join(' ')}" fill="none" stroke="#4B3A4E" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-        <polyline points="${pts.join(' ')}" fill="none" stroke="#E9D3A3" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 14" vector-effect="non-scaling-stroke"/></svg>
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#4B3A4E" stroke-width="${MAP.line}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#E9D3A3" stroke-width="${MAP.line * 0.56}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 ${MAP.line - 2}" vector-effect="non-scaling-stroke"/></svg>
       ${chaps}${nodes}${mapAvatarsHTML(nodeY, H, xs)}</div></div>`;
   if (ART.bg_map) { const sc0 = el.querySelector('.mapScroll'); sc0.style.backgroundImage = `url("${ART.bg_map.src}")`; sc0.style.backgroundSize = 'cover'; sc0.style.backgroundPosition = 'center'; }
   showScreen('map');

@@ -74,6 +74,14 @@ const TERRAIN = {
   },
 };
 
+// 看板被手機按鍵（pads，畫面座標）壓到時要往上提多少；最多提 SIGN_UP 格，再高柱子會太長
+const SIGN_UP = 3.4;
+export function signLift(pads, x, y, w, h, S) {
+  let up = 0;
+  for (const p of pads || []) if (x + w > p.left + 6 && x < p.right - 6 && y < p.bottom) up = Math.max(up, y + h + S * 0.12 - p.top);
+  return Math.min(up, S * SIGN_UP);
+}
+
 export class Renderer {
   constructor(canvas, art, visuals) {
     this.cv = canvas; this.cx = canvas.getContext('2d'); this.art = art;
@@ -613,11 +621,16 @@ export class Renderer {
 
   // ---------- 座標 ----------
   // 手機按鍵底下壓到機關、橋面或角色：回傳要不要把那顆的底色再放淡。b＝按鍵在網頁上的方框
-  covers(b) {
-    const sim = this.sim; if (!sim) return false; const r = innerWidth / VW, S = this.cam.s.value * r;
-    const hit = (x, y, w, h) => { const [a, t] = this.toScreen(x, y); return a * r + w * S > b.left && a * r < b.right && t * r + h * S > b.top && t * r < b.bottom; };
-    return sim.players.some((p) => p.state === 'play' && hit(p.x - p.w / 2, p.y - p.h, p.w, p.h)) || sim.plates.some((q) => hit(q.x, q.y + 0.6, q.w, 0.4)) || sim.switches.some((q) => hit(q.x, q.y, 1, 1))
+  covers(box) {
+    const sim = this.sim; if (!sim) return false; const S = this.cam.s.value, b = this.toView(box);
+    const hit = (x, y, w, h) => { const [a, t] = this.toScreen(x, y); return a + w * S > b.left && a < b.right && t + h * S > b.top && t < b.bottom; };
+    return this.signRects.some(([x, y, w, h]) => x + w > b.left && x < b.right && y + h > b.top && y < b.bottom) || sim.players.some((p) => p.state === 'play' && hit(p.x - p.w / 2, p.y - p.h, p.w, p.h)) || sim.plates.some((q) => hit(q.x, q.y + 0.6, q.w, 0.4)) || sim.switches.some((q) => hit(q.x, q.y, 1, 1))
       || sim.wheels.some((q) => hit(q.x, q.y, 1, 1)) || sim.bridges.some((q) => hit(q.x, q.y, q.w, 0.4)) || sim.lifts.some((q) => hit(q.x, q.y, q.w, 0.6));
+  }
+  // 網頁上的方框 → 畫面座標（畫布置中，左右可能留邊，不能直接用視窗寬去除）
+  toView(box) {
+    const q = this.cv.getBoundingClientRect(), r = VW / (q.width || 1);
+    return { left: (box.left - q.left) * r, right: (box.right - q.left) * r, top: (box.top - q.top) * r, bottom: (box.bottom - q.top) * r };
   }
   toScreen(x, y) { return [VW / 2 + (x - this.cam.x.value) * this.cam.s.value + this.sx, VH / 2 + (y - this.cam.y.value) * this.cam.s.value + this.sy]; }
 
@@ -1016,9 +1029,13 @@ export class Renderer {
     this.signRects.length = 0;
     if (this.sim.shop) return;
     if (!this.signLay) this.signLay = this.layoutSigns(c);
+    const dt = Math.min(0.05, Math.max(0, this.time - (this.signT || 0))); this.signT = this.time;
     for (const b of this.signLay) {
-      const [x, y, , , S] = this.rectS(b.px, b.py, 0, 0), [bx, top] = this.toScreen(b.x, b.y), bw = b.w * S, bh = b.h * S;
-      if (bx > VW + S || bx + bw < -S) continue;   // 畫面外的不畫
+      const [x, y, , , S] = this.rectS(b.px, b.py, 0, 0), [bx, top0] = this.toScreen(b.x, b.y), bw = b.w * S, bh = b.h * S;
+      if (bx > VW + S || bx + bw < -S) { b.up = null; continue; }   // 畫面外的不畫
+      // 手機：角色爬高時牌子會滑到左右的按鍵底下，字被蓋住。板子往上提到按鍵上方（柱子跟著變長），離開按鍵再滑回來
+      const up = signLift(this.pads, bx, top0, bw, bh, S); b.up = b.up == null ? up : b.up + (up - b.up) * (1 - Math.exp(-dt * 11));
+      const top = top0 - b.up;
       c.lineWidth = S * 0.07; c.strokeStyle = INK;
       c.fillStyle = WOOD_D; c.beginPath(); c.roundRect(x - S * 0.07, top + bh - 4, S * 0.14, y - top - bh + 4, S * 0.04); c.fill(); c.stroke();
       // 板子和字先畫成一張圖：每格重寫中文字很花時間。鏡頭拉近拉遠超過一級才重畫
