@@ -185,6 +185,7 @@
 - **客製題目包接單開關**：`party/index.html` 與 `box/index.html` 最上面的 `<html data-orders="wait">`，改成 `open` 就恢復接單，同時把 party 頁搜尋資料的 `OutOfStock` 改成 `InStock`（party_playtest 會檢查）。排隊的留言在 `orders`，plan「開冷門尾牙題目包 排隊通知」。
 - 題目盒依來源換首屏：`box/?for=代號`，代號 `wedding`、`weiya`、`spring`、`newyear`、`reunion`、`valentine`、`kids`、`latenight`、`retro`，標題在 `box/for.js`。`newyear` 的免費試玩是圍爐包。
 - 專屬題目包：`packs/<代號>.json`（`title`、`note`、`doors` 五個題目代號；要自己出題就把題庫文字放在 `bank`），網址 `?pack=<代號>`。檔案是公開的，不要放客人的私事。銷售頁 `party/`（NT$299，五題裡三題寫客人公司；詢價進 `orders`，src `studio`、plan 開頭「開冷門尾牙題目包」），範例是 `?pack=weiya`。題目包也會被 core_test 檢查。
+- 文章頁 `games/`「尾牙、春酒不冷場的 10 個小遊戲」給搜尋的人看，下面有一張可以印成 A4 的主持人小抄（列印樣式在 `games.css`）。計數 `coldoorgamesv`、`coldoorgamestry`（點免費試玩）、`coldoorgamesbox`（點去看題目盒）。題目盒的價格或包數改了，第 6 個遊戲那段要一起改。測試 `node coldoor/tests/games_playtest.cjs [截圖資料夾]`。
 - 派對題目盒（NT$149，現成 8 包）：銷售頁 `box/`，Gumroad 商品 `coldoor-box`，買家拿到 `box/my/#鑰匙`（8 包連結、傳給朋友、印 QR code 桌卡）。題目包 `packs/<代號>.json` 和 `box/my/box.json` 都用 AES-GCM 上鎖，網址帶 `&k=鑰匙` 才打得開。題庫原稿、鑰匙在私人 repo sasa-studio 的 `coldoor-packs/`；改題目後跑 `node coldoor/tests/build_box.mjs 原稿資料夾 鑰匙檔.json` 重做（舊鑰匙沿用，賣出的連結不會失效），再跑 `node coldoor/tests/box_playtest.cjs 鑰匙檔.json`。**鑰匙和原稿不可放進這個公開 repo。**
 - 改了 `coldoor/` 裡的 js、css、data，要把 `index.html` 的 `style.css?v=` 和 `app.js?v=` 加一（其他檔跟著 app.js 的號碼）。
 - 計數：`coldoorv` 進站、`coldoor` 開始、`coldoorend` 玩完、`coldoorshare` 分享。
