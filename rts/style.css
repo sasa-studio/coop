@@ -296,7 +296,8 @@ button { font-family: inherit; color: inherit; }
   /* 三種都要的（時之沙漏）放不下圖示，改用顏色分 */
   .cb .cost:has(span:nth-child(3)) { gap: calc(3 * var(--u)); letter-spacing: -0.05em; left: -8%; right: -8%; transform: scaleX(.84); }
   /* 面板跟著內容長，一般單位只占畫面 17%，正在練兵的建築才會高一點 */
-  #info { height: auto; min-height: calc(120 * var(--u)); max-height: calc(146 * var(--u)); align-self: end; padding: calc(5 * var(--u)) calc(12 * var(--u)); }
+  #info.ov { min-height: 0; }
+  #info:not(.ov) { height: auto; min-height: calc(120 * var(--u)); max-height: calc(146 * var(--u)); align-self: end; padding: calc(5 * var(--u)) calc(12 * var(--u)); }
   .rs { display: flex; gap: calc(10 * var(--u)); align-items: baseline; } .rs > * { white-space: nowrap; } .rs .status { overflow: hidden; text-overflow: ellipsis; }
   #cmds { align-self: end; }
   #cmds:not(:has(.cb:nth-child(n+9):not(.empty))) { grid-template-rows: repeat(2, calc(50 * var(--u))); }
