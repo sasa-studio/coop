@@ -367,6 +367,24 @@ function resize() {
 addEventListener('resize', resize);
 // 版面變動（天氣橫幅出現、沒力了多一排按鈕、手機工具列收起來）畫布大小也會變，要跟著重算，不然會被拉扁
 if (window.ResizeObserver) new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.abs(r.width - W) > 0.5 || Math.abs(r.height - H) > 0.5) resize(); }).observe(cv);
+// 手繪的河濱草地。基準線是踩禿的泥地下緣，對齊角色腳下；還沒載完就先畫純色的遠山和草地
+const field = new Image(); field.src = 'field.webp?v=20270101';
+const FIELD_Y = 0.79;
+let fieldCv = null, fieldKey = '';
+function drawField(gy) {
+  if (!field.complete || !field.naturalWidth) return false;
+  const key = `${cv.width}x${cv.height}:${Math.round(gy)}`;
+  if (key !== fieldKey) { // 照畫布大小先畫好一張，每一格只貼一次
+    fieldKey = key;
+    fieldCv = document.createElement('canvas'); fieldCv.width = cv.width; fieldCv.height = cv.height;
+    const c = fieldCv.getContext('2d'), n = field.naturalWidth, h = field.naturalHeight;
+    const z = Math.max(W / n, gy / (FIELD_Y * h), (H - gy) / ((1 - FIELD_Y) * h));
+    c.scale(dpr, dpr); c.imageSmoothingQuality = 'high';
+    c.drawImage(field, (W - n * z) / 2, gy - FIELD_Y * h * z, n * z, h * z);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fieldCv, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return true;
+}
 const INK = '#3b2a20';
 function stroke(w = 3) { ctx.lineWidth = w; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
 
@@ -432,7 +450,8 @@ function draw(t) {
   const cx = W / 2, gy = H - laneH;
   const shift = S.pos.value * Math.min(W * 0.22, 120); // 繩子中心往哪邊偏
   const size = Math.max(64, Math.min(130, W * 0.3, gy * 0.72));
-  // 遠山與雲（平塗）
+  if (!drawField(gy)) {
+  // 圖還沒到：遠山與雲先用平塗頂著
   const hill = Math.min(260, gy * 0.62);
   ctx.fillStyle = '#eaf0df'; // 遠一層、淡一點
   ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(0, gy - hill * 0.55); ctx.quadraticCurveTo(W * 0.3, gy - hill * 1.15, W * 0.62, gy - hill * 0.5); ctx.quadraticCurveTo(W * 0.85, gy - hill * 0.95, W, gy - hill * 0.7); ctx.lineTo(W, gy); ctx.closePath(); ctx.fill();
@@ -444,8 +463,10 @@ function draw(t) {
   // 地面
   ctx.fillStyle = '#e9dcc2'; ctx.fillRect(0, gy, W, H - gy);
   ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); stroke(3);
+  }
   // 中間的泥巴水坑（被拉過線就掉進去）
-  ctx.fillStyle = '#b89b72';
+  const mud = ctx.createLinearGradient(0, gy, 0, gy + 14); mud.addColorStop(0, '#8d6f4c'); mud.addColorStop(1, '#b8956a');
+  ctx.fillStyle = mud;
   ctx.beginPath(); ctx.ellipse(cx, gy + 7, 42, 7, 0, 0, Math.PI * 2); ctx.fill(); stroke(2.5);
   // 中線
   ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(cx, gy - size * 0.92); ctx.lineTo(cx, gy + 4); ctx.strokeStyle = 'rgba(59,42,32,.4)'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
@@ -587,6 +608,7 @@ function drawTeam(side, x, gy, size) {
   const losing = side === 'a' ? S.pos.value > 0.15 : S.pos.value < -0.15;
   const face = loadImg(`${team.cap}_${losing ? 'sad' : winning ? 'laugh' : 'stand'}`);
   const lean = (side === 'a' ? -1 : 1) * (LEAN + Math.abs(side === 'a' ? S.jerkA.value : S.jerkB.value) * 0.002);
+  ctx.fillStyle = 'rgba(52,58,40,.26)'; ctx.beginPath(); ctx.ellipse(x + (side === 'a' ? -size * 0.22 : size * 0.22), gy + 1, size * 0.36, size * 0.06, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(x + (side === 'a' ? -size * 0.22 : size * 0.22), gy); ctx.rotate(lean);
   if (face.complete && face.naturalWidth) ctx.drawImage(face, -size / 2, -size, size, size);
   ctx.restore();

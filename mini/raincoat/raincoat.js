@@ -7,6 +7,7 @@ import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
 import { setupQuiz } from '../quiz.js?v=809eb69f';
+import { Backdrop, Aside, Pace, dprCap, phrases } from '../scene.js?v=410f29d9';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=961ad875';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -56,13 +57,24 @@ const INK = '#3b2a20';
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 let view = { s: 1, ox: 0, oy: 0, dpr: 1 };
+const pace = new Pace();
+// 下方動作區（進度點、指示、大按鈕）放在哪：平常跟場景同一個比例；手機橫拿場景縮得很小，就搬到右邊空位放大，大拇指才好按
+let act = { s: 1, x: 0, y: 0 };
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const dpr = dprCap(pace.tier);
   const cw = innerWidth, ch = innerHeight;
   cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
   const s = Math.min(cw / W, ch / H);
   view = { s, ox: (cw - W * s) / 2, oy: (ch - H * s) / 2, dpr };
+  act = { s, x: view.ox, y: view.oy };
+  if (s < 0.8 && view.ox > 230) { const k = Math.min(1, (view.ox - 14) / 384); act = { s: k, x: cw - 10 - 392 * k, y: ch - 12 - 712 * k }; }
 }
+// 手繪的雨夜路口。基準線是對街人行道的路緣；圖的下緣淡進柏油的顏色，整片地面都是濕的馬路
+const street = new Backdrop({
+  tall: { src: 'bg_tall.webp?v=a191437e', key: 0.64 }, wide: { src: 'bg_wide.webp?v=32991253', key: 0.704 },
+  y: 388, reach: 690, floor: '#1d2130', veil: 'rgba(24,28,56,.24)',
+});
+const aside = new Aside({ bottom: 450, maxUp: 104 });
 addEventListener('resize', resize); resize();
 const imgs = {};
 for (const n of ['hi2', 'wow2', 'cry2', 'great2', 'think2', 'huh2']) { const im = new Image(); im.src = `../art/sasa_${n}.webp`; imgs[n] = im; }
@@ -139,7 +151,7 @@ function nextStep() {
 // ───────── 輸入（動作區在下方 y 470～690） ─────────
 function toWorld(ev) {
   const r = cv.getBoundingClientRect();
-  return { x: ((ev.clientX - r.left) - view.ox) / view.s, y: ((ev.clientY - r.top) - view.oy) / view.s };
+  return { x: ((ev.clientX - r.left) - act.x) / act.s, y: ((ev.clientY - r.top) - act.y) / act.s };
 }
 const BTN = { x: 30, y: 560, w: 340, h: 110 };
 const inBtn = (p, b = BTN) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
@@ -177,6 +189,8 @@ G.aim = aimPos; G.cur = () => cur();
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const tier = pace.tier; if (pace.step(now) !== tier) resize();
+  aside.step(dt, view, openPanel());
   update(dt); draw();
   requestAnimationFrame(frame);
 }
@@ -188,10 +202,10 @@ function update(dt) {
   G.rainAcc = (G.rainAcc || 0) + 110 * heavy * dt;
   for (; G.rainAcc >= 1; G.rainAcc--) G.drops.push({ x: Math.random() * (W + 80) - 40, y: -20, v: 520 + Math.random() * 200 });
   for (const d of G.drops) { d.y += d.v * dt; d.x -= d.v * dt * 0.12 * (G.scene === 'play' ? G.round * 0.5 : 0.3); }
-  G.drops = G.drops.filter((d) => d.y < 470);
+  G.drops = G.drops.filter((d) => d.y < H + 90);
   // 雨打在路面的漣漪、完成一步的小星星
-  G.ringAcc = (G.ringAcc || 0) + 9 * heavy * dt;
-  for (; G.ringAcc >= 1; G.ringAcc--) G.rings.push({ x: Math.random() * (W + 120) - 60, y: ROAD + 12 + Math.random() * (458 - ROAD - 12), t: 0 });
+  G.ringAcc = (G.ringAcc || 0) + 16 * heavy * dt;
+  for (; G.ringAcc >= 1; G.ringAcc--) G.rings.push({ x: Math.random() * (W + 120) - 60, y: ROAD + 10 + Math.random() * (H - ROAD - 20), t: 0 });
   for (const r of G.rings) r.t += dt;
   G.rings = G.rings.filter((r) => r.t < 0.6);
   for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 260 * dt; }
@@ -239,7 +253,7 @@ function stroke(lw = 3, color = INK) { ctx.lineWidth = lw; ctx.strokeStyle = col
 function paint(color, lw = 3) { ctx.fillStyle = color; ctx.fill(); stroke(lw); }
 // 三個晚上的雨衣：[主色, 暗部, 亮部]
 const COAT = [['#f2c14e', '#d9a02c', '#fbe29a'], ['#6fa8dc', '#4b86bf', '#bcd9f3'], ['#e06666', '#bf4a4a', '#f4abab']];
-const ROAD = 340;                                // 人行道和馬路的交界
+const ROAD = 392;                                // 人行道和馬路的交界
 const GROUND = 432;                              // 沙沙腳踩的地面
 const SZ = 190, SX = 26, SY = GROUND + 8 - SZ;   // 沙沙貼圖的框（腳底大約在框的 96%）
 const P = (u, v) => [SX + u * SZ, SY + v * SZ];  // 貼圖裡的相對位置 → 世界座標
@@ -253,13 +267,20 @@ const did = (key) => { const i = def().steps.indexOf(key); return i >= 0 && G.st
 const twoPiece = () => def().steps.includes('legs');
 
 function draw() {
-  const { s, ox, oy, dpr } = view;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#2d3140'; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  const { s, ox, oy, dpr } = view, cx = ox + aside.x, cy = oy + aside.y;
+  const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * cx, dpr * cy);
+  // 背景圖還沒到（或正在淡進來）：先用純色的夜空和馬路頂著，可以直接玩
+  if (!(street.pick(cv) && street.born && performance.now() - street.born > 400)) {
+    world();
+    ctx.fillStyle = '#343a56'; ctx.fillRect(-2000, -2000, W + 4000, 2000 + ROAD);
+    ctx.fillStyle = '#1d2130'; ctx.fillRect(-2000, ROAD, W + 4000, 2000);
+  }
+  street.draw(ctx, cv, view, 0, aside.y);
+  world();
   drawStreet();
   drawLight();
   if (G.green) drawHonk();
+  drawReflection();
   drawScooter();
   drawSasa();
   // 完成一步的小星星
@@ -271,76 +292,90 @@ function draw() {
     ctx.closePath(); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // 雨
-  ctx.strokeStyle = 'rgba(220,232,255,.55)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-  ctx.beginPath(); for (const d of G.drops) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 3, d.y - 14); } ctx.stroke();
+  // 雨：遠近兩層，鋪滿整個畫面；越晚的關卡越斜
+  const wide = Math.max(1, innerWidth / s / (W + 80)), lean = 0.12 + (G.scene === 'play' ? G.round * 0.09 : 0.06);
+  for (const [near, color, lw, len] of [[0, 'rgba(190,206,240,.34)', 1.3, 13], [1, 'rgba(222,233,255,.62)', 1.8, 22]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath();
+    G.drops.forEach((d, i) => { if (i % 2 !== near) return; const x = (d.x - W / 2) * wide + W / 2; ctx.moveTo(x, d.y); ctx.lineTo(x + len * lean, d.y - len); });
+    ctx.stroke();
+  }
   if (G.say && !G.endT) drawSay();
-  // 下方動作區
-  ctx.fillStyle = '#f6efe3'; ctx.fillRect(-2000, 470, W + 4000, 400);
-  ctx.beginPath(); ctx.moveTo(-2000, 470); ctx.lineTo(W + 2000, 470); stroke(4);
-  if (G.scene === 'play') drawAction();
-  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash})`; ctx.fillRect(-2000, 0, W + 4000, H); }
+  // 下方動作區：半透明深色底，看得到後面的濕馬路
+  if (G.scene === 'play') {
+    ctx.setTransform(dpr * act.s, 0, 0, dpr * act.s, dpr * act.x, dpr * act.y);
+    rr(8, 474, 384, 238, 26); ctx.fillStyle = 'rgba(22,26,44,.86)'; ctx.fill(); stroke(2.5, 'rgba(255,240,214,.5)');
+    drawAction();
+  }
+  if (G.flash > 0) { world(); ctx.fillStyle = `rgba(255,255,255,${G.flash})`; ctx.fillRect(-2000, -400, W + 4000, H + 1000); }
 }
 
-// 夜裡的路口：兩層樓房、路燈、濕濕的馬路（都往兩邊延伸，寬螢幕不會露底）
+// 一團往外淡掉的光（先畫好存起來，每一格只貼圖）
+const glows = {};
+function glow(x, y, rx, ry, rgb, a) {
+  if (!glows[rgb]) {
+    const c = document.createElement('canvas'); c.width = c.height = 96; const g2 = c.getContext('2d'), g = g2.createRadialGradient(48, 48, 2, 48, 48, 48);
+    g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.4, `rgba(${rgb},.38)`); g.addColorStop(1, `rgba(${rgb},0)`); g2.fillStyle = g; g2.fillRect(0, 0, 96, 96); glows[rgb] = c;
+  }
+  ctx.globalAlpha = a; ctx.drawImage(glows[rgb], x - rx, y - ry, rx * 2, ry * 2); ctx.globalAlpha = 1;
+}
+const lampRgb = () => (G.green ? '91,222,130' : '255,92,76');
+
+// 路燈、紅綠燈照在濕馬路上的光、雨打出來的漣漪（房子和馬路是手繪背景）
 function drawStreet() {
-  ctx.fillStyle = '#343949'; ctx.fillRect(-2000, 0, W + 4000, ROAD);
-  ctx.fillStyle = '#3b4155';
-  for (let i = -16; i < 22; i++) { const h = 150 + rnd(i + 90) * 80; ctx.fillRect(i * 66 + 24, ROAD - h, 54, h); }
-  for (let i = -14; i < 20; i++) {
-    const bx = i * 76 - 14, h = 86 + rnd(i + 40) * 78;
-    ctx.fillStyle = '#474e65'; ctx.fillRect(bx, ROAD - h, 64, h);
-    // 窗戶：亮的、暗的、沒開燈的
-    for (let r = 0; r * 24 + 34 < h; r++) for (let c = 0; c < 2; c++) {
-      const k = rnd(i * 31 + r * 7 + c * 3 + 500);
-      if (k < 0.42) continue;
-      ctx.fillStyle = k > 0.78 ? '#f6d57a' : k > 0.6 ? '#b9a469' : '#535b74';
-      ctx.fillRect(bx + 12 + c * 26, ROAD - h + 14 + r * 24, 14, 12);
-    }
-  }
   // 路燈：燈柱在左邊，光灑在沙沙身上
-  ctx.fillStyle = 'rgba(246,213,122,.09)';
-  ctx.beginPath(); ctx.moveTo(52, 124); ctx.lineTo(84, 124); ctx.lineTo(236, 470); ctx.lineTo(-40, 470); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#23252e'; ctx.fillRect(12, 118, 7, ROAD - 118);
-  ctx.beginPath(); ctx.moveTo(15, 122); ctx.quadraticCurveTo(18, 104, 44, 108); ctx.lineTo(62, 112); stroke(6, '#23252e');
-  rr(48, 108, 40, 14, 7); ctx.fillStyle = '#23252e'; ctx.fill();
-  rr(54, 116, 28, 8, 4); ctx.fillStyle = '#fbe29a'; ctx.fill();
-  // 馬路、路緣、停止線
-  ctx.fillStyle = '#50566b'; ctx.fillRect(-2000, ROAD, W + 4000, 470 - ROAD);
-  ctx.fillStyle = '#5c637a'; ctx.fillRect(-2000, ROAD, W + 4000, 10);
-  ctx.fillStyle = '#6f7790'; ctx.fillRect(-2000, ROAD - 3, W + 4000, 4);
-  ctx.fillStyle = 'rgba(246,239,227,.82)'; ctx.fillRect(388, ROAD + 12, 9, 470 - ROAD - 12);
-  // 濕路面的反光：紅綠燈、路燈各幾道短短的光
-  for (const [x, rgb] of [[G.green ? 366 : 326, G.green ? '91,212,122' : '255,90,79'], [68, '246,213,122']]) {
-    [[441, 26, 0.3], [451, 18, 0.2], [460, 11, 0.12]].forEach(([y, w, a]) => { ctx.fillStyle = `rgba(${rgb},${a})`; rr(x - w / 2, y, w, 4, 2); ctx.fill(); });
-  }
+  const cone = ctx.createLinearGradient(0, 120, 0, 450);
+  cone.addColorStop(0, 'rgba(255,222,150,.34)'); cone.addColorStop(1, 'rgba(255,222,150,0)');
+  ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(54, 122); ctx.lineTo(84, 122); ctx.lineTo(232, 450); ctx.lineTo(-30, 450); ctx.closePath(); ctx.fill();
+  glow(hxOf(), GROUND + 2, 130, 22, '255,214,140', 0.42);
+  const pole = ctx.createLinearGradient(11, 0, 20, 0); pole.addColorStop(0, '#1c202c'); pole.addColorStop(0.45, '#56607a'); pole.addColorStop(1, '#1c202c');
+  ctx.fillStyle = pole; ctx.fillRect(11, 120, 9, ROAD - 116); rr(5, ROAD - 8, 21, 12, 4); ctx.fillStyle = '#232838'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(15, 124); ctx.quadraticCurveTo(16, 102, 44, 106); ctx.lineTo(62, 110); stroke(6, '#2a3042');
+  rr(46, 106, 44, 14, 7); ctx.fillStyle = '#2a3042'; ctx.fill();
+  rr(53, 115, 30, 8, 4); ctx.fillStyle = '#ffe9b0'; ctx.fill(); glow(68, 120, 40, 26, '255,226,160', 0.8);
+  // 紅綠燈的顏色映在地上，一路往下拖長
+  const rgb = lampRgb(), lx = G.green ? 366 : 326;
+  glow(lx, 470, 34, 110, rgb, 0.5);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = `rgba(${rgb},${0.42 - i * 0.05})`; rr(lx - 15 + i * 1.5 + Math.sin(G.t * 2.4 + i * 1.7) * 3, ROAD + 10 + i * 13, 30 - i * 3, 3.4, 1.7); ctx.fill(); }
   // 雨打在路面的漣漪
   ctx.lineWidth = 1.4;
+  const wide = Math.max(1, innerWidth / view.s / (W + 120));
   for (const r of G.rings) {
-    const k = r.t / 0.6;
-    ctx.strokeStyle = `rgba(220,232,255,${0.45 * (1 - k)})`;
-    ctx.beginPath(); ctx.ellipse(r.x, r.y, 3 + 14 * k, (3 + 14 * k) * 0.32, 0, 0, 7); ctx.stroke();
+    const k = r.t / 0.6, x = (r.x - W / 2) * wide + W / 2;
+    ctx.strokeStyle = `rgba(222,233,255,${0.5 * (1 - k)})`;
+    ctx.beginPath(); ctx.ellipse(x, r.y, 3 + 14 * k, (3 + 14 * k) * 0.32, 0, 0, 7); ctx.stroke();
   }
+}
+const hxOf = () => P(0.455, 0)[0];
+// 沙沙和機車在濕路面上的倒影（很淡，往下壓扁）
+function drawReflection() {
+  const im = imgs[G.face] || imgs.hi2;
+  ctx.save(); ctx.translate(0, GROUND + 4); ctx.scale(1, -0.55); ctx.globalAlpha = 0.2;
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, SX, -SZ + 6, SZ, SZ);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(232,116,59,.2)'; ctx.beginPath(); ctx.ellipse(262, GROUND + 16, 56, 12, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(344, GROUND + 14, 22, 14, 0, 0, 7); ctx.fill();
 }
 
 // 紅綠燈與倒數秒數（最後 10 秒每跳一秒彈一下）
 function drawLight() {
-  const red = !G.green;
-  ctx.fillStyle = '#23252e'; rr(342, 106, 8, ROAD - 106, 4); ctx.fill();
-  rr(332, ROAD - 8, 28, 10, 4); ctx.fill();
-  // 亮的那顆有一圈光暈
-  ctx.fillStyle = red ? 'rgba(255,90,79,.2)' : 'rgba(91,212,122,.22)';
-  ctx.beginPath(); ctx.arc(red ? 326 : 366, 79, 31, 0, 7); ctx.fill();
-  rr(300, 50, 92, 58, 14); paint('#1f2129');
-  ctx.fillStyle = red ? '#ff5a4f' : '#4a2b2b'; ctx.beginPath(); ctx.arc(326, 79, 18, 0, 7); ctx.fill();
-  ctx.fillStyle = red ? '#2b3a2e' : '#5bd47a'; ctx.beginPath(); ctx.arc(366, 79, 18, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc((red ? 326 : 366) - 6, 73, 5, 0, 7); ctx.fill();
-  rr(310, 116, 72, 54, 12); paint('#1f2129');
-  const playing = G.scene === 'play' && !G.endT;
-  const hurry = playing && G.light <= 10;
+  const red = !G.green, playing = G.scene === 'play' && !G.endT, hurry = playing && G.light <= 10;
+  const pole = ctx.createLinearGradient(341, 0, 351, 0); pole.addColorStop(0, '#1c202c'); pole.addColorStop(0.45, '#56607a'); pole.addColorStop(1, '#1c202c');
+  ctx.fillStyle = pole; rr(341, 106, 10, ROAD - 102, 4); ctx.fill();
+  rr(331, ROAD - 8, 30, 12, 4); ctx.fillStyle = '#232838'; ctx.fill();
+  // 亮的那顆照亮周圍的雨夜，快綠燈時一閃一閃
+  glow(red ? 326 : 366, 79, 78, 78, lampRgb(), hurry ? 0.4 + 0.3 * (G.light - Math.floor(G.light)) : 0.42);
+  rr(300, 50, 92, 58, 14); paint('#1f2330'); rr(304, 53, 84, 8, 4); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
+  for (const [x, on, hi, lo, off] of [[326, red, '#ff8a74', '#f0402f', '#4a2b2f'], [366, !red, '#9af0ae', '#35b862', '#22372c']]) {
+    ctx.beginPath(); ctx.arc(x, 79, 18, 0, 7);
+    if (on) { const g = ctx.createRadialGradient(x - 5, 73, 2, x, 79, 19); g.addColorStop(0, hi); g.addColorStop(1, lo); ctx.fillStyle = g; } else ctx.fillStyle = off;
+    ctx.fill(); stroke(2, '#12151f');
+    ctx.beginPath(); ctx.arc(x, 78, 20, Math.PI * 1.08, Math.PI * 1.92); stroke(4, '#12151f');
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse((red ? 326 : 366) - 6, 72, 5, 3.4, -0.6, 0, 7); ctx.fill();
+  rr(310, 116, 72, 54, 12); paint('#1f2330');
   const pop = hurry ? 1 + 0.22 * Math.pow(G.light - Math.floor(G.light), 2) : 1;
   ctx.save(); ctx.translate(346, 144); ctx.scale(pop, pop);
-  ctx.fillStyle = red ? (hurry ? '#ffb1a6' : '#ff7a6b') : '#5bd47a'; ctx.font = '900 38px "Noto Sans TC",monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = red ? (hurry ? '#ffb1a6' : '#ff8272') : '#6fe08c'; ctx.font = '900 38px "Noto Sans TC",monospace'; ctx.textAlign = 'center';
   ctx.fillText(String(Math.ceil(G.light)).padStart(2, '0'), 0, 14);
   ctx.restore();
 }
@@ -610,47 +645,50 @@ function drawSay() {
   ctx.globalAlpha = 1;
 }
 
+const PAPER = '#fff6e4';
+function btnFill() { const g = ctx.createLinearGradient(0, BTN.y, 0, BTN.y + BTN.h); g.addColorStop(0, '#f48b50'); g.addColorStop(1, '#dd6128'); return g; }
 function drawAction() {
   const d = def(), s = cur() || STEP[d.steps[d.steps.length - 1]];
   // 步驟進度點
   const n = d.steps.length, gap = Math.min(34, 320 / n);
   for (let i = 0; i < n; i++) {
     const x = W / 2 - (n - 1) * gap / 2 + i * gap;
-    ctx.beginPath(); ctx.arc(x, 494, i === G.step && !G.endT ? 9 : 8, 0, 7); ctx.fillStyle = i < G.step ? '#2f8f5b' : i === G.step ? '#e8743b' : '#fffaf1'; ctx.fill(); stroke(2);
+    ctx.beginPath(); ctx.arc(x, 494, i === G.step && !G.endT ? 9 : 8, 0, 7); ctx.fillStyle = i < G.step ? '#2f8f5b' : i === G.step ? '#e8743b' : '#fffaf1'; ctx.fill(); stroke(2, i === G.step ? '#fff3dc' : '#12151f');
   }
   // 濕度條
-  ctx.fillStyle = INK; ctx.font = '700 13px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`淋濕 ${Math.round(G.wet * 100)}%`, 30, 530);
-  ctx.fillStyle = '#e4d6bd'; rr(110, 520, 260, 12, 6); ctx.fill();
-  ctx.fillStyle = G.wet < 0.3 ? '#6fa8dc' : G.wet < 0.6 ? '#e8a33b' : '#c8402f'; rr(110, 520, 260 * G.wet + 0.1, 12, 6); ctx.fill();
+  ctx.fillStyle = PAPER; ctx.font = '800 15px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`淋濕 ${Math.round(G.wet * 100)}%`, 30, 530);
+  ctx.fillStyle = 'rgba(255,244,222,.24)'; rr(122, 519, 248, 13, 6.5); ctx.fill();
+  ctx.fillStyle = G.wet < 0.3 ? '#6fa8dc' : G.wet < 0.6 ? '#e8a33b' : '#c8402f'; rr(122, 519, 248 * G.wet + 0.1, 13, 6.5); ctx.fill();
   if (G.endT) {
     // 這一晚的結語和成績
     const r = G.results[G.results.length - 1], k = Ease.outBack(G.endT / 0.3);
     ctx.save(); ctx.translate(W / 2, 612); ctx.scale(k, k); ctx.textAlign = 'center';
-    ctx.fillStyle = INK; ctx.font = '900 24px "Noto Sans TC",sans-serif'; ctx.fillText(G.say, 0, -22);
+    ctx.fillStyle = PAPER; ctx.font = '900 24px "Noto Sans TC",sans-serif'; ctx.fillText(G.say, 0, -22);
     if (r) {
-      ctx.fillStyle = r.score >= QUIZ.hi ? '#2f8f5b' : r.score >= 50 ? '#d98a1f' : '#c8402f';
+      ctx.fillStyle = r.score >= QUIZ.hi ? '#7fe0a2' : r.score >= 50 ? '#ffc46a' : '#ff9a8a';
       ctx.font = '900 40px "Noto Sans TC",sans-serif'; ctx.fillText(`乾爽度 ${r.score}%`, 0, 28);
-      ctx.fillStyle = INK; ctx.font = '700 14px "Noto Sans TC",sans-serif';
+      ctx.fillStyle = PAPER; ctx.font = '700 16px "Noto Sans TC",sans-serif';
       ctx.fillText(r.done ? `紅燈還剩 ${r.spare} 秒` : `還差 ${r.left} 步沒穿完，扣 10 分`, 0, 56);
     }
     ctx.restore();
     return;
   }
   // 指示文字
-  ctx.fillStyle = INK; ctx.font = '900 20px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(s.label, W / 2, 553);
+  ctx.fillStyle = PAPER; ctx.font = '900 21px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(s.label, W / 2, 556);
   const sq = G.btnSq.value;
   ctx.save(); ctx.translate(W / 2, BTN.y + BTN.h / 2); ctx.scale(1 / Math.sqrt(sq), sq); ctx.translate(-W / 2, -(BTN.y + BTN.h / 2));
   if (s.k === 'alt') {
     for (const [side, x] of [['L', BTN.x], ['R', W / 2 + 6]]) {
       const want = G.lastAlt !== side;
-      ctx.fillStyle = want ? '#e8743b' : '#fffaf1'; rr(x, BTN.y + 6, BTN.w / 2 - 6, BTN.h - 6, 22); ctx.fill(); stroke(3.5);
-      ctx.fillStyle = want ? '#fff' : INK; ctx.font = '900 28px "Noto Sans TC",sans-serif'; ctx.fillText(side === 'L' ? '左' : '右', x + (BTN.w / 2 - 6) / 2, BTN.y + 70);
+      rr(x, BTN.y + 6, BTN.w / 2 - 6, BTN.h - 6, 22); ctx.fillStyle = want ? btnFill() : 'rgba(255,244,222,.16)'; ctx.fill(); stroke(3.5, want ? '#fff3dc' : 'rgba(255,244,222,.35)');
+      ctx.fillStyle = want ? '#fff' : 'rgba(255,244,222,.6)'; ctx.font = '900 28px "Noto Sans TC",sans-serif'; ctx.fillText(side === 'L' ? '左' : '右', x + (BTN.w / 2 - 6) / 2, BTN.y + 70);
     }
-    ctx.restore(); ctx.fillStyle = INK; ctx.font = '700 13px "Noto Sans TC",sans-serif'; ctx.fillText(`${G.prog}/${s.n}`, W / 2, 700);
+    ctx.restore(); ctx.fillStyle = PAPER; ctx.font = '800 16px "Noto Sans TC",sans-serif'; ctx.fillText(`${G.prog}/${s.n}`, W / 2, 697);
     return;
   }
-  ctx.fillStyle = '#e8743b'; rr(BTN.x, BTN.y + 6, BTN.w, BTN.h - 6, 26); ctx.fill(); stroke(4);
+  rr(BTN.x, BTN.y + 11, BTN.w, BTN.h - 11, 26); ctx.fillStyle = '#9c4217'; ctx.fill();
+  rr(BTN.x, BTN.y + 6, BTN.w, BTN.h - 12, 26); ctx.fillStyle = btnFill(); ctx.fill(); stroke(3.5, '#fff3dc');
   ctx.fillStyle = '#fff'; ctx.font = '900 28px "Noto Sans TC",sans-serif';
   if (s.k === 'tap') ctx.fillText('點一下', W / 2, BTN.y + 70);
   else if (s.k === 'mash') ctx.fillText(`連點 ${G.prog}/${s.n}`, W / 2, BTN.y + 70);
@@ -673,10 +711,12 @@ function drawAction() {
 
 // ───────── 畫面切換 ─────────
 const $ = (id) => document.getElementById(id);
+// 現在開著、畫面要讓位給它的說明卡（結果頁蓋滿整個畫面，不用讓）
+function openPanel() { return ['scr-title', 'scr-round'].map($).find((p) => p && !p.hidden) || null; }
 function show(id) { for (const s of ['scr-title', 'scr-round', 'scr-result']) $(s).hidden = s !== id; }
 function showRound(i) {
   const d = ROUNDS[i];
-  $('rd-day').textContent = d.day; $('rd-title').textContent = d.title; $('rd-desc').textContent = d.desc;
+  $('rd-day').textContent = d.day; $('rd-title').textContent = d.title; phrases($('rd-desc'), d.desc);
   G.round = i; G.scene = 'between'; G.step = 0; G.parts = {}; G.on = {}; G.wet = 0; G.light = d.light; G.green = false; G.say = ''; G.endT = 0;
   show('scr-round');
 }
