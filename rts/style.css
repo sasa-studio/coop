@@ -87,6 +87,7 @@ button { font-family: inherit; color: inherit; }
 .qk span { min-width: 0; display: flex; flex-direction: column; gap: calc(1 * var(--u)); }
 .qk b { font-size: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qk small { font-size: max(12 * var(--u), var(--fmin)); font-weight: 700; color: #6b5645; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qk small { word-break: keep-all; overflow-wrap: anywhere; }   /* 「金沙 1」不要拆成兩行 */
 .qk.warn { background: linear-gradient(#fff6c9, #ffe27a); animation: wobble 1.6s ease-in-out infinite; }
 .qk.off { filter: grayscale(.7); opacity: .6; }
 .cb > * { pointer-events: none; }

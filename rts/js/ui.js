@@ -272,7 +272,7 @@ export function createUI(app) {
     const q = tw && tw.queue && tw.queue[0];
     setT(ov.tower, !tw ? '沒有主堡了' : q ? (q.kind === 'unit' ? '訓練中：' + tuning.units[q.id].name : '研究中：' + tuning.research[q.id].name) : '閒著，可以練工人');
     setT(ov.wn, `工人 ${workers.length}`);
-    setT(ov.jobs, workers.length ? ['food', 'wood', 'sand'].map((k) => `${RES_NAME[k]} ${jobs[k]}`).join('・') + (jobs.build ? `・蓋房子 ${jobs.build}` : '') : '一個都沒有，快到主堡練');
+    setT(ov.jobs, workers.length ? ['food', 'wood', 'sand'].map((k) => `${RES_NAME[k]}\u00a0${jobs[k]}`).join('・\u200b') + (jobs.build ? `・\u200b蓋房子\u00a0${jobs.build}` : '') : '一個都沒有，快到主堡練');
     ov.idleBtn.hidden = jobs.idle === 0;
     setT(ov.idle, `閒著 ${jobs.idle}`);
     setT(ov.an, `隊伍 ${army.length}`);
