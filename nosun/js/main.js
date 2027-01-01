@@ -97,12 +97,14 @@ function titleSpots() {
 // 畫不動時自動降級（跟合作、格鬥同一支 Pace）：1＝收掉妖怪的光暈，2、3＝降解析度
 let P = null; import('../../js/pace.js').then((m) => { P = new m.Pace(3); }).catch(() => {});
 function pace(now) { if (!P) return; if (mode !== 'play' || document.hidden) { P.last = undefined; P.reset(); return; } const k = P.step(now); if (k !== R.V.tier) { const re = (k > 1) !== (R.V.tier > 1) || k > 1; R.V.tier = k; if (re) layout(); } }
+// 他跑到提示下面時，提示變淡，不擋住他
+let tick = 0; const hintAway = () => { const b = $('#hint').getBoundingClientRect(), [x, y] = R.toScreen(S.hero.x, S.hero.y), m = 46 * R.V.u; $('#hint').classList.toggle('away', !lesson && x > b.left - m && x < b.right + m && y - 110 * R.V.k < b.bottom && y > b.top); };
 let lastT = 0, acc = 0;
 function frame(now) {
   requestAnimationFrame(frame); pace(now); const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; t += dt; if (!S) return;
   if (mode === 'title') { R.drawTitle(t, dt, ...titleSpots()); return; }
   teach(); const still = lesson && lesson.step < 2;
-  if (mode === 'play') { if (!still) acc += dt * (api.speed || 1); while (acc >= 1 / 60) { acc -= 1 / 60; S.step(1 / 60); if (S.draft || S.over) { acc = 0; break; } } if (hintT > 0 && (hintT -= dt) <= 0) $('#hint').classList.remove('on'); hud(); if (!lesson) coach(); if (S.draft) setTimeout(() => S.draft && mode === 'play' && tear(), 260); if (S.over) { if (!over) { over = 1; select(null); A.music(''); A.play(S.over === 'win' ? 'win' : 'lose'); setTimeout(() => mode === 'play' && finish(), 1500); } R.look.hop += dt; } }
+  if (mode === 'play') { if (!still) acc += dt * (api.speed || 1); while (acc >= 1 / 60) { acc -= 1 / 60; S.step(1 / 60); if (S.draft || S.over) { acc = 0; break; } } if (hintT > 0 && (hintT -= dt) <= 0) $('#hint').classList.remove('on'); hud(); if (!(++tick % 12)) hintAway(); if (!lesson) coach(); if (S.draft) setTimeout(() => S.draft && mode === 'play' && tear(), 260); if (S.over) { if (!over) { over = 1; select(null); A.music(''); A.play(S.over === 'win' ? 'win' : 'lose'); setTimeout(() => mode === 'play' && finish(), 1500); } R.look.hop += dt; } }
   for (const e of S.ev) { if (e.k === 'level') { e.x = S.hero.x; e.y = S.hero.y; } R.fx(e); if (mode === 'play' && SND[e.k]) A.play(e.k); } S.ev.length = 0;
   if (!document.hidden) R.draw(S, t, dt, mode === 'play' && !S.over ? aim : null, false);
 }
