@@ -145,11 +145,11 @@
 
 ## 沙沙與朋友們（friends/，夥伴介紹頁）
 網址 https://sasa-games.web.app/friends/ ，單一位的網址是 `/friends/#mimi` 這種。正本就放這裡。
-- 內容全在 `friends/members.json`：`members`（介紹、代表色、口頭禪、生日星座、3D 模型、出現在哪些遊戲）、`bonds`（誰跟誰要好，一對只寫一次，兩邊都會出現）、`games`。版面會自己排，加人不用改程式。
+- 內容全在 `friends/members.json`：`members`（介紹、代表色、口頭禪、生日星座、3D 模型、出現在哪些遊戲）、`bonds`（誰跟誰要好，一對只寫一次，兩邊都會出現）、`games`、`goods`（「把他帶回家」的貼圖與商品，成員用 `goods: [代號]` 指定，沒有就不顯示；貼圖要已開賣、畫面裡真的有那一位才放）。版面會自己排，加人不用改程式。
 - 加新成員：`python3 friends/tests/add_member.py ../sasa-studio <id>`（圖從 sasa-studio 的角色庫做出來，資料先照 `character.json` 寫草稿），補好介紹、`color`／`sand`、`games` 和至少一筆 `bonds`，把 `members.json`、`friends.js`、`friends.css` 的 `?v=` 換新，再重做分享圖 `node friends/tests/make_og.cjs`。
 - `character.json` 的 `public` 是 false 就是還沒登場，工具會擋下來。這個 repo 是公開的，圖和名字都不要先放進來。
 - 3D 按了才下載，模型和材質直接用 `bakery/models/`、`bakery/js/friends3d.js`；`model` 是 null 就不出現 3D 按鈕。
-- 測試：`node friends/tests/check.mjs`（資料、圖、字的對比、生日對星座）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node friends/tests/playtest.cjs`（六種螢幕，每一位都走一遍，約 20 秒）。
+- 測試：`node friends/tests/check.mjs`（資料、圖、字的對比、生日對星座）；在 coop 根目錄開 `python3 -m http.server 8765` 後跑 `node friends/tests/playtest.cjs`（七種螢幕，每一位都走一遍，約 20 秒）。
 
 ## 沙沙小檢定（mini/）
 學台灣詞洞的做法：一分鐘玩完、玩完拿一張可分享的成績單，題材是台灣日常＋天氣。目錄 https://sasa-games.web.app/mini/ 。正本就放這裡。
@@ -206,7 +206,7 @@
 - 測試：`node bday/tests/lib.test.mjs`；開 `python3 -m http.server 8765` 後 `node bday/tests/playtest.cjs [截圖資料夾]`（手機、小手機、電腦各跑範例整套、付費整套、試看版、無碼連結、製作頁產生連結、XSS）。
 
 ## 沙沙實況素材包（stream/）
-- https://sasa-games.web.app/stream/ 介紹頁，`stream/media/` 是加「樣品」字的 960×540 預覽（正式檔不放 repo）。
+- https://sasa-games.web.app/stream/ 介紹頁，`stream/media/` 是加「樣品」字的 960×540 預覽（正式檔不放 repo）。影片點了或捲到才下載；換預覽片要改 `index.html` 裡的 `?v=`。預覽由專案檔 `stream-pack/previews.py` 重做。常見問題改了，`<head>` 的搜尋資料要改成一樣的字。測試 `node stream/tests/playtest.cjs`。
 - 收款：Gumroad「沙沙實況素材包 Vol.1」NT$150（sasastudio.gumroad.com/l/sasa-stream），付款後的內容是雲端硬碟「沙沙實況素材包 Vol.1（買家下載）」資料夾連結（12 檔＋使用說明）。
 - 影片由程式畫（角色只整張位移、旋轉、以腳底伸縮，不變形臉；動作都用緩動／彈簧），產生腳本在專案檔 `stream-pack/stream.py`。
 

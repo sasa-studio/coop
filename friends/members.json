@@ -43,6 +43,38 @@
       "img": "../store/art/desk_wide.webp"
     }
   },
+  "goods": {
+    "weather": {
+      "name": "絨鼠沙沙的天氣台",
+      "text": "LINE 貼圖，40 張。沙沙當主播，每天報天氣。",
+      "url": "https://store.line.me/stickershop/product/38807730/zh-Hant",
+      "img": "art/shop/weather.webp"
+    },
+    "couple": {
+      "name": "沙沙＆米米的戀愛日常",
+      "text": "LINE 貼圖，40 張。兩個人的小甜蜜都在裡面。",
+      "url": "https://store.line.me/stickershop/product/38886571/zh-Hant",
+      "img": "art/shop/couple.webp"
+    },
+    "bday": {
+      "name": "生日氣象台",
+      "text": "沙沙和米米幫你朋友播一段生日專屬氣象，NT$99。",
+      "url": "../bday/",
+      "img": "../store/art/bday.webp"
+    },
+    "stream1": {
+      "name": "實況素材包 第 1 輯",
+      "text": "沙沙和米米的暫離、開台、下播動畫，NT$150。",
+      "url": "../stream/",
+      "img": "../stream/media/start.jpg"
+    },
+    "stream2": {
+      "name": "實況素材包 第 2 輯",
+      "text": "呼嚕、棉棉和呱滴的暫離、開台、下播動畫，NT$150。",
+      "url": "../stream/#vol2",
+      "img": "../stream/media/v2_hulu.jpg"
+    }
+  },
   "members": [
     {
       "id": "sasa",
@@ -79,6 +111,11 @@
           "id": "moba",
           "note": "衝進去轉圈圈"
         }
+      ],
+      "goods": [
+        "weather",
+        "bday",
+        "stream1"
       ]
     },
     {
@@ -116,6 +153,11 @@
           "id": "moba",
           "note": "躲後面一直射"
         }
+      ],
+      "goods": [
+        "couple",
+        "bday",
+        "stream1"
       ]
     },
     {
@@ -153,6 +195,9 @@
           "id": "moba",
           "note": "舌頭把人拉過來"
         }
+      ],
+      "goods": [
+        "stream2"
       ]
     },
     {
@@ -228,6 +273,9 @@
           "id": "moba",
           "note": "抱住就不放"
         }
+      ],
+      "goods": [
+        "stream2"
       ]
     },
     {
@@ -414,6 +462,9 @@
           "id": "bakery",
           "note": "一起顧烤箱"
         }
+      ],
+      "goods": [
+        "stream2"
       ]
     }
   ],

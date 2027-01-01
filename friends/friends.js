@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const FACES = [['normal', '平常'], ['laugh', '大笑'], ['sad', '難過'], ['surprised', '嚇到']];
 
-const { members, bonds, games } = await (await fetch('members.json?v=2')).json();
+const { members, bonds, games, goods } = await (await fetch('members.json?v=3')).json();
 const byId = new Map(members.map((m) => [m.id, m]));
 const art = (m, face) => `art/${m.id}/${face}.webp`;
 let now = null, face = 'normal', lineNo = 0;
@@ -49,6 +49,10 @@ function setFace(f, anim = 'boing') {
   for (const b of $('faces').children) b.setAttribute('aria-pressed', String(b.dataset.face === f && !three));
 }
 
+// 一張圖、一個名字、一行說明的連結（遊戲和商品共用）；外面的網站開新分頁
+const tile = ({ name, url, img }, text) => el('li', {}, el('a', { href: url, ...(url.startsWith('http') && { target: '_blank', rel: 'noopener' }) },
+  el('img', { src: img, alt: '', loading: 'lazy' }), el('div', {}, el('b', { textContent: name }), el('span', { textContent: text }))));
+
 function show(id, first) {
   const m = byId.get(id) || members[0];
   if (m === now) return;
@@ -90,10 +94,12 @@ function show(id, first) {
   const at = m.games.filter((g) => games[g.id]);
   $('games').parentElement.hidden = !at.length;
   $('games-title').textContent = `在哪裡遇得到${m.name}`;
-  $('games').replaceChildren(...at.map((g) => {
-    const info = games[g.id];
-    return el('li', {}, el('a', { href: info.url }, el('img', { src: info.img, alt: '', loading: 'lazy' }), el('div', {}, el('b', { textContent: info.name }), el('span', { textContent: `${info.kind}。${g.note}。` }))));
-  }));
+  $('games').replaceChildren(...at.map((g) => tile(games[g.id], `${games[g.id].kind}。${g.note}。`)));
+  // 把他帶回家：這一位有出現的貼圖和商品，沒有就不顯示
+  const buy = (m.goods || []).map((id) => goods[id]).filter(Boolean);
+  $('goods').parentElement.hidden = !buy.length;
+  $('goods-title').textContent = `把${m.name}帶回家`;
+  $('goods').replaceChildren(...buy.map((g) => tile(g, g.text)));
 }
 
 function go(d) { const i = members.indexOf(now); location.hash = members[(i + d + members.length) % members.length].id; }
