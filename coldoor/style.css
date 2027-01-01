@@ -49,7 +49,8 @@ a{color:inherit}
 
 /* ---- 首頁 ---- */
 #s-load{display:flex;align-items:center;justify-content:center;color:#fff;text-align:center}
-#s-home{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center;color:#fff}
+#s-home{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;justify-content:safe space-evenly;gap:10px;overflow-y:auto;margin-top:-34px;padding-top:38px;text-align:center;color:#fff} /* 往上伸到上排底下，招牌的光暈才不會被切一刀 */
+#s-home>*{flex:none}
 .neon{font:400 clamp(64px,23vw,104px)/1 var(--sign);color:#ffe9a8;text-shadow:0 0 2px #fff,0 0 14px #ff9d3c,0 0 38px #ff6a2b}
 .sub{font-size:16px}
 #street{display:flex;align-items:flex-end;justify-content:center;gap:2.2%;width:100%;max-width:440px}
@@ -57,6 +58,11 @@ a{color:inherit}
 #street .mini svg{flex:1;min-width:0;height:100%;display:block}
 #street .mini:nth-child(odd){margin-bottom:9px}
 #start{width:100%;max-width:340px;min-height:60px;font-size:21px}
+/* 題目盒入口：排在免費鈕下面，用細框，不搶「敲第一扇門」。小螢幕放不下就往下滑才看到 */
+#h-offer{width:100%;max-width:340px;margin-top:12px;padding-top:16px;border-top:1px solid #ffffff3d}
+#h-offer h2{font-size:18px;font-weight:800;line-height:1.4}
+#h-offer p{margin:2px 0 10px;font-size:15px;line-height:1.5}
+#h-offer .btn{min-height:44px;border:1.5px solid var(--yel);background:#2b2438;box-shadow:none;color:var(--yel);font-size:16px}
 .friend{padding:8px 14px;border-radius:6px;background:var(--plate);color:#fff;font-weight:700}
 @keyframes rise{from{transform:translateY(40px);opacity:0}}
 
@@ -144,6 +150,8 @@ a{color:inherit}
 .plate.big p{font-size:19px;font-weight:700}
 #e-say{text-align:center;font-size:16px}
 #s-end .friend{text-align:center}
+#e-offer p{margin-bottom:12px;text-align:center;font-size:16px;text-wrap:balance}
+#e-offer+#e-share{margin-top:22px}
 #e-share .row+.row{margin-top:12px}
 #sh-msg{margin-top:10px;text-align:center}#sh-msg:empty{display:none}
 #sh-img{display:block;width:70%;margin:10px auto 0;border-radius:6px}
@@ -162,7 +170,6 @@ a{color:inherit}
 #e-list .more p{margin-top:7px}
 #e-next{padding:14px 16px 18px;border-radius:7px;background:#3d3450}
 #e-next .row{margin-top:12px}
-#party{margin:16px 0 8px}
 #e-count{font-weight:800;font-size:17px}
 #s-end footer{padding-top:4px}
 #s-end footer a,#s-end .small a{display:inline-block;padding:4px 0}
@@ -201,6 +208,7 @@ noscript{position:fixed;inset:auto 0 0;padding:20px;background:#fff;text-align:c
 #app.wide #s-home .neon{font-size:72px}
 #app.wide #street{grid-column:2;grid-row:1/6;align-self:center}
 #app.wide #start{min-height:52px;justify-self:center}
+#app.wide #h-offer{grid-column:1/3;justify-self:center}
 #app.wide.kb #stage,#app.wide.kb #bar,#app.wide.kb #skip{display:none}
 #app.wide.kb #s-play{display:flex;gap:4px;padding-top:4px;padding-bottom:4px}
 #app.wide.kb .plate{padding:3px 24px}#app.wide.kb .plate small,#app.wide.kb .plate p{display:none}#app.wide.kb .plate h2{font-size:18px}

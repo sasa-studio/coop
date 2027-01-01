@@ -30,6 +30,14 @@ const PAGES = { print: 'print/', printguide: 'print/guide/', printlogo: 'print/l
   await b.p.bringToFront(); await b.p.click('#make-link'); await b.p.waitForTimeout(500); ok(b.hits.includes('bdayget'), '生日氣象台按產生連結記得到');
   await a.p.reload(); await a.p.click('[data-sample=card]'); await a.p.waitForTimeout(600);
   ok(a.hits.filter((x) => x === 'printv').length === 1 && a.hits.filter((x) => x === 'printtry').length === 1, '同一天重開不重複記');
+  // 開冷門首頁的題目盒入口：點了馬上換頁也要記到一次，連身分證明很慢的時候也一樣
+  for (const slow of [0, 1500]) {
+    const c = await open({ width: 390, height: 844 });
+    if (slow) await c.ctx.route(/identitytoolkit|securetoken/, async (r) => { await new Promise((t) => setTimeout(t, slow)); await r.fallback().catch(() => {}); });
+    await c.p.goto(base + 'coldoor/'); await c.p.waitForSelector('#h-offer a'); if (!slow) await c.p.waitForTimeout(700); await c.p.click('#h-offer a'); await c.p.waitForURL(/box\//); await c.p.waitForTimeout(700 + slow * 2);
+    ok(c.hits.filter((x) => x === 'cdhomego').length === 1 && c.hits.includes('coldoorboxv'), `開冷門首頁點題目盒記到一次（${slow ? '身分慢' : '一般'}）${c.hits}`);
+    await c.p.goto(base + 'coldoor/'); await c.p.click('#h-offer a'); await c.p.waitForURL(/box\//); await c.p.waitForTimeout(700); ok(c.hits.filter((x) => x === 'cdhomego').length === 1, '同一天再點不重複記');
+  }
   const s = await open({ width: 390, height: 844 }); await s.p.goto(base + 'print/?staff=1'); await s.p.click('[data-sample=card]'); await s.p.waitForTimeout(700); ok(!s.hits.length, '自己人不記');
   for (const u of ['print/guide/', 'print/logo/', 'store/', 'print/']) for (const w of [390, 1280]) {
     await s.p.setViewportSize({ width: w, height: 860 }); await s.p.goto(base + u); await s.p.waitForTimeout(400);
