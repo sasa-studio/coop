@@ -293,7 +293,12 @@ export function createRenderer(cv, T, map, heroArt, groundScale = 0.75) {
         const u = V.byId.get(e.id); if (u) { const a = st(e.id); a.flash = 1; a.sv -= 6; }
         const mine = me && (e.by === me.id || e.id === me.id);
         const tgt = V.byId.get(e.id);
-        if (mine || (tgt && tgt.kind === 'hero' && e.amt >= 20)) R.texts.push({ x: e.x + (hitSide = -hitSide) * (62 + Math.random() * 14), y: e.y - 34 - Math.random() * 26, dx: hitSide * 26, s: (e.crit ? '暴擊 ' : '') + e.amt, col: e.id === (me && me.id) ? '#ff5a5a' : e.crit ? '#ffcf3a' : e.spell ? '#d7b8ff' : '#ffffff', t: 0, big: e.crit || e.amt > 150 });
+        if (!mine && !(tgt && tgt.kind === 'hero' && e.amt >= 20)) break;
+        hitSide = -hitSide;
+        // 附近剛跳出來的數字還沒飄走，就往上讓一行，不要疊成一團
+        const hx = e.x + hitSide * (62 + Math.random() * 14); let hy = e.y - 34;
+        for (let n = 0; n < 5 && R.texts.some((q) => q.t < 0.7 && Math.abs(q.x - hx) < 74 && Math.abs(q.y - ease.outCubic(q.t / 1.1) * 50 - hy) < 30); n++) hy -= 31;
+        R.texts.push({ x: hx, y: hy, dx: hitSide * 26, s: (e.crit ? '暴擊 ' : '') + e.amt, col: e.id === (me && me.id) ? '#ff5a5a' : e.crit ? '#ffcf3a' : e.spell ? '#d7b8ff' : '#ffffff', t: 0, big: e.crit || e.amt > 150 });
         break;
       }
       case 'heal': if (me && (e.id === me.id || V.vis[me.team].has(e.id))) R.texts.push({ x: e.x, y: e.y - 80, s: '+' + e.amt, col: '#7cf09a', t: 0 }); break;

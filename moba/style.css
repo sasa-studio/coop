@@ -310,9 +310,15 @@ input { font-family: inherit; font-size: calc(17 * var(--u)); font-weight: 800; 
 .touch .shopbtn { font-size: 13px; }
 /* 新手教學卡 */
 #guide { position: absolute; left: calc(max(calc(8 * var(--u)), env(safe-area-inset-left)) + calc(214 * var(--u))); top: max(calc(8 * var(--u)), env(safe-area-inset-top)); width: calc(300 * var(--u)); display: flex; gap: calc(10 * var(--u)); align-items: flex-start; background: var(--cream); border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(16 * var(--u)); padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)) calc(8 * var(--u)); box-shadow: 0 calc(4 * var(--u)) 0 rgba(43,34,48,0.45); z-index: 12; }
+#guide { transition: opacity .35s ease-in-out; } #guide.calm { opacity: .28; } #guide.calm:hover { opacity: 1; }
 #guide.pop { animation: gpop .45s var(--pop) both; }
-/* 視窗窄到會碰到中間的比分時，改放右上角按鈕下面，戰報往下讓 */
-@media (max-width: 1240px) {
+/* 寬螢幕放右下角、技能列旁邊的空位：左上會蓋住開場的大沙漏血條，右上會蓋住下路沙堡的血條 */
+@media (min-width: 1270px) {
+  body:not(.touch) #guide { left: auto; top: auto; right: calc(8 * var(--u)); bottom: calc(8 * var(--u)); width: calc(252 * var(--u)); gap: calc(7 * var(--u)); padding: calc(9 * var(--u)); }
+  body:not(.touch) #guide img { width: calc(46 * var(--u)); height: calc(46 * var(--u)); }
+}
+/* 視窗窄到會碰到技能列時，改放右上角按鈕下面，戰報往下讓 */
+@media (max-width: 1269px) {
   body:not(.touch) #guide { left: auto; right: max(calc(8 * var(--u)), env(safe-area-inset-right)); top: calc(max(calc(8 * var(--u)), env(safe-area-inset-top)) + calc(52 * var(--u))); width: calc(270 * var(--u)); }
   body:not(.touch) #hud.guiding #feed { top: calc(max(calc(8 * var(--u)), env(safe-area-inset-top)) + calc(232 * var(--u))); }
 }

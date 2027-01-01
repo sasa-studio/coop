@@ -712,13 +712,13 @@ export function createRenderer(G, art, baseScale = 1) {
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     mctx.drawImage(terrain.mini, 0, 0, size, size);
     mctx.imageSmoothingEnabled = true;
-    { const k2 = fogBig.width / fogN, o = MIST_PAD * k2; mctx.globalAlpha = 0.8; mctx.drawImage(fogBig, o, o, N * k2, N * k2, 0, 0, size, size); mctx.globalAlpha = 1; } // 霧淡一點，地形輪廓才看得清楚
+    { const k2 = fogBig.width / fogN, o = MIST_PAD * k2; mctx.globalAlpha = 0.68; mctx.drawImage(fogBig, o, o, N * k2, N * k2, 0, 0, size, size); mctx.globalAlpha = 1; } // 霧淡一點，地形輪廓才看得清楚
     const ds = size / 220; // 點的大小跟著小地圖畫布走
     // 資源：看過的才標，深色底襯一圈
     for (const e of G.list) {
       if (e.kind !== 'res' || e.dead || !exploredForPlayer(G, e)) continue;
-      mctx.fillStyle = 'rgba(61,43,34,0.55)'; mctx.fillRect(e.x * k - 2.1 * ds, e.y * k - 2.1 * ds, 4.2 * ds, 4.2 * ds);
-      mctx.fillStyle = e.type === 'palm' ? '#4fa84a' : e.type === 'cactus' ? '#e5405f' : '#ffc93d'; mctx.fillRect(e.x * k - 1.5 * ds, e.y * k - 1.5 * ds, 3 * ds, 3 * ds);
+      mctx.fillStyle = '#3d2b22'; mctx.fillRect(e.x * k - 2.7 * ds, e.y * k - 2.7 * ds, 5.4 * ds, 5.4 * ds);
+      mctx.fillStyle = e.type === 'palm' ? '#4fa84a' : e.type === 'cactus' ? '#e5405f' : '#ffc93d'; mctx.fillRect(e.x * k - 1.7 * ds, e.y * k - 1.7 * ds, 3.4 * ds, 3.4 * ds);
     }
     for (const e of G.list) {
       if (e.dead) continue;
@@ -730,6 +730,11 @@ export function createRenderer(G, art, baseScale = 1) {
       mctx.strokeStyle = 'rgba(43,34,40,0.9)'; mctx.lineWidth = ds;
       if (e.kind === 'building') { const w = Math.max(5 * ds, e.w * T * k), h = Math.max(5 * ds, e.h * T * k); mctx.fillRect(e.x * k - w / 2, (e.ty + e.h / 2) * T * k - h / 2, w, h); mctx.strokeRect(e.x * k - w / 2, (e.ty + e.h / 2) * T * k - h / 2, w, h); }
       else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, (isH ? 3.6 : 2.3) * ds, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
+    }
+    // 自己的主堡套一圈亮環，一眼就知道家在哪
+    for (const e of G.list) if (!e.dead && e.type === 'tower' && e.team === G.me) {
+      mctx.beginPath(); mctx.arc(e.x * k, e.y * k, 10 * ds, 0, Math.PI * 2);
+      mctx.strokeStyle = 'rgba(43,34,40,0.8)'; mctx.lineWidth = 4 * ds; mctx.stroke(); mctx.strokeStyle = '#7ff5e0'; mctx.lineWidth = 2 * ds; mctx.stroke();
     }
     mctx.strokeStyle = '#fffaf0'; mctx.lineWidth = 1.5 * ds;
     mctx.strokeRect(V.x * k, V.y * k, V.w / V.zoom * k, V.h / V.zoom * k);

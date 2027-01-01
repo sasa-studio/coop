@@ -173,7 +173,7 @@ export function createUI(app) {
       html += statChips(e);
       const role = tuning.roleNames[d.role] || '';
       const ctr = tuning.counters[d.role];
-      html += `<p class="role">${role}${ctr ? '・' + ctr : ''}${d.bonusBuilding ? '・拆房子很快' : ''}</p>`;
+      html += `<div class="rs"><p class="role">${role}${ctr ? '・' + ctr : ''}${d.bonusBuilding ? '・拆房子很快' : ''}</p>`;
       if (e.team === G.me) {
         let st = e.order ? STATUS[e.order.type] || '' : (d.role === 'worker' ? '閒著，派點事給我做吧' : '待命');
         if (e.carry && e.carry.n > 0) st += `・背著 ${e.carry.n} ${RES_NAME[e.carry.res]}`;
@@ -181,6 +181,7 @@ export function createUI(app) {
         if (e.stunUntil > G.t) st = '暈眩中';
         html += `<div class="status ${!e.order && d.role === 'worker' ? 'warn' : ''}">${st}</div>`;
       }
+      html += '</div>';
       html += `<p class="desc">${esc(d.desc)}${d.skill ? `<br><b>${esc(d.skill.name)}</b>：${esc(d.skill.desc)}` : ''}</p>`;
     } else {
       const d = tuning.buildings[e.type];
