@@ -32,8 +32,10 @@ function derange(n, rand = Math.random) {
   }
 }
 
-let st = load() || { step: 'setup', title: '交換禮物大會', count: 4, names: [], gift: [], drawn: 0 };
+const TITLE = '部門聚餐交換禮物'; // 預設活動名稱，要跟 index.html 的一樣
+let st = load() || { step: 'setup', title: TITLE, count: 4, names: [], gift: [], drawn: 0 };
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+if (st.step === 'setup' && st.title === '交換禮物大會') st.title = TITLE; // 之前來過、沒改過名稱的人，換成新的預設
 function save() { localStorage.setItem(KEY, JSON.stringify(st)); }
 const label = (i) => (st.names[i] ? `${i + 1} 號 ${st.names[i]}` : `${i + 1} 號`);
 
@@ -63,7 +65,7 @@ $('#g-names').addEventListener('input', () => {
   if (lines.length > st.count) setCount(lines.length);
 });
 $('#to-confirm').onclick = () => {
-  st.title = $('#g-title').value.trim() || '交換禮物大會';
+  st.title = $('#g-title').value.trim() || TITLE;
   const lines = $('#g-names').value.split('\n').map((s) => s.trim().slice(0, 12)).filter(Boolean);
   if (lines.length > maxPeople()) { setCount(lines.length); return; }
   if (lines.length > st.count) st.count = lines.length;
@@ -194,7 +196,7 @@ function orderId(d = new Date()) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${r}`;
 }
 let sending = false;
-$('#order').addEventListener('input', () => { $('#o-msg').textContent = ''; });
+$('#order').addEventListener('input', () => { if ($('#o-msg')) $('#o-msg').textContent = ''; });
 $('#order').addEventListener('submit', async (e) => {
   e.preventDefault(); if (sending) return;
   const msg = $('#o-msg'), email = $('#o-email').value.trim(), title = $('#o-title').value.trim() || $('#g-title').value.trim();
@@ -210,6 +212,9 @@ $('#order').addEventListener('submit', async (e) => {
     $('#order b').textContent = email;
     const { addPayButton } = await import('../js/pay_links.js?v=1').catch(() => ({}));
     if (addPayButton && addPayButton($('#order'), '交換禮物池 NT$99', id)) $('#order p').textContent = `可以直接在下面付款；付款確認後把解鎖碼寄到 ${email}。`;
+    const { addCopyId } = await import('../shop/copy_id.js?v=1').catch(() => ({}));
+    if (addCopyId) addCopyId($('#order'), id);
+    $('#order').scrollIntoView({ block: 'start' }); // 表單變短了，不捲回來會看不到付款按鈕
   } catch {
     msg.textContent = '網路有點問題，改用 email 寄出（內容已幫你填好）。';
     btn.disabled = false; btn.textContent = '送出訂單，下一步付款'; sending = false;

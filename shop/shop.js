@@ -35,6 +35,7 @@ const ACCENTS = ['#ffd66b', '#f7a8b8', '#9ad8b4', '#8ec5e8', '#d9a066'];
 // 給客人看的顏色名字（畫面上不顯示色碼）
 const ACCENT_NAMES = { '#ffd66b': '奶油黃', '#f7a8b8': '櫻花粉', '#9ad8b4': '薄荷綠', '#8ec5e8': '天空藍', '#d9a066': '焦糖棕' };
 
+const FIRST = 6; // 先顯示幾款（創始店家包那 6 款），按「看全部」再展開
 const $ = (s) => document.querySelector(s);
 const state = { kind: 'bakery', accent: ACCENTS[0], style: 'sasa' };
 const STYLE_NAMES = { sasa: '沙沙插畫', kraft: '牛皮紙手繪', cream: '米白簡約' };
@@ -47,10 +48,10 @@ const SCENE = { rain: 'rain', typhoon: 'rain', closed: 'night', dayoff: 'dayoff'
 // bg/ 裡現有的圖。只去抓清單上有的，不然每換一次店型就會白抓好幾張不存在的圖（新增背景圖時要一起加進來）
 const BG_FILES = new Set(['dayoff', 'night', 'rain', 'shop_bakery', 'shop_cafe', 'shop_dessert']);
 const bgCache = {};
-async function getBg(theme) {
+async function getBg(theme, kind) {
   const scene = SCENE[theme.key] || 'shop';
-  const k = `${scene}_${state.kind}`;
-  if (!(k in bgCache)) { const name = [k, scene].find((n) => BG_FILES.has(n)); bgCache[k] = name ? await loadImg(`bg/${name}.webp`) : null; }
+  const k = `${scene}_${kind}`;
+  if (!(k in bgCache)) { const name = [k, scene].find((n) => BG_FILES.has(n)); bgCache[k] = name ? await loadImg(`bg/${name}.webp?v=2`) : null; }
   return bgCache[k];
 }
 
@@ -72,14 +73,14 @@ function fitSize(c, text, max, base) {
   return s;
 }
 
-function drawFallbackBg(c, theme) {
+function drawFallbackBg(c, theme, accent) {
   const [a, b] = BGS[theme.bg];
   const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b);
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   // 遮雨棚條紋
   const stripe = 90;
   for (let i = 0; i < W / stripe + 1; i++) {
-    c.fillStyle = i % 2 ? PAPER : state.accent;
+    c.fillStyle = i % 2 ? PAPER : accent;
     c.beginPath(); c.moveTo(i * stripe, 0); c.lineTo(i * stripe + stripe, 0); c.lineTo(i * stripe + stripe, 150);
     c.quadraticCurveTo(i * stripe + stripe / 2, 200, i * stripe, 150); c.closePath(); c.fill();
     c.lineWidth = 8; c.strokeStyle = LINE; c.stroke();
@@ -112,11 +113,11 @@ function fitPlain(c, text, max, base, weight, gap) {
   while (w() > max && s > 28) s -= 4;
   return s;
 }
-async function renderPaper(c, theme, fill) {
-  const bg = await loadPaper(state.style), ink = PAPER_INK[state.style];
-  if (bg) c.drawImage(bg, 0, 0, W, H); else { c.fillStyle = state.style === 'kraft' ? '#c9a27a' : '#f6f1e6'; c.fillRect(0, 0, W, H); }
-  const name = $('#shop-name').value.trim() || '你的店名';
-  let sub = $('#shop-sub').value.trim();
+async function renderPaper(c, theme, fill, o) {
+  const bg = await loadPaper(o.style), ink = PAPER_INK[o.style];
+  if (bg) c.drawImage(bg, 0, 0, W, H); else { c.fillStyle = o.style === 'kraft' ? '#c9a27a' : '#f6f1e6'; c.fillRect(0, 0, W, H); }
+  const name = o.name || '你的店名';
+  let sub = o.sub;
   if (theme.altSub && /開門|營業|開店/.test(sub)) sub = theme.altSub;
   // 店名：小字加寬字距，兩側細線
   const ns = fitPlain(c, name, W - 420, 46, 700, 10);
@@ -127,7 +128,7 @@ async function renderPaper(c, theme, fill) {
   const ts = fitPlain(c, theme.title, W - 260, 150, 900, 8);
   spaced(c, theme.title, W / 2, 960, ts, ink, 900, 8);
   // 主色短線當重點色
-  c.fillStyle = state.accent; roundRect(c, W / 2 - 70, 1090, 140, 14, 7); c.fill();
+  c.fillStyle = o.accent; roundRect(c, W / 2 - 70, 1090, 140, 14, 7); c.fill();
   if (sub) { const ss = fitPlain(c, sub, W - 300, 50, 700, 4); spaced(c, sub, W / 2, 1200, ss, ink, 700, 4); }
   const line = fill(theme.plain), ls = fitPlain(c, line, W - 320, 42, 500, 2);
   c.save(); c.globalAlpha = 0.78; spaced(c, line, W / 2, 1340, ls, ink, 500, 2); c.restore();
@@ -139,27 +140,30 @@ async function loadPaper(style) {
   return paperCache[style];
 }
 
-async function render(canvas, theme) {
+// 試做區現在的設定。訂單預覽會傳自己那一份，其他地方都用這份
+const current = () => ({ name: $('#shop-name').value.trim(), sub: $('#shop-sub').value.trim(), kind: state.kind, style: state.style, accent: state.accent });
+async function render(canvas, theme, o = current()) {
   const c = canvas.getContext('2d');
-  const kind = KINDS[state.kind];
+  c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); // 座標一律用 1080×1920，縮圖只是畫布比較小
+  const kind = KINDS[o.kind];
   const fill = (s) => s.replaceAll('{item}', kind.item).replaceAll('{machine}', kind.machine).replaceAll('{unit}', kind.unit);
-  if (state.style !== 'sasa') return renderPaper(c, theme, fill);
-  const bg = await getBg(theme);
+  if (o.style !== 'sasa') return renderPaper(c, theme, fill, o);
+  const bg = await getBg(theme, o.kind);
   if (bg) {
     c.drawImage(bg, 0, 0, W, H);
     // 有背景圖時主色看不出來（GPT 店家稽查 P1）：外框與店名牌改用主色，換色一眼就看得到
-    c.lineWidth = 34; c.strokeStyle = state.accent; roundRect(c, 17, 17, W - 34, H - 34, 48); c.stroke();
+    c.fillStyle = o.accent; c.beginPath(); c.rect(0, 0, W, H); c.roundRect(34, 34, W - 68, H - 68, 36); c.fill('evenodd'); // 整圈填滿，四個角才不會露出背景
     c.lineWidth = 8; c.strokeStyle = LINE; roundRect(c, 34, 34, W - 68, H - 68, 36); c.stroke();
-  } else drawFallbackBg(c, theme);
+  } else drawFallbackBg(c, theme, o.accent);
 
-  const name = $('#shop-name').value.trim() || '你的店名';
-  let sub = $('#shop-sub').value.trim();
+  const name = o.name || '你的店名';
+  let sub = o.sub;
   // 店休、完售這類公告不能印「今日開門／營業」，自動換成合適的小字（GPT 店家稽查 P0）
   if (theme.altSub && /開門|營業|開店/.test(sub)) sub = theme.altSub;
   // 店名牌
   c.font = '900 54px "PingFang TC","Noto Sans TC",sans-serif';
   const nw = Math.min(W - 160, c.measureText(name).width + 110);
-  c.fillStyle = state.accent; c.lineWidth = 10; c.strokeStyle = LINE; roundRect(c, (W - nw) / 2, 250, nw, 100, 50); c.fill(); c.stroke();
+  c.fillStyle = o.accent; c.lineWidth = 10; c.strokeStyle = LINE; roundRect(c, (W - nw) / 2, 250, nw, 100, 50); c.fill(); c.stroke();
   const ns = fitSize(c, name, nw - 70, 54);
   stickerText(c, name, W / 2, 302, ns, LINE, { white: false, weight: 900 }); // 店名用實心字
   // 大標題
@@ -188,30 +192,48 @@ async function render(canvas, theme) {
   c.save(); c.globalAlpha = 0.55; stickerText(c, '試用', W - 120, H - 70, 52, '#fff', { white: false }); c.restore();
 }
 
+// 下載：另外開一張原尺寸畫布、用「現在的」店名重畫，避免檔名是新店名、圖裡還是舊店名（GPT 店家稽查 P0）
+async function download(t) {
+  const name = $('#shop-name').value.trim();
+  if (!name) { if (viewer.open) viewer.close(); $('#shop-name').focus(); flash('先填店名，圖上才不會印「你的店名」'); return; }
+  const full = document.createElement('canvas'); full.width = W; full.height = H; await render(full, t);
+  full.toBlob((blob) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `${name}_${t.title}.png`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
+}
 function buildCards() {
   const grid = $('#grid'); grid.innerHTML = '';
-  for (const t of THEMES) {
+  THEMES.forEach((t, i) => {
     const card = document.createElement('div'); card.className = 'card';
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.setAttribute('aria-label', t.title);
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'thumb'; open.setAttribute('aria-label', `放大看「${t.title}」`);
+    const cv = document.createElement('canvas'); cv.width = W / 2; cv.height = H / 2; // 縮圖半尺寸就夠清楚，手機也比較省記憶體
+    open.append(cv); open.addEventListener('click', () => openViewer(i));
     const meta = document.createElement('div'); meta.className = 'meta';
     const b = document.createElement('b'); b.textContent = t.title;
-    const tag = document.createElement('span'); tag.className = `tag ${t.plan}`; tag.textContent = t.plan === 'year' ? '完整版' : '創始包'; b.appendChild(tag);
-    const dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = '下載';
-    // 下載前一定用「現在的」店名重畫這張，避免檔名是新店名、圖裡還是舊店名（GPT 店家稽查 P0）
-    dl.addEventListener('click', async () => {
-      const name = $('#shop-name').value.trim();
-      if (!name) { $('#shop-name').focus(); flash('先填店名，圖上才不會印「你的店名」'); return; }
-      clearTimeout(timer); await render(cv, t);
-      cv.toBlob((blob) => {
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-        a.download = `${name}_${t.title}.png`; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      }, 'image/png');
-    });
-    meta.append(b, dl); card.append(cv, meta); grid.appendChild(card);
+    const tag = document.createElement('span'); tag.className = `tag ${t.plan}`; tag.textContent = t.plan === 'year' ? '完整版' : '創始包';
+    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'btn'; dl.textContent = '下載'; dl.setAttribute('aria-label', `下載「${t.title}」試用圖`);
+    dl.addEventListener('click', () => download(t));
+    meta.append(b, tag, dl); card.append(open, meta); grid.appendChild(card);
     t.canvas = cv;
-  }
+  });
 }
+// 放大看：上一張、下一張只在畫面上看得到的那幾款之間換
+const viewer = $('#viewer'); let at = 0;
+const shownThemes = () => ($('#grid').classList.contains('collapsed') ? THEMES.slice(0, FIRST) : THEMES);
+function showInViewer(i) {
+  const list = shownThemes(); at = (i + list.length) % list.length; const t = list[at];
+  $('#v-title').textContent = t.title; $('#v-plan').textContent = t.plan === 'year' ? '完整版才有' : '兩個方案都有'; $('#v-count').textContent = `${at + 1}／${list.length}`;
+  render($('#v-canvas'), t);
+}
+function openViewer(i) { showInViewer(i); viewer.showModal(); }
+$('#v-prev').addEventListener('click', () => showInViewer(at - 1));
+$('#v-next').addEventListener('click', () => showInViewer(at + 1));
+$('#v-dl').addEventListener('click', () => download(shownThemes()[at]));
+$('#v-close').addEventListener('click', () => viewer.close());
+viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); }); // 點旁邊的暗處也能關
+viewer.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') showInViewer(at - 1); if (e.key === 'ArrowRight') showInViewer(at + 1); });
 let timer = 0;
 // 畫面上方的小提示（不用 alert，避免擋住操作）
 function flash(msg) {
@@ -220,10 +242,10 @@ function flash(msg) {
   el.textContent = msg; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(flash.t); flash.t = setTimeout(() => el.classList.remove('show'), 2600);
 }
-const renderAll = () => { clearTimeout(timer); timer = setTimeout(() => THEMES.forEach((t) => render(t.canvas, t)), 120); };
+const renderAll = () => { clearTimeout(timer); timer = setTimeout(() => { shownThemes().forEach((t) => render(t.canvas, t)); drawOrderPreview(); }, 120); };
 
 async function init() {
-  await Promise.all([...new Set(THEMES.map((t) => t.face))].map(async (f) => { faces[f] = await loadImg(`art/sasa_${f}.webp`); }));
+  await Promise.all([...new Set(THEMES.map((t) => t.face))].map(async (f) => { faces[f] = await loadImg(`art/sasa_${f}.webp?v=2`); }));
   const sw = $('#swatches');
   ACCENTS.forEach((col, i) => {
     const b = document.createElement('button'); b.style.background = col; b.setAttribute('aria-label', `主色：${ACCENT_NAMES[col]}`); b.title = ACCENT_NAMES[col];
@@ -271,6 +293,21 @@ function syncOrder() {
   if (!edited.has('o-kind')) $('#o-kind').value = KIND_NAMES[state.kind] || '麵包店';
   if (!edited.has('o-style')) $('#o-style').value = STYLE_NAMES[state.style];
   $('#o-accent').style.background = state.accent; $('#o-accent-txt').textContent = ACCENT_NAMES[state.accent] || '';
+  syncSummary();
+}
+// 送出前給客人核對一次：文字摘要＋用訂單欄位畫的縮圖
+const keyOf = (names, v, fallback) => Object.keys(names).find((k) => names[k] === v) || fallback;
+function syncSummary() {
+  if (!$('#s-plan')) return; // 已經送出，表單換成完成畫面了
+  $('#s-plan').textContent = $('#o-plan').value;
+  $('#s-shop').textContent = $('#o-shop').value.trim() || '還沒填';
+  $('#s-sub').textContent = $('#o-sub').value.trim() || '不放小字';
+  $('#s-look').textContent = `${$('#o-kind').value}、${$('#o-style').value}、${ACCENT_NAMES[state.accent]}`;
+  drawOrderPreview();
+}
+function drawOrderPreview() {
+  const cv = $('#s-canvas'); if (!cv || !faces[THEMES[0].face]) return; // 圖還沒載完，載完會再畫一次
+  render(cv, THEMES[0], { name: $('#o-shop').value.trim(), sub: $('#o-sub').value.trim(), kind: keyOf(KIND_NAMES, $('#o-kind').value, state.kind), style: keyOf(STYLE_NAMES, $('#o-style').value, state.style), accent: state.accent });
 }
 const orderForm = $('#order');
 if (orderForm) {
@@ -279,9 +316,9 @@ if (orderForm) {
   document.addEventListener('click', (e) => { if (e.target.closest('#kind button, #style button, #swatches button')) setTimeout(syncOrder, 0); });
   document.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
     $('#o-plan').value = b.dataset.buy; syncOrder();
-    orderForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('#o-email').focus({ preventScroll: true }), 600);
+    orderForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('#o-email')?.focus({ preventScroll: true }), 600);
   }));
-  orderForm.addEventListener('input', () => { $('#o-msg').textContent = ''; });
+  orderForm.addEventListener('input', () => { if ($('#o-msg')) $('#o-msg').textContent = ''; syncSummary(); });
   let sending = false;
   orderForm.addEventListener('submit', async (e) => {
     e.preventDefault(); if (sending) return;
@@ -297,8 +334,13 @@ if (orderForm) {
       await sendOrder(o.id, { src: 'shop', plan: o.plan, shop: o.shop, sub: o.sub, store: `${o.store}／${o.style}`, accent: o.accent, email: o.email, note: o.note });
       orderForm.innerHTML = `<h3>收到了！訂單編號 ${o.id}</h3><p>我們會在一個工作天內寄信到 <b></b>，告訴你付款方式。現在不用付款。</p><p class="hint">沒收到信的話，看一下垃圾信件匣，或寫信到 sasastudio.tw@gmail.com 並附上訂單編號。</p>`;
       orderForm.querySelector('b').textContent = o.email;
+      const bought = document.createElement('p'); bought.className = 'hint'; bought.textContent = `${o.plan}｜${o.shop}｜${o.sub || '不放小字'}｜${o.store}、${o.style}、${ACCENT_NAMES[o.accent]}`;
       const { addPayButton } = await import('../js/pay_links.js?v=1').catch(() => ({}));
       if (addPayButton && addPayButton(orderForm, o.plan, o.id)) orderForm.querySelector('p').textContent = `可以直接在下面付款；付款確認後 3 個工作天內把圖檔寄到 ${o.email}。`;
+      const { addCopyId } = await import('./copy_id.js?v=1').catch(() => ({}));
+      if (addCopyId) addCopyId(orderForm, o.id);
+      orderForm.append(bought);
+      orderForm.scrollIntoView({ block: 'start' }); // 表單變短了，不捲回來會看不到付款按鈕
     } catch (err) {
       // 網路或額度出問題：資料留著，改用 email 寄
       msg.textContent = '網路有點問題，改用 email 寄出（內容已幫你填好）。';
@@ -308,10 +350,10 @@ if (orderForm) {
   });
   syncOrder();
 }
-// 手機上先顯示 6 款，按「看全部」再展開（GPT 稽查 P0-03）
+// 先顯示 6 款，按「看全部」再展開（GPT 稽查 P0-03）
 const more = $('#more');
 if (more) {
-  const grid = $('#grid'); grid.classList.add('collapsed');
-  more.addEventListener('click', () => { grid.classList.remove('collapsed'); more.remove(); });
+  const grid = $('#grid');
+  more.addEventListener('click', () => { grid.classList.remove('collapsed'); more.remove(); renderAll(); });
 }
 window.__shop = { THEMES, state, renderAll, buildOrderMail, orderId, syncOrder };
