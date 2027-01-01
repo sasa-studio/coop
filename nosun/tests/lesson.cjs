@@ -1,0 +1,13 @@
+// 第一場教學：真的用手指／滑鼠走一遍（手機直、橫、電腦）。跑法：node nosun/tests/lesson.cjs [截圖資料夾]
+const L=require('../../return/tests/lib.cjs'),OUT=process.argv[2];(async()=>{const {srv,base}=await L.serve(),b=await L.launch();let bad=0;await Promise.all(['phone','land','desk'].map(async n=>{const [w,h,touch]=L.VP[n],c=await b.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch}),p=await c.newPage();p.on('pageerror',e=>{bad++;console.log(n,e.stack)});await L.fonts(p);await p.goto(base.replace('/return/?test','/nosun/'));await p.waitForSelector('body[data-ready]');const S=async k=>OUT&&p.screenshot({path:`${OUT}/L_${n}_${k}.png`}),ck=(t,v)=>{if(!v){bad++;console.log('✗',n,t)}else console.log('✓',n,t)};
+const press=async(x,y)=>{if(touch){await p.touchscreen.tap(x,y)}else{await p.mouse.move(x,y);await p.mouse.down();await p.waitForTimeout(100);await p.mouse.up()}};const mid=async q=>{const r=await p.locator(q).first().boundingBox();return[r.x+r.width/2,r.y+r.height/2]};const g=f=>p.evaluate(f);
+await press(...await mid('.lv'));await p.waitForTimeout(900);ck('時間停在 0',await g(()=>__n.S.t===0));ck('手指出現',await g(()=>!document.querySelector('#finger').hidden));await S(1);
+await press(...await mid('.card[data-k=hail]'));await p.waitForTimeout(150);ck('鎖住的卡選不到',await g(()=>!document.querySelector('.card.sel')));
+await press(...await mid('.card[data-k=slime]'));await p.waitForTimeout(600);ck('選到水滴',await g(()=>document.querySelector('.card.sel')?.dataset.k==='slime'));await S(2);
+const f=await p.locator('#finger').boundingBox();await press(f.x+f.width*.25,f.y+f.height*.15);await p.waitForTimeout(700);ck('丟出去了、時間開始走',await g(()=>__n.S.stat.sent===1&&__n.S.t>0));await S(3);ck('手指收起來',await g(()=>document.querySelector('#finger').hidden));
+ck('其他卡還鎖著',await g(()=>!!document.querySelector('.card.wait')));
+await g(()=>{if(__n.mode==='play')__n.S.hero.xp=__n.S.hero.need});await p.waitForFunction(()=>__n.mode==='tear');await p.waitForTimeout(1100);ck('撕卡說明出現',await g(()=>!document.querySelector('#teach').hidden&&!document.querySelector('#finger').hidden));await S(5);
+await press(...await mid('.perk.hot'));await p.waitForTimeout(1900);ck('撕完回到遊戲',await g(()=>__n.mode==='play'&&document.querySelector('#finger').hidden));
+await g(()=>{__n.speed=6});for(let i=0;i<300&&await g(()=>!!document.querySelector('.card.wait')&&__n.mode!=='end');i++){if(await g(()=>__n.mode==='tear'))await g(()=>document.querySelector('.perk')?.click());await p.waitForTimeout(100)}
+ck('20 秒後全部開放',await g(()=>!document.querySelector('.card.wait')&&__n.S.t>20&&__n.S.t<40));await g(()=>{__n.speed=1});await p.waitForTimeout(700);await S(4);
+await c.close()}));await b.close();srv.close();console.log(bad?'有問題 '+bad:'全部通過');process.exit(bad?1:0)})();
