@@ -83,10 +83,10 @@ export class Aside {
   }
 }
 
-// 自動降畫質：連續兩段都慢（平均超過 24 毫秒一格）就降一級解析度；降了也沒變快就退回去、不再動。
+// 自動降畫質：連續兩段都慢（手機平均超過 24 毫秒一格、一般電腦螢幕超過 36 毫秒）就降一級解析度；降了也沒變快就退回去、不再動。
 // 跟 fight/js/stagefx.js 的 Pace 同一套做法。
 export class Pace {
-  constructor(max = 2) { this.max = max; this.tier = 0; this.locked = false; this.reset(); this.was = 0; this.bad = 0; }
+  constructor(max = 2) { this.max = max; this.limit = (window.devicePixelRatio || 1) > 1.25 ? 24 : 36; /* 低解析度螢幕降了容易糊，真的很慢才降 */ this.tier = 0; this.locked = false; this.reset(); this.was = 0; this.bad = 0; }
   reset() { this.n = 0; this.sum = 0; }
   step(now) {
     const gap = now - (this.last === undefined ? now : this.last); this.last = now;
@@ -95,7 +95,7 @@ export class Pace {
     this.n++; this.sum += gap; if (this.sum < 1200) return this.tier;
     const g = this.sum / this.n; this.reset();
     if (this.was) { if (g > this.was * 0.92) { this.tier--; this.locked = true; return this.tier; } this.was = 0; }
-    this.bad = g > 24 ? this.bad + 1 : 0;
+    this.bad = g > this.limit ? this.bad + 1 : 0;
     if (this.bad >= 2) { if (this.tier >= this.max) this.locked = true; else { this.tier++; this.was = g; this.bad = 1; } }
     return this.tier;
   }
@@ -105,5 +105,8 @@ export function phrases(el, text) {
   el.textContent = '';
   for (const t of text.match(/[^，。：！]+[，。：！]*/g) || [text]) { const b = document.createElement('span'); b.style.display = 'inline-block'; b.textContent = t; el.appendChild(b); }
 }
-// 每一級的解析度上限（第 0 級照螢幕、最高 2.5 倍）
-export const dprCap = (tier) => Math.min(window.devicePixelRatio || 1, [2.5, 1.5, 1][tier] || 1) * (tier >= 2 && (window.devicePixelRatio || 1) <= 1 ? 0.75 : 1);
+// 每一級的解析度：第 0 級照螢幕（最高 2.5 倍）；高解析度螢幕降到 1.5、1 倍，本來就 1 倍的電腦降到八成、六成五
+export function dprCap(tier) {
+  const d = Math.min(window.devicePixelRatio || 1, 2.5);
+  return tier <= 0 ? d : tier === 1 ? (d > 1.5 ? 1.5 : d * 0.8) : d > 1 ? 1 : d * 0.65;
+}
