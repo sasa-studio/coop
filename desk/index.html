@@ -18,7 +18,7 @@
 <meta name="theme-color" content="#ffe0a8">
 <link rel="icon" href="sprite/sasa_wave.webp?v=20261222d">
 <link rel="preload" as="image" href="sprite/sasa_idle.webp?v=20261222d">
-<link rel="stylesheet" href="desk.css?v=20261222d">
+<link rel="stylesheet" href="desk.css?v=20270101a">
 </head>
 <body>
 <main id="app">
@@ -29,14 +29,14 @@
         <span class="sr">城市</span>
         <select id="city"></select>
       </label>
-      <button id="btn-sound" class="chip" aria-label="音效">🔔</button>
-      <button id="btn-rain" class="chip" aria-label="雨聲白噪音" title="雨聲白噪音">🌧️<span class="lbl"> 雨聲</span></button>
+      <button id="btn-sound" class="chip" aria-label="提示音" title="提示音：時間到會響"><span class="ico">🔔</span><span class="lbl">提示音</span></button>
+      <button id="btn-rain" class="chip" aria-label="雨聲白噪音" title="雨聲白噪音"><span class="ico">🌧️</span><span class="lbl">雨聲</span></button>
     </div>
   </header>
 
   <!-- 場景：窗外天氣＋書桌＋沙沙＋朋友 -->
   <div class="scene-wrap">
-  <div id="weather-tag" class="weather-tag">讀取天氣中…</div>
+  <div id="weather-tag" class="weather-tag hidden"></div>
   <section id="scene" class="scene day clear">
     <div class="window">
       <div class="sky"></div>
@@ -111,7 +111,7 @@
 <script src="sprites.js?v=20261222d"></script>
 <script src="actor.js?v=20261222d"></script>
 <script src="achieve.js?v=20261222d"></script>
-<script src="desk.js?v=20261223a"></script>
+<script src="desk.js?v=20270101a"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="#app > footer.foot"></script>
 <!-- 遊戲計數：幾個人打開、幾個人開始玩（只加總數，不記是誰） -->
