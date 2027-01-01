@@ -114,7 +114,7 @@ export function createRenderer(G, art, baseScale = 1) {
 
   // 影子：建築與棕櫚先做好一張倒在地上的剪影，每格只貼圖
   const shadows = new Map();
-  const shadowOf = (key, s, o) => { let v = shadows.get(key); if (!v) shadows.set(key, v = castShadow(s, sp.S, o)); return v; };
+  const shadowOf = (key, s, o) => { let v = shadows.get(key); if (!v) shadows.set(key, v = castShadow(s, sp.S, { alpha: 0.44, ...o })); return v; };
   const terrain = paintTerrain(G, baseScale);
   for (const k of ['food', 'wood', 'sand']) terrain.icons[k] = iconCanvas(k, 16);
   const fogN = G.N + MIST_PAD * 2; // 霧比地圖大一圈，地圖外面也是雲，不會有一條直直的邊
@@ -483,8 +483,8 @@ export function createRenderer(G, art, baseScale = 1) {
     if (!bd.farm) {
       const by = (b.ty + b.h) * T;
       if (b.built >= 1) drawShadow(ctx, shadowOf(bk, s), b.x, by - b.h * T * 0.16);
-      ctx.fillStyle = 'rgba(80,50,20,0.2)';
-      ctx.beginPath(); ctx.ellipse(b.x + 5, by - b.h * T * 0.2, b.w * T * 0.5, b.h * T * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(74,44,20,0.34)'; // 貼地的深影，建築才不會飄
+      ctx.beginPath(); ctx.ellipse(b.x + 6, by - b.h * T * 0.17, b.w * T * 0.53, b.h * T * 0.25, 0, 0, Math.PI * 2); ctx.fill();
     }
     if (b.built < 1) {
       // 從底下長上來＋鷹架
@@ -567,8 +567,10 @@ export function createRenderer(G, art, baseScale = 1) {
     const sway = e.type === 'palm' ? Math.sin(t * 0.9 + e.v * 9) * 0.018 : 0;
     const sc = e.type === 'palm' ? 0.82 + e.v * 0.22 : 1;
     ctx.save();
-    if (e.type === 'palm') drawShadow(ctx, shadowOf('palm' + Math.floor(e.v * 6) % 6, s, { alpha: 0.26 }), e.x, e.y + 14, sc);
-    else { ctx.fillStyle = 'rgba(90,55,20,0.2)'; ctx.beginPath(); ctx.ellipse(e.x + 7, e.y + 10, e.type === 'dune' ? 30 : 22, 8, 0, 0, Math.PI * 2); ctx.fill(); }
+    if (e.type === 'palm') drawShadow(ctx, shadowOf('palm' + Math.floor(e.v * 6) % 6, s, { alpha: 0.34 }), e.x, e.y + 14, sc);
+    else {
+      if (e.type === 'cactus') drawShadow(ctx, shadowOf('cactus' + Math.ceil(k * 7), s, { alpha: 0.34 }), e.x, e.y + 12);
+      ctx.fillStyle = 'rgba(90,55,20,0.2)'; ctx.beginPath(); ctx.ellipse(e.x + 7, e.y + 10, e.type === 'dune' ? 30 : 22, 8, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.translate(e.x + (e.type === 'palm' ? 0 : 0), e.y + (e.type === 'palm' ? 14 : 12));
     ctx.rotate(wob + sway);
     ctx.scale(sc, sc);
@@ -710,7 +712,14 @@ export function createRenderer(G, art, baseScale = 1) {
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     mctx.drawImage(terrain.mini, 0, 0, size, size);
     mctx.imageSmoothingEnabled = true;
-    { const k2 = fogBig.width / fogN, o = MIST_PAD * k2; mctx.drawImage(fogBig, o, o, N * k2, N * k2, 0, 0, size, size); }
+    { const k2 = fogBig.width / fogN, o = MIST_PAD * k2; mctx.globalAlpha = 0.8; mctx.drawImage(fogBig, o, o, N * k2, N * k2, 0, 0, size, size); mctx.globalAlpha = 1; } // 霧淡一點，地形輪廓才看得清楚
+    const ds = size / 220; // 點的大小跟著小地圖畫布走
+    // 資源：看過的才標，深色底襯一圈
+    for (const e of G.list) {
+      if (e.kind !== 'res' || e.dead || !exploredForPlayer(G, e)) continue;
+      mctx.fillStyle = 'rgba(61,43,34,0.55)'; mctx.fillRect(e.x * k - 2.1 * ds, e.y * k - 2.1 * ds, 4.2 * ds, 4.2 * ds);
+      mctx.fillStyle = e.type === 'palm' ? '#4fa84a' : e.type === 'cactus' ? '#e5405f' : '#ffc93d'; mctx.fillRect(e.x * k - 1.5 * ds, e.y * k - 1.5 * ds, 3 * ds, 3 * ds);
+    }
     for (const e of G.list) {
       if (e.dead) continue;
       if (e.kind === 'res') continue;
@@ -718,10 +727,11 @@ export function createRenderer(G, art, baseScale = 1) {
       const isH = G.tuning.units[e.type] && G.tuning.units[e.type].role === 'hero';
       const col = isH ? '#ffd95a' : teamColor(G, e.team);
       mctx.fillStyle = col;
-      if (e.kind === 'building') { mctx.fillRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); mctx.strokeStyle = 'rgba(43,34,40,0.8)'; mctx.lineWidth = 1; mctx.strokeRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); }
-      else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, isH ? 3 : 2, 0, Math.PI * 2); mctx.fill(); }
+      mctx.strokeStyle = 'rgba(43,34,40,0.9)'; mctx.lineWidth = ds;
+      if (e.kind === 'building') { const w = Math.max(5 * ds, e.w * T * k), h = Math.max(5 * ds, e.h * T * k); mctx.fillRect(e.x * k - w / 2, (e.ty + e.h / 2) * T * k - h / 2, w, h); mctx.strokeRect(e.x * k - w / 2, (e.ty + e.h / 2) * T * k - h / 2, w, h); }
+      else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, (isH ? 3.6 : 2.3) * ds, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
     }
-    mctx.strokeStyle = '#fffaf0'; mctx.lineWidth = 1.5;
+    mctx.strokeStyle = '#fffaf0'; mctx.lineWidth = 1.5 * ds;
     mctx.strokeRect(V.x * k, V.y * k, V.w / V.zoom * k, V.h / V.zoom * k);
     for (const p of V.pings) {
       const a = (G.t - p.t0) / 3; if (a > 1) continue;
@@ -806,8 +816,8 @@ function paintTerrain(G, s) {
       const amp = clamp((noise(wx * 0.0021, wy * 0.0021 + 40, 2) - 0.34) * 3.2, 0, 1) * (1 - wv * 2);
       const ridge = ease.inOutSine(clamp((f - 0.86) / 0.14, 0, 1)); // 稜線留一小段過渡，才不會像剪紙
       const lee = f > 0.86 ? ridge : Math.max(0, 1 - f / 0.45) ** 1.5, sun = f > 0.5 ? ((f - 0.5) / 0.4) ** 1.4 * (1 - ridge) : 0;
-      col = mix(col, [204, 156, 100], amp * 0.34 * lee);
-      col = mix(col, [255, 243, 208], amp * 0.42 * Math.min(1, sun));
+      col = mix(col, [204, 156, 100], amp * 0.46 * lee);
+      col = mix(col, [255, 243, 208], amp * 0.6 * Math.min(1, sun));
     }
     const i = (y * qw + x) * 4;
     img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
@@ -961,6 +971,13 @@ function paintTerrain(G, s) {
     gr.addColorStop(0, 'rgba(176,122,68,0.34)'); gr.addColorStop(0.6, 'rgba(186,134,78,0.18)'); gr.addColorStop(1, 'rgba(186,134,78,0)');
     g.save(); g.translate(0, (pt.y + 24) * 0.28); g.scale(1, 0.72); g.fillStyle = gr; g.fillRect(pt.x - 200, pt.y - 200, 400, 440); g.restore();
   }
+  // 主堡前的向陽面：左上照過來的一片暖光，右下收一點暗，視線自然落在家門口
+  for (const pt of G.list.filter((e) => e.type === 'tower')) {
+    for (const [dx, dy, q, col, a] of [[-90, -40, 300, '255,246,206', 0.42], [190, 190, 260, '150,92,58', 0.16]]) {
+      const gr = g.createRadialGradient(pt.x + dx, pt.y + dy, 20, pt.x + dx, pt.y + dy, q);
+      gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(pt.x + dx - q, pt.y + dy - q, q * 2, q * 2);
+    }
+  }
   // 6. 主堡外圍一圈石板、門口一條小路：順著圈排好，偶爾缺一塊
   const slab = (x, y, rot) => {
     const rx = 7 + R() * 2.5, ry = 4.4 + R() * 1.2;
@@ -978,14 +995,8 @@ function paintTerrain(G, s) {
     for (let j = 0; j < 7; j++) for (let k = -1; k <= 1; k++) if (R() > j * 0.09) slab(pt.x + k * 18 + (j % 2 ? 7 : 0) + Math.sin(j * 0.6) * 10, cy + 74 + j * 11, R() * 0.3 - 0.15);
   }
   // 小地圖底圖
-  const mini = document.createElement('canvas'); mini.width = mini.height = 220;
-  const mg = mini.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, 220, 220);
-  // 資源點也畫在小地圖底圖上
-  for (const e of G.list) {
-    if (e.kind !== 'res') continue;
-    mg.fillStyle = e.type === 'palm' ? '#4f8a45' : e.type === 'cactus' ? '#d23c5a' : '#f2bd4e';
-    mg.fillRect(e.tx * 220 / N, e.ty * 220 / N, 3, 3);
-  }
+  const mini = document.createElement('canvas'); mini.width = mini.height = 440;
+  const mg = mini.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, 440, 440);
   const icons = {};
   // 這裡是不是乾的沙地（風吹沙紋只在沙地上出現）
   const dry = (x, y) => wetAt(x, y) < 0.4 && field(x, y) < 0.1;

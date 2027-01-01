@@ -340,7 +340,7 @@ input { font-family: inherit; font-size: calc(17 * var(--u)); font-weight: 800; 
   body:not(.touch) .bar { height: calc(19 * var(--u)); }
   body:not(.touch) .bar span { line-height: calc(15 * var(--u)); }
   body:not(.touch) .bars { width: calc(190 * var(--u)); }
-  body:not(.touch) .stats { gap: calc(6 * var(--u)); white-space: nowrap; }
+  body:not(.touch) .stats { gap: calc(8 * var(--u)); white-space: nowrap; font-size: calc(14.5 * var(--u)); color: #3d2b22; }
   body:not(.touch) .act { min-height: calc(30 * var(--u)); align-items: center; white-space: nowrap; justify-content: center; }
   body:not(.touch) .skill .plus { width: calc(28 * var(--u)); height: calc(28 * var(--u)); }
   body:not(.touch) .card .x { font-size: calc(16 * var(--u)); }

@@ -283,17 +283,19 @@ button { font-family: inherit; color: inherit; }
 .cb .cost img { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
 #tip .c img { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
 @media (min-width: 861px) and (min-height: 561px) {
-  :root { --hud-h: calc(184 * var(--u)); }
+  :root { --hud-h: calc(168 * var(--u)); }
+  #info.ov { height: calc(112 * var(--u)); padding: calc(6 * var(--u)) calc(12 * var(--u)); }   /* 沒選東西時只留一排快捷，讓出戰場 */
+  .ov-root { gap: calc(4 * var(--u)); }
   #hud { gap: calc(10 * var(--u)); }
-  #cmds { grid-template-columns: repeat(4, calc(75 * var(--u))); grid-template-rows: repeat(3, calc(48 * var(--u))); }
+  #cmds { grid-template-columns: repeat(4, calc(75 * var(--u))); grid-template-rows: repeat(3, calc(43 * var(--u))); padding: calc(6 * var(--u)) calc(8 * var(--u)); }
   .cb .cost { right: 0; left: 0; bottom: 0; display: flex; justify-content: center; gap: calc(3 * var(--u)); line-height: 1.15; border-radius: 0; padding: 0; }
   .cb .cost span { display: inline-flex; align-items: center; }
-  .cb:has(.cost) img { max-height: calc(28 * var(--u)); transform: translateY(calc(-6 * var(--u))); }
+  .cb:has(.cost) img { max-height: calc(25 * var(--u)); transform: translateY(calc(-6 * var(--u))); }
   .cb .cost img, .cb:has(.cost) .cost img { transform: none; max-height: none; }
   /* 三種都要的（時之沙漏）放不下圖示，改用顏色分 */
   .cb .cost:has(span:nth-child(3)) { gap: calc(3 * var(--u)); letter-spacing: -0.05em; left: -8%; right: -8%; transform: scaleX(.84); }
-  #info { padding: calc(7 * var(--u)) calc(12 * var(--u)); }
-  .meta { gap: calc(2.5 * var(--u)); }
+  #info { padding: calc(5 * var(--u)) calc(12 * var(--u)); }
+  .meta { gap: calc(1 * var(--u)); } .meta .role { margin: 0; }
   .meta .desc { line-height: 1.3; }
   .cb .cost:has(span:nth-child(3)) img { display: none; }
   .cb .cost:has(span:nth-child(3)) span:nth-child(1) { color: #b02b49; }

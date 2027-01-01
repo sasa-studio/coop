@@ -284,14 +284,16 @@ export function createRenderer(cv, T, map, heroArt, groundScale = 0.75) {
   R.toScreen = (x, y) => [(x - R.cam.x) * R.cam.z + R.W / 2, (y - R.cam.y) * R.cam.z + R.H / 2];
 
   // ---------- 事件 → 特效 ----------
+  let hitSide = 1;
   R.onEvent = (V, e, me) => {
     const P = (x, y, o) => R.fx.push({ x, y, t: 0, ...o });
+    // 傷害數字輪流從左右兩邊飄出去，不蓋住血條和頭頂
     switch (e.e) {
       case 'hit': {
         const u = V.byId.get(e.id); if (u) { const a = st(e.id); a.flash = 1; a.sv -= 6; }
         const mine = me && (e.by === me.id || e.id === me.id);
         const tgt = V.byId.get(e.id);
-        if (mine || (tgt && tgt.kind === 'hero' && e.amt >= 20)) R.texts.push({ x: e.x + (Math.random() - 0.5) * 30, y: e.y - 70, s: (e.crit ? '暴擊 ' : '') + e.amt, col: e.id === (me && me.id) ? '#ff5a5a' : e.crit ? '#ffcf3a' : e.spell ? '#d7b8ff' : '#ffffff', t: 0, big: e.crit || e.amt > 150 });
+        if (mine || (tgt && tgt.kind === 'hero' && e.amt >= 20)) R.texts.push({ x: e.x + (hitSide = -hitSide) * (62 + Math.random() * 14), y: e.y - 34 - Math.random() * 26, dx: hitSide * 26, s: (e.crit ? '暴擊 ' : '') + e.amt, col: e.id === (me && me.id) ? '#ff5a5a' : e.crit ? '#ffcf3a' : e.spell ? '#d7b8ff' : '#ffffff', t: 0, big: e.crit || e.amt > 150 });
         break;
       }
       case 'heal': if (me && (e.id === me.id || V.vis[me.team].has(e.id))) R.texts.push({ x: e.x, y: e.y - 80, s: '+' + e.amt, col: '#7cf09a', t: 0 }); break;
@@ -431,11 +433,11 @@ export function createRenderer(cv, T, map, heroArt, groundScale = 0.75) {
     for (const it of list) if (it.e) drawBars(V, it.e, it.x, it.yy, me);
     // 浮字
     for (const tx of R.texts) {
-      const k = tx.t / 1.1, y = tx.y - ease.outCubic(Math.min(1, k)) * 50;
+      const k = tx.t / 1.1, y = tx.y - ease.outCubic(Math.min(1, k)) * 50, x = tx.x + (tx.dx || 0) * ease.outCubic(Math.min(1, k));
       ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
       const sc = tx.big ? 1 + 0.5 * Math.max(0, 1 - tx.t * 5) : 1;
       ctx.font = `900 ${Math.round((tx.big ? 30 : 22) * sc)}px "jf-openhuninn", "Huninn", system-ui, sans-serif`; ctx.textAlign = 'center';
-      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,25,20,0.85)'; ctx.strokeText(tx.s, tx.x, y); ctx.fillStyle = tx.col; ctx.fillText(tx.s, tx.x, y);
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,25,20,0.85)'; ctx.strokeText(tx.s, x, y); ctx.fillStyle = tx.col; ctx.fillText(tx.s, x, y);
       ctx.globalAlpha = 1;
     }
     // 點地板的小圈圈
