@@ -36,7 +36,8 @@ export const LINES = {
     cardWhen: ['{D}　零點播報', '{D} · Midnight broadcast'],
     cardTonight: ['今晚', 'Tonight'],
     cardStar: ['替你點亮了「{N}星」', 'We lit “Star {N}” for you'],
-    lockSay: ['後面還有零點倒數、一顆星星，和一則私房特報。', 'Still to come: the midnight countdown, a star and a private report.'],
+    lockSay: ['試看到這裡，後面還有星星要送、有話要說。', 'That’s the preview. There’s still a star to give and a message to read.'],
+    lockList: [['今天的生日天氣', 'Today’s birthday forecast'], ['撥開雲，找到一顆星星', 'Push the clouds away and find a star'], ['把星星取名叫「{N}星」', 'Name it “Star {N}”'], ['轉播你寫的私房特報', 'Your private report, read on air'], ['許願、吹蠟燭', 'Make a wish and blow out the candle']],   // 第 3～7 幕，跟 view.js 的 SCENES 順序一樣
   },
   fun: {
     clockStart: ['23', '59'], clockEnd: '00:00:00',
@@ -72,7 +73,8 @@ export const LINES = {
     cardWhen: ['{D}　零點插播', '{D} · Midnight breaking news'],
     cardTonight: ['今晚', 'Tonight'],
     cardStar: ['替你登記了「{N}糖果星」', 'We registered “Candy Star {N}” for you'],
-    lockSay: ['後面還有零點倒數、一顆糖果星，和一則蛋糕特報。', 'Still to come: the midnight countdown, a candy star and a cake alert.'],
+    lockSay: ['蛋糕才剛開始降。後面還有糖果星，和你寫的特報。', 'The cake has only just started falling. A candy star and your report are still to come.'],
+    lockList: [['蛋糕特別版天氣預報', 'A special cake forecast'], ['撥開雲，掉出一顆糖果星', 'Push the clouds away and a candy star drops out'], ['登記成「{N}糖果星」', 'Register it as “Candy Star {N}”'], ['插播你寫的私房特報', 'Your private report, as breaking news'], ['切蛋糕前先許願', 'Make a wish before the cake gets cut']],   // 第 3～7 幕，跟 view.js 的 SCENES 順序一樣
   },
   elder: {
     clockStart: ['06', '59'], clockEnd: '07:00:00',
@@ -108,6 +110,7 @@ export const LINES = {
     cardWhen: ['{D}　早上七點播報', '{D} · 7 a.m. broadcast'],
     cardTonight: ['今天', 'Today'],
     cardStar: ['替您點亮了「{N}星」', 'We lit “Star {N}” for you'],
-    lockSay: ['後面還有七點倒數、一顆星星，和家人的特報。', 'Still to come: the 7 a.m. countdown, a star and a report from the family.'],
+    lockSay: ['後面還有一顆星星，和您要說的話。', 'Still to come: a star, and the words you wrote.'],
+    lockList: [['今天的生日天氣', 'Today’s birthday forecast'], ['撥開雲，找到一顆星星', 'Push the clouds aside and find a star'], ['把星星取名叫「{N}星」', 'Name it “Star {N}”'], ['轉播家人的特報', 'A report from the family'], ['許願、吹蠟燭', 'Make a wish and blow out the candle']],   // 第 3～7 幕，跟 view.js 的 SCENES 順序一樣
   },
 };

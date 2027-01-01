@@ -39,18 +39,19 @@ export const T = (zh, en) => (isEn() ? en : zh);
 export const tpl = (id) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
 
 // 場合：預設標題＋配色（bg 背景、paper 信紙、ink 字、accent 主色、accent2 副色）
+// 順序照接下來的節日排，換季時只調順序，id 不可以改（舊連結靠 id）
 export const OCCASIONS = [
   { id: 'bday', name: '生日', title: '生日快樂', nameEn: "Birthday", titleEn: "Happy Birthday", c: { bg: '#f6d9c4', paper: '#fffaf2', ink: '#4a2f24', accent: '#e0674f', accent2: '#f2b84b' } },
-  { id: 'xmas', name: '聖誕', title: '聖誕快樂', nameEn: "Christmas", titleEn: "Merry Christmas", c: { bg: '#2f4a3c', paper: '#fbf6ec', ink: '#2c3a30', accent: '#c4433a', accent2: '#e7c36a' } },
   { id: 'newyear', name: '新年', title: '新年快樂', nameEn: "New Year", titleEn: "Happy New Year", c: { bg: '#b8352c', paper: '#fff6e8', ink: '#4a2219', accent: '#d2412f', accent2: '#e9b949' } },
-  { id: 'thanks', name: '謝謝你', title: '謝謝你', nameEn: "Thank you", titleEn: "Thank You", c: { bg: '#dfe7d3', paper: '#fdfcf6', ink: '#33402c', accent: '#6f9a5a', accent2: '#e2a85b' } },
   { id: 'valentine', name: '情人節', title: '情人節快樂', nameEn: "Valentine's Day", titleEn: "Happy Valentine's Day", c: { bg: '#5a1f2e', paper: '#fff7f5', ink: '#4a1d27', accent: '#d8435f', accent2: '#f5b3a6' } },
   { id: 'love', name: '想你／告白', title: '給你的心裡話', nameEn: "Love / Miss you", titleEn: "From My Heart", c: { bg: '#f3d3d6', paper: '#fffafa', ink: '#4b2a32', accent: '#d65a73', accent2: '#f0a8b4' } },
+  { id: 'thanks', name: '謝謝你', title: '謝謝你', nameEn: "Thank you", titleEn: "Thank You", c: { bg: '#dfe7d3', paper: '#fdfcf6', ink: '#33402c', accent: '#6f9a5a', accent2: '#e2a85b' } },
   { id: 'sorry', name: '對不起', title: '對不起', nameEn: "I'm sorry", titleEn: "I'm Sorry", c: { bg: '#d9dfea', paper: '#fbfcfe', ink: '#2f3747', accent: '#5f7aa8', accent2: '#e6b980' } },
   { id: 'cheer', name: '加油／畢業', title: '你一定可以', nameEn: "Cheer / Graduation", titleEn: "You Can Do It", c: { bg: '#f4e3b5', paper: '#fffdf4', ink: '#45361c', accent: '#d68a24', accent2: '#5e9bc2' } },
+  { id: 'xmas', name: '聖誕', title: '聖誕快樂', nameEn: "Christmas", titleEn: "Merry Christmas", c: { bg: '#2f4a3c', paper: '#fbf6ec', ink: '#2c3a30', accent: '#c4433a', accent2: '#e7c36a' } },
   { id: 'any', name: '其他', title: '寫給你', nameEn: "Other", titleEn: "For You", c: { bg: '#ece3d6', paper: '#fffcf6', ink: '#3b2f27', accent: '#9a6b4f', accent2: '#c9a66b' } },
 ];
-export const occ = (id) => OCCASIONS.find((o) => o.id === id) || OCCASIONS[OCCASIONS.length - 1];
+export const occ = (id) => OCCASIONS.find((o) => o.id === id) || OCCASIONS.find((o) => o.id === 'any');
 
 // ---- 卡片內容 <-> 網址 ----
 export const b64u = {

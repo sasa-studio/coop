@@ -48,6 +48,8 @@ const b64u = {
 export const encode = (d) => b64u.enc(new TextEncoder().encode(JSON.stringify(clean(d))));
 export function decode(str) { try { return clean(JSON.parse(new TextDecoder().decode(b64u.dec(str)))); } catch { return null; } }
 
+// 記「這台裝置確認過這組碼」用的指紋：只存指紋，通行碼本身不留在裝置上
+export const keyMark = (k) => 'm' + mix('氣象台通行碼' + String(k)).map((n) => n.toString(36)).join('');
 export const isGumroadKey = (k) => /^[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}-[0-9A-F]{8}$/.test(String(k || '').trim().toUpperCase());
 
 // ---- 完整版標記（連結裡的 p）----

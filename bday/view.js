@@ -1,13 +1,22 @@
 // 生日氣象站觀看頁：溫馨篇《零點，替你留一盞星光》7 幕＋紀念卡。
 // 使用者內容一律用 textContent 放進畫面（網址可被任何人改，當不可信資料）。
-import { decode, clean, station, forecast, dateText, isGumroadKey, stampOk, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20261222c';
-import { LINES } from './scripts.js?v=20261222b';
+import { decode, clean, station, forecast, dateText, isGumroadKey, stampOk, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20270101a';
+import { LINES } from './scripts.js?v=20270101a';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const raw = new URLSearchParams(location.hash.slice(1)).get('d');
-const D = (raw && decode(raw)) || clean(t({ n: '小葵', c: 'TNN', m: '生日快樂！謝謝你今年一直都在。\n明年也一起去看海吧。', f: '阿哲', md: '12-24' },
-  { n: 'Sunny', c: 'TNN', m: 'Happy birthday! Thanks for being there all year.\nLet’s go see the sea again next year.', f: 'Jay', md: '12-24' }));
+// 沒帶內容就是範例；範例用 ?s=warm｜fun｜elder 換劇本，三篇各有自己的壽星和祝福
+const DEMOS = {
+  warm: [{ n: '小葵', c: 'TNN', m: '生日快樂！謝謝你今年一直都在。\n明年也一起去看海吧。', f: '阿哲', md: '03-15' },
+    { n: 'Sunny', c: 'TNN', m: 'Happy birthday! Thanks for being there all year.\nLet’s go see the sea again next year.', f: 'Jay', md: '03-15' }],
+  fun: [{ n: '阿宏', c: 'TXG', m: '又老一歲了，恭喜！\n你上次說要請客，我有截圖。', f: '全體同事', md: '06-08' },
+    { n: 'Leo', c: 'TXG', m: 'One year older. Congratulations!\nYou said dinner was on you. I kept the screenshot.', f: 'The whole team', md: '06-08' }],
+  elder: [{ n: '媽媽', c: 'KHH', m: '媽，生日快樂。\n這些年辛苦您了，星期天我們回家吃飯，碗我來洗。', f: '小瑜', md: '09-20' },
+    { n: 'Mom', c: 'KHH', m: 'Happy birthday, Mom.\nThank you for everything. We’ll be home for dinner on Sunday, and I’m doing the dishes.', f: 'Yu', md: '09-20' }],
+};
+const ds = Object.hasOwn(DEMOS, params.get('s')) ? params.get('s') : 'warm';
+const D = (raw && decode(raw)) || clean({ ...t(...DEMOS[ds]), s: ds });
 const DEMO = !raw;
 const PREVIEW = params.has('preview') && !DEMO;
 // 沒帶內容＝範例，整套給人看。新連結帶完整版標記（離線就能判斷）；舊連結帶通行碼，要上網再確認
@@ -98,7 +107,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const N = D.n, F = forecast(D), C = countyName(D.c);
 // 劇本台詞：{N}{C}{F}{D} 一次代入（壽星名字裡就算有 {C} 也不會被再換一次）
 const L = LINES[D.s] || LINES.warm;
-const T = (k) => t(...L[k]).replace(/\{([NCFD])\}/g, (_, x) => ({ N, C, F: D.f, D: dateText(D) })[x]);
+const fill = (s) => s.replace(/\{([NCFD])\}/g, (_, x) => ({ N, C, F: D.f, D: dateText(D) })[x]);
+const T = (k) => fill(t(...L[k]));
 // 放進 innerHTML 的台詞一律先跳脫：台詞可以代入壽星名字、署名，網址內容是不可信資料
 const H = (k) => T(k).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 if (D.s !== 'warm') document.body.classList.add('s-' + D.s);
@@ -248,13 +258,32 @@ async function ending() {
   const im = el('img'); im.src = url; im.alt = t(`${station(D)}紀念卡`, `${station(D)} keepsake card`); box.append(im);
   const row = el('div', 'row2'); const dl = el('a', 'btn', t('下載紀念卡', 'Download card')); dl.href = url; dl.download = t(`${N}的生日氣象站.png`, `${N}-birthday-station.png`);
   const again = el('button', 'btn ghost', t('再看一次', 'Watch again')); again.type = 'button'; again.addEventListener('click', () => run(0));
-  const mk = el('a', 'btn ghost', t('也幫朋友開一座', 'Make one for a friend')); mk.href = './';
+  const mk = el('a', 'btn ghost', t('也幫朋友開一座', 'Make one for a friend')); mk.href = DEMO ? `./?s=${D.s}#make` : './'; mk.target = '_top'; // 首屏的範例是內嵌的，不能在小手機裡開製作頁
   row.append(dl, again, mk); box.append(row);
 }
+// 試看結束：列出後面還有什麼，放一張用他自己填的內容做的紀念卡小圖（縮小＋「試看」字樣，不給原尺寸）
+async function thumbCard() {
+  const src = await img(await card()), c = document.createElement('canvas'); c.width = 324; c.height = 405; const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, 324, 405);
+  x.translate(162, 200); x.rotate(-.35); x.textAlign = 'center'; x.font = '900 64px "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif'; x.fillStyle = 'rgba(255,246,227,.42)'; x.fillText(t('試看', 'PREVIEW'), 0, 22, 300);
+  return c.toDataURL('image/jpeg', .85);
+}
 function lockPanel() {
-  const box = el('div', 'lock');
-  box.append(el('p', 'big', t('試看到這裡', 'End of preview')), el('p', 'sub', PREVIEW ? t('解鎖後會看到完整 7 幕、私房特報和紀念卡。', 'Unlock to see all 7 scenes, the private report and the keepsake card.') : t('這座氣象站還沒解鎖完整版，請送禮的人到製作頁輸入通行碼。', 'This station isn’t fully unlocked yet. Ask the sender to enter a pass code on the maker page.')));
-  const a = el('a', 'btn', PREVIEW ? t('去解鎖', 'Unlock') : t('我也要開一座', 'Make my own')); a.href = './'; if (PREVIEW) { a.href = './#unlock'; a.target = '_top'; }
+  const box = el('div', 'lock'), a = el('a', 'btn'); a.target = '_top';
+  if (PREVIEW) {
+    box.classList.add('more'); document.body.classList.add('locked');
+    box.append(el('p', 'big', t(`後面還有 ${L.lockList.length} 幕`, `${L.lockList.length} more scenes to go`)));
+    const row = el('div', 'rest'), ol = el('ol');
+    L.lockList.forEach((x) => ol.append(el('li', '', fill(t(...x))))); ol.append(el('li', 'gift', t('最後送一張紀念卡', 'Plus a keepsake card')));
+    const im = el('img'); im.alt = t('紀念卡縮圖', 'Keepsake card thumbnail'); im.width = 324; im.height = 405; thumbCard().then((u) => { im.src = u; });
+    row.append(im, ol); box.append(row);
+    a.textContent = t('NT$99 解鎖完整版', 'Unlock it all · NT$99'); a.href = './#unlock';
+    // 嵌在製作頁右邊時，直接捲到同一頁的第 4 步，不重新載入
+    try { if (parent !== window) a.href = parent.location.href.split('#')[0] + '#unlock'; } catch { /* 被別的網站嵌入 */ }
+  } else {
+    box.append(el('p', 'big', t('播報先到這裡', 'The broadcast pauses here')), el('p', 'sub', t('這座氣象站還沒解鎖完整版，請送禮的人到製作頁輸入通行碼。', 'This station isn’t fully unlocked yet. Ask the sender to enter a pass code on the maker page.')));
+    a.textContent = t('我也要開一座', 'Make my own'); a.href = './';
+  }
   box.append(a); setScene(''); scene.append(box); box.classList.add('fade-in');
   say('sasa_hi2', T('lockSay'));
 }
