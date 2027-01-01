@@ -37,6 +37,7 @@ h1{font:400 clamp(38px,9.4vw,68px)/1.16 var(--sign);color:#ffe9a8;text-shadow:0 
 .hint{margin:12px 0 22px;font-size:16px;font-weight:700;line-height:1.5;min-height:48px;display:grid;place-items:center;text-wrap:balance}
 .note{margin-top:20px;font-size:15px}
 .note a{font-weight:700;text-underline-offset:4px}
+.note.how{margin:0 auto 22px;max-width:34em;text-wrap:balance}
 .go{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:6px 24px;border:0;border-radius:8px;background:#fff;color:var(--ink);font-family:inherit;font-size:17px;font-weight:800;line-height:1.25;text-decoration:none;cursor:pointer;box-shadow:0 5px 0 #0005;transition:transform .28s var(--spring),box-shadow .28s var(--spring)}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #0005}

@@ -1,5 +1,5 @@
 // 開冷門尾牙題目包的銷售頁：五扇門點得開、訂單送進 Firebase（../../js/order_store.js），送不出去才改用 email。
-import './street.js?v=2';
+import './street.js?v=3';
 const $ = (id) => document.getElementById(id);
 
 // 接單開關在 index.html 最上面 <html data-orders>：wait＝只留信箱排隊，open＝照常接單
