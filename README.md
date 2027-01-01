@@ -13,7 +13,7 @@
 3D 多人合作料理，網址 https://sasa-studio.github.io/coop/bakery/ 。本機 1–4 人或 4 碼房號連線（PeerJS，主機算規則、客人送按鍵收快照；TURN 共用 `js/net_config.js`）。正本在 `sasa-game` 的 `bakery-web/`，改版從那邊複製過來。
 
 ## 沙沙生存（survive/）
-類倖存者動作遊戲，網址 https://sasa-studio.github.io/coop/survive/ 。單人；線上合作 2～4 人用 4 碼房號（或邀請連結 `#room=房號`），連線方式跟麵包坊同一套（PeerJS＋`js/net_config.js` 的 TURN）。正本在 `sasa-game` 的 `web/survive/`，圖在專案檔案區，改版從那邊複製過來。
+類倖存者動作遊戲，網址 https://sasa-studio.github.io/coop/survive/ 。單人；線上合作 2～4 人用 4 碼房號（或邀請連結 `#room=房號`），連線方式跟麵包坊同一套（PeerJS＋`js/net_config.js` 的 TURN）。正本在 `sasa-game` 的 `web/survive/`，圖在專案檔案區，改版從那邊複製過來。鏡頭、字、圖示依螢幕短邊放大 1～2 倍（`G.U`；手機維持 1 倍），畫面跑不動時 `js/pace.js` 會先收光束再降解析度。
 
 ## 沙沙好朋友格鬥（fight/，試玩版）
 網址 https://sasa-studio.github.io/coop/fight/ 。對電腦或線上 1 對 1（4 碼房號、鎖步同步，連線同一套）。正本在 `sasa-game` 的 `fight-web/`，art/ 由 `tools/copy_art.py` 產生後複製過來。
@@ -110,7 +110,8 @@
 ## 今天不放晴（nosun/，反生存玩法原型）
 網址 https://sasa-games.web.app/nosun/ 。反過來玩的生存遊戲：電腦扮演想活到天亮的沙沙、米米、石石，玩家當天氣妖怪，丟怪把他趕回家。一局最多 150 秒。原型先不給搜尋引擎收錄（`noindex`）。正本就在這裡。
 - 兩個核心：妖怪被打倒會掉寶石、餵他升級（亂丟等於幫他練功）；他升級抽三張卡時，玩家撕掉一張，那張的背面變成自己的強化。
-- 規則 `js/sim.js`（不碰畫面、固定種子可重播，主角的走位在 `think()`）；數值、三位主角的個性、卡片、台詞在 `data/game.json`（改超過 2 倍要在 PR 列出）；畫面 `js/render.js`，場地借 `survive/js/scene.js`、圖借 `survive/assets/`，改那邊的檔名會影響這裡。
+- 規則 `js/sim.js`（不碰畫面、固定種子可重播，主角的走位在 `think()`）；數值、三位主角的個性、卡片、台詞在 `data/game.json`（改超過 2 倍要在 PR 列出）；畫面 `js/render.js`，場地借 `survive/js/scene.js`、圖借 `survive/assets/`，改那邊的檔名會影響這裡。雨雲邊界、雨、由夜轉橙的天色、標題畫面在 `js/sky.js`。整個介面用 rem，電腦螢幕越大字和卡片越大（倍率在 `js/main.js` 的 `uiScale`）。
+- 第一場教學（`main.js` 的 `teach()`）：只亮水滴卡、手指帶著丟第一隻，丟下之前時間不走，再過 20 秒其他卡開放；看過就記在存檔，之後不再出現。測試 `node nosun/tests/lesson.cjs [截圖資料夾]`（手機直、橫、電腦真的點一遍）。
 - 測試：`node nosun/tests/sim_test.mjs [0-2]`（規則＋五種玩家代打，發呆一定輸、只丟便宜怪不能常贏、會看時機要能贏）；`node nosun/tests/balance.mjs 20 0`（勝率表）；`SPEED=3 node nosun/tests/play.cjs phone|small|land|desk 0`（真的開瀏覽器打一局，截圖在 /tmp）。
 - 計數代號：nosunv 進站、nosun 開始、nosunclear 趕走第三位。改 `js/`、`data/`、`style.css` 後所有 `?v=` 一起加一號。
 

@@ -114,7 +114,12 @@ table.res td:last-child{text-align:right;font-weight:700}
 #toasts{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(420px,92vw)}
 .toast{background:var(--cream);border:3px solid var(--plum);border-radius:14px;padding:6px 14px;font-size:15px;font-weight:700;box-shadow:0 4px 0 rgba(75,58,78,.6);animation:tin .3s ease-out;text-align:center}
 .toast.gold{background:#FFE9A8}
-#toasts.low{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+/* 大王在場：直拿排在血條下面，橫的畫面改放右邊空的地方；大字還在的那兩秒再往下讓 */
+@media (max-width:599px){#app.boss #toasts{top:calc(186px + env(safe-area-inset-top))}#app.bn #toasts{top:calc(24% + 98px)}#app.boss .toast:nth-last-child(n+2){display:none}}
+@media (min-width:600px){#app.boss #toasts{top:calc(84px + env(safe-area-inset-top));left:auto;right:calc(10px + env(safe-area-inset-right));transform:none;width:260px;align-items:flex-end}}
+#app.boss #toasts.low{left:50%;right:auto;transform:translateX(-50%);width:min(420px,92vw);align-items:center}
+#app #toasts.low{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+@media (max-width:430px){.wide .stickyBar{flex-wrap:nowrap;gap:6px}.wide .stickyBar .btn{padding-left:8px;padding-right:8px;font-size:16px;white-space:nowrap}}
 @keyframes tin{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
 #dlg{position:absolute;left:0;right:0;bottom:0;display:none;z-index:15;padding:0 12px calc(16px + env(safe-area-inset-bottom));justify-content:center;pointer-events:none}
 #dlg.show{display:flex}
@@ -122,16 +127,19 @@ table.res td:last-child{text-align:right;font-weight:700}
 #dlg.side{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 @media (max-width:700px){#dlg.side{padding-bottom:calc(128px + env(safe-area-inset-bottom));padding-right:12px}}
 #dlg.side .dbox{width:min(420px,100%);padding:8px 12px 8px 8px}
-#dlg.side .say{font-size:16px;min-height:0}
-#dlg.side .who{font-size:16px}
+#dlg.side .say{font-size:16px;line-height:1.3;min-height:0}
+#dlg.side .who{font-size:14px;line-height:1.2;margin:0}
+#dlg.side .dbox{padding:4px 12px 4px 5px;gap:9px;border-width:3px;border-radius:16px;background:rgba(255,248,236,.82);box-shadow:0 3px 0 rgba(75,58,78,.45)}
+#dlg.side canvas{width:38px!important;height:38px!important;border-width:2px;border-radius:11px}
 .dbox{width:min(720px,100%);background:var(--cream);border:4px solid var(--plum);border-radius:22px;padding:14px 16px 14px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 0 rgba(75,58,78,.7);cursor:pointer;position:relative;pointer-events:auto}
 .dbox .who{font-weight:700;font-size:19px;margin-bottom:4px}
 .dbox .say{font-size:18px;line-height:1.45;min-height:52px}
 .dbox .nxt{position:absolute;right:14px;bottom:6px;font-size:13px;opacity:.6}
 .dbox canvas{flex:none;background:#EAF3EE;border:3px solid var(--plum);border-radius:16px}
 .skip{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:16;pointer-events:auto}
-#banner{position:absolute;left:0;right:0;top:30%;text-align:center;z-index:9;pointer-events:none;display:none;padding:0 10px}
-#banner .in{display:inline-block;background:rgba(75,58,78,.9);color:#FFE9A8;font-size:clamp(22px,5vw,34px);font-weight:700;padding:12px 26px;border-radius:18px;border:3px solid #FFE9A8;animation:tin .3s ease-out}
+#banner{position:absolute;left:0;right:0;top:24%;text-align:center;z-index:9;pointer-events:none;display:none;padding:0 10px}
+#banner .in{display:inline-block;background:rgba(75,58,78,.9);color:#FFE9A8;font-size:clamp(22px,5vw,34px);font-weight:700;padding:12px 26px;border-radius:18px;border:3px solid #FFE9A8;animation:tin .3s ease-out,bnDim .5s cubic-bezier(.45,0,.55,1) 1.2s forwards}
+@keyframes bnDim{to{opacity:.5}}
 #banner .sub{display:block;font-size:16px;color:#fff;margin-top:4px}
 #modal{z-index:30}
 .stageTile{background:#fff;border:3px solid var(--plum);border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:4px;cursor:pointer;text-align:left;position:relative}
@@ -147,6 +155,9 @@ table.res td:last-child{text-align:right;font-weight:700}
 .build .it{display:flex;align-items:center;gap:4px;background:#fff;border:2px solid var(--plum);border-radius:12px;padding:2px 8px 2px 2px;font-size:14px}
 .stickyBar{position:sticky;bottom:-18px;background:var(--cream);padding:10px 0 4px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 /* 暫停、設定：主要按鈕（繼續、完成）固定在卡片下緣，上面的開關自己捲；電腦上跟原本一樣上下疊滿版 */
+#app:has(.panel.wide) #netChip{visibility:hidden} /* 連線小標會壓到結算的「主選單」 */
+.wide .stickyBar{margin-top:14px}
+.wide .stickyBar::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:20px;background:linear-gradient(rgba(255,248,236,0),var(--cream));pointer-events:none}
 .stickyBar.stack{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
 /* 手機橫拿（矮螢幕）主畫面：按鈕改一排三個、招牌縮小，全部功能都點得到（12/19 稽查：844×390 下面四顆鈕被切掉、不能捲） */
 @media (max-height:500px) and (orientation:landscape){
@@ -229,6 +240,40 @@ table.res td:last-child{text-align:right;font-weight:700}
  #screen.title .ttlL .bubble{margin-top:6px;margin-bottom:0;padding:2px 10px 2px 4px;font-size:13px}
  #screen.title .topbar{left:14px;right:14px}
  #screen.title .topbar{top:calc(4px + env(safe-area-inset-top))}
+}
+/* 大螢幕：面板、提示、按鈕跟鏡頭同一個倍率放大（--u 由 resize 設，手機是 1） */
+#screen,#modal,#dlg,#banner,#toasts,#btnPause,#netChip{zoom:var(--u,1)}
+.pick{width:min(820px,100%);max-height:100%;overflow:auto;padding:4px}
+.panel.wide{max-width:var(--w)}
+.two h3.wd{display:none}.two td:last-child{white-space:nowrap}
+/* 電腦（橫的、夠高）：升級卡與結算是每 20 秒看一次的畫面，字要大 */
+@media (min-width:900px) and (min-height:560px) and (orientation:landscape){
+ .pick{width:min(920px,100%);padding:16px 10px 12px}
+ .pick .lvtitle{font-size:38px}.pick .hint{font-size:17px;opacity:.9}
+ .pick .card{width:278px;min-height:226px;padding:16px 14px;gap:8px}
+ .card .nm{font-size:23px}.card .lv{font-size:16px}.card .ds{font-size:18px}.card .hint2{font-size:16px;opacity:.85}
+ .card .badge{font-size:16px}.card .key{font-size:16px;opacity:.6}
+ .panel.wide{max-width:760px}
+ .two{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;margin-top:8px}.two h3,.two h3.wd{display:block;margin:2px 0 4px}
+ .wide table.res{font-size:18px}.wide .bubble{font-size:18px}.wide .hint{font-size:16px;opacity:.85}.wide .build{gap:8px}.wide .build .it{font-size:17px;padding:4px 11px 4px 4px}
+ .wide .sets{display:grid;grid-template-columns:1fr 1fr}
+ .wide table.res td{padding:3px 4px}.wide table.res tr{line-height:1.25}.wide .bubble{margin-bottom:8px;padding-top:4px;padding-bottom:4px}.wide .bubble canvas{width:44px;height:44px}
+ .dmg tbody{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}.dmg tr{display:flex;justify-content:space-between}.dmg td:first-child{flex:1}
+}
+/* 手機橫拿：場內提示改成上緣一條（36px 以內），不蓋主角；暫停的開關排兩欄 */
+@media (max-height:500px) and (orientation:landscape){
+ #banner{top:calc(86px + env(safe-area-inset-top))}
+ #banner .in{display:inline-flex;align-items:center;gap:10px;font-size:17px;line-height:1.2;padding:5px 16px;border-width:2px;border-radius:12px;max-height:36px;white-space:nowrap}
+ #banner .sub{display:inline;font-size:14px;margin:0}
+ #toasts .toast{font-size:14px;padding:3px 12px;border-width:2px}
+ #app.bn #toasts:not(.low){top:calc(126px + env(safe-area-inset-top))}
+ #app.boss .toast:nth-last-child(n+2){display:none} #app.boss #toasts:not(.low){top:calc(84px + env(safe-area-inset-top));width:176px}
+ .panel.wide{max-width:740px;padding:10px 14px}
+ .col.sets{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+ .wide .toggle{min-height:42px;padding:2px 4px 2px 12px;border-width:2px}.wide .toggle .btn{min-height:36px;padding:4px 10px;font-size:16px;box-shadow:0 2px 0 var(--plum)}
+ .wide h2{margin-bottom:4px}.wide .build{gap:4px 6px}.wide .build .it{font-size:14px;padding:0 7px 0 1px}.wide .hint{margin:4px 0 !important}
+ .wide .bubble{margin-bottom:6px;padding:2px 12px 2px 6px;font-size:15px}.wide .bubble canvas{max-height:38px;width:auto !important}
+ .two{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}.two h3,.two h3.wd{display:block;margin:0 0 2px;font-size:16px}.wide table.res{font-size:14px}.wide table.res td{padding:2px 4px}
 }
 </style>
 </head>
@@ -496,7 +541,7 @@ const CFG = {
     { id: 'shop10', name: '勤奮練習', desc: '購買 10 次永久升級' },
     { id: 'nohit', name: '毫髮無傷', desc: '連續 60 秒沒有受傷（開局 1 分鐘後）' },
     { id: 'thief5', name: '保護橡實', desc: '單局擊敗 5 隻小獼猴' },
-    { id: 'xmas', name: '平安夜守護者', desc: '在平安夜大決戰打退寒流大王（12/31 前的限時活動），聖誕帽可以一直戴' },
+    { id: 'xmas', name: '平安夜守護者', desc: '在 2026 年的平安夜大決戰打退了寒流大王（限時活動，已結束），聖誕帽可以一直戴' },
   ],
 };
 // 對話
@@ -780,7 +825,7 @@ function drawEnemyShape(c, type, r, t) {
 // 精靈貼圖快取（含受擊白色版）
 const SPR = {};
 function makeSprite(type, r, elite) {
-  const SS = 2, pad = r * 0.9 + 4, size = Math.ceil((r + pad) * 2 * SS);
+  const SS = G.ss, pad = r * 0.9 + 4, size = Math.ceil((r + pad) * 2 * SS);
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d');
   c.translate(size / 2, size / 2); c.scale(SS, SS); if (!artDraw(c, (elite ? 'elite_' : 'enemy_') + type, 0, 0, r * 2.3)) drawEnemyShape(c, type, r, 0);
   const wv = document.createElement('canvas'); wv.width = wv.height = size; const w = wv.getContext('2d');
@@ -856,7 +901,7 @@ function drawChest(c, s, t) {
 }
 // 角色頭像畫在獨立 canvas 上
 function paintPortrait(cv, id, opts) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1); const sz = +cv.dataset.s || 64; const hh = +cv.dataset.h || sz;
+  const dpr = Math.min(3, (window.devicePixelRatio || 1) * G.U); const sz = +cv.dataset.s || 64; const hh = +cv.dataset.h || sz;
   const w = cv.width = Math.round(sz * dpr), h = cv.height = Math.round(hh * dpr); cv.style.width = sz + 'px'; cv.style.height = hh + 'px';
   const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
   if (id === 'acornc') id = ART.imgs.pickup_acorn ? 'pickup_acorn' : 'acorn';
@@ -866,7 +911,7 @@ function paintPortrait(cv, id, opts) {
   c.save(); c.translate(w / 2, CHAR_DRAW[id] ? h * 0.58 : h / 2); const s = Math.min(w, h);
   const scaleFor = { sasa: 0.28, mimi: 0.3, guadi: 0.27, shaishai: 0.24, shishi: 0.26, hulu: 0.27, gaga: 0.25, monkey: 0.27 };
   if (CHAR_DRAW[id]) { if (id === 'gaga') c.translate(s * 0.12, 0); if (id === 'shishi') c.translate(s * 0.08, 0); CHAR_DRAW[id](c, s * (scaleFor[id] || 0.27), Object.assign({ t: 0.3 }, opts || {})); }
-  else if (CFG.enemies[id]) drawEnemyShape(c, id, s * 0.3, 0);
+  else if (CFG.enemies[id] && !CFG.weapons[id]) drawEnemyShape(c, id, s * 0.3, 0); // 「霜晶迴旋」的代號跟寒流大王一樣是 frost，武器優先，不然卡片上沒有圖
   else drawIcon(c, id, s * 0.8);
   c.restore();
 }
@@ -1090,16 +1135,22 @@ const Snd = {
 // 全域狀態、畫布
 // =====================================================================
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-const G = { state: 'menu', W: 800, H: 600, dpr: 1, Z: 1, timeScale: 1, god: false, botIn: null, autoPick: false, acc: 0, menuT: 0, shake: 0, touch: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), // 手機、平板一開始就算觸控：衝刺鈕從第一秒就在，不會先跳出鍵盤說明
+const G = { state: 'menu', W: 800, H: 600, dpr: 1, Z: 1, U: 1, q: 1, ss: 2, tier: 0, slots: [], timeScale: 1, god: false, botIn: null, autoPick: false, acc: 0, menuT: 0, shake: 0, touch: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), // 手機、平板一開始就算觸控：衝刺鈕從第一秒就在，不會先跳出鍵盤說明
    cam: { x: 0, y: 0 },
   perf: [], cards: [], flash: 0, slowmo: 0, lastFrameMs: 0, hudCache: {} };
 let run = null;
 const STEP = 1 / 60;
 function resize() {
   G.W = Math.max(200, window.innerWidth); G.H = Math.max(200, window.innerHeight);
-  G.dpr = Math.min(2, window.devicePixelRatio || 1);
+  G.dpr = Math.min(2, window.devicePixelRatio || 1) * G.q;
   cv.width = Math.round(G.W * G.dpr); cv.height = Math.round(G.H * G.dpr);
-  G.Z = Math.max(0.62, Math.min(1.35, Math.sqrt(G.W * G.H) / 800));
+  // 大螢幕倍率：以 720 高為準（手機一律 1）。鏡頭、場內介面、面板都跟著它放大，角色在哪種螢幕都佔畫面高約 7%；
+  // 看得到的範圍因此跟 720 高的螢幕差不多，不會螢幕越大看得越遠（怪物生成、回收都用 viewHalf 算，會自己跟著變）
+  G.U = clamp(Math.min(G.W, G.H) / 720, 1, 2);
+  G.Z = Math.max(0.62, Math.min(1.35, Math.sqrt(G.W * G.H) / 800)) * G.U;
+  G.short = G.H < 500 && G.W > G.H;
+  document.getElementById('app').style.setProperty('--u', G.U.toFixed(3));
+  const ss = clamp(Math.ceil(G.Z * G.dpr), 2, 4); if (ss !== G.ss) { G.ss = ss; for (const k in SPR) delete SPR[k]; GEMSPR.length = 0; }
   chunkCache.clear();
 }
 // =====================================================================
@@ -1133,6 +1184,7 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (er) { }
 });
 cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { G.mx = e.clientX; G.my = e.clientY; }
   if (e.pointerId !== joy.id) return;
   let dx = e.clientX - joy.bx, dy = e.clientY - joy.by; const d = Math.hypot(dx, dy), R = 52;
   if (d > R) { dx = dx / d * R; dy = dy / d * R; }
@@ -1165,7 +1217,7 @@ function syncToasts() {
   const t = document.getElementById('toasts'), scr = document.getElementById('screen'); if (!t) return;
   const bar = G.state === 'results' && scr ? scr.querySelector('.stickyBar') : null;
   t.classList.toggle('low', G.state !== 'play');
-  t.style.bottom = bar ? Math.round(window.innerHeight - bar.getBoundingClientRect().top + 8) + 'px' : '';
+  t.style.bottom = bar ? Math.round((window.innerHeight - vrect(bar).top) / G.U + 8) + 'px' : '';
 }
 // =====================================================================
 // 工具
@@ -2184,19 +2236,19 @@ function drawBG(c, stage, camx, camy, hw, hh, t) {
     for (const g of glowList) { c.globalAlpha = g.a ? g.a * (1 + 0.22 * Math.sin(t * 1.7 + g.ph)) : 0.22 + 0.14 * Math.sin(t * 1.7 + g.ph); const s = tintGlow(g.col); c.drawImage(s, g.x - g.r, g.y - g.r, g.r * 2, g.r * 2); }
     c.restore();
   }
-  if (fancy) SCN.drawProps(c, seen, t, run && G.state !== 'menu' ? run.players.filter(P => !P.gone) : [], chunkRes() >= 1.5 ? 2 : 1.35, [camx - hw, camy - hh, camx + hw, camy + hh]);
+  if (fancy) SCN.drawProps(c, seen, t, run && G.state !== 'menu' ? run.players.filter(P => !P.gone) : [], G.Z * G.dpr > 2.4 ? 3 : chunkRes() >= 1.5 ? 2 : 1.35, [camx - hw, camy - hh, camx + hw, camy + hh]);
 }
 // 小圖快取
 const ICONC = {};
 function iconCanvas(id, size) {
-  const k = id + '@' + size + '@' + G.dpr; if (ICONC[k]) return ICONC[k];
-  const cvs = document.createElement('canvas'); const px = Math.ceil(size * G.dpr); cvs.width = cvs.height = px; const c = cvs.getContext('2d');
-  c.scale(G.dpr, G.dpr); c.translate(size / 2, size / 2); drawIcon(c, id, size * 0.9); return ICONC[k] = cvs;
+  const res = G.dpr * G.U, k = id + '@' + size + '@' + res; if (ICONC[k]) return ICONC[k];
+  const cvs = document.createElement('canvas'); const px = Math.ceil(size * res); cvs.width = cvs.height = px; const c = cvs.getContext('2d');
+  c.scale(res, res); c.translate(size / 2, size / 2); drawIcon(c, id, size * 0.9); return ICONC[k] = cvs;
 }
 const GEMSPR = [];
 function gemSprite(tier) {
   if (GEMSPR[tier]) return GEMSPR[tier]; const s = [8.6, 11, 14][tier], col = ['#7FE0E8', '#8EE08E', '#F4A7D2'][tier];
-  const cvs = document.createElement('canvas'); const px = Math.ceil((s * 2 + 6) * 2); cvs.width = cvs.height = px; const c = cvs.getContext('2d'); c.scale(2, 2); c.translate(s + 3, s + 3);
+  const cvs = document.createElement('canvas'); const px = Math.ceil((s * 2 + 6) * G.ss); cvs.width = cvs.height = px; const c = cvs.getContext('2d'); c.scale(G.ss, G.ss); c.translate(s + 3, s + 3);
   if (artDraw(c, 'pickup_gem' + (tier + 1), 0, 0, s * 2 + 4) && (tier || (c.globalCompositeOperation = 'source-atop', c.fillStyle = 'rgba(30,236,255,.42)', c.beginPath(), c.moveTo(0, -s * 0.76), c.lineTo(s * 0.56, 0), c.lineTo(0, s * 0.76), c.lineTo(-s * 0.56, 0), c.fill(), 1))) return GEMSPR[tier] = { cv: cvs, half: s + 3 };
   c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.75, 0); c.lineTo(0, s); c.lineTo(-s * 0.75, 0); c.closePath(); fillStroke(c, col, 1.6);
   c.beginPath(); c.moveTo(0, -s); c.lineTo(-s * 0.75, 0); c.lineTo(0, 0); c.closePath(); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill();
@@ -2276,12 +2328,12 @@ function drawGame(c, dtReal) {
   c.globalAlpha = 1;
   // 螢幕空間
   c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
-  if (SCN) SCN.airLight(c, run.stage, G.W, G.H, t);
+  if (SCN && !G.tier) SCN.airLight(c, run.stage, G.W, G.H, t);
   drawWeather(c, dtReal);
   drawOffscreenArrows(c, camx, camy);
   if (G.hurtFlash > 0) { c.fillStyle = `rgba(217,83,79,${G.hurtFlash * 0.8})`; vignette(c, '217,83,79', G.hurtFlash * 1.6); }
   const hpf = p.hp / p.stats.maxHp; if (hpf < 0.3 && !run.ended && !p.down) vignette(c, '217,83,79', (0.3 - hpf) * 1.4 * (0.7 + 0.3 * Math.sin(t * 6)));
-  if (p.down && !run.ended) { c.fillStyle = 'rgba(40,26,44,.35)'; c.fillRect(0, 0, G.W, G.H); hudText(c, '你倒下了！隊友站到你身上 ' + CFG.coop.reviveTime + ' 秒就能復活', G.W / 2, G.H * 0.68, G.W < 600 ? 16 : 20, '#F8CFCB', 'center'); }
+  if (p.down && !run.ended) { c.fillStyle = 'rgba(40,26,44,.35)'; c.fillRect(0, 0, G.W, G.H); hudText(c, '你倒下了！隊友站到你身上 ' + CFG.coop.reviveTime + ' 秒就能復活', G.W / 2, G.H * 0.68, (G.W < 600 ? 16 : 20) * G.U, '#F8CFCB', 'center'); }
   if (G.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, G.flash)})`; c.fillRect(0, 0, G.W, G.H); }
   drawHUD(c);
   if (run.cut) drawCut(c, run.cut);
@@ -2597,16 +2649,17 @@ function drawOffscreenArrows(c, camx, camy) {
   for (const P of run.players) if (P.down && !P.gone && P !== run.p) list.push([P, '#8EE08E', '救 ' + nameOf(P)]); // 倒下的隊友在畫面外：綠箭頭帶路
   for (const [o, col, tag] of list) {
     const sx = G.W / 2 + (o.x - camx) * G.Z, sy = G.H / 2 + (o.y - camy) * G.Z; if (sx > 0 && sx < G.W && sy > 0 && sy < G.H) continue;
-    const a = Math.atan2(sy - G.H / 2, sx - G.W / 2), m = 34; const x = clamp(sx, m, G.W - m), y = clamp(sy, m + 70, G.H - m);
-    c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(14, 0); c.lineTo(-8, -10); c.lineTo(-8, 10); c.closePath(); fillStroke(c, col, 3); c.restore();
-    if (tag) hudText(c, tag, clamp(x - Math.cos(a) * 46, 60, G.W - 60), y - Math.sin(a) * 30, 15, '#C9F5C0', 'center');
+    const a = Math.atan2(sy - G.H / 2, sx - G.W / 2), u = G.U, m = 34 * u; const x = clamp(sx, m, G.W - m), y = clamp(sy, m + 70 * u, G.H - m);
+    c.save(); c.translate(x, y); c.rotate(a); c.scale(u, u); c.beginPath(); c.moveTo(14, 0); c.lineTo(-8, -10); c.lineTo(-8, 10); c.closePath(); fillStroke(c, col, 3); c.restore();
+    if (tag) hudText(c, tag, clamp(x - Math.cos(a) * 46 * u, 60 * u, G.W - 60 * u), y - Math.sin(a) * 30 * u, 15 * u, '#C9F5C0', 'center');
   }
 }
 function hudText(c, s, x, y, size, col, align) {
   c.font = `bold ${size}px ${FONT}`; c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = Math.max(3, size * 0.22); c.strokeStyle = PLUM; c.strokeText(s, x, y); c.fillStyle = col || '#fff'; c.fillText(s, x, y);
 }
 function drawHUD(c) {
-  const W = G.W, p = run.p, small = W < 600;
+  const U = G.U, W = G.W / U, H = G.H / U, p = run.p, small = G.W < 600;
+  c.save(); c.scale(U, U);
   const pill = (x, y, w, h) => { c.fillStyle = 'rgba(30,22,46,.62)'; rrect(c, x, y, w, h, h / 2); c.fill(); c.strokeStyle = 'rgba(255,240,214,.5)'; c.lineWidth = 1.5; c.stroke(); };
   // 經驗條：滿的那頭有亮點，快升級時整條會呼吸
   const need = CFG.xpNeed(run.lvl), f = Math.min(1, run.xp / need), bx0 = 74, bw0 = W - bx0 - (small ? 66 : 76), xw = Math.max(9, bw0 * f);
@@ -2616,18 +2669,23 @@ function drawHUD(c) {
   c.fillStyle = '#FFE08A'; c.beginPath(); c.arc(36, 30, 24, 0, TAU); c.fill(); c.strokeStyle = PLUM; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#FFF6D2'; c.lineWidth = 2; c.beginPath(); c.arc(36, 30, 20.5, 3.4, 5.4); c.stroke();
   c.fillStyle = PLUM; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold 11px ${FONT}`; c.fillText('等級', 36, 19); c.font = `bold ${run.lvl > 99 ? 17 : 21}px ${FONT}`; c.fillText(run.lvl, 36, 36);
   // 時間與擊敗數
-  const cw = small ? 104 : 124; pill(W / 2 - cw / 2, 32, cw, 50); hudText(c, fmtTime(run.time), W / 2, 50, small ? 23 : 26, '#fff', 'center');
-  c.font = `bold 13px ${FONT}`; c.fillStyle = '#F6E3C4'; c.fillText('擊敗 ' + run.kills, W / 2, 71);
+  // 手機橫拿選卡、開寶箱、結算時先收起來，不跟「升級！」標題疊在一起
+  if (!G.short || (G.state === 'play' && UI.coopCards == null)) {
+    const cw = small ? 104 : 124; pill(W / 2 - cw / 2, 32, cw, 50); hudText(c, fmtTime(run.time), W / 2, 50, small ? 23 : 26, '#fff', 'center');
+    c.font = `bold 13px ${FONT}`; c.fillStyle = '#F6E3C4'; c.fillText('擊敗 ' + run.kills, W / 2, 71);
+  }
   // 橡實
   c.font = `bold 17px ${FONT}`; const aw = 40 + c.measureText(run.acorns).width, ax = W - (small ? 66 : 76) - aw + 3; pill(ax, 32, aw, 28); c.save(); c.translate(ax + 16, 46); drawAcorn(c, 8.5, 2); c.restore(); c.font = `bold 17px ${FONT}`; c.fillStyle = '#FFE9A8'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(run.acorns, ax + 29, 47);
   // 武器/被動圖示
-  let x = 10, y = 62; const sz = small ? 26 : 32;
-  for (const w of run.weapons) { drawSlot(c, w.id, x, y, sz, w.evo ? 6 : w.lvl, w.evo); x += sz + 5; }
-  x = 10; y += sz + 7; const ps = sz - 5;
-  for (const id in run.passives) { drawSlot(c, id, x, y, ps, run.passives[id], false); x += ps + 4; }
+  let x = 10, y = 62; const sz = small ? 26 : 32, ps = small || G.short ? sz - 5 : sz, slots = G.slots; slots.length = 0;
+  // 手機直拿：第一排只放四個，第五個起跟道具排第二排，才不會壓到中間的計時
+  run.weapons.forEach((w, i) => { if (small && i === 4) { x = 10; y += sz + 5; } const z = small && i > 3 ? ps : sz; drawSlot(c, w.id, x, y, z, w.evo ? 6 : w.lvl, w.evo); slots.push([x, y, z, w.evo ? CFG.weapons[w.id].evoName + '（已進化）' : CFG.weapons[w.id].name + '　Lv ' + w.lvl]); x += z + (small ? 4 : 5); });
+  if (!small || run.weapons.length < 5) { x = 10; y += sz + 7; }
+  for (const id in run.passives) { drawSlot(c, id, x, y, ps, run.passives[id], false); slots.push([x, y, ps, CFG.passives[id].name + '　Lv ' + run.passives[id]]); x += ps + 4; }
   // 頭目血條
   const b = (run.boss && !run.boss.dead) ? run.boss : (run.mid && !run.mid.dead) ? run.mid : null;
-  if (b) {
+  if (!!b !== !!G.bossOn) { G.bossOn = !!b; $('app').classList.toggle('boss', !!b); } // 提示條讓到血條下面
+  if (b && !(G.short && G.bannerOn)) { // 手機橫拿：提示橫條出來的那兩秒借用王血條的位置
     const bw = Math.min(440, W - 96), bx = (W - bw) / 2 + 16, by = small ? 134 : 100; const def = CFG.enemies[b.type];
     c.fillStyle = PLUM; rrect(c, bx - 3, by - 3, bw + 6, 20, 9); c.fill(); c.fillStyle = '#3B2D3E'; rrect(c, bx, by, bw, 14, 7); c.fill();
     const now = performance.now(), hdt = Math.min(0.05, ((now - (b._hudAt || now)) / 1000)), frac = Math.max(0, b.hp / b.maxHp);
@@ -2652,7 +2710,13 @@ function drawHUD(c) {
     hudText(c, def.name, W / 2, by + 30, 16, '#FFE9A8', 'center');
   }
   // 桌機提示
-  if (!G.touch && run.time < 12) hudText(c, 'WASD／方向鍵移動　空白鍵衝刺　' + (run.st.dome ? 'E 放晴結界　' : '') + 'Esc 暫停', W / 2, G.H - 24, 15, '#fff', 'center');
+  if (!G.touch && run.time < 11) { c.globalAlpha = 1 - Ease.inOutCubic(run.time - 10); hudText(c, 'WASD／方向鍵移動　空白鍵衝刺　' + (run.st.dome ? 'E 放晴結界　' : '') + 'Esc 暫停', W / 2, H - 28, 17, '#fff', 'center'); c.globalAlpha = 1; }
+  // 滑鼠移到招式圖示上：名稱與等級
+  if (!G.touch && G.mx != null && G.state === 'play') for (const [sx, sy, sz2, name] of slots) {
+    const mx = G.mx / U, my = G.my / U; if (mx < sx || my < sy || mx > sx + sz2 || my > sy + sz2) continue;
+    c.font = `bold 16px ${FONT}`; const tw = c.measureText(name).width + 24, ty = y + ps + 10; c.fillStyle = '#FFF8EE'; rrect(c, sx, ty, tw, 32, 11); c.fill(); c.strokeStyle = PLUM; c.lineWidth = 2.5; c.stroke(); c.fillStyle = PLUM; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(name, sx + 12, ty + 17); break;
+  }
+  c.restore();
   // 觸控衝刺按鈕狀態
   const cdOn = p.dashCd > 0; if (btnDash._cd !== cdOn) { btnDash._cd = cdOn; btnDash.classList.toggle('cd', cdOn); }
   if (btnDome && run.st.dome) { const v = Math.floor(run.moon * 100); if (btnDome._v !== v) { btnDome._v = v; btnDome.style.setProperty('--p', v); btnDome.classList.toggle('ready', v >= 100); } }
@@ -2665,10 +2729,11 @@ function drawSlot(c, id, x, y, sz, lv, evo) {
 // 主選單背景：微光菇森與角色散步
 const menuWalkers = [];
 // 標題大圖的角色站哪裡：讓開招牌和選單（寬螢幕選單在右、直拿選單在下）
+function vrect(el) { const r = el.getBoundingClientRect(), f = screenEl.getBoundingClientRect().width, k = f > 0 ? G.W / f : 1; return { left: r.left * k, right: r.right * k, top: r.top * k, bottom: r.bottom * k }; }
 function titleBox() {
   const a = document.querySelector('#screen.title .ttlL'), b = document.querySelector('#screen.title .ttlR'), W = G.W, H = G.H;
   if (!a || !b) return { cx: W / 2, foot: H * 0.86, w: Math.min(W * 0.8, 640), h: Math.min(H * 0.3, 210) };
-  const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), side = B.left > W * 0.42, x0 = 14, x1 = side ? B.left - 14 : W - 14, bot = side ? H - Math.max(24, H * 0.075) : B.top - 14;
+  const A = vrect(a), B = vrect(b), side = B.left > W * 0.42, x0 = 14, x1 = side ? B.left - 14 : W - 14, bot = side ? H - Math.max(24, H * 0.075) : B.top - 14;
   const h = Math.max(60, Math.min((bot - A.bottom) * 0.86, (x1 - x0) * 0.44, 270)), w = Math.min(x1 - x0, h * 2.5);
   return { cx: (x0 + x1) / 2, foot: bot - h * 0.06, w, h };
 }
@@ -3018,7 +3083,7 @@ const Net = {
     const members = ids.map(u => ({ uid: u, char: u === this.uid ? UI.sel.char : co.members[u].char, meta: u === this.uid ? null : co.members[u].meta }));
     save.lastStage = co.stage; writeSave();
     newRun(UI.sel.char, co.stage, { members, localUid: this.uid });
-    hideScreen(); hideModal(); G.state = 'play'; showPlayButtons(); toastsEl.innerHTML = '';
+    hideScreen(); hideModal(); G.state = 'play'; showPlayButtons(); toastsEl.innerHTML = ''; toastQ.length = 0;
     banner(CFG.stages[co.stage].name + '（合作 ' + members.length + ' 人）', '隊友倒下時，站到他身上 ' + CFG.coop.reviveTime + ' 秒就能復活');
     this.broadcastLobby();
   },
@@ -3135,7 +3200,7 @@ function makeClientRun(d, co) {
     char: co.char, ch: CFG.chars[co.char], weapons: [], passives: {}, trait: 1, lvl: 1, xp: 0, stats: { maxHp: 100, area: 1, amount: 0, dashCd: 2 }, rerolls: 0, revives: 0, pending: 0, chestQ: [],
     emap: new Map(), fxSeen: new Set(), evSeen: 0, pn: 1, netEv: [],
   };
-  G.state = 'play'; G.cam.x = 0; G.cam.y = 0; hideScreen(); showPlayButtons(); toastsEl.innerHTML = '';
+  G.state = 'play'; G.cam.x = 0; G.cam.y = 0; hideScreen(); showPlayButtons(); toastsEl.innerHTML = ''; toastQ.length = 0;
   banner(CFG.stages[st].name + '（合作）', '隊友倒下時，站到他身上 ' + CFG.coop.reviveTime + ' 秒就能復活');
 }
 function parseWeapons(str, old) {
@@ -3276,7 +3341,7 @@ function autoChest(n) {
 function showCoopCards(seq) {
   UI.coopCards = seq;
   const cards = G.cards.map((o, i) => { const c = cardInfo(o); return `<div class="card ${c.cls}" data-act="ccard" data-arg="${i}">${c.badge ? `<span class="badge">${c.badge}</span>` : ''}<span class="key">${i + 1}</span>${portrait(c.icon, 56)}<div class="txt"><div class="nm">${esc(c.name)}</div><div class="lv">${esc(c.lv)}</div><div class="ds">${esc(c.desc)}</div>${c.hint ? `<div class="hint2">${esc(c.hint)}</div>` : ''}</div></div>`; }).join('');
-  show(screenEl, `<div style="width:min(820px,100%);max-height:100%;overflow:auto;padding:4px"><div class="lvtitle">升級！</div><div class="hint" style="color:#fff;margin:0 0 6px">世界不會暫停：選擇時你短暫無敵（${CFG.coop.chooseTime} 秒內沒選會自動選）</div><div class="cards">${cards}</div></div>`, 'coopdim');
+  show(screenEl, `<div class="pick"><div class="lvtitle">升級！</div><div class="hint" style="color:#fff;margin:0 0 6px">世界不會暫停：選擇時你短暫無敵（${CFG.coop.chooseTime} 秒內沒選會自動選）</div><div class="cards">${cards}</div></div>`, 'coopdim');
 }
 function hideCoopCards() { if (UI.coopCards != null) { UI.coopCards = null; if (screenEl.className.includes('coopdim')) hideScreen(); } }
 function coopPickCard(i) {
@@ -3381,11 +3446,11 @@ function drawScene(c, w, h) {
   c.fillStyle = '#fff'; for (let i = 0; i < 34; i++) { c.globalAlpha = 0.6 + rnd() * 0.4; c.beginPath(); c.arc(rnd() * w, rnd() * h, (0.45 + rnd() * 0.75) * u, 0, TAU); c.fill(); } c.globalAlpha = 1;
 }
 function paintScene(cv) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1), w = +cv.dataset.w || 520, h = +cv.dataset.h || 200;
+  const dpr = Math.min(3, (window.devicePixelRatio || 1) * G.U), w = +cv.dataset.w || 520, h = +cv.dataset.h || 200;
   cv.width = w * dpr; cv.height = h * dpr; cv.style.aspectRatio = w + '/' + h; const c = cv.getContext('2d'); c.scale(dpr, dpr); drawScene(c, w, h);
 }
 function paintStage(cv, stage) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1), w = +cv.dataset.w || 240, h = +cv.dataset.h || 100;
+  const dpr = Math.min(3, (window.devicePixelRatio || 1) * G.U), w = +cv.dataset.w || 240, h = +cv.dataset.h || 100;
   if (stage === 'xmas') { cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; paintScene(cv); return; }
   cv.width = w * dpr; cv.height = h * dpr; cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; cv.style.aspectRatio = w + '/' + h; cv.style.height = 'auto';
   const c = cv.getContext('2d'); c.scale(dpr, dpr);
@@ -3405,18 +3470,26 @@ function paintStage(cv, stage) {
   if (stage === 'roof') { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(i * 37 % w, i * 23 % h); c.lineTo(i * 37 % w + 30, i * 23 % h + 8); c.stroke(); } }
   c.save(); c.translate(w * 0.28, h * 0.55); CHAR_DRAW[UI.sel.char || 'sasa'](c, 18, { t: 0.2 }); c.restore();
 }
-function show(el, html, cls) { if (el === screenEl) { screenEl.dataset.scr = ''; $('banner').style.display = 'none'; toastsEl.classList.add('low'); if (!UI.dlgBlocking) { clearTimeout(UI.talkTimer); dlgEl.className = ''; dlgEl.innerHTML = ''; } } el.className = 'overlay show ' + (cls || ''); el.innerHTML = html; hydrate(el); el.scrollTop = 0; }
+function show(el, html, cls) { if (el === screenEl) { screenEl.dataset.scr = ''; hideBanner(); toastsEl.classList.add('low'); if (!UI.dlgBlocking) { clearTimeout(UI.talkTimer); dlgEl.className = ''; dlgEl.innerHTML = ''; } } el.className = 'overlay show ' + (cls || ''); el.innerHTML = html; hydrate(el); el.scrollTop = 0; }
 function hideScreen() { screenEl.className = 'overlay'; screenEl.innerHTML = ''; syncToasts(); }
 function hideModal() { modalEl.className = 'overlay dim'; modalEl.innerHTML = ''; }
 function toast(msg, gold) {
   if (G.state === 'menu' && !gold) return;
+  // 手機的大王戰：大字收起來之後才出提示，一次一條，不然會疊在主角身上
+  if (G.state === 'play' && Math.min(window.innerWidth, window.innerHeight) < 600 && (G.bossOn || G.bannerOn)) { toastQ.push([msg, gold]); if (toastQ.length > 3) toastQ.splice(Math.max(0, toastQ.findIndex(q => !q[1])), 1); pumpToast(); return; }
+  putToast(msg, gold, 2600);
+}
+const toastQ = []; let toastBusy = 0;
+function pumpToast() { if (toastBusy || G.bannerOn || !toastQ.length) return; const q = toastQ.shift(); putToast(q[0], q[1], 1500); toastBusy = setTimeout(() => { toastBusy = 0; pumpToast(); }, 1550); }
+function putToast(msg, gold, ms) {
   syncToasts();
   const d = document.createElement('div'); d.className = 'toast' + (gold ? ' gold' : ''); d.textContent = msg; toastsEl.appendChild(d);
   while (toastsEl.children.length > 3) toastsEl.removeChild(toastsEl.firstChild);
-  setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, 2600);
+  setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, ms);
 }
 let bannerTimer = 0;
-function banner(t, sub) { if (run && run.coop && !run.client && !run.ended) netEvent('banner', t, sub); $('bannerT').textContent = t; $('bannerS').textContent = sub || ''; const b = $('banner'); b.style.display = 'block'; b.firstElementChild.style.animation = 'none'; void b.offsetWidth; b.firstElementChild.style.animation = ''; clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.style.display = 'none'; }, 2400); }
+function banner(t, sub) { if (run && run.coop && !run.client && !run.ended) netEvent('banner', t, sub); $('bannerT').textContent = t; $('bannerS').textContent = sub || ''; const b = $('banner'); b.style.display = 'block'; b.firstElementChild.style.animation = 'none'; void b.offsetWidth; b.firstElementChild.style.animation = ''; G.bannerOn = true; $('app').classList.add('bn'); clearTimeout(bannerTimer); bannerTimer = setTimeout(hideBanner, 2400); }
+function hideBanner() { $('banner').style.display = 'none'; G.bannerOn = false; $('app').classList.remove('bn'); pumpToast(); }
 function unlockAch(id) {
   if (run && run.p && run.p.remote) return;
   if (save.ach[id]) return; const a = CFG.achievements.find(x => x.id === id); if (!a) return;
@@ -3591,7 +3664,7 @@ function goHelp() {
 function startRun(charId, stageId) {
   charId = charId || UI.sel.char; stageId = stageId || UI.sel.stage;
   save.lastChar = charId; save.lastStage = stageId; writeSave();
-  newRun(charId, stageId); hideScreen(); hideModal(); G.state = 'play'; showPlayButtons(); toastsEl.innerHTML = '';
+  newRun(charId, stageId); hideScreen(); hideModal(); G.state = 'play'; showPlayButtons(); toastsEl.innerHTML = ''; toastQ.length = 0;
   banner(CFG.stages[stageId].name, CFG.stages[stageId].event ? '打倒天氣妖怪，集滿月光張開放晴結界' : CFG.stages[stageId].mod);
   setTimeout(() => { if (run && G.state === 'play' && run.time < 5) talk(charId, run.st.event ? '我來支援了。今晚的月亮交給我。' : ['守護隊，出發！', '儀器一定要找回來！', '大家跟緊喔！'][(Math.random() * 3) | 0]); }, 1200);
 }
@@ -3599,7 +3672,7 @@ function pauseGame() {
   if (G.state !== 'play') return;
   if (run && run.coop) { // 合作模式：世界不暫停，只開選單
     if (UI.coopCards != null) return; UI.coopPause = true;
-    show(screenEl, `<div class="panel" style="max-width:480px"><h2>選單（合作中，遊戲不會暫停）</h2><div class="col">${settingsHtml()}</div>
+    show(screenEl, `<div class="panel" style="max-width:480px"><h2>選單（合作中，遊戲不會暫停）</h2><div class="col sets">${settingsHtml()}</div>
       <div class="stickyBar stack"><button class="btn big green" data-act="resume">回到遊戲</button>
       <button class="btn pink" data-act="quit">${run.client ? '離開這局' : '結束這局（全隊）'}</button></div></div>`, 'coopdim');
     return;
@@ -3609,10 +3682,10 @@ function pauseGame() {
   const build = run.weapons.map(w => `<span class="it">${portrait(w.id, 26)}${w.evo ? CFG.weapons[w.id].evoName + ' ★' : CFG.weapons[w.id].name + ' Lv' + w.lvl}</span>`).join('') +
     Object.keys(run.passives).map(id => `<span class="it">${portrait(id, 26)}${CFG.passives[id].name} Lv${run.passives[id]}</span>`).join('') +
     `<span class="it">${portrait(run.char, 26)}${run.ch.traitName} Lv${run.trait}</span>`;
-  show(screenEl, `<div class="panel" style="max-width:560px"><h2>暫停中</h2>
+  show(screenEl, `<div class="panel wide" style="--w:560px"><h2>暫停中</h2>
     <div class="build">${build}</div>
     <div class="hint" style="margin:8px 0">生命 ${Math.ceil(run.p.hp)}/${s.maxHp}・傷害 ×${s.might.toFixed(2)}・護甲 ${s.armor}・冷卻 ×${s.cd.toFixed(2)}・範圍 ×${s.area.toFixed(2)}・移速 ×${s.speed.toFixed(2)}</div>
-    <div class="col">${settingsHtml()}</div>
+    <div class="col sets">${settingsHtml()}</div>
     <div class="stickyBar stack"><button class="btn big green" data-act="resume">繼續</button>
     <button class="btn pink" data-act="quit">放棄這局</button></div></div>`, 'dim');
 }
@@ -3671,7 +3744,7 @@ function openLevelUp() {
 }
 function renderLevelUp() {
   const cards = G.cards.map((o, i) => { const c = cardInfo(o); return `<div class="card ${c.cls}" data-act="card" data-arg="${i}">${c.badge ? `<span class="badge">${c.badge}</span>` : ''}<span class="key">${i + 1}</span>${portrait(c.icon, 60)}<div class="txt"><div class="nm">${esc(c.name)}</div><div class="lv">${esc(c.lv)}</div><div class="ds">${esc(c.desc)}</div>${c.hint ? `<div class="hint2">${esc(c.hint)}</div>` : ''}</div></div>`; }).join('');
-  show(screenEl, `<div style="width:min(820px,100%);max-height:100%;overflow:auto;padding:4px"><div class="lvtitle">升級！Lv ${run.lvl - run.pending}</div><div class="hint" style="color:#fff;margin:0 0 6px">選擇一項強化</div><div class="cards">${cards}</div>
+  show(screenEl, `<div class="pick"><div class="lvtitle">升級！Lv ${run.lvl - run.pending}</div><div class="hint" style="color:#fff;margin:0 0 6px">選擇一項強化</div><div class="cards">${cards}</div>
     <div class="row" style="margin-top:8px">${run.rerolls > 0 ? `<button class="btn blue" data-act="reroll">重抽（剩 ${run.rerolls}）</button>` : ''}</div></div>`, 'dim');
 }
 function chooseCard(i) {
@@ -3691,7 +3764,7 @@ function openChest(n) {
   const bonus = 5 * n; run.acorns += bonus;
   if (G.autoPick) { G.state = 'play'; G.acc = 0; showPlayButtons(); return; }
   const items = got.map(c => `<div class="card ${c.cls}" style="cursor:default">${portrait(c.icon, 54)}<div class="txt"><div class="nm">${esc(c.name)}</div><div class="lv">${esc(c.lv)}</div><div class="ds">${esc(c.desc)}</div></div></div>`).join('');
-  show(screenEl, `<div style="width:min(820px,100%);max-height:100%;overflow:auto;padding:4px"><div class="lvtitle">打開寶箱！</div><div class="hint" style="color:#fff;margin-bottom:6px">另外獲得 ${bonus} 顆橡實</div><div class="cards">${items}</div><div class="row" style="margin-top:10px"><button class="btn big green" data-act="chestOk">收下！</button></div></div>`, 'dim');
+  show(screenEl, `<div class="pick"><div class="lvtitle">打開寶箱！</div><div class="hint" style="color:#fff;margin-bottom:6px">另外獲得 ${bonus} 顆橡實</div><div class="cards">${items}</div><div class="row" style="margin-top:10px"><button class="btn big green" data-act="chestOk">收下！</button></div></div>`, 'dim');
 }
 // ---------- 結算 ----------
 function endRun(victory) {
@@ -3700,7 +3773,7 @@ function endRun(victory) {
   UI.coopPause = false; hideCoopCards();
   if (run.coop && !run.client) Net.hostEnd(victory);
   run.ended = true; run.won = !!victory;
-  G.state = 'results'; clearTimeout(UI.talkTimer); if (!UI.dlgBlocking) { dlgEl.className = ''; dlgEl.innerHTML = ''; } toastsEl.innerHTML = '';
+  G.state = 'results'; clearTimeout(UI.talkTimer); if (!UI.dlgBlocking) { dlgEl.className = ''; dlgEl.innerHTML = ''; } toastsEl.innerHTML = ''; toastQ.length = 0;
   const st = run.stage, B = CFG.acornBonus;
   const timeB = Math.floor(run.time / 60) * B.perMinute, midB = run.midDefeated ? B.midBoss : 0, bossB = run.bossDefeated ? B.boss : 0, winB = victory ? B.victory : 0;
   // 新手補給（12/11 稽查 P1-07）：前 3 次巡邏每次至少拿 20 顆，3 次內就能解鎖第二位隊員（米米 60）
@@ -3727,12 +3800,13 @@ function showResults() {
   if (evl) l = [run.char, evl];
   const dmg = Object.keys(run.dmgBy).filter(k => run.dmgBy[k] > 0).sort((a, b) => run.dmgBy[b] - run.dmgBy[a]).map(k => {
     const nm = CFG.weapons[k] ? (getW(k) && getW(k).evo ? CFG.weapons[k].evoName : CFG.weapons[k].name) : k === 'trait' ? run.ch.traitName : k === 'wave' ? '大浪' : k === 'dome' ? '放晴結界' : '落雷';
-    return `<tr><td>${CFG.weapons[k] ? portrait(k, 22) : ''} ${nm}</td><td>${Math.round(run.dmgBy[k]).toLocaleString()}</td></tr>`;
+    return `<tr><td>${CFG.weapons[k] ? portrait(k, 22) : k === 'trait' ? portrait(run.char, 22) : ''} ${nm}</td><td>${Math.round(run.dmgBy[k]).toLocaleString()}</td></tr>`;
   }).join('');
   const ach = run.newAch.map(id => CFG.achievements.find(a => a.id === id).name).join('、');
-  show(screenEl, `<div class="panel" style="max-width:640px">
+  const ach1 = ach ? `<div class="bubble" style="max-width:none;background:#FFE9A8">${portrait('pickup_acorn', 26)}<div>★ 新成就：${esc(ach)}</div></div>` : '';
+  show(screenEl, `<div class="panel wide" style="--w:640px">
     <h2>${ev ? (v ? '月亮守住了！' : '寒流太強了，先撤退…') : v ? '任務成功！取回了' + run.st.instrument : '撤退回氣象站…'}</h2>
-    <div class="bubble" style="max-width:none">${portrait(run.char, 56)}<div><b>${esc(NAMES[l[0]])}</b>：${esc(l[1])}</div></div>
+    <div class="bubble" style="max-width:none">${portrait(run.char, 56)}<div><b>${esc(NAMES[l[0]])}</b>：${esc(l[1])}</div></div>${ach1}<div class="two"><div><h3 class="wd">這次巡邏</h3>
     <table class="res">
       <tr><td>場景</td><td>${run.st.name}</td></tr>
       <tr><td>存活時間</td><td>${fmtTime(run.time)}${run.records.indexOf('最長存活') >= 0 ? ' <span style="color:#D9534F">新紀錄！</span>' : ''}</td></tr>
@@ -3740,19 +3814,19 @@ function showResults() {
       <tr><td>擊敗天氣精靈</td><td>${run.kills}${run.records.indexOf('最多擊敗') >= 0 ? ' <span style="color:#D9534F">新紀錄！</span>' : ''}</td></tr>
       <tr><td>猴老大・阿皮</td><td>${run.midDefeated ? '已擊敗' : '—'}</td></tr>
       <tr><td>${CFG.enemies[run.st.boss || 'eye'].name}</td><td>${run.bossDefeated ? '已擊敗' : '—'}</td></tr>
-    </table>
+    </table></div><div>
     <h3>橡實</h3>
-    <table class="res"><tr><td>巡邏中撿到</td><td>${r.got}</td></tr><tr><td>時間獎勵</td><td>+${r.timeB}</td></tr>${r.midB ? `<tr><td>擊敗阿皮</td><td>+${r.midB}</td></tr>` : ''}${r.bossB ? `<tr><td>擊敗${CFG.enemies[run.st.boss || 'eye'].name}</td><td>+${r.bossB}</td></tr>` : ''}${r.winB ? `<tr><td>任務成功</td><td>+${r.winB}</td></tr>` : ''}${r.newbieB ? `<tr><td>新手補給（前 3 次巡邏）</td><td>+${r.newbieB}</td></tr>` : ''}<tr><td><b>合計</b></td><td>${acornSvg(18)} ${r.total}（持有 ${save.acorns}）</td></tr></table>
+    <table class="res"><tr><td>巡邏中撿到</td><td>${r.got}</td></tr><tr><td>時間獎勵</td><td>+${r.timeB}</td></tr>${r.midB ? `<tr><td>擊敗阿皮</td><td>+${r.midB}</td></tr>` : ''}${r.bossB ? `<tr><td>擊敗${CFG.enemies[run.st.boss || 'eye'].name}</td><td>+${r.bossB}</td></tr>` : ''}${r.winB ? `<tr><td>任務成功</td><td>+${r.winB}</td></tr>` : ''}${r.newbieB ? `<tr><td>新手補給（前 3 次）</td><td>+${r.newbieB}</td></tr>` : ''}<tr><td><b>合計</b></td><td>${acornSvg(18)} ${r.total}（持有 ${save.acorns}）</td></tr></table></div></div>
     ${canBuyCount() ? `<button class="wxline" data-act="shop" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#FFE9A8;touch-action:manipulation">${acornSvg(34)}<div><b>${v ? '橡實可以換成實力' : '下一局會更強'}</b><br>你有 ${save.acorns} 顆橡實，買得起 ${canBuyCount()} 項永久升級，點這裡去買</div></button>` : ''}
-    ${dmg ? `<h3>武器傷害</h3><table class="res">${dmg}</table>` : ''}
-    ${ach ? `<div class="bubble" style="max-width:none;margin-top:12px;background:#FFE9A8">★ 新成就：${esc(ach)}</div>` : ''}
+    ${dmg ? `<h3>武器傷害</h3><table class="res dmg">${dmg}</table>` : ''}
     ${run.hostLeft ? `<div class="bubble" style="max-width:none;margin-top:8px">房主離開了，這局提早結束。</div>` : ''}
     ${Net.online() ? `<div class="hint">${run.lbNew ? '已更新你的線上排行榜紀錄！' : '線上排行榜：沒有超過你的最佳紀錄'}</div>` : ''}
     ${run.unlockedStage ? `<div class="bubble" style="max-width:none;margin-top:8px;background:#BDE5B4">新場景開放：${CFG.stages[run.unlockedStage].name}</div>` : ''}
     ${ev ? `<a class="wxline" style="color:inherit;text-decoration:none;touch-action:manipulation" href="https://store.line.me/stickershop/author/6827043/zh-Hant" target="_blank" rel="noopener">${portrait('sasa', 40)}<div><b>沙沙的 LINE 貼圖</b><br>報天氣、裝淡定都有，去逛逛</div></a>` : ''}
     <div class="stickyBar"><button class="btn gray" data-act="title">主選單</button>${ev ? '<button class="btn pink" data-act="share">分享戰績</button>' : ''}${run.coop ? `<button class="btn blue" data-act="lb">排行榜</button><button class="btn green" data-act="online">線上大廳</button>` : `<button class="btn blue" data-act="prep">換隊員／場景</button><button class="btn green" data-act="again">再出發！</button>`}</div>
   </div>`, 'dim');
-  syncToasts(); // 成就提示比結算卡片早出來，卡片排好後把它移到下排按鈕上面
+  for (const d of [...toastsEl.children]) if (/^★ 成就解鎖/.test(d.textContent)) d.remove(); // 成就已經寫在卡片最上面，不用再疊一條提示在表格上
+  syncToasts(); // 其他提示移到下排按鈕上面
 }
 // ---------- 事件委派 ----------
 screenEl.addEventListener('click', e => {
@@ -3819,10 +3893,17 @@ function botThink() {
 // =====================================================================
 // 主迴圈與初始化
 // =====================================================================
+// 畫不動時自動降級（跟合作、格鬥同一支 Pace）：1＝收掉斜光束，2、3＝降解析度；沒變快會自己退回來
+import('../js/pace.js').then(m => { G.pace = new m.Pace(3); }).catch(() => { });
+function pace(now) {
+  if (!G.pace || document.hidden || G.state !== 'play' || G.timeScale !== 1) { if (G.pace) { G.pace.last = undefined; G.pace.reset(); } return; }
+  const k = G.pace.step(now); if (k === G.tier) return;
+  G.tier = k; const q = [1, 1, 0.8, 0.65][k] || 1; if (q !== G.q) { G.q = q; resize(); }
+}
 let lastTs = 0;
 function frame() {
   requestAnimationFrame(frame);
-  step(performance.now()); // 跟背景計時器用同一個時鐘
+  pace(performance.now()); step(performance.now()); // 跟背景計時器用同一個時鐘
 }
 // 線上合作的房主切到別的分頁或視窗被遮住時，畫面更新會停；改由背景計時器接手，隊友那邊才不會卡住
 const bgTicker = (() => { try { return new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000 / 30);'], { type: 'text/javascript' }))); } catch (e) { return null; } })();
