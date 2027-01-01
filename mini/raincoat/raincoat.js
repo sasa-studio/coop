@@ -7,6 +7,7 @@ import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
 import { setupQuiz } from '../quiz.js?v=809eb69f';
+import { Backdrop, Aside, Pace, dprCap, phrases, drawLit } from '../scene.js?v=43d738a4';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=961ad875';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -54,15 +55,26 @@ const exposure = (p) => Math.max(0.06, 1 - (p.top ? 0.55 : 0) - (p.pants ? 0.2 :
 const W = 400, H = 720;
 const INK = '#3b2a20';
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+let ctx = cv.getContext('2d', { alpha: false }); // 每一格都整張畫滿，不用透明，貼圖比較快
 let view = { s: 1, ox: 0, oy: 0, dpr: 1 };
+const pace = new Pace();
+// 下方動作區（進度點、指示、大按鈕）放在哪：平常跟場景同一個比例；手機橫拿場景縮得很小，就搬到右邊空位放大，大拇指才好按
+let act = { s: 1, x: 0, y: 0 };
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const dpr = dprCap(pace.tier);
   const cw = innerWidth, ch = innerHeight;
   cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
   const s = Math.min(cw / W, ch / H);
   view = { s, ox: (cw - W * s) / 2, oy: (ch - H * s) / 2, dpr };
+  act = { s, x: view.ox, y: view.oy };
+  if (s < 0.8 && view.ox > 230) { const k = Math.min(1, (view.ox - 14) / 384); act = { s: k, x: cw - 10 - 392 * k, y: ch - 12 - 712 * k }; }
 }
+// 手繪的雨夜路口。基準線是對街人行道的路緣；圖的下緣淡進柏油的顏色，整片地面都是濕的馬路
+const street = new Backdrop({
+  tall: { src: 'bg_tall.webp?v=a191437e', key: 0.64 }, wide: { src: 'bg_wide.webp?v=32991253', key: 0.704 },
+  y: 388, reach: 690, floor: '#1d2130', veil: 'rgba(24,28,56,.14)',
+});
+const aside = new Aside({ bottom: 450, maxUp: 104 });
 addEventListener('resize', resize); resize();
 const imgs = {};
 for (const n of ['hi2', 'wow2', 'cry2', 'great2', 'think2', 'huh2']) { const im = new Image(); im.src = `../art/sasa_${n}.webp`; imgs[n] = im; }
@@ -139,7 +151,7 @@ function nextStep() {
 // ───────── 輸入（動作區在下方 y 470～690） ─────────
 function toWorld(ev) {
   const r = cv.getBoundingClientRect();
-  return { x: ((ev.clientX - r.left) - view.ox) / view.s, y: ((ev.clientY - r.top) - view.oy) / view.s };
+  return { x: ((ev.clientX - r.left) - act.x) / act.s, y: ((ev.clientY - r.top) - act.y) / act.s };
 }
 const BTN = { x: 30, y: 560, w: 340, h: 110 };
 const inBtn = (p, b = BTN) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
@@ -177,6 +189,8 @@ G.aim = aimPos; G.cur = () => cur();
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const tier = pace.tier; if (pace.step(now) !== tier) resize();
+  aside.step(dt, view, openPanel());
   update(dt); draw();
   requestAnimationFrame(frame);
 }
@@ -188,10 +202,10 @@ function update(dt) {
   G.rainAcc = (G.rainAcc || 0) + 110 * heavy * dt;
   for (; G.rainAcc >= 1; G.rainAcc--) G.drops.push({ x: Math.random() * (W + 80) - 40, y: -20, v: 520 + Math.random() * 200 });
   for (const d of G.drops) { d.y += d.v * dt; d.x -= d.v * dt * 0.12 * (G.scene === 'play' ? G.round * 0.5 : 0.3); }
-  G.drops = G.drops.filter((d) => d.y < 470);
+  G.drops = G.drops.filter((d) => d.y < H + 90);
   // 雨打在路面的漣漪、完成一步的小星星
-  G.ringAcc = (G.ringAcc || 0) + 9 * heavy * dt;
-  for (; G.ringAcc >= 1; G.ringAcc--) G.rings.push({ x: Math.random() * (W + 120) - 60, y: ROAD + 12 + Math.random() * (458 - ROAD - 12), t: 0 });
+  G.ringAcc = (G.ringAcc || 0) + 16 * heavy * dt;
+  for (; G.ringAcc >= 1; G.ringAcc--) G.rings.push({ x: Math.random() * (W + 120) - 60, y: ROAD + 10 + Math.random() * (H - ROAD - 20), t: 0 });
   for (const r of G.rings) r.t += dt;
   G.rings = G.rings.filter((r) => r.t < 0.6);
   for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 260 * dt; }
@@ -239,7 +253,7 @@ function stroke(lw = 3, color = INK) { ctx.lineWidth = lw; ctx.strokeStyle = col
 function paint(color, lw = 3) { ctx.fillStyle = color; ctx.fill(); stroke(lw); }
 // 三個晚上的雨衣：[主色, 暗部, 亮部]
 const COAT = [['#f2c14e', '#d9a02c', '#fbe29a'], ['#6fa8dc', '#4b86bf', '#bcd9f3'], ['#e06666', '#bf4a4a', '#f4abab']];
-const ROAD = 340;                                // 人行道和馬路的交界
+const ROAD = 392;                                // 人行道和馬路的交界
 const GROUND = 432;                              // 沙沙腳踩的地面
 const SZ = 190, SX = 26, SY = GROUND + 8 - SZ;   // 沙沙貼圖的框（腳底大約在框的 96%）
 const P = (u, v) => [SX + u * SZ, SY + v * SZ];  // 貼圖裡的相對位置 → 世界座標
@@ -253,14 +267,22 @@ const did = (key) => { const i = def().steps.indexOf(key); return i >= 0 && G.st
 const twoPiece = () => def().steps.includes('legs');
 
 function draw() {
-  const { s, ox, oy, dpr } = view;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#2d3140'; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  const { s, ox, oy, dpr } = view, cx = ox + aside.x, cy = oy + aside.y;
+  const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * cx, dpr * cy);
+  // 背景圖還沒到（或正在淡進來）：先用純色的夜空和馬路頂著，可以直接玩
+  if (!(street.pick(cv) && street.born && performance.now() - street.born > 400)) {
+    world();
+    ctx.fillStyle = '#343a56'; ctx.fillRect(-2000, -2000, W + 4000, 2000 + ROAD);
+    ctx.fillStyle = '#1d2130'; ctx.fillRect(-2000, ROAD, W + 4000, 2000);
+  }
+  street.draw(ctx, cv, view, 0, aside.y);
+  world();
   drawStreet();
   drawLight();
   if (G.green) drawHonk();
-  drawScooter();
+  drawReflection();
+  const seat = Math.round(Math.max(0, G.seat.value) * 60) / 60;
+  baked('scooter', [G.scene, G.round, G.step, seat, !!G.parts.noHelmet, !!doing('pants')], [180, 238, 344, 202], () => drawScooter(seat));
   drawSasa();
   // 完成一步的小星星
   for (const f of G.fx) {
@@ -271,76 +293,106 @@ function draw() {
     ctx.closePath(); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // 雨
-  ctx.strokeStyle = 'rgba(220,232,255,.55)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-  ctx.beginPath(); for (const d of G.drops) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 3, d.y - 14); } ctx.stroke();
+  // 雨：遠近兩層，鋪滿整個畫面；越晚的關卡越斜
+  const wide = Math.max(1, innerWidth / s / (W + 80)), lean = 0.12 + (G.scene === 'play' ? G.round * 0.09 : 0.06);
+  for (const [near, color, lw, len] of [[0, 'rgba(190,206,240,.34)', 1.3, 13], [1, 'rgba(222,233,255,.62)', 1.8, 22]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath();
+    G.drops.forEach((d, i) => { if (i % 2 !== near) return; const x = (d.x - W / 2) * wide + W / 2; ctx.moveTo(x, d.y); ctx.lineTo(x + len * lean, d.y - len); });
+    ctx.stroke();
+  }
   if (G.say && !G.endT) drawSay();
-  // 下方動作區
-  ctx.fillStyle = '#f6efe3'; ctx.fillRect(-2000, 470, W + 4000, 400);
-  ctx.beginPath(); ctx.moveTo(-2000, 470); ctx.lineTo(W + 2000, 470); stroke(4);
-  if (G.scene === 'play') drawAction();
-  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash})`; ctx.fillRect(-2000, 0, W + 4000, H); }
+  // 下方動作區：半透明深色底，看得到後面的濕馬路
+  if (G.scene === 'play') {
+    ctx.setTransform(dpr * act.s, 0, 0, dpr * act.s, dpr * act.x, dpr * act.y);
+    rr(8, 474, 384, 238, 26); ctx.fillStyle = 'rgba(22,26,44,.86)'; ctx.fill(); stroke(2.5, 'rgba(255,240,214,.5)');
+    drawAction();
+  }
+  if (G.flash > 0) { world(); ctx.fillStyle = `rgba(255,255,255,${G.flash})`; ctx.fillRect(-2000, -400, W + 4000, H + 1000); }
 }
 
-// 夜裡的路口：兩層樓房、路燈、濕濕的馬路（都往兩邊延伸，寬螢幕不會露底）
+// 沒在動的東西先畫好存起來，每一格只貼圖（沒有顯示卡加速的電腦差很多）。
+// key 變了才重畫；box＝世界座標的範圍 [x, y, 寬, 高]；scale 記在 key 裡，轉向、降畫質會自己重畫
+const layers = {};
+function baked(name, key, [x, y, w, h], fn) {
+  const S = view.s * view.dpr, k = `${key}|${S}`;
+  const l = layers[name] || (layers[name] = { c: document.createElement('canvas'), key: '' });
+  if (l.key !== k) {
+    l.key = k; l.c.width = Math.ceil(w * S); l.c.height = Math.ceil(h * S);
+    const main = ctx; ctx = l.c.getContext('2d'); ctx.setTransform(S, 0, 0, S, -x * S, -y * S);
+    try { fn(); } finally { ctx = main; }
+  }
+  ctx.drawImage(l.c, x, y, l.c.width / S, l.c.height / S);
+}
+
+// 一團往外淡掉的光（先畫好存起來，每一格只貼圖）
+const glows = {};
+function glow(x, y, rx, ry, rgb, a) {
+  if (!glows[rgb]) {
+    const c = document.createElement('canvas'); c.width = c.height = 96; const g2 = c.getContext('2d'), g = g2.createRadialGradient(48, 48, 2, 48, 48, 48);
+    g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.4, `rgba(${rgb},.38)`); g.addColorStop(1, `rgba(${rgb},0)`); g2.fillStyle = g; g2.fillRect(0, 0, 96, 96); glows[rgb] = c;
+  }
+  ctx.globalAlpha = a; ctx.drawImage(glows[rgb], x - rx, y - ry, rx * 2, ry * 2); ctx.globalAlpha = 1;
+}
+const lampRgb = () => (G.green ? '91,222,130' : '255,92,76');
+
+// 路燈、紅綠燈照在濕馬路上的光、雨打出來的漣漪（房子和馬路是手繪背景）
 function drawStreet() {
-  ctx.fillStyle = '#343949'; ctx.fillRect(-2000, 0, W + 4000, ROAD);
-  ctx.fillStyle = '#3b4155';
-  for (let i = -16; i < 22; i++) { const h = 150 + rnd(i + 90) * 80; ctx.fillRect(i * 66 + 24, ROAD - h, 54, h); }
-  for (let i = -14; i < 20; i++) {
-    const bx = i * 76 - 14, h = 86 + rnd(i + 40) * 78;
-    ctx.fillStyle = '#474e65'; ctx.fillRect(bx, ROAD - h, 64, h);
-    // 窗戶：亮的、暗的、沒開燈的
-    for (let r = 0; r * 24 + 34 < h; r++) for (let c = 0; c < 2; c++) {
-      const k = rnd(i * 31 + r * 7 + c * 3 + 500);
-      if (k < 0.42) continue;
-      ctx.fillStyle = k > 0.78 ? '#f6d57a' : k > 0.6 ? '#b9a469' : '#535b74';
-      ctx.fillRect(bx + 12 + c * 26, ROAD - h + 14 + r * 24, 14, 12);
-    }
-  }
   // 路燈：燈柱在左邊，光灑在沙沙身上
-  ctx.fillStyle = 'rgba(246,213,122,.09)';
-  ctx.beginPath(); ctx.moveTo(52, 124); ctx.lineTo(84, 124); ctx.lineTo(236, 470); ctx.lineTo(-40, 470); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#23252e'; ctx.fillRect(12, 118, 7, ROAD - 118);
-  ctx.beginPath(); ctx.moveTo(15, 122); ctx.quadraticCurveTo(18, 104, 44, 108); ctx.lineTo(62, 112); stroke(6, '#23252e');
-  rr(48, 108, 40, 14, 7); ctx.fillStyle = '#23252e'; ctx.fill();
-  rr(54, 116, 28, 8, 4); ctx.fillStyle = '#fbe29a'; ctx.fill();
-  // 馬路、路緣、停止線
-  ctx.fillStyle = '#50566b'; ctx.fillRect(-2000, ROAD, W + 4000, 470 - ROAD);
-  ctx.fillStyle = '#5c637a'; ctx.fillRect(-2000, ROAD, W + 4000, 10);
-  ctx.fillStyle = '#6f7790'; ctx.fillRect(-2000, ROAD - 3, W + 4000, 4);
-  ctx.fillStyle = 'rgba(246,239,227,.82)'; ctx.fillRect(388, ROAD + 12, 9, 470 - ROAD - 12);
-  // 濕路面的反光：紅綠燈、路燈各幾道短短的光
-  for (const [x, rgb] of [[G.green ? 366 : 326, G.green ? '91,212,122' : '255,90,79'], [68, '246,213,122']]) {
-    [[441, 26, 0.3], [451, 18, 0.2], [460, 11, 0.12]].forEach(([y, w, a]) => { ctx.fillStyle = `rgba(${rgb},${a})`; rr(x - w / 2, y, w, 4, 2); ctx.fill(); });
-  }
+  baked('lamp', '', [-32, 90, 268, 364], () => {
+  const cone = ctx.createLinearGradient(0, 120, 0, 450);
+  cone.addColorStop(0, 'rgba(255,222,150,.34)'); cone.addColorStop(1, 'rgba(255,222,150,0)');
+  ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(54, 122); ctx.lineTo(84, 122); ctx.lineTo(232, 450); ctx.lineTo(-30, 450); ctx.closePath(); ctx.fill();
+  const pole = ctx.createLinearGradient(11, 0, 20, 0); pole.addColorStop(0, '#1c202c'); pole.addColorStop(0.45, '#56607a'); pole.addColorStop(1, '#1c202c');
+  ctx.fillStyle = pole; ctx.fillRect(11, 120, 9, ROAD - 116); rr(5, ROAD - 8, 21, 12, 4); ctx.fillStyle = '#232838'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(15, 124); ctx.quadraticCurveTo(16, 102, 44, 106); ctx.lineTo(62, 110); stroke(6, '#2a3042');
+  rr(46, 106, 44, 14, 7); ctx.fillStyle = '#2a3042'; ctx.fill();
+  rr(53, 115, 30, 8, 4); ctx.fillStyle = '#ffe9b0'; ctx.fill(); glow(68, 120, 40, 26, '255,226,160', 0.8);
+  });
+  glow(hxOf(), GROUND + 2, 130, 22, '255,214,140', 0.42);
+  // 紅綠燈的顏色映在地上，一路往下拖長
+  const rgb = lampRgb(), lx = G.green ? 366 : 326;
+  glow(lx, 470, 34, 110, rgb, 0.5);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = `rgba(${rgb},${0.42 - i * 0.05})`; rr(lx - 15 + i * 1.5 + Math.sin(G.t * 2.4 + i * 1.7) * 3, ROAD + 10 + i * 13, 30 - i * 3, 3.4, 1.7); ctx.fill(); }
   // 雨打在路面的漣漪
   ctx.lineWidth = 1.4;
+  const wide = Math.max(1, innerWidth / view.s / (W + 120));
   for (const r of G.rings) {
-    const k = r.t / 0.6;
-    ctx.strokeStyle = `rgba(220,232,255,${0.45 * (1 - k)})`;
-    ctx.beginPath(); ctx.ellipse(r.x, r.y, 3 + 14 * k, (3 + 14 * k) * 0.32, 0, 0, 7); ctx.stroke();
+    const k = r.t / 0.6, x = (r.x - W / 2) * wide + W / 2;
+    ctx.strokeStyle = `rgba(222,233,255,${0.5 * (1 - k)})`;
+    ctx.beginPath(); ctx.ellipse(x, r.y, 3 + 14 * k, (3 + 14 * k) * 0.32, 0, 0, 7); ctx.stroke();
   }
+}
+const hxOf = () => P(0.455, 0)[0];
+// 沙沙和機車在濕路面上的倒影（很淡，往下壓扁）
+function drawReflection() {
+  const im = imgs[G.face] || imgs.hi2;
+  ctx.save(); ctx.translate(0, GROUND + 4); ctx.scale(1, -0.55); ctx.globalAlpha = 0.2;
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, SX, -SZ + 6, SZ, SZ);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(232,116,59,.2)'; ctx.beginPath(); ctx.ellipse(262, GROUND + 16, 56, 12, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(344, GROUND + 14, 22, 14, 0, 0, 7); ctx.fill();
 }
 
 // 紅綠燈與倒數秒數（最後 10 秒每跳一秒彈一下）
 function drawLight() {
-  const red = !G.green;
-  ctx.fillStyle = '#23252e'; rr(342, 106, 8, ROAD - 106, 4); ctx.fill();
-  rr(332, ROAD - 8, 28, 10, 4); ctx.fill();
-  // 亮的那顆有一圈光暈
-  ctx.fillStyle = red ? 'rgba(255,90,79,.2)' : 'rgba(91,212,122,.22)';
-  ctx.beginPath(); ctx.arc(red ? 326 : 366, 79, 31, 0, 7); ctx.fill();
-  rr(300, 50, 92, 58, 14); paint('#1f2129');
-  ctx.fillStyle = red ? '#ff5a4f' : '#4a2b2b'; ctx.beginPath(); ctx.arc(326, 79, 18, 0, 7); ctx.fill();
-  ctx.fillStyle = red ? '#2b3a2e' : '#5bd47a'; ctx.beginPath(); ctx.arc(366, 79, 18, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc((red ? 326 : 366) - 6, 73, 5, 0, 7); ctx.fill();
-  rr(310, 116, 72, 54, 12); paint('#1f2129');
-  const playing = G.scene === 'play' && !G.endT;
-  const hurry = playing && G.light <= 10;
+  const red = !G.green, playing = G.scene === 'play' && !G.endT, hurry = playing && G.light <= 10;
+  const pole = ctx.createLinearGradient(341, 0, 351, 0); pole.addColorStop(0, '#1c202c'); pole.addColorStop(0.45, '#56607a'); pole.addColorStop(1, '#1c202c');
+  ctx.fillStyle = pole; rr(341, 106, 10, ROAD - 102, 4); ctx.fill();
+  rr(331, ROAD - 8, 30, 12, 4); ctx.fillStyle = '#232838'; ctx.fill();
+  // 亮的那顆照亮周圍的雨夜，快綠燈時一閃一閃
+  glow(red ? 326 : 366, 79, 78, 78, lampRgb(), hurry ? 0.4 + 0.3 * (G.light - Math.floor(G.light)) : 0.42);
+  rr(300, 50, 92, 58, 14); paint('#1f2330'); rr(304, 53, 84, 8, 4); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
+  for (const [x, on, hi, lo, off] of [[326, red, '#ff8a74', '#f0402f', '#4a2b2f'], [366, !red, '#9af0ae', '#35b862', '#22372c']]) {
+    ctx.beginPath(); ctx.arc(x, 79, 18, 0, 7);
+    if (on) { const g = ctx.createRadialGradient(x - 5, 73, 2, x, 79, 19); g.addColorStop(0, hi); g.addColorStop(1, lo); ctx.fillStyle = g; } else ctx.fillStyle = off;
+    ctx.fill(); stroke(2, '#12151f');
+    ctx.beginPath(); ctx.arc(x, 78, 20, Math.PI * 1.08, Math.PI * 1.92); stroke(4, '#12151f');
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse((red ? 326 : 366) - 6, 72, 5, 3.4, -0.6, 0, 7); ctx.fill();
+  rr(310, 116, 72, 54, 12); paint('#1f2330');
   const pop = hurry ? 1 + 0.22 * Math.pow(G.light - Math.floor(G.light), 2) : 1;
   ctx.save(); ctx.translate(346, 144); ctx.scale(pop, pop);
-  ctx.fillStyle = red ? (hurry ? '#ffb1a6' : '#ff7a6b') : '#5bd47a'; ctx.font = '900 38px "Noto Sans TC",monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = red ? (hurry ? '#ffb1a6' : '#ff8272') : '#6fe08c'; ctx.font = '900 38px "Noto Sans TC",monospace'; ctx.textAlign = 'center';
   ctx.fillText(String(Math.ceil(G.light)).padStart(2, '0'), 0, 14);
   ctx.restore();
 }
@@ -361,10 +413,14 @@ function drawHonk() {
 }
 
 // 機車（側面，車頭朝右，停在沙沙後面）。坐墊掀開時往前翹，置物箱裡看得到還沒拿的雨衣。
-function drawScooter() {
-  const BODY = '#e8743b', BODY_D = '#c95f2c', DARK = '#2b2b33';
+function drawScooter(open) {
+  const DARK = '#2b2b33';
+  // 烤漆：上面受路燈的光、下面暗下去
+  const BODY = ctx.createLinearGradient(0, 314, 0, 402); BODY.addColorStop(0, '#f79a5c'); BODY.addColorStop(0.4, '#e57138'); BODY.addColorStop(1, '#b14c20');
+  const BODY_D = ctx.createLinearGradient(0, 372, 0, 404); BODY_D.addColorStop(0, '#d9692f'); BODY_D.addColorStop(1, '#94401d');
   const c = COAT[G.round];
   ctx.fillStyle = 'rgba(20,22,32,.34)'; ctx.beginPath(); ctx.ellipse(296, 426, 98, 8, 0, 0, 7); ctx.fill();
+  for (const wx of [232, 360]) { ctx.fillStyle = 'rgba(12,14,26,.55)'; ctx.beginPath(); ctx.ellipse(wx, 425, 25, 5, 0, 0, 7); ctx.fill(); }
   // 車頭燈的光：越遠越淡（電腦、平板的畫面比 400 寬，光束尾端看得到，不能是一刀切的硬邊）
   const beam = ctx.createLinearGradient(368, 0, 520, 0);
   beam.addColorStop(0, 'rgba(255,243,196,.24)'); beam.addColorStop(0.55, 'rgba(255,243,196,.1)'); beam.addColorStop(1, 'rgba(255,243,196,0)');
@@ -373,18 +429,22 @@ function drawScooter() {
   // 輪子
   for (const wx of [232, 360]) {
     ctx.beginPath(); ctx.arc(wx, 402, 22, 0, 7); paint(DARK);
+    ctx.beginPath(); ctx.arc(wx, 402, 16, Math.PI * 1.1, Math.PI * 1.7); stroke(2, 'rgba(255,255,255,.28)');
     ctx.beginPath(); ctx.arc(wx, 402, 9, 0, 7); paint('#c9ced8', 2.5);
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.3; ctx.beginPath(); ctx.moveTo(wx + Math.cos(a) * 3, 402 + Math.sin(a) * 3); ctx.lineTo(wx + Math.cos(a) * 7, 402 + Math.sin(a) * 7); stroke(1.6, '#7b8494'); }
   }
   // 前土除、車頭
   ctx.beginPath(); ctx.moveTo(334, 398); ctx.quadraticCurveTo(360, 362, 388, 398); ctx.lineTo(379, 400); ctx.quadraticCurveTo(360, 378, 344, 400); ctx.closePath(); paint(BODY_D);
   ctx.beginPath(); ctx.moveTo(338, 402); ctx.lineTo(329, 336); ctx.quadraticCurveTo(328, 317, 344, 315); ctx.lineTo(355, 317);
   ctx.quadraticCurveTo(370, 326, 366, 345); ctx.lineTo(357, 388); ctx.quadraticCurveTo(353, 402, 338, 402); ctx.closePath(); paint(BODY);
-  ctx.beginPath(); ctx.ellipse(363, 333, 5, 8, 0.15, 0, 7); paint('#fff3c4', 2.5);
+  ctx.beginPath(); ctx.moveTo(337, 324); ctx.quadraticCurveTo(334, 350, 341, 382); stroke(3.5, 'rgba(255,236,206,.5)');
+  ctx.beginPath(); ctx.ellipse(363, 333, 5, 8, 0.15, 0, 7); paint('#fff3c4', 2.5); glow(368, 334, 26, 22, '255,243,196', 0.6);
   // 踏板、後車身（輪拱挖掉）
   rr(296, 389, 48, 13, 6); paint(BODY_D);
   ctx.beginPath(); ctx.moveTo(200, 366); ctx.quadraticCurveTo(196, 344, 218, 342); ctx.lineTo(292, 344); ctx.quadraticCurveTo(305, 346, 305, 360);
   ctx.lineTo(305, 394); ctx.lineTo(268, 398); ctx.quadraticCurveTo(264, 373, 236, 372); ctx.quadraticCurveTo(210, 373, 206, 396); ctx.lineTo(200, 394); ctx.closePath(); paint(BODY);
-  ctx.fillStyle = '#fffaf1'; rr(226, 353, 60, 6, 3); ctx.fill();
+  ctx.fillStyle = '#fff1dc'; rr(226, 356, 60, 5, 2.5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(210, 349); ctx.lineTo(288, 349); stroke(2.5, 'rgba(255,236,206,.5)');
   // 尾燈
   ctx.fillStyle = 'rgba(255,90,79,.25)'; ctx.beginPath(); ctx.arc(199, 357, 13, 0, 7); ctx.fill();
   rr(195, 351, 8, 12, 3); paint('#ff5a4f', 2);
@@ -396,7 +456,6 @@ function drawScooter() {
   // 脫下來的安全帽掛在後照鏡上
   if (G.parts.noHelmet) drawHelmet(356, 286, 0.62, 0.35);
   // 坐墊：用彈簧掀開、蓋上（蓋到底就停，不會穿進車身）；掀開以後看得到置物箱
-  const open = Math.max(0, G.seat.value);
   if (open > 0.15) {
     ctx.fillStyle = '#1c1714'; ctx.beginPath(); ctx.ellipse(SEAT.x, 345, 42, 6, 0, 0, 7); ctx.fill();
     // 還沒拿出來的雨衣、雨褲（第三晚沒有「拿出雨褲」這一步，開始穿褲管就算拿走了）
@@ -407,7 +466,7 @@ function drawScooter() {
     for (const [x, col] of stuff) { rr(x - 15, 329, 30, 17, 7); paint(col, 2.5); ctx.beginPath(); ctx.moveTo(x - 8, 336); ctx.lineTo(x + 8, 336); stroke(1.5); }
   }
   ctx.save(); ctx.translate(297, 343); ctx.rotate(open * 1.02);
-  rr(-88, -13, 88, 15, 7.5); paint('#4a372b');
+  rr(-88, -13, 88, 15, 7.5); const pad = ctx.createLinearGradient(0, -13, 0, 2); pad.addColorStop(0, '#6a5142'); pad.addColorStop(1, '#35261d'); paint(pad);
   ctx.beginPath(); ctx.moveTo(-76, -8); ctx.lineTo(-30, -8); stroke(2.5, 'rgba(255,255,255,.22)');
   ctx.restore();
 }
@@ -436,21 +495,19 @@ function popped(part, u, v, fn) {
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); fn(); ctx.restore();
 }
 
-function drawSasa() {
-  const c = COAT[G.round], p = G.parts, two = twoPiece();
-  const [hx] = P(0.455, 0);
-  // 影子、腳邊的積水（越濕越大攤）
-  ctx.fillStyle = 'rgba(20,22,32,.36)'; ctx.beginPath(); ctx.ellipse(hx + 6, GROUND + 3, 66, 9, 0, 0, 7); ctx.fill();
-  if (G.wet > 0.15) { ctx.fillStyle = 'rgba(150,200,255,.3)'; ctx.beginPath(); ctx.ellipse(hx + 2, GROUND + 4, 30 + G.wet * 52, 5 + G.wet * 5, 0, 0, 7); ctx.fill(); }
-  // 整隻跟著彈簧壓扁、拉長（以腳底為中心）
-  const sq = Math.max(-0.08, Math.min(0.08, G.bob.value * 0.012));
-  ctx.save(); ctx.translate(hx, GROUND); ctx.scale(1 / Math.sqrt(1 + sq), 1 + sq); ctx.translate(-hx, -GROUND);
-  const sway = Math.sin(G.t * 3) * 1.2;
-  ctx.translate(0, sway);
-  const im = imgs[G.face] || imgs.hi2;
-  if (im.complete && im.naturalWidth) ctx.drawImage(im, SX, SY, SZ, SZ);
+// 沙沙的身體、雨褲、鞋套、上衣、安全帽
+function drawBody(c, p, two, im) {
   // 雨褲、鞋套、上衣（由下往上蓋）。正在穿的那一件跟著手上的動作一點一點穿上去：褲子往上拉、鞋套套進去、拉鍊由下往上
   const pantsK = p.pants ? 1 : doing('pants');
+  ctx.save();
+  // 穿雨褲的時候，貼圖最底下那條腳掌先收起來，改成左右各一隻、對齊褲管的腳掌（每張表情的腳位置都不一樣，不收會從兩條褲管中間露出來）
+  if (pantsK) { const [cx0, cy0] = P(-0.1, 0.885), [cx1, cy1] = P(0.765, 1.1); ctx.beginPath(); ctx.rect(-400, -400, 1400, 1600); ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0); ctx.clip('evenodd'); }
+  if (im.complete && im.naturalWidth) drawLit(ctx, im, SX, SY, SZ, SZ, '#39406e', 0.13);
+  ctx.restore();
+  if (pantsK) {
+    const feet = [[0.27, 'shoeL', -1], [0.63, 'shoeR', 1]].filter(([, part]) => !p[part] && !doing(part));
+    for (const white of [1, 0]) for (const [u, , d] of feet) drawPaw(...P(u, 0.945), d, white);
+  }
   if (pantsK) popped('pants', 0.45, 0.82, () => drawPants(c, pantsK));
   for (const [part, u0, u1] of [['shoeL', 0.18, 0.425], ['shoeR', 0.475, 0.72]]) {
     const k = p[part] ? 1 : doing(part);
@@ -458,6 +515,26 @@ function drawSasa() {
   }
   if (p.top) popped('top', 0.45, 0.7, () => (two ? drawJacket(c, p.zip ? 1 : doing('zip')) : drawPoncho(c)));
   if (!p.noHelmet) popped('helmet', 0.455, 0.2, () => drawHelmet(...P(0.455, 0.2), SZ / 196));
+}
+function drawSasa() {
+  const c = COAT[G.round], p = G.parts, two = twoPiece();
+  const [hx] = P(0.455, 0);
+  // 影子、腳邊的積水（越濕越大攤）
+  glow(hx - 16, GROUND + 13, 96, 15, '255,206,138', 0.3);   // 路燈映在濕地上
+  ctx.fillStyle = 'rgba(14,16,30,.3)'; ctx.beginPath(); ctx.ellipse(hx + 6, GROUND + 3, 74, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(12,14,26,.5)'; ctx.beginPath(); ctx.ellipse(hx, GROUND, 48, 6, 0, 0, 7); ctx.fill();   // 貼著腳底的那一小塊最深
+  if (G.wet > 0.15) { ctx.fillStyle = 'rgba(150,200,255,.3)'; ctx.beginPath(); ctx.ellipse(hx + 2, GROUND + 4, 30 + G.wet * 52, 5 + G.wet * 5, 0, 0, 7); ctx.fill(); }
+  // 整隻跟著彈簧壓扁、拉長（以腳底為中心）
+  const sq = Math.max(-0.08, Math.min(0.08, G.bob.value * 0.012));
+  ctx.save(); ctx.translate(hx, GROUND); ctx.scale(1 / Math.sqrt(1 + sq), 1 + sq); ctx.translate(-hx, -GROUND);
+  const sway = Math.sin(G.t * 3) * 1.2;
+  ctx.translate(0, sway);
+  const im = imgs[G.face] || imgs.hi2;
+  // 身體和雨具：剛穿上正在彈的時候每一格重畫，其他時候貼存好的那張（穿到哪也記在 key 裡）
+  const busy = ['pants', 'shoeL', 'shoeR', 'top', 'helmet'].some((q) => G.on[q] < 1);
+  const ready = im.complete && im.naturalWidth > 0;
+  if (busy || !ready) drawBody(c, p, two, im);
+  else baked('sasa', [im.src, G.round, two, ...['pants', 'shoeL', 'shoeR', 'top', 'zip', 'noHelmet'].map((q) => (p[q] ? 1 : doing(q).toFixed(2)))], [SX - 24, SY - 16, SZ + 48, SZ + 34], () => drawBody(c, p, two, im));
   // 淋濕：水珠從頭上、身上滑下來
   if (G.wet > 0.2) {
     ctx.fillStyle = '#9fd0ff';
@@ -474,6 +551,26 @@ function drawSasa() {
   drawHeld(c);
 }
 
+// 雨具的布：底色之外，左上受路燈的光、右側和下襬暗下去，看起來包著圓圓的身體
+function garment(build, color, [x0, y0], [x1, y1]) {
+  build(); ctx.fillStyle = color; ctx.fill();
+  ctx.save(); ctx.clip();
+  const side = ctx.createLinearGradient(x0, 0, x1, 0);
+  side.addColorStop(0, 'rgba(24,18,52,.12)'); side.addColorStop(0.2, 'rgba(255,244,214,.3)'); side.addColorStop(0.5, 'rgba(255,244,214,0)'); side.addColorStop(1, 'rgba(24,18,52,.34)');
+  ctx.fillStyle = side; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const low = ctx.createLinearGradient(0, y0, 0, y1); low.addColorStop(0.55, 'rgba(24,18,52,0)'); low.addColorStop(1, 'rgba(24,18,52,.24)');
+  ctx.fillStyle = low; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+  build(); stroke(3);
+}
+// 手臂在袖子裡：袖子的輪廓線加一圈袖口
+function drawSleeves(c, v0, v1) {
+  for (const d of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.235, v0)); ctx.quadraticCurveTo(...P(0.45 + d * 0.175, (v0 + v1) / 2), ...P(0.45 + d * 0.205, v1)); stroke(2.4, c[1]);
+    const cuff = () => { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.2, v1)); ctx.quadraticCurveTo(...P(0.45 + d * 0.27, v1 + 0.022), ...P(0.45 + d * 0.335, v1 - 0.012)); };
+    cuff(); stroke(7.5); cuff(); stroke(3.6, c[2]);
+  }
+}
 // 領子：沿著領口一圈亮色的滾邊
 function drawCollar(c) {
   const line = () => { ctx.beginPath(); ctx.moveTo(...P(0.2, 0.584)); ctx.quadraticCurveTo(...P(0.45, 0.676), ...P(0.7, 0.584)); };
@@ -481,6 +578,7 @@ function drawCollar(c) {
 }
 // 一件式雨衣：從脖子罩到腳，下襬波浪
 function drawPoncho(c) {
+  garment(() => {
   ctx.beginPath();
   ctx.moveTo(...P(0.19, 0.575));
   ctx.quadraticCurveTo(...P(0.45, 0.665), ...P(0.71, 0.575));
@@ -490,7 +588,8 @@ function drawPoncho(c) {
   ctx.quadraticCurveTo(...P(0.355, 0.93), ...P(0.26, 0.892));
   ctx.quadraticCurveTo(...P(0.165, 0.93), ...P(0.07, 0.888));
   ctx.bezierCurveTo(...P(0.025, 0.79), ...P(0.07, 0.63), ...P(0.19, 0.575));
-  ctx.closePath(); paint(c[0]);
+  ctx.closePath();
+  }, c[0], P(0.03, 0.57), P(0.87, 0.93));
   // 垂下來的摺線、亮部、中線、兩顆釦子
   for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.2, 0.67)); ctx.quadraticCurveTo(...P(0.45 + d * 0.27, 0.78), ...P(0.45 + d * 0.25, 0.875)); stroke(2, c[1]); }
   ctx.beginPath(); ctx.moveTo(...P(0.1, 0.74)); ctx.quadraticCurveTo(...P(0.105, 0.665), ...P(0.17, 0.63)); stroke(5, c[2]);
@@ -501,15 +600,18 @@ function drawPoncho(c) {
 // 兩件式的上衣：左右兩片前襟。k＝拉鍊拉到哪（0 整個開著、看得到肚子；1 拉到頂），由下往上合起來
 function drawJacket(c, k) {
   const top = 0.045 * (1 - Math.max(0, k * 2 - 1)), bot = 0.065 * (1 - Math.min(1, k * 2));
-  for (const d of [-1, 1]) {
+  // 下襬落在雨褲上的影子
+  if (G.parts.pants) { ctx.beginPath(); ctx.moveTo(...P(0.14, 0.818)); ctx.quadraticCurveTo(...P(0.45, 0.85), ...P(0.76, 0.818)); stroke(9, 'rgba(18,16,40,.3)'); }
+  for (const d of [-1, 1]) garment(() => {
     ctx.beginPath();
     ctx.moveTo(...P(0.45 + d * 0.26, 0.575));
     ctx.quadraticCurveTo(...P(0.45 + d * 0.13, 0.628), ...P(0.45 + d * top, 0.645));
     ctx.lineTo(...P(0.45 + d * bot, 0.824));
     ctx.quadraticCurveTo(...P(0.45 + d * 0.23, 0.832), ...P(0.45 + d * 0.35, 0.805));
     ctx.bezierCurveTo(...P(0.45 + d * 0.4, 0.73), ...P(0.45 + d * 0.37, 0.62), ...P(0.45 + d * 0.26, 0.575));
-    ctx.closePath(); paint(c[0]);
-  }
+    ctx.closePath();
+  }, c[0], P(0.07, 0.57), P(0.83, 0.84));
+  drawSleeves(c, 0.655, 0.752);
   ctx.beginPath(); ctx.moveTo(...P(0.115, 0.735)); ctx.quadraticCurveTo(...P(0.115, 0.665), ...P(0.175, 0.63)); stroke(5, c[2]);
   // 下襬的鬆緊帶
   for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * (bot + 0.03), 0.8)); ctx.quadraticCurveTo(...P(0.45 + d * 0.22, 0.806), ...P(0.45 + d * 0.33, 0.785)); stroke(2, c[1]); }
@@ -526,28 +628,53 @@ function drawJacket(c, k) {
 function drawPants(c, k = 1) {
   ctx.save();
   if (k < 1) { const [x, y] = P(0.45, 0.918); ctx.translate(x, y); ctx.scale(1 + 0.06 * (1 - k), 0.34 + 0.66 * Ease.outCubic(k)); ctx.translate(-x, -y); }
+  garment(() => {
   ctx.beginPath();
-  ctx.moveTo(...P(0.16, 0.705));
-  ctx.quadraticCurveTo(...P(0.45, 0.74), ...P(0.74, 0.705));
-  ctx.bezierCurveTo(...P(0.82, 0.77), ...P(0.8, 0.875), ...P(0.73, 0.918));
-  ctx.lineTo(...P(0.52, 0.918));
-  ctx.quadraticCurveTo(...P(0.5, 0.86), ...P(0.45, 0.842));
-  ctx.quadraticCurveTo(...P(0.4, 0.86), ...P(0.38, 0.918));
-  ctx.lineTo(...P(0.17, 0.918));
-  ctx.bezierCurveTo(...P(0.1, 0.875), ...P(0.08, 0.77), ...P(0.16, 0.705));
-  ctx.closePath(); paint(c[1]);
-  // 褲頭的鬆緊帶、中線、褲管的摺痕
-  ctx.beginPath(); ctx.moveTo(...P(0.17, 0.735)); ctx.quadraticCurveTo(...P(0.45, 0.768), ...P(0.73, 0.735)); stroke(2.5, c[2]);
-  ctx.beginPath(); ctx.moveTo(...P(0.45, 0.765)); ctx.lineTo(...P(0.45, 0.842)); stroke(2);
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.2, 0.895)); ctx.lineTo(...P(0.45 + d * 0.12, 0.895)); stroke(2, c[2]); }
+  ctx.moveTo(...P(0.175, 0.69));
+  ctx.quadraticCurveTo(...P(0.45, 0.735), ...P(0.725, 0.69));
+  ctx.bezierCurveTo(...P(0.815, 0.75), ...P(0.82, 0.85), ...P(0.755, 0.915));
+  ctx.quadraticCurveTo(...P(0.64, 0.938), ...P(0.525, 0.915));
+  ctx.quadraticCurveTo(...P(0.515, 0.845), ...P(0.45, 0.822));
+  ctx.quadraticCurveTo(...P(0.385, 0.845), ...P(0.375, 0.915));
+  ctx.quadraticCurveTo(...P(0.26, 0.938), ...P(0.145, 0.915));
+  ctx.bezierCurveTo(...P(0.08, 0.85), ...P(0.085, 0.75), ...P(0.175, 0.69));
+  ctx.closePath();
+  }, c[1], P(0.08, 0.69), P(0.82, 0.935));
+  // 褲頭（一圈厚鬆緊帶＋抽繩）、中線、褲管的收口和膝蓋的摺痕
+  const waist = () => { ctx.beginPath(); ctx.moveTo(...P(0.18, 0.706)); ctx.quadraticCurveTo(...P(0.45, 0.75), ...P(0.72, 0.706)); };
+  waist(); stroke(11); waist(); stroke(6, c[2]);
+  ctx.beginPath(); ctx.moveTo(...P(0.45, 0.752)); ctx.lineTo(...P(0.45, 0.822)); stroke(2);
+  for (const d of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.012, 0.732)); ctx.quadraticCurveTo(...P(0.45 + d * 0.05, 0.75), ...P(0.45 + d * 0.04, 0.776)); stroke(2.2, '#fffaf1');
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.095, 0.896)); ctx.quadraticCurveTo(...P(0.45 + d * 0.19, 0.913), ...P(0.45 + d * 0.3, 0.894)); stroke(2, c[2]);
+    ctx.beginPath(); ctx.moveTo(...P(0.45 + d * 0.3, 0.8)); ctx.quadraticCurveTo(...P(0.45 + d * 0.25, 0.822), ...P(0.45 + d * 0.2, 0.815)); stroke(2, 'rgba(20,16,44,.35)');
+  }
   ctx.restore();
 }
-// 鞋套。k＝套到哪（小於 1 是還在套，從腳尖一點一點套進去）
+// 沙沙的腳掌（跟貼圖同樣的粉紅色、三根腳趾），d＝朝哪邊。white：先鋪一圈貼圖的白邊
+function drawPaw(x, y, d, white) {
+  ctx.beginPath(); ctx.moveTo(x - d * 15, y + 5);
+  ctx.bezierCurveTo(x - d * 16, y - 8, x + d * 12, y - 9, x + d * 18, y - 1);
+  ctx.bezierCurveTo(x + d * 22, y + 6, x + d * 12, y + 8, x + d * 4, y + 7.5); ctx.lineTo(x - d * 11, y + 7.5); ctx.closePath();
+  if (white) { stroke(9, '#fffdf8'); return; }
+  paint('#f2bcb9', 2.4);
+  for (const q of [7, 13]) { ctx.beginPath(); ctx.moveTo(x + d * q, y + 6); ctx.lineTo(x + d * (q + 1), y + 1.5); stroke(1.7); }
+}
+// 鞋套。k＝套到哪（小於 1 是還在套，從腳尖一點一點套進去）：腳踝窄、鞋頭往外圓圓鼓出去、鞋底一條深色
 function drawBoot(u0, u1, k = 1) {
-  const [x0, y0] = P(u0, 0.878), [x1, y1] = P(u1, 0.976), q = 0.45 + 0.55 * Ease.outCubic(k);
-  ctx.save(); ctx.translate((x0 + x1) / 2, y1); ctx.scale(q, q); ctx.translate(-(x0 + x1) / 2, -y1);
-  rr(x0, y0, x1 - x0, y1 - y0, 9); paint('#5bb3a8');
-  ctx.beginPath(); ctx.moveTo(x0 + 9, y0 + 5.5); ctx.lineTo(x1 - 14, y0 + 5.5); stroke(2.5, 'rgba(255,255,255,.55)');
+  const d = u0 < 0.45 ? -1 : 1, [x, y1] = P(d < 0 ? 0.285 : 0.615, 0.98), q = 0.45 + 0.55 * Ease.outCubic(k);
+  ctx.save(); ctx.translate(x, y1); ctx.scale(d * q, q);
+  const shape = () => {
+    ctx.beginPath(); ctx.moveTo(-17, -25); ctx.quadraticCurveTo(0, -29, 14, -25);
+    ctx.bezierCurveTo(15, -17, 31, -18, 31, -6); ctx.quadraticCurveTo(31, 0, 24, 0); ctx.lineTo(-15, 0); ctx.quadraticCurveTo(-21, 0, -20, -6); ctx.closePath();
+  };
+  shape(); stroke(8, '#fffdf8');
+  const g = ctx.createLinearGradient(0, -26, 0, 0); g.addColorStop(0, '#7accc0'); g.addColorStop(0.6, '#54aa9f'); g.addColorStop(1, '#3a8178');
+  shape(); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = '#27534f'; ctx.fillRect(-30, -4.5, 70, 6); ctx.restore();
+  shape(); stroke(2.8);
+  ctx.beginPath(); ctx.moveTo(-17, -20); ctx.quadraticCurveTo(0, -24, 14, -20); stroke(2.2, '#2f6f68');        // 束口
+  ctx.beginPath(); ctx.moveTo(13, -14); ctx.quadraticCurveTo(22, -14, 25, -9); stroke(2.6, 'rgba(255,255,255,.6)'); // 鞋頭的亮光
   ctx.restore();
 }
 // 撐開的雨衣（套頭那一步在頭上晃的、按鈕裡示意的都用這個）：中間是頭要鑽進去的領口。hit＝現在點就套得到
@@ -610,47 +737,50 @@ function drawSay() {
   ctx.globalAlpha = 1;
 }
 
+const PAPER = '#fff6e4';
+function btnFill() { const g = ctx.createLinearGradient(0, BTN.y, 0, BTN.y + BTN.h); g.addColorStop(0, '#f48b50'); g.addColorStop(1, '#dd6128'); return g; }
 function drawAction() {
   const d = def(), s = cur() || STEP[d.steps[d.steps.length - 1]];
   // 步驟進度點
   const n = d.steps.length, gap = Math.min(34, 320 / n);
   for (let i = 0; i < n; i++) {
     const x = W / 2 - (n - 1) * gap / 2 + i * gap;
-    ctx.beginPath(); ctx.arc(x, 494, i === G.step && !G.endT ? 9 : 8, 0, 7); ctx.fillStyle = i < G.step ? '#2f8f5b' : i === G.step ? '#e8743b' : '#fffaf1'; ctx.fill(); stroke(2);
+    ctx.beginPath(); ctx.arc(x, 492, i === G.step && !G.endT ? 8.5 : 7, 0, 7); ctx.fillStyle = i < G.step ? '#2f8f5b' : i === G.step ? '#e8743b' : '#fffaf1'; ctx.fill(); stroke(2, i === G.step ? '#fff3dc' : '#12151f');
   }
   // 濕度條
-  ctx.fillStyle = INK; ctx.font = '700 13px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`淋濕 ${Math.round(G.wet * 100)}%`, 30, 530);
-  ctx.fillStyle = '#e4d6bd'; rr(110, 520, 260, 12, 6); ctx.fill();
-  ctx.fillStyle = G.wet < 0.3 ? '#6fa8dc' : G.wet < 0.6 ? '#e8a33b' : '#c8402f'; rr(110, 520, 260 * G.wet + 0.1, 12, 6); ctx.fill();
+  ctx.fillStyle = PAPER; ctx.font = '800 15px "Noto Sans TC",sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`淋濕 ${Math.round(G.wet * 100)}%`, 30, 524);
+  ctx.fillStyle = 'rgba(255,244,222,.24)'; rr(122, 513, 248, 13, 6.5); ctx.fill();
+  ctx.fillStyle = G.wet < 0.3 ? '#6fa8dc' : G.wet < 0.6 ? '#e8a33b' : '#c8402f'; rr(122, 513, 248 * G.wet + 0.1, 13, 6.5); ctx.fill();
   if (G.endT) {
     // 這一晚的結語和成績
     const r = G.results[G.results.length - 1], k = Ease.outBack(G.endT / 0.3);
     ctx.save(); ctx.translate(W / 2, 612); ctx.scale(k, k); ctx.textAlign = 'center';
-    ctx.fillStyle = INK; ctx.font = '900 24px "Noto Sans TC",sans-serif'; ctx.fillText(G.say, 0, -22);
+    ctx.fillStyle = PAPER; ctx.font = '900 24px "Noto Sans TC",sans-serif'; ctx.fillText(G.say, 0, -22);
     if (r) {
-      ctx.fillStyle = r.score >= QUIZ.hi ? '#2f8f5b' : r.score >= 50 ? '#d98a1f' : '#c8402f';
+      ctx.fillStyle = r.score >= QUIZ.hi ? '#7fe0a2' : r.score >= 50 ? '#ffc46a' : '#ff9a8a';
       ctx.font = '900 40px "Noto Sans TC",sans-serif'; ctx.fillText(`乾爽度 ${r.score}%`, 0, 28);
-      ctx.fillStyle = INK; ctx.font = '700 14px "Noto Sans TC",sans-serif';
+      ctx.fillStyle = PAPER; ctx.font = '700 16px "Noto Sans TC",sans-serif';
       ctx.fillText(r.done ? `紅燈還剩 ${r.spare} 秒` : `還差 ${r.left} 步沒穿完，扣 10 分`, 0, 56);
     }
     ctx.restore();
     return;
   }
   // 指示文字
-  ctx.fillStyle = INK; ctx.font = '900 20px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(s.label, W / 2, 553);
+  ctx.fillStyle = PAPER; ctx.font = '900 21px "Noto Sans TC",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(s.label, W / 2, 551);
   const sq = G.btnSq.value;
   ctx.save(); ctx.translate(W / 2, BTN.y + BTN.h / 2); ctx.scale(1 / Math.sqrt(sq), sq); ctx.translate(-W / 2, -(BTN.y + BTN.h / 2));
   if (s.k === 'alt') {
     for (const [side, x] of [['L', BTN.x], ['R', W / 2 + 6]]) {
       const want = G.lastAlt !== side;
-      ctx.fillStyle = want ? '#e8743b' : '#fffaf1'; rr(x, BTN.y + 6, BTN.w / 2 - 6, BTN.h - 6, 22); ctx.fill(); stroke(3.5);
-      ctx.fillStyle = want ? '#fff' : INK; ctx.font = '900 28px "Noto Sans TC",sans-serif'; ctx.fillText(side === 'L' ? '左' : '右', x + (BTN.w / 2 - 6) / 2, BTN.y + 70);
+      rr(x, BTN.y + 6, BTN.w / 2 - 6, BTN.h - 6, 22); ctx.fillStyle = want ? btnFill() : 'rgba(255,244,222,.16)'; ctx.fill(); stroke(3.5, want ? '#fff3dc' : 'rgba(255,244,222,.35)');
+      ctx.fillStyle = want ? '#fff' : 'rgba(255,244,222,.6)'; ctx.font = '900 28px "Noto Sans TC",sans-serif'; ctx.fillText(side === 'L' ? '左' : '右', x + (BTN.w / 2 - 6) / 2, BTN.y + 70);
     }
-    ctx.restore(); ctx.fillStyle = INK; ctx.font = '700 13px "Noto Sans TC",sans-serif'; ctx.fillText(`${G.prog}/${s.n}`, W / 2, 700);
+    ctx.restore(); ctx.fillStyle = PAPER; ctx.font = '800 16px "Noto Sans TC",sans-serif'; ctx.fillText(`${G.prog}/${s.n}`, W / 2, 697);
     return;
   }
-  ctx.fillStyle = '#e8743b'; rr(BTN.x, BTN.y + 6, BTN.w, BTN.h - 6, 26); ctx.fill(); stroke(4);
+  rr(BTN.x, BTN.y + 11, BTN.w, BTN.h - 11, 26); ctx.fillStyle = '#9c4217'; ctx.fill();
+  rr(BTN.x, BTN.y + 6, BTN.w, BTN.h - 12, 26); ctx.fillStyle = btnFill(); ctx.fill(); stroke(3.5, '#fff3dc');
   ctx.fillStyle = '#fff'; ctx.font = '900 28px "Noto Sans TC",sans-serif';
   if (s.k === 'tap') ctx.fillText('點一下', W / 2, BTN.y + 70);
   else if (s.k === 'mash') ctx.fillText(`連點 ${G.prog}/${s.n}`, W / 2, BTN.y + 70);
@@ -673,10 +803,12 @@ function drawAction() {
 
 // ───────── 畫面切換 ─────────
 const $ = (id) => document.getElementById(id);
+// 現在開著、畫面要讓位給它的說明卡（結果頁蓋滿整個畫面，不用讓）
+function openPanel() { return ['scr-title', 'scr-round'].map($).find((p) => p && !p.hidden) || null; }
 function show(id) { for (const s of ['scr-title', 'scr-round', 'scr-result']) $(s).hidden = s !== id; }
 function showRound(i) {
   const d = ROUNDS[i];
-  $('rd-day').textContent = d.day; $('rd-title').textContent = d.title; $('rd-desc').textContent = d.desc;
+  $('rd-day').textContent = d.day; $('rd-title').textContent = d.title; phrases($('rd-desc'), d.desc);
   G.round = i; G.scene = 'between'; G.step = 0; G.parts = {}; G.on = {}; G.wet = 0; G.light = d.light; G.green = false; G.say = ''; G.endT = 0;
   show('scr-round');
 }

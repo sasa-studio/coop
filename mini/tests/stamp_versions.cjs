@@ -4,6 +4,7 @@
 //   手動改版本號遲早會漏，所以改成程式蓋、測試擋（quiz_suite.cjs 一開始就會檢查，不對就不往下跑）。
 // 管哪些引用（每件作品 mini/<作品>/，有 grades.js 的資料夾就算）：
 //   <作品>.js  裡 import 的 ./grades.js、../quiz.js
+//   <作品>.js  裡的 ../scene.js 和同資料夾的 .webp 背景圖（有用手繪背景的作品才有）
 //   index.html 裡的 ../quiz.css、<作品>.js，以及 grades.js、../quiz.js 的 modulepreload（要跟 import 寫得一模一樣，不然會下載兩次）
 // 不管的：rally.js、share.js、card.js、compat.js、js/feel.js 這些大家共用的模組（拔河和首頁也在用，同一頁不能有兩種網址）。
 //   它們改了 export 的時候，照 README「上線注意」處理。
@@ -15,6 +16,8 @@ const path = require('path');
 const crypto = require('crypto');
 const MINI = path.resolve(__dirname, '..');
 
+// 圖檔（手繪背景）直接算位元組
+const hashBin = (...p) => crypto.createHash('sha1').update(fs.readFileSync(path.join(MINI, ...p))).digest('hex').slice(0, 8);
 const hashOf = (text) => crypto.createHash('sha1').update(text.replace(/\r\n/g, '\n')).digest('hex').slice(0, 8); // 換行統一成 LF 再算，Windows 上取出來的檔也算得一樣
 const read = (...p) => fs.readFileSync(path.join(MINI, ...p), 'utf8');
 const quizIds = () => fs.readdirSync(MINI).filter((d) => fs.existsSync(path.join(MINI, d, 'grades.js')) && fs.existsSync(path.join(MINI, d, `${d}.js`))).sort();
@@ -34,7 +37,12 @@ function stamped(id) {
   let js = read(id, `${id}.js`);
   js = setRef(js, './grades.js', vGrades, `${id}/${id}.js`, problems);
   js = setRef(js, '../quiz.js', vQuizJs, `${id}/${id}.js`, problems);
+  // 有用手繪背景的作品：共用場景工具和圖檔也要帶版本號（圖片主機留一天，換圖不換網址會看到舊圖）
+  const scene = js.includes('../scene.js'), vScene = scene ? hashOf(read('scene.js')) : '';
+  if (scene) js = setRef(js, '../scene.js', vScene, `${id}/${id}.js`, problems);
+  for (const [, pic] of js.matchAll(/'([\w-]+\.webp)\?v=/g)) js = setRef(js, pic, hashBin(id, pic), `${id}/${id}.js`, problems);
   let html = read(id, 'index.html');
+  if (scene) html = setRef(html, '../scene.js', vScene, `${id}/index.html`, problems);
   html = setRef(html, 'grades.js', vGrades, `${id}/index.html`, problems);
   html = setRef(html, '../quiz.js', vQuizJs, `${id}/index.html`, problems);
   html = setRef(html, '../quiz.css', vQuizCss, `${id}/index.html`, problems);

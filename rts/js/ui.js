@@ -254,7 +254,7 @@ export function createUI(app) {
       info.innerHTML = `<div class="ov-root"><div class="ov-head"><h3></h3><span class="ov-tip">${app.isTouch ? '點一下任何東西看說明' : '左鍵點任何東西看說明・拖曳框選・右鍵下指令'}</span></div><div class="ov-row">`
         + `<button type="button" class="qk" data-quick="tower"><img src="${pic['b_tower_' + P.faction] || pic.b_tower || ''}" alt=""><span><b>${esc(bname(tuning, P.faction, 'tower'))}</b><small data-k="tower"></small></span></button>`
         + `<button type="button" class="qk" data-quick="workers"><img src="${pic[wk] || ''}" alt=""><span><b data-k="wn"></b><small data-k="jobs"></small></span></button>`
-        + `<button type="button" class="qk warn" data-quick="idle" hidden><img src="${pic[wk] || ''}" alt=""><span><b data-k="idle"></b><small>點我一個一個找</small></span></button>`
+        + `<button type="button" class="qk warn" data-quick="idle" hidden><img src="${pic[wk] || ''}" alt=""><span><b data-k="idle"></b><small>點我去找</small></span></button>`
         + `<button type="button" class="qk" data-quick="army"><img src="${pic[sol] || ''}" alt=""><span><b data-k="an"></b><small data-k="army"></small></span></button>`
         + `<button type="button" class="qk" data-quick="hero"><img src="${pic[hero] || ''}" alt=""><span><b>${esc(tuning.units[hero] ? tuning.units[hero].name : '英雄')}</b><small data-k="hero"></small></span></button>`
         + `</div></div>`;
@@ -270,13 +270,13 @@ export function createUI(app) {
     setT(ov.h, `${F.name}・${tuning.ages[P.age - 1].name}`);
     const tw = mine.find((e) => e.kind === 'building' && e.type === 'tower');
     const q = tw && tw.queue && tw.queue[0];
-    setT(ov.tower, !tw ? '沒有主堡了' : q ? (q.kind === 'unit' ? '訓練中：' + tuning.units[q.id].name : '研究中：' + tuning.research[q.id].name) : '閒著，可以練工人');
+    setT(ov.tower, !tw ? '沒有主堡了' : q ? (q.kind === 'unit' ? '訓練中：' + tuning.units[q.id].name : '研究中：' + tuning.research[q.id].name) : '可以練工人');
     setT(ov.wn, `工人 ${workers.length}`);
-    setT(ov.jobs, workers.length ? ['food', 'wood', 'sand'].map((k) => `${RES_NAME[k]}\u00a0${jobs[k]}`).join('・\u200b') + (jobs.build ? `・\u200b蓋房子\u00a0${jobs.build}` : '') : '一個都沒有，快到主堡練');
+    setT(ov.jobs, workers.length ? [['food', '果子'], ['wood', '木頭'], ['sand', '金沙'], ['build', '蓋房']].filter(([k]) => jobs[k]).map(([k, n]) => `${n}\u00a0${jobs[k]}`).join(' ') || '還沒派工作' : '一個都沒有，快到主堡練');
     ov.idleBtn.hidden = jobs.idle === 0;
     setT(ov.idle, `閒著 ${jobs.idle}`);
     setT(ov.an, `隊伍 ${army.length}`);
-    setT(ov.army, army.length ? (army.some((u) => u.order && (u.order.type === 'attack' || u.order.type === 'amove')) ? '出動中' : '待命') : '還沒有小兵，蓋營房來練');
+    setT(ov.army, army.length ? (army.some((u) => u.order && (u.order.type === 'attack' || u.order.type === 'amove')) ? '出動中' : '待命') : '先蓋營房');
     const h = get(G, P.heroId);
     const cd = h ? skillCd(G, G.me) : 0;
     setT(ov.hero, h ? (h.hp < h.maxHp * 0.4 ? '血很少，快回家' : cd > 0 ? '技能冷卻中' : '技能可以用') : '休息中，等一下回來');

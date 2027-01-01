@@ -69,12 +69,12 @@ const SHOOT = {
       good: await stageRaincoat(page, 0, { step: 4, prog: 0, parts: { top: true }, t: 5, wet: 0.05, say: '' }),
       // 第三晚：西北雨，安全帽脫了、雨衣還沒穿，正在套鞋套，紅燈剩 4 秒
       bad: await stageRaincoat(page, 2, { step: 3, prog: 1, parts: { pants: true, noHelmet: true }, t: 12, wet: 0.78, say: '' }),
-      top: 40, bg: '#343949',
+      top: 40, bg: '#343a56',
     };
   },
 };
 
-function ogHtml({ quiz, grade, shot, face, top = 76, bg = '#9fd6f5' }) {
+function ogHtml({ quiz, grade, shot, face, top = 76, bg = '#c5e1ec' }) {
   // 講評有逗號就在逗號後面換行（跟結果卡同一個斷法）
   const i = grade.say.indexOf('，');
   const say = i > 0 ? `${esc(grade.say.slice(0, i + 1))}<br>${esc(grade.say.slice(i + 1))}` : esc(grade.say);

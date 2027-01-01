@@ -12,7 +12,8 @@ body { background: linear-gradient(180deg, var(--night) 0%, var(--night2) 70%, #
 .sign small { display: block; font-size: 11px; letter-spacing: .3em; color: var(--gold); opacity: .85; }
 .sign b { font-family: var(--serif); font-weight: 900; font-size: clamp(19px, 5.6vw, 25px); letter-spacing: .04em; }
 .sign.on { background: rgba(255, 215, 122, .16); box-shadow: 0 0 34px rgba(255, 215, 122, .35); }
-#scene { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; text-align: center; min-height: 0; overflow: hidden; }
+#scene { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: safe center; text-align: center; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+#scene::-webkit-scrollbar { display: none; }
 .cast { position: relative; display: grid; grid-template-columns: 112px 1fr; align-items: end; gap: 10px; min-height: 130px; }
 .who { width: 112px; height: 124px; object-fit: contain; object-position: bottom; transform-origin: 50% 100%; }
 .who.pop { animation: pop .55s var(--spring); }
@@ -80,17 +81,43 @@ body { background: linear-gradient(180deg, var(--night) 0%, var(--night2) 70%, #
 .end-card .row2 { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .lock { display: grid; gap: 12px; justify-items: center; background: rgba(255,246,227,.1); border: 1.5px solid rgba(255,215,122,.4); border-radius: 20px; padding: 20px; }
 .lock p { margin: 0; }
-/* 試看結束：左邊紀念卡小圖、右邊還沒看到的幾幕 */
-.lock.more { background: rgba(24,22,58,.78); width: 100%; padding: 16px; gap: 14px; }
-.lock.more .big { font-size: 24px; }
-.rest { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center; width: 100%; }
-.rest img { width: 104px; height: auto; border-radius: 10px; transform: rotate(-3deg); box-shadow: 0 12px 24px -12px rgba(0,0,0,.8); }
-.rest ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; text-align: left; font-size: 15px; line-height: 1.4; }
-.rest li { padding-left: 18px; position: relative; } .rest li::before { content: ""; position: absolute; left: 2px; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
-.rest li.gift { color: var(--gold); font-weight: 800; }
-body.locked .ctrl { display: none; }
-@media (max-width: 300px) { body.locked .cast { display: none; } .rest { grid-template-columns: 72px 1fr; gap: 10px; } .rest img { width: 72px; } .rest ol { font-size: 13px; gap: 4px; } .lock.more { padding: 12px; gap: 10px; } .lock.more .big { font-size: 20px; } .lock.more .btn { padding: 10px 18px; font-size: 14px; } }
-@media (max-height: 640px) { .cast { min-height: 100px; grid-template-columns: 86px 1fr; } .who { width: 86px; height: 96px; } .bubble { font-size: 14px; } }
+/* 試看結尾：整塊可以上下滑，沙沙放在最上面，不固定在底 */
+body.locked .ctrl, body.locked .cast { display: none; }
+body.locked #stage { grid-template-rows: auto 1fr; }
+body.locked #scene { margin-top: 10px; }
+.pend { width: 100%; padding: 4px 0 18px; text-align: left; }
+.psay { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; margin-bottom: 12px; }
+.psay img { width: 64px; height: 64px; object-fit: contain; }
+.psay p { margin: 0; background: var(--cream); color: var(--ink); border-radius: 16px 16px 16px 4px; padding: 10px 14px; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.rep { background: var(--cream); color: var(--ink); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 40px -22px rgba(0,0,0,.7); }
+.rbar { display: flex; justify-content: space-between; align-items: center; height: 38px; padding: 0 16px; background: #d9483b; color: #fff; }
+.rbar b { letter-spacing: .12em; } .rbar span { background: #fff; color: #c23a2e; font-size: 13px; font-weight: 800; border-radius: 6px; padding: 2px 9px; }
+.rin { padding: 16px; } .rin p { margin: 0; }
+.rin .rto { font-size: 18px; font-weight: 800; overflow-wrap: anywhere; margin-bottom: 6px; }
+.rin .rtext { font-size: 17px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rin .rnote { font-size: 13px; color: #7a6555; margin-top: 6px; } .rin .rnote:empty { display: none; }
+.rin .rfrom { text-align: right; font-size: 14px; font-weight: 700; margin-top: 8px; }
+.rin .rfoot { font-size: 12px; color: #7a6555; margin-top: 10px; }
+.pend h2 { font-family: var(--serif); font-weight: 900; font-size: 22px; line-height: 1.4; margin: 16px 0 6px; overflow-wrap: anywhere; text-wrap: balance; }
+.pend .pd { margin: 0 0 14px; font-size: 15px; line-height: 1.65; }
+.pend .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 10px 18px; text-align: center; }
+.pend .ps { margin: 10px 0 12px; font-size: 13px; line-height: 1.6; opacity: .88; }
+.pend .sub2 { margin-top: 10px; }
+.pend .pmore { margin: 22px 0 10px; font-weight: 800; color: var(--gold); }
+.rest { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; }
+.rest img { width: 96px; height: auto; border-radius: 10px; transform: rotate(-3deg); box-shadow: 0 12px 24px -12px rgba(0,0,0,.8); }
+.rest ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+.rest li { padding-left: 18px; position: relative; } .rest li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+@media (max-width: 360px) { .rin { padding: 14px; } .rin .rtext { font-size: 16px; } .psay { grid-template-columns: 52px 1fr; } .psay img { width: 52px; height: 52px; } .pend h2 { font-size: 20px; } .rest { grid-template-columns: 76px 1fr; gap: 12px; } .rest img { width: 76px; } }
+/* 播完的紀念卡：圖跟著螢幕高度縮，按鈕一定看得到 */
+body.ended .ctrl { display: none; }
+.end-card { gap: 10px; }
+.end-card img { width: auto; max-width: min(78vw, 300px); max-height: max(150px, calc(100dvh - 430px)); }
+/* 範例中途的「我也要做」 */
+.ctrl > * { flex: none; }
+.mine { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 44px; padding: 0 14px; margin-left: auto; border-radius: 999px; border: 1px solid rgba(255,255,255,.75); background: rgba(18,18,45,.45); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
+.ctrl { gap: 8px; } .ctrl.two { flex-wrap: wrap; } .ctrl.two .dots { flex-basis: 100%; justify-content: center; } .ctrl.two .mine { margin-left: 0; }
+@media (max-height: 640px) { .wx { padding: 12px 14px; } .wx h3 { font-size: 17px; } .wx .date { margin-bottom: 6px; } .wx dl { gap: 4px 12px; font-size: 15px; } .cast { min-height: 100px; grid-template-columns: 86px 1fr; } .who { width: 86px; height: 96px; } .bubble { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* 中英切換鈕：音樂鈕正下方的小圓鈕（不擋站名） */

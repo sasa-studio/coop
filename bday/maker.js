@@ -1,6 +1,6 @@
 // 生日氣象台製作頁：填資料 → 試看前兩幕 → 貼 Gumroad 通行碼 → 產生完整連結。
-import { COUNTIES, SCRIPTS, encode, clean, stamp, isGumroadKey, GUMROAD, keyMark, t, isEN } from './lib.js?v=20270101a';
-import { IDEAS } from './ideas.js?v=20270101a';
+import { COUNTIES, SCRIPTS, encode, clean, stamp, isGumroadKey, GUMROAD, keyMark, t, isEN } from './lib.js?v=20270101b';
+import { IDEAS } from './ideas.js?v=20270101b';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
@@ -172,13 +172,15 @@ $('#copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('#link').value); } catch { $('#link').select(); document.execCommand('copy'); }
   b.textContent = t('已複製', 'Copied'); setTimeout(() => { b.textContent = t('複製連結', 'Copy link'); }, 1600);
 });
-// ---- 手機底部購買列：捲過首屏才出現；看得到第 4 步、做好的連結或頁尾時收起來；打字時也收（不擋輸入）----
+// ---- 手機底部試看列：填前三步時出現；頁面上那顆「試看前兩幕」快進畫面前就收起來（不可蓋住它）；打字時也收 ----
+$('#bar-try').addEventListener('click', () => preview(false));
 const bar = $('#buybar'), near = new Set();
 let typing = false;
 const barSync = () => { const on = !near.size && !typing; bar.classList.toggle('on', on); bar.inert = !on; };
 if ('IntersectionObserver' in window) {
-  const io = new IntersectionObserver((es) => { es.forEach((e) => (e.isIntersecting ? near.add(e.target) : near.delete(e.target))); barSync(); }, { rootMargin: '-8px 0px' });
-  ['.hero', '#unlock', '#result', 'body > footer'].forEach((s) => io.observe($(s)));
+  const watch = (margin, list) => { const io = new IntersectionObserver((es) => { es.forEach((e) => (e.isIntersecting ? near.add(e.target) : near.delete(e.target))); barSync(); }, { rootMargin: margin }); list.forEach((s) => io.observe($(s))); };
+  watch('-8px 0px', ['.hero']);
+  watch('0px 0px 160px 0px', ['#tryrow', '#unlock', '#result', '.faq', 'body > footer']);
 }
 const isText = (e) => e.target.matches('textarea, select, input:not([type=radio])');
 form.addEventListener('focusin', (e) => { if (isText(e)) { typing = true; barSync(); } });

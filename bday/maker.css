@@ -90,13 +90,13 @@ footer { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; font-size: 
 .paybox li { position: relative; padding-left: 34px; font-size: 14px; } .paybox li::before { counter-increment: p; content: counter(p); position: absolute; left: 0; top: 0; }
 .paybox li b { display: block; } .paybox li > span { color: var(--soft); }
 .when { font-size: 14px; }
-/* 手機底部固定購買列 */
+/* 手機底部固定的試看列 */
 .buybar { display: none; }
 @media (max-width: 860px) {
   .buybar { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 10px 18px max(10px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .45s var(--spring); }
   .buybar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 40px; background: #fff; } /* 彈起來時底下不露縫 */
   .buybar.on { transform: none; }
-  .buybar b { font-family: var(--serif); font-size: 24px; color: var(--accent); } .buybar small { font-size: 14px; color: var(--soft); margin-left: 6px; }
+  .buybar span { font-size: 14px; font-weight: 700; color: var(--soft); }
 }
 @media (max-width: 480px) { .paybox { grid-template-columns: 1fr; } .payshot { max-width: 260px; } }
 

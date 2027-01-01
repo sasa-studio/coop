@@ -34,9 +34,16 @@ h2{font-size:14px;letter-spacing:.1em;color:var(--accent);margin:0 0 10px}
   color:inherit;text-decoration:none;box-shadow:0 4px 0 var(--ink);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
 .card:hover{transform:translateY(-2px)}
 .card .no{font-family:"Noto Serif TC",serif;font-weight:900;font-size:26px;line-height:1;min-width:36px}
+/* 每款遊戲自己的場景縮圖，編號貼在左上角 */
+.card .pic{position:relative;flex:0 0 108px;height:108px;margin:-4px 0 -4px -4px;border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:#cfe4ea}
+.card .pic img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.card:hover .pic img{transform:scale(1.06)}
+@media (max-width:350px){.card .pic{flex-basis:84px;height:84px}}
+.card .pic i{position:absolute;left:4px;top:4px;min-width:30px;padding:3px 6px 4px;border:2px solid var(--ink);border-radius:9px;background:#fffaf1;
+  font:900 15px/1 "Noto Serif TC",serif;text-align:center}
 .card b{display:block;font-size:18px;margin-bottom:4px}
 .card span{font-size:14px;line-height:1.6;opacity:.85}
-.card .new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;vertical-align:2px}
+.card .new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-style:normal;vertical-align:2px;white-space:nowrap}
 .card em{font-style:normal;font-weight:800}
 .card .rec{display:none;margin-top:6px;font-size:13px;font-weight:800;color:#2f8f5b;opacity:1}
 .card .rec.on{display:block}
@@ -70,20 +77,20 @@ footer a{color:inherit}
 
   <h2>全台對戰</h2>
   <a class="card" href="tug/">
-    <div class="no">戰</div>
+    <div class="pic"><img src="art/thumb_tug.webp?v=1" alt="" width="336" height="336" loading="lazy" decoding="async"><i>戰</i></div>
     <div><b>沙沙世紀大拔河<i class="new">NEW</i></b>
     <span><em id="tug-topic">每週一題。</em>全台分兩隊拉同一條繩子，每 10 分鐘一回合，看各縣市站哪邊。</span></div>
   </a>
 
   <h2>天氣系列</h2>
   <a class="card" href="laundry/">
-    <div class="no">01</div>
+    <div class="pic"><img src="art/thumb_laundry.webp?v=1" alt="" width="336" height="336" loading="lazy" decoding="async"><i>01</i></div>
     <div><b>午後雷陣雨收衣服檢定</b>
     <span>三個下午，雲一個比一個快。被單夾子特別多，隔壁阿伯的花襯衫別收。</span>
     <span class="rec" data-rec="laundry"></span></div>
   </a>
   <a class="card" href="raincoat/">
-    <div class="no">02</div>
+    <div class="pic"><img src="art/thumb_raincoat.webp?v=1" alt="" width="336" height="336" loading="lazy" decoding="async"><i>02</i></div>
     <div><b>紅燈 60 秒穿雨衣檢定<i class="new">NEW</i></b>
     <span>騎到一半下雨，前面剛好紅燈。掀坐墊、套頭、拉拉鍊、鞋套，綠燈亮之前穿好。</span>
     <span class="rec" data-rec="raincoat"></span></div>

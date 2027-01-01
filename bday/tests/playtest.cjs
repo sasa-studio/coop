@@ -1,4 +1,5 @@
 // 生日氣象台自動試玩：範例整套、付費連結整套（到紀念卡）、試看版停在第 2 幕、製作頁產生連結。
+// 要快：VP=phone、VP=small、VP=desk 三個一起跑，各跑一種螢幕。
 // 用法：在 coop 根目錄 python3 -m http.server 8765，然後 node bday/tests/playtest.cjs [截圖資料夾]
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8765/bday/';
@@ -9,12 +10,19 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
   const paidLink = (d) => encode({ ...d, p: stamp(d) });   // 新連結：帶完整版標記、不帶通行碼
   const browser = await chromium.launch();
   let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('✗', m); } else console.log('✓', m); };
+  // 壽星收到的連結從頭到尾不可以出現任何賣東西的字，也不可以有連回製作頁的路
+  const SELL = /NT\$|US\$|解鎖|購買|付款|通行碼|免費|試看|完整版|也幫朋友|我也要|unlock|\bbuy\b|\bpay|preview|full version|pass ?code|make one/i;
+  const selling = (page) => page.evaluate((re) => { const x = new RegExp(re, 'i'), v = [...document.querySelectorAll('body *')].filter((e) => !['SCRIPT', 'STYLE'].includes(e.tagName) && e.checkVisibility()); return v.flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).concat(e.getAttribute('aria-label') || '', e.alt || '')).filter((z) => x.test(z)).concat([...document.querySelectorAll('a[href]')].filter((a) => !a.href.startsWith('blob:') && !a.hasAttribute('download')).map((a) => a.outerHTML)); }, SELL.source);
+  let sold = null;   // 設成陣列時，play 每一幕都檢查一次
+  // 這些元素不用捲動就看得到、按得到（沒有被切掉、沒有被別的東西蓋住）
+  const reachable = (page, sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, hit = (y) => e.contains(document.elementFromPoint(x, y)); return r.height >= 40 && r.top >= 0 && r.bottom <= innerHeight && hit(r.top + 4) && hit(r.bottom - 4); }), sel);
   async function play(page, tag) {
     // 一路按下去：每幕各自的互動
     for (let i = 0; i < 12; i++) {
       await page.waitForTimeout(450);
+      if (sold) sold.push(...await selling(page));
       if (await page.locator('.end-card img').count()) return 'end';
-      if (await page.locator('.lock').count()) return 'lock';
+      if (await page.locator('.lock, .pend').count()) return 'lock';
       if (await page.locator('#tap').count()) { for (let k = 0; k < 3; k++) { await page.click('#tap'); await page.waitForTimeout(150); } }
       for (const c of await page.$$('.cloud:not(.gone)')) { await c.click({ force: true }); await page.waitForTimeout(80); }
       if (await page.locator('#st:not(.lit)').count()) await page.click('#st');
@@ -25,7 +33,7 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
     }
     return 'stuck';
   }
-  for (const vp of [{ name: 'phone', width: 390, height: 844, isMobile: true, hasTouch: true }, { name: 'small', width: 360, height: 640, isMobile: true, hasTouch: true }, { name: 'desk', width: 1280, height: 800 }]) {
+  for (const vp of [{ name: 'phone', width: 390, height: 844, isMobile: true, hasTouch: true }, { name: 'small', width: 360, height: 640, isMobile: true, hasTouch: true }, { name: 'desk', width: 1280, height: 800 }].filter((v) => !process.env.VP || process.env.VP === v.name)) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
     const calls = [];
     // 假的收款平台會記次數：計次（increment）一次就加一，跟真的一樣。A1B2 是買 3 份的（共 9 次），E0E0 只剩最後 1 次
@@ -40,10 +48,21 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
     const errs = []; ctx.on('page', (p) => { p.on('pageerror', (e) => errs.push(e.message)); });
     let page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));
     await page.goto(BASE + 'view.html?mute'); ok((await play(page, `${vp.name}_demo`)) === 'end', `${vp.name} 範例整套到紀念卡`);
+    await page.waitForTimeout(700); const ends = await reachable(page, '.row2 .btn');
+    ok(ends.length === 3 && ends.every(Boolean) && /也幫朋友開一座/.test(await page.textContent('.row2')), `${vp.name} 範例結尾三顆按鈕都看得到、按得到 ${ends}`);
     const d = { n: '小葵', c: 'TNN', md: '12-24', m: '生日快樂！\n謝謝你今年一直都在。<b>不該變粗體</b>', f: '阿哲' };
     calls.length = 0;
     await page.goto(BASE + 'view.html?mute#d=' + paidLink(d)); await page.reload();
     ok((await play(page, `${vp.name}_paid`)) === 'end', `${vp.name} 付費連結整套到紀念卡`);
+    await page.waitForTimeout(700); const pe = await reachable(page, '.row2 .btn');
+    ok(pe.length === 2 && pe.every(Boolean), `${vp.name} 壽星的結尾只有存紀念卡和再播一次，都按得到`);
+    // 正式連結零導購：播完、再播一次、英文、重新整理、沒解鎖就傳出去的連結，每一幕都查
+    sold = []; await page.click('.row2 .btn.ghost'); await play(page, `${vp.name}_again`);
+    await page.goto(BASE + 'view.html?mute&lang=en#d=' + paidLink(d)); await play(page, `${vp.name}_en`);
+    await page.goto(BASE + 'view.html?mute&lang=zh#d=' + paidLink(d)); await page.reload(); sold.push(...await selling(page));
+    for (const q of ['zh', 'en']) { await page.goto('about:blank'); await page.goto(BASE + `view.html?mute&lang=${q}#d=` + encode(d)); await play(page, `${vp.name}_bare`); await page.waitForTimeout(500); sold.push(...await selling(page)); }
+    await page.goto(BASE); await page.evaluate(() => localStorage.clear());
+    ok(sold.length === 0, `${vp.name} 壽星的連結從頭到尾沒有賣東西的字 ${[...new Set(sold)].join('｜')}`); sold = null;
     ok(calls.length === 0, `${vp.name} 新連結不帶通行碼，觀看頁不用連收款平台`);
     // 2026-12-22：內容被改過標記失效；舊連結（通行碼在 k）照樣看得到整套；假碼上網確認後只能看 2 幕
     await page.goto(BASE + 'view.html?mute#d=' + encode({ ...d, m: '被改過', p: stamp(d) })); await page.reload();
@@ -151,18 +170,68 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
     await page.reload(); await page.waitForTimeout(400); ok(await filled(page) === want, `${vp.name} 手機切 App 後整頁重載，內容還在`);
     for (const sc of ['warm', 'fun', 'elder']) {
       await page.goto('about:blank'); await page.goto(BASE + 'view.html?preview&mute#d=' + encode({ ...d, s: sc })); await play(page, `${vp.name}_lock_${sc}`); await page.waitForTimeout(600);
-      const li = await page.locator('.rest li').allTextContents(), n = await page.locator('#dots i').count();
-      ok(li.length === n - 2 + 1 && /後面還有 5 幕/.test(await page.textContent('.lock .big')) && /NT\$99 解鎖完整版/.test(await page.textContent('.lock .btn')), `${vp.name} ${sc} 試看結束列出剩下 ${n - 2} 幕和紀念卡`);
+      const txt = await page.locator('.pend').innerText(), q = sc === 'elder' ? '給您的' : '給你的';
+      ok(txt.includes('小葵，這裡有一則') && txt.includes(q) && txt.includes('給小葵') && txt.includes('謝謝你今年一直都在。') && txt.includes('— 阿哲') && !txt.includes('完整祝福會'), `${vp.name} ${sc} 試看結尾放的是客人自己寫的話，短句不截斷`);
+      ok(await page.locator('.rest li').count() === 3 && await page.textContent('.pend .main') === 'NT$99 解鎖完整版' && /再改一下祝福/.test(txt), `${vp.name} ${sc} 試看結尾先解鎖、再改祝福，後面列三項`);
       const im = await page.$eval('.rest img', (e) => [e.naturalWidth, e.getBoundingClientRect().width]); ok(im[0] === 324 && im[1] > 60, `${vp.name} ${sc} 有紀念卡小圖`);
-      ok(await page.evaluate(() => { const b = document.querySelector('.lock').getBoundingClientRect(), s = document.querySelector('#scene').getBoundingClientRect(); return b.top >= s.top - 1 && b.bottom <= s.bottom + 1; }), `${vp.name} ${sc} 試看結束畫面沒有被切掉`);
+      const scr = await page.evaluate(() => { const s = document.querySelector('#scene'), m = document.querySelector('.pend .main'); m.scrollIntoView({ block: 'center' }); const r = m.getBoundingClientRect(), hit = m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); s.scrollTop = 1e6; const e = document.querySelector('.rest').getBoundingClientRect().bottom <= s.getBoundingClientRect().bottom + 1; s.scrollTop = 0; return [hit, r.height >= 48, e, s.scrollWidth <= s.clientWidth]; });
+      ok(scr.every(Boolean), `${vp.name} ${sc} 試看結尾滑得到底、解鎖鈕按得到 ${scr}`);
       if (OUT) await page.screenshot({ path: `${OUT}/${vp.name}_lock_${sc}.png` });
     }
-    await Promise.all([page.waitForURL(/#unlock/), page.click('.lock .btn')]); await page.waitForTimeout(700);
+    // 長祝福截斷、沒寫祝福、八個字暱稱、內嵌小框
+    const pv = async (p, x) => { await p.goto('about:blank'); await p.goto(BASE + 'view.html?preview&mute#d=' + encode({ ...d, ...x })); await play(p, `${vp.name}_pv`); await p.waitForTimeout(400); };
+    await pv(page, { m: '今天也要好好吃飯'.repeat(12), f: '' });
+    const long = await page.$eval('.rtext', (e) => [[...e.textContent].length, e.textContent.endsWith('…'), Math.round(e.scrollHeight / parseFloat(getComputedStyle(e).lineHeight))]);
+    ok(long[0] <= 49 && long[1] && long[2] <= 4 && /完整祝福會在正式版播出/.test(await page.textContent('.rnote')) && !await page.locator('.rfrom').count(), `${vp.name} 長祝福最多四行，並說明完整版會播 ${long}`);
+    await pv(page, { m: '一\n\n二\n三\n四\n五' }); ok(await page.textContent('.rtext') === '一\n\n二\n三…', `${vp.name} 空行也算一行`);
+    await pv(page, { n: '', m: '' });
+    ok(await page.textContent('.rtext') === '壽星，生日快樂！' && /這是示意文字/.test(await page.textContent('.rnote')) && await page.textContent('.pend .main') === '回去寫一句', `${vp.name} 沒寫祝福時請他回去寫，不假裝是他寫的`);
+    if (OUT) await page.screenshot({ path: `${OUT}/${vp.name}_empty.png` });
+    await Promise.all([page.waitForURL(/#words/), page.click('.pend .main')]); await page.waitForTimeout(500);
+    ok(await page.evaluate(() => { const r = document.querySelector('[name=m]').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }), `${vp.name} 按「回去寫一句」就看到祝福欄`);
+    if (vp.name === 'small') {
+      const c3 = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }), q = await c3.newPage();
+      await pv(q, { n: '一二三四五六七八', s: 'elder' });
+      const r3 = await q.evaluate(() => { const s = document.querySelector('#scene'), m = document.querySelector('.pend .main'); m.scrollIntoView({ block: 'center' }); const r = m.getBoundingClientRect(); return [m.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 4)), s.scrollWidth <= s.clientWidth, document.documentElement.scrollWidth <= 320]; });
+      ok(r3.every(Boolean), `320 敬長輩篇八個字暱稱，解鎖鈕按得到 ${r3}`);
+      if (OUT) await q.screenshot({ path: `${OUT}/320_elder.png` });
+      for (const sc of ['warm', 'elder']) { await q.goto('about:blank'); await q.goto(BASE + 'view.html?mute&s=' + sc); await play(q, `320_${sc}`); await q.waitForTimeout(700); const e = await reachable(q, '.row2 .btn'); ok(e.length === 3 && e.every(Boolean), `320 ${sc} 範例結尾按鈕都看得到 ${e}`); if (OUT) await q.screenshot({ path: `${OUT}/320_end_${sc}.png` }); }
+      await c3.close();
+    }
+    // 範例中途的「我也要做」：只在劇情走完的三個時刻出現，不換行壓到別的字；試看版沒有
+    if (vp.name !== 'desk') for (const lang of ['zh', 'en']) {
+      await page.goto('about:blank'); await page.goto(BASE + `view.html?mute&s=fun&lang=${lang}`); const seen = [];
+      for (let i = 0; i < 7; i++) {
+        await page.waitForTimeout(400);
+        if (await page.locator('#tap').count()) for (let k = 0; k < 3; k++) { await page.click('#tap'); await page.waitForTimeout(150); }
+        for (const c of await page.$$('.cloud:not(.gone)')) { await c.click({ force: true }); await page.waitForTimeout(80); }
+        if (await page.locator('#st:not(.lit)').count()) await page.click('#st');
+        if (await page.locator('#cake:not(.out)').count()) await page.click('#cake');
+        if (await page.locator('.end-card img').count()) break;
+        await page.locator('#next:not([hidden])').waitFor({ timeout: 8000 }); await page.waitForTimeout(500);
+        seen.push(await page.evaluate(() => { const m = document.querySelector('.mine:not([hidden])'); if (!m) return 0; const r = m.getBoundingClientRect(), n = document.querySelector('#next').getBoundingClientRect(), c = document.querySelector('.ctrl'); return r.height >= 44 && r.right <= n.left && n.right <= innerWidth && r.left >= 0 && c.scrollWidth <= c.clientWidth && /s=fun#who$/.test(m.href) && m.target === '_top' ? 1 : 'bad'; }));
+        if (OUT && seen.length === 3) await page.screenshot({ path: `${OUT}/${vp.name}_mine_${lang}.png` });
+        await page.click('#next');
+      }
+      ok(/^0,?0?,?0,1,1,1/.test(seen.join()) || seen.join() === '0,0,1,1,1,0' || seen.join() === '0,0,1,1,1,0,0', `${vp.name} ${lang} 「我也要做」只在第 3 到 5 幕走完時出現 ${seen}`);
+    }
+    await page.goto(BASE + '?lang=zh'); await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /lang/.test(x)); if (k) localStorage.removeItem(k); });
+    await pv(page, {}); ok(!await page.locator('.mine').count(), `${vp.name} 試看版沒有「我也要做」`);
+    await Promise.all([page.waitForURL(/#unlock/), page.click('.pend .main')]); await page.waitForTimeout(700);
     ok(await page.evaluate(() => { const r = document.querySelector('#buy').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `${vp.name} 按解鎖直接看到第 4 步的購買鈕`);
     const barOn = () => page.evaluate(() => { const b = document.querySelector('#buybar'); return getComputedStyle(b).display !== 'none' && !b.inert && b.classList.contains('on'); });
     const at = async (sel) => { await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'start', behavior: 'instant' }), sel); await page.waitForTimeout(250); return barOn(); };
     const seen4 = [await at('.hero'), await at('#make'), await at('#unlock'), await at('.faq details:last-child'), await at('body > footer')];
     ok(JSON.stringify(seen4) === JSON.stringify([false, !!vp.isMobile, false, false, false]), `${vp.name} 底部購買列該出現時才出現 ${seen4}`);
+    // 固定底列不可蓋住頁面上的「試看前兩幕」：從表單一路捲到看得到整顆
+    if (vp.isMobile) {
+      const cover = await page.evaluate(async () => { const b = document.querySelector('#preview'), bar = document.querySelector('#buybar'), y0 = b.getBoundingClientRect().bottom + scrollY - innerHeight, bad = []; for (let d = -60; d <= 140; d += 20) { scrollTo({ top: y0 + d, behavior: 'instant' }); await new Promise((z) => setTimeout(z, 450)); const r = b.getBoundingClientRect(), q = bar.getBoundingClientRect(); if (r.top < innerHeight && q.top < innerHeight - 2 && q.top < r.bottom) bad.push(d); } return bad; });
+      ok(!cover.length, `${vp.name} 固定底列不會蓋住「試看前兩幕」 ${cover}`);
+      await at('#make'); ok(!/NT\$|解鎖/.test(await page.textContent('#buybar')), `${vp.name} 固定底列只請人試看`);
+      await page.click('#bar-try'); await page.waitForTimeout(900);
+      ok(await page.evaluate(() => { const f = [...document.querySelectorAll('iframe')].find((x) => /preview/.test(x.contentWindow.location.href)); return !!f && f.getBoundingClientRect().top < innerHeight; }) || /preview/.test(ctx.pages().at(-1).url()), `${vp.name} 按固定底列就開始試看`);
+      if (OUT) await page.screenshot({ path: `${OUT}/${vp.name}_bartry.png` });
+    }
     const schema = await page.$$eval('script[type="application/ld+json"]', (e) => e.map((x) => JSON.parse(x.textContent)));
     const faq = await page.$$eval('.faq details', (e) => e.map((x) => [x.querySelector('summary').textContent, x.querySelector('p').textContent]));
     ok(schema[0].offers.price === '99' && JSON.stringify(schema[1].mainEntity.map((q) => [q.name, q.acceptedAnswer.text])) === JSON.stringify(faq), `${vp.name} 搜尋用的價格與問答跟頁面一字不差`);

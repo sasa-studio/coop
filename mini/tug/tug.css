@@ -8,8 +8,9 @@ html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);
 #app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
 .top{position:relative;padding:max(12px,env(safe-area-inset-top)) 14px 6px;text-align:center}
 .kicker{margin:0;font-size:12px;letter-spacing:.1em;color:var(--accent);font-weight:800}
+.top .kicker{line-height:36px} /* 左右兩顆按鈕 40px 高，題目從它們下面開始，不會疊到 */
 h1{margin:2px 0 6px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif;font-weight:900}
-.chip{position:absolute;top:max(8px,env(safe-area-inset-top));padding:4px 9px;border:2px solid var(--ink);border-radius:999px;background:#fffaf1;color:var(--ink);
+.chip{position:absolute;top:max(8px,env(safe-area-inset-top));min-height:40px;min-width:48px;padding:4px 11px;border:2px solid var(--ink);border-radius:999px;background:#fffaf1;color:var(--ink);
   font:inherit;font-size:12px;font-weight:800;cursor:pointer;z-index:1}
 .chip.left{left:10px}.chip.right{right:10px}
 .chip:active{transform:translateY(1px)}
@@ -17,9 +18,10 @@ h1{margin:2px 0 6px;font-size:26px;font-family:"Noto Serif TC","Songti TC",serif
 .score .sa,.score .sb{min-width:76px;padding:3px 10px 4px;border:3px solid var(--ink);border-radius:14px;font-size:24px;font-weight:900;color:#fff;line-height:1.15}
 .score .sa{background:var(--a)}.score .sb{background:var(--b)}
 .score .sa b,.score .sb b{display:block;font-variant-numeric:tabular-nums}
-.score .sa small,.score .sb small{display:block;font-size:11px;font-weight:700;opacity:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score .sa small,.score .sb small{display:block;font-size:12px;font-weight:700;opacity:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
 .score .sa small:empty,.score .sb small:empty{display:none}
-.score .mid{display:flex;flex-direction:column;font-size:11px;line-height:1.3}
+.score .mid{display:flex;flex-direction:column;font-size:12px;line-height:1.3}
+.score .mid small{font-size:12px}
 .score .mid b{font-size:20px;font-variant-numeric:tabular-nums}
 .score .mid .sprint{color:#c8402f;font-weight:800}
 .weather{margin:6px 14px 0;padding:6px 10px;border:2px solid var(--ink);border-radius:12px;background:#fff3c9;font-size:13px;font-weight:700;text-align:center;
@@ -55,7 +57,7 @@ h2{margin:4px 0 8px;font-size:22px;font-family:"Noto Serif TC","Songti TC",serif
 .side.on{outline:4px solid var(--accent);outline-offset:2px;transform:translateY(-3px)}
 .side.dim{opacity:.55}
 .county{display:block;margin:12px 0 0;font-size:13px;text-align:left;font-weight:700}
-.county small{font-weight:400;opacity:.75}
+.county small{font-size:12px;font-weight:400;opacity:.75}
 .county select{display:block;width:100%;margin-top:4px;padding:10px;border:2px solid var(--ink);border-radius:12px;font:inherit;font-size:16px;font-weight:400;background:#fff;color:var(--ink)}
 .county.need{color:#c8402f}
 .county.need select{border-color:#c8402f;box-shadow:0 0 0 3px rgba(200,64,47,.2)}
@@ -82,12 +84,18 @@ h2{margin:4px 0 8px;font-size:22px;font-family:"Noto Serif TC","Songti TC",serif
 .st-bar i{display:block;height:100%;width:100%;background:var(--accent);transition:width .25s cubic-bezier(.22,1,.36,1)}
 .stam small{font-size:12px;min-width:150px;text-align:right;font-variant-numeric:tabular-nums}
 .how{margin:0 0 12px;padding:8px 10px;border:2px dashed var(--ink);border-radius:12px;background:#fff3c9;font-size:13px;line-height:1.6;text-align:left}
-.btn.small{margin-top:4px;padding:4px;font-size:12px}
+.btn.small{margin-top:4px;min-height:40px;padding:4px;font-size:12px}
 .pull.tired{filter:saturate(.25) brightness(1.1);font-size:20px;letter-spacing:.05em;padding:12px}
 .support{margin:10px 0 0;padding:10px;border:2px dashed var(--ink);border-radius:14px;background:#fff3c9;font-size:13px;line-height:1.6;text-align:left}
 .support-btn{text-align:center;text-decoration:none;background:var(--accent);color:#fff}
 .champ{display:block;margin:6px 14px 0;padding:6px 10px;border:2px solid var(--ink);border-radius:12px;background:#fffaf1;font-size:13px;font-weight:800;text-align:center;color:var(--ink);text-decoration:none}
 .champ b{color:var(--accent)}
+
+/* 電腦：兩側不留空白，鋪淡淡的河濱草地 */
+@media (min-width:760px) and (min-height:521px){
+  body{background:linear-gradient(rgba(246,239,227,.5),rgba(246,239,227,.5)),url(field.webp?v=20270101) center 70%/cover}
+  #app{background:var(--paper);box-shadow:0 0 0 3px var(--ink)}
+}
 
 /* 矮螢幕（小手機、App 內建瀏覽器上下有工具列）：把標題與按鈕收緊，底部按鈕才不會被切掉 */
 @media (max-height:700px){
@@ -105,16 +113,16 @@ h2{margin:4px 0 8px;font-size:22px;font-family:"Noto Serif TC","Songti TC",serif
 }
 @media (max-height:590px){
   .top .kicker{display:none}
-  h1{font-size:20px;padding:0 56px}
-  .chip{top:max(6px,env(safe-area-inset-top));padding:3px 7px;font-size:11px}
+  h1{font-size:20px;padding:0 64px}
+  .chip{top:max(6px,env(safe-area-inset-top));min-width:46px;padding:3px 8px;font-size:12px}
   .score .sa,.score .sb{font-size:19px;padding:2px 8px 3px}
   .pull{padding:10px;font-size:23px}
   .pull.tired{font-size:17px;padding:9px}
-  .row .btn{padding:7px 6px;font-size:13px;border-width:2px;box-shadow:0 2px 0 var(--ink)}
+  .row .btn{min-height:40px;padding:7px 6px;font-size:13px;border-width:2px;box-shadow:0 2px 0 var(--ink)}
   #cv{min-height:130px}
 }
 @media (max-width:350px){
-  .stam small{min-width:128px;font-size:11px}
+  .stam small{min-width:128px}
   .row .btn{font-size:13px;padding-left:4px;padding-right:4px}
   .side img{width:68px;height:68px}
 }
