@@ -14,18 +14,25 @@ const params = new URLSearchParams(location.search);
 const cv = $('#cv'), ctx = cv.getContext('2d');
 const mcv = $('#mcv'), mctx = mcv.getContext('2d');
 const sfx = new Sfx();
+// 介面倍率：跟 style.css 的 --u 同一條公式（要一起改）。畫在畫布上的字、血條用它換算
+export const uiScale = (w, h) => (w >= 861 && h >= 720 ? clamp(Math.min(h / 720, w / 1280), 1, 1.6) : 1);
+// 開場的鏡頭：手機拉遠，大螢幕拉近（1080 高大約 1.4 倍），角色在大螢幕上才不會像小點
+// 地形圖的倍率：等於平常鏡頭的比例（貼圖不用縮放）；手機與太大的高解析螢幕不跟，省記憶體
+const groundScale = () => { const z = homeZoom() * V.dpr; return !isTouch && innerWidth >= 1000 && z > 1 && z <= 1.71 ? z : !isTouch && z > 1.71 ? 1.5 : 1; };
+const homeZoom = () => { const w = innerWidth, h = innerHeight; return Math.min(w, h) < 520 ? 0.72 : w < 1000 ? 0.85 : clamp(Math.min(h / 760, w / 1280), 1, 1.7); };
+const MAX_ZOOM = 2;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const tapWord = (t) => (isTouch ? t.replace(/右鍵點/g, '再點').replace(/按 ([QW])/g, '點「$1」按鈕') : t);
 
 // 數值與規則的版本：改了 tuning 或規則就要換（index.html 的兩個 ?v= 也要一起換）。
 // 連線對戰兩邊要一樣，不然兩台算出來的戰場會不同
-const VER = '20261231';
+const VER = '20270101';
 const tuning = expandTuning(await fetch('data/tuning.json?v=' + VER).then((r) => r.json()));
 const art = await loadArt();
 const T = tuning.map.tile;
 const W = () => (G ? G.N * T : 72 * T);
 
-const V = { x: 0, y: 0, zoom: 1, tz: 1, zv: 0, w: innerWidth, h: innerHeight, dpr: 1, sel: new Set(), selAt: new Map(), hover: 0, ghost: null, box: null, pings: [] };
+const V = { x: 0, y: 0, zoom: 1, tz: 1, ui: 1, zv: 0, w: innerWidth, h: innerHeight, dpr: 1, sel: new Set(), selAt: new Map(), hover: 0, ghost: null, box: null, pings: [] };
 let G = null, R = null, ui = null, conf = null, NET = null;
 let state = 'title', speed = 1, acc = 0, mode = null;
 let difficulty = localStorage.getItem('rts-diff') || 'normal';
@@ -36,7 +43,7 @@ const keys = new Set();
 
 // ---------- 視窗 ----------
 function resize() {
-  V.w = innerWidth; V.h = innerHeight; V.dpr = Math.min(2, devicePixelRatio || 1);
+  V.w = innerWidth; V.h = innerHeight; V.dpr = Math.min(2, devicePixelRatio || 1); V.ui = uiScale(V.w, V.h);
   cv.width = Math.round(V.w * V.dpr); cv.height = Math.round(V.h * V.dpr);
   clampCam();
 }
@@ -53,7 +60,7 @@ function clampCam() {
 function centerOn(x, y) { V.x = x - V.w / V.zoom / 2; V.y = y - (V.h - hudH() * 0.6) / V.zoom / 2; clampCam(); }
 // 保險：鏡頭的比例與位置一定要是正常的數字。萬一算壞了，回到目標比例、看回自己的主堡，不讓戰場整個不見
 function camSane() {
-  if (!(V.zoom > 0.3 && V.zoom < 2.5)) { V.tz = clamp(V.tz > 0 ? V.tz : 1, 0.55, 1.5); V.zoom = V.tz; V.zv = 0; V.zoomAnchor = null; }
+  if (!(V.zoom > 0.3 && V.zoom < 2.5)) { V.tz = clamp(V.tz > 0 ? V.tz : 1, 0.55, MAX_ZOOM); V.zoom = V.tz; V.zv = 0; V.zoomAnchor = null; }
   if (!Number.isFinite(V.x) || !Number.isFinite(V.y)) {
     V.x = 0; V.y = 0;
     const tw = G && G.list.find((e) => e.type === 'tower' && e.team === G.me && !e.dead);
@@ -81,12 +88,12 @@ function newGame(c) {
   } else {
     G = createGame(tuning, { layout: 'twin', mode: 'net', seed, me: c.side, players: c.factions.map((f, i) => ({ faction: f, ctrl: 'human', name: i === c.side ? '你' : '朋友' })) });
   }
-  R = createRenderer(G, art);
+  R = createRenderer(G, art, groundScale());
   app.G = G; app.R = R;
   if (!ui) ui = createUI(app);
   ui.bind(G, R);
   V.sel.clear(); V.selAt.clear(); V.pings = []; mode = null; groups = {}; goalIdx = 0; endShown = false; lastAlert = null; acc = 0; acted = false;
-  V.zoom = V.tz = Math.min(innerWidth, innerHeight) < 520 ? 0.72 : innerWidth < 1000 ? 0.85 : 1;
+  V.zoom = V.tz = homeZoom();
   const tw = G.list.find((e) => e.type === 'tower' && e.team === G.me);
   if (tw) centerOn(tw.x + 60 * (tw.x < W() / 2 ? 1 : -1), tw.y - 20);
   setGoalMin(false);
@@ -300,7 +307,7 @@ cv.addEventListener('pointermove', (e) => {
   if (pinch && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
-    zoomAt(pinch.cx, pinch.cy, clamp(pinch.z * d / pinch.d, 0.5, 1.5), true);
+    zoomAt(pinch.cx, pinch.cy, clamp(pinch.z * d / pinch.d, 0.5, MAX_ZOOM), true);
     return;
   }
   if (!drag) return;
@@ -331,7 +338,7 @@ cv.addEventListener('wheel', (e) => {
   if (state !== 'play') return;
   // 觸控板兩指捏合：瀏覽器送來的是「帶 Ctrl 的小滾動量」，放大 5 倍才跟得上手指（一次最多算 150，按著 Ctrl 滾滑鼠才不會暴衝）
   const dy = e.ctrlKey ? clamp(e.deltaY * 5, -150, 150) : e.deltaY;
-  zoomAt(e.clientX, e.clientY, clamp(V.tz * Math.pow(0.9985, dy), 0.55, 1.5));
+  zoomAt(e.clientX, e.clientY, clamp(V.tz * Math.pow(0.9985, dy), 0.55, MAX_ZOOM));
 }, { passive: false });
 
 // 手機：點自己人＝選；已選了自己人再點別處＝下指令；沒選自己人時點什麼就看什麼
@@ -428,7 +435,7 @@ addEventListener('keydown', (e) => {
   if (k === ' ') { e.preventDefault(); if (lastAlert) centerOn(lastAlert.x, lastAlert.y); return; }
   // Ctrl／⌘ 加減是瀏覽器縮放整個網頁，遊戲不跟著動
   if (k === '+' || k === '=' || k === '-' || k === '_') {
-    if (!e.ctrlKey && !e.metaKey) zoomAt(V.w / 2, V.h / 2, clamp(k === '+' || k === '=' ? V.tz * 1.15 : V.tz / 1.15, 0.55, 1.5));
+    if (!e.ctrlKey && !e.metaKey) zoomAt(V.w / 2, V.h / 2, clamp(k === '+' || k === '=' ? V.tz * 1.15 : V.tz / 1.15, 0.55, MAX_ZOOM));
     return;
   }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && ui.pressKey(k)) e.preventDefault();
@@ -619,8 +626,9 @@ function showEnd() {
     const prev = +localStorage.getItem(key) || 0;
     if (!prev || o.t < prev) localStorage.setItem(key, Math.floor(o.t));
   }
-  $('#e-next').hidden = !next;
-  $('#e-next').onclick = () => { $('#end').hidden = true; startChapter(next.id); };
+  const nx = $('#e-next'); // 沒有這顆按鈕的舊頁面就跳過，後面的字才會換
+  if (nx) nx.hidden = !next;
+  if (nx) nx.onclick = () => { $('#end').hidden = true; startChapter(next.id); };
   $('#e-again').hidden = conf.mode === 'net' && NET && NET.side !== 0;
   $('#e-again').textContent = conf.mode === 'net' ? '再打一場' : '再玩一次';
   if (!$('#promo2').childElementCount && $('#promo').firstElementChild) $('#promo2').appendChild($('#promo').firstElementChild.cloneNode(true));
@@ -861,7 +869,7 @@ function netFrame(dt) {
     if (ls.snap) { // 對齊：用房主的戰場
       const s = ls.snap; ls.snap = null;
       G = restore(tuning, s.s, G.me); G.events = []; app.G = G;
-      R = createRenderer(G, art); app.R = R; ui.bind(G, R);
+      R = createRenderer(G, art, groundScale()); app.R = R; ui.bind(G, R);
       ls.tick = s.k; ls.desync = false;
     }
     ls.pushLocal();

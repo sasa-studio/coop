@@ -1,12 +1,11 @@
 // 畫面：地面（先畫好一張大圖）、建築、英雄、小兵、技能特效、戰爭迷霧、血條。
 // 只讀遊戲狀態，不改它；連線的客人用快照拼出同樣的欄位，也能用同一套畫。
-import { buildArt, HERO_COLOR } from './art.js';
+import { buildArt, HERO_COLOR, SUPER } from './art.js';
 import { drawHourglass, whiteOf, INK } from '../../rts/js/sprites.js';
 import { rng, clamp, ease } from '../../rts/js/util.js';
-import { LANES, isRiver } from './sim.js';
+import { castShadow, drawShadow, mip } from '../../rts/js/light.js';
+import { LANES, isRiver, lanePts, polyLen, pointAlong, distToPoly } from './sim.js';
 import { MOVES, castPose, castLife, hitPose } from './anim.js';
-
-const GS = 0.75; // 地面圖解析度（世界 1 單位 = 0.75 像素）
 
 export async function loadHeroArt(T, base = 'art/') {
   const load = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
@@ -18,7 +17,8 @@ export async function loadHeroArt(T, base = 'art/') {
   return out;
 }
 
-function paintGround(T, map) {
+// gs：地面圖解析度（世界 1 單位 = 幾個像素）。電腦版等於平常鏡頭的比例，貼圖不用縮放；手機 0.75 省記憶體
+function paintGround(T, map, GS, A) {
   const S = T.world.size, W = Math.ceil(S * GS);
   const c = document.createElement('canvas'); c.width = c.height = W;
   const g = c.getContext('2d'); g.scale(GS, GS); g.lineJoin = 'round'; g.lineCap = 'round';
@@ -42,20 +42,49 @@ function paintGround(T, map) {
     gr.addColorStop(0, 'rgba(60,110,60,0.28)'); gr.addColorStop(1, 'rgba(60,110,60,0)');
     g.fillStyle = gr; g.fillRect(o.x - o.r * 2.2, o.y - o.r * 2.2, o.r * 4.4, o.r * 4.4);
   }
-  // 小溪（左上到右下）
+  // 邊緣不整齊的長條：沿著線一路蓋圓點，寬窄和左右都慢慢晃，才不像用尺畫的
+  const wob = (d, p) => Math.sin(d * 0.019 + p) * 0.5 + Math.sin(d * 0.047 + p * 2.3) * 0.3 + Math.sin(d * 0.11 + p * 4.1) * 0.2;
+  const along = (pts, step, fn) => {
+    let D = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L, ny = (bx - ax) / L;
+      for (let d = 0; d < L; d += step) fn(ax + (bx - ax) * d / L, ay + (by - ay) * d / L, nx, ny, D + d);
+      D += L;
+    }
+  };
+  const band = (pts, r, jit, col, p) => { g.fillStyle = col; g.beginPath(); along(pts, 9, (x, y, nx, ny, d) => { const o = wob(d, p + 9) * jit, rr = r + wob(d, p) * jit; g.moveTo(x + nx * o + rr, y + ny * o); g.arc(x + nx * o, y + ny * o, rr, 0, 7); }); g.fill(); };
+  const lanes = LANES.map((l) => T.lanes[l].pts), laneDist = (x, y) => Math.min(...lanes.map((p) => distToPoly(p, x, y)));
+  const tuft = (x, y, h, c1, c2, n = 3) => {
+    g.fillStyle = 'rgba(50,70,30,0.2)'; g.beginPath(); g.ellipse(x + 4, y + 1, h * 0.95, h * 0.28, 0, 0, 7); g.fill();
+    for (let k = -n; k <= n; k++) { g.strokeStyle = k % 2 ? c1 : c2; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x + k * 2, y); g.quadraticCurveTo(x + k * 2.8, y - h * 0.6, x + k * 4.4, y - h * (1 - Math.abs(k) * 0.14)); g.stroke(); }
+  };
+  const stone = (x, y, q) => {
+    g.fillStyle = 'rgba(60,40,20,0.25)'; g.beginPath(); g.ellipse(x + q * 0.5, y + q * 0.35, q * 1.15, q * 0.62, 0, 0, 7); g.fill();
+    g.fillStyle = R() < 0.5 ? '#cfc4b0' : '#bfb097'; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, q, q * 0.74, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,252,240,0.6)'; g.beginPath(); g.ellipse(x - q * 0.3, y - q * 0.26, q * 0.4, q * 0.2, -0.3, 0, 7); g.fill();
+  };
+  // 小溪（左上到右下）：岸邊草色、沙灘、濕沙、泡沫線、由淺到深的水
   const river = [];
   for (let i = 0; i <= 40; i++) { const k = i / 40; const x = 200 + k * (S - 400), y = x + Math.sin(k * 9) * 40; river.push([x, y]); }
   const stroke = (pts, w, col) => { g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
-  stroke(river, 330, 'rgba(214,200,150,0.9)');
-  stroke(river, 290, '#e8dcb0');
-  stroke(river, 250, '#7cc7d6');
-  stroke(river, 190, '#6bb8cc');
-  stroke(river, 90, 'rgba(160,225,235,0.5)');
-  // 小溪兩頭的池塘
-  for (const [x, y] of [[230, 230], [S - 230, S - 230]]) {
-    g.fillStyle = '#e8dcb0'; g.beginPath(); g.ellipse(x, y, 260, 230, 0.8, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#7cc7d6'; g.beginPath(); g.ellipse(x, y, 220, 190, 0.8, 0, Math.PI * 2); g.fill();
-  }
+  const wet = (rr, jit, col, grow) => {
+    band(river, rr, jit, col, 2);
+    for (const [x, y, p] of [[230, 230, 1], [S - 230, S - 230, 5]]) { // 小溪兩頭的池塘
+      g.beginPath();
+      for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2, w = 1 + (Math.sin(a * 3 + p) * 0.5 + Math.sin(a * 5 + p * 2) * 0.3) * jit / 150, ex = Math.cos(a) * (222 + grow) * w, ey = Math.sin(a) * (192 + grow) * w; g.lineTo(x + ex * 0.697 - ey * 0.717, y + ex * 0.717 + ey * 0.697); }
+      g.fill();
+    }
+  };
+  wet(178, 10, '#9cc07c', 52); wet(163, 9, '#e6d6a4', 38); wet(141, 7, '#cdb988', 14);
+  wet(130, 6, '#f4fbf6', 5); wet(125, 6, '#8ed3dc', 0); wet(103, 8, '#72bfd2', -22); wet(74, 10, '#5cadc8', -58); wet(40, 9, '#4f9fc0', -98);
+  // 水面上的淡淡波紋
+  const glints = [];
+  along(river, 30, (x, y, nx, ny) => {
+    const o = (R() - 0.5) * 210, px = x + nx * o, py = y + ny * o;
+    if (laneDist(px, py) < 130) return;
+    if (R() < 0.6) glints.push({ x: px, y: py, p: R() * 6, w: 7 + R() * 9 });
+    g.strokeStyle = 'rgba(235,252,255,0.3)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(px - 16, py); g.quadraticCurveTo(px, py - 5, px + 16, py); g.stroke();
+  });
   // 荷葉
   for (let i = 0; i < 46; i++) {
     const k = R(), [x0, y0] = river[Math.floor(k * 40)];
@@ -66,27 +95,61 @@ function paintGround(T, map) {
     g.strokeStyle = 'rgba(61,43,34,0.55)'; g.lineWidth = 2; g.stroke();
     if (R() < 0.3) { g.fillStyle = '#ffb3c7'; g.beginPath(); g.arc(x + 4, y - 3, 6, 0, Math.PI * 2); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke(); }
   }
-  // 三條路（沙土小徑）
-  for (const l of LANES) {
-    const pts = T.lanes[l].pts;
-    stroke(pts, 270, 'rgba(160,130,80,0.22)');
-    stroke(pts, 240, '#e3c995');
-    stroke(pts, 200, '#efdcaf');
-    // 車輪痕
-    g.setLineDash([22, 30]); stroke(pts, 4, 'rgba(170,135,90,0.35)'); g.setLineDash([]);
-  }
-  // 路邊小石子
-  for (const l of LANES) {
-    const pts = T.lanes[l].pts;
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay);
-      for (let d = 0; d < L; d += 36) {
-        if (R() < 0.5) continue;
-        const k = d / L, nx = -(by - ay) / L, ny = (bx - ax) / L, side = R() < 0.5 ? -1 : 1, off = (95 + R() * 30) * side;
-        const x = ax + (bx - ax) * k + nx * off, y = ay + (by - ay) * k + ny * off;
-        g.fillStyle = R() < 0.5 ? '#cdb489' : '#d9c7a0'; g.beginPath(); g.ellipse(x, y, 5 + R() * 5, 4 + R() * 3, R() * 3, 0, Math.PI * 2); g.fill();
+  // 岸邊的石頭與蘆葦
+  along(river, 24, (x, y, nx, ny, d) => {
+    if (d < 220 || d > S * 1.414 - 800) return;
+    for (const side of [-1, 1]) {
+      const o = side * (140 + R() * 26), px = x + nx * o, py = y + ny * o, k = R();
+      if (k > 0.5 || laneDist(px, py) < 140) continue;
+      if (k < 0.18) stone(px, py, 7 + R() * 9);
+      else if (k < 0.38) tuft(px, py, 20 + R() * 10, '#5f9a4e', '#86b85e');
+      else for (let i = 0; i < 3; i++) { // 蘆葦
+        const rx = px + (i - 1) * 7, h = 30 + R() * 14;
+        g.strokeStyle = '#5b8a48'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(rx, py); g.quadraticCurveTo(rx + 2, py - h * 0.6, rx + 5, py - h); g.stroke();
+        g.fillStyle = '#9a6a3c'; g.strokeStyle = INK; g.lineWidth = 1.4; g.beginPath(); g.ellipse(rx + 5, py - h, 3, 8, 0.15, 0, 7); g.fill(); g.stroke();
       }
     }
+  });
+  // 三條路（沙土小徑）：草地壓暗一圈、深土邊、踩亮的路心
+  const each = (r, jit, col, p) => lanes.forEach((pts, i) => band(pts, r, jit, col, p + i * 1.7));
+  each(138, 9, 'rgba(70,95,45,0.2)', 1); each(122, 9, '#c8a76d', 3); each(112, 9, '#dfc38d', 3.4); each(84, 11, '#ecd7a8', 5);
+  for (const pts of lanes) {
+    // 深淺土斑
+    along(pts, 26, (x, y, nx, ny) => { const o = (R() - 0.5) * 190, rx = 14 + R() * 34, a = R() * 3; g.fillStyle = R() < 0.55 ? 'rgba(178,136,80,0.13)' : 'rgba(255,246,214,0.24)'; g.beginPath(); g.ellipse(x + nx * o, y + ny * o, rx, rx * 0.55, a, 0, 7); g.fill(); });
+    // 兩道車轍
+    for (const side of [-34, 34]) for (const [w, col, dy] of [[11, 'rgba(160,118,68,0.2)', 0], [3, 'rgba(255,248,222,0.35)', -5]]) {
+      g.strokeStyle = col; g.lineWidth = w; g.beginPath(); let on = false;
+      along(pts, 16, (x, y, nx, ny, d) => { const gap = Math.sin(d * 0.013 + side) > 0.72, o = side + wob(d, 7) * 12; if (gap) { on = false; return; } const px = x + nx * o, py = y + ny * o + dy; if (on) g.lineTo(px, py); else g.moveTo(px, py); on = true; });
+      g.stroke();
+    }
+    // 碎石、路邊的石頭和蓋住路緣的草
+    along(pts, 17, (x, y, nx, ny) => {
+      for (const side of [-1, 1]) {
+        const k = R(), o = side * (106 + R() * 24), px = x + nx * o, py = y + ny * o;
+        if (isRiver(px, py)) continue;
+        if (k < 0.07) stone(px, py, 6 + R() * 9);
+        else if (k < 0.5) tuft(px, py, 13 + R() * 9, '#6fa552', '#93c267');
+        else if (k < 0.6) { const q = side * R() * 90; g.fillStyle = 'rgba(150,112,68,0.4)'; g.beginPath(); g.ellipse(x + nx * q, y + ny * q, 3 + R() * 4, 2 + R() * 3, R() * 3, 0, 7); g.fill(); }
+      }
+    });
+  }
+  // 沙堡腳下：踩實的地面和一圈石板
+  const towerSpots = [];
+  for (let team = 0; team < 2; team++) for (const lane of LANES) for (const tier of ['t1', 't2']) {
+    const pts = lanePts(T, lane, team), L = polyLen(pts), at = L * T.towers[tier].at, [x0, y0] = pointAlong(pts, at), [x1, y1] = pointAlong(pts, at + 30), vl = Math.hypot(x1 - x0, y1 - y0) || 1, sd = team ? -70 : 70;
+    towerSpots.push([x0 - (y1 - y0) / vl * sd, y0 + (x1 - x0) / vl * sd, team]);
+  }
+  for (const [x, y, team] of towerSpots) {
+    g.save(); g.translate(x, y + 6); g.scale(1, 0.62);
+    const gr = g.createRadialGradient(0, 0, 40, 0, 0, 150); gr.addColorStop(0, 'rgba(150,108,62,0.55)'); gr.addColorStop(0.6, 'rgba(176,134,84,0.4)'); gr.addColorStop(1, 'rgba(176,134,84,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fill(); g.restore();
+    for (const [rx, n] of [[74, 18], [96, 23]]) for (let i = 0; i < n; i++) {
+      if (R() < 0.14) continue;
+      const a = (i + (rx > 80 ? 0.5 : 0)) / n * Math.PI * 2, px = x + Math.cos(a) * (rx + R() * 4), py = y + 6 + Math.sin(a) * (rx * 0.5 + R() * 3), w = 9 + R() * 3;
+      g.fillStyle = 'rgba(70,45,20,0.25)'; g.beginPath(); g.ellipse(px + 2, py + 2.5, w, w * 0.6, 0, 0, 7); g.fill();
+      g.fillStyle = team ? (R() < 0.5 ? '#d6d0e2' : '#c5bed6') : (R() < 0.5 ? '#eddcb6' : '#dfc99c'); g.strokeStyle = 'rgba(80,55,40,0.75)'; g.lineWidth = 1.8; g.beginPath(); g.ellipse(px, py, w, w * 0.6, Math.sin(a * 2) * -0.4, 0, 7); g.fill(); g.stroke();
+    }
+    for (let i = 0; i < 5; i++) { const a = R() * 7; tuft(x + Math.cos(a) * 122, y + 8 + Math.sin(a) * 66, 13 + R() * 8, '#6fa552', '#93c267'); }
   }
   // 木橋（路過小溪的地方）
   const bridge = (x, y, ang, len = 300) => {
@@ -128,30 +191,60 @@ function paintGround(T, map) {
   for (let i = 0; i < 9000; i++) {
     const x = R() * S, y = R() * S;
     if (isRiver(x, y)) continue;
-    let onLane = false; for (const l of LANES) { /* 粗略：路上少畫 */ }
-    void onLane;
+    if (laneDist(x, y) < 116 || T.teams.some((tm) => Math.hypot(x - tm.base[0], y - tm.base[1]) < 318 || Math.hypot(x - tm.fountain[0], y - tm.fountain[1]) < 228)) continue; // 路上、廣場、沙浴池不長草
     const k = R();
     if (k < 0.82) { g.strokeStyle = R() < 0.5 ? 'rgba(80,140,70,0.45)' : 'rgba(110,170,90,0.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 4, y); g.quadraticCurveTo(x - 3, y - 7, x - 1, y - 10); g.moveTo(x + 2, y); g.quadraticCurveTo(x + 3, y - 6, x + 6, y - 8); g.stroke(); }
     else { g.fillStyle = ['#ffffff', '#fff1a8', '#ffc2d1', '#d7c9ff'][Math.floor(R() * 4)]; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); g.fillStyle = '#f2b33d'; g.beginPath(); g.arc(x, y, 1.2, 0, 7); g.fill(); }
   }
-  // 路面蓋回去一點，讓草不要長到路中間
-  for (const l of LANES) { g.globalAlpha = 0.55; stroke(T.lanes[l].pts, 150, '#efdcaf'); g.globalAlpha = 1; }
+  // 不會動的東西（樹、石頭、仙人掌、雜貨店）影子直接畫進地面：太陽在左上，影子往右後方倒
+  const sh = new Map();
+  const cast = (spr, x, y, sc) => { let v = sh.get(spr); if (!v) sh.set(spr, v = castShadow(spr, SUPER, SUN)); drawShadow(g, v, x, y, sc); };
+  for (const o of map.obs) {
+    g.fillStyle = 'rgba(40,48,24,0.24)'; g.beginPath(); g.ellipse(o.x + 6, o.y + 5, o.r * (o.kind === 'cactus' ? 0.6 : 0.85), o.r * 0.32, 0, 0, 7); g.fill();
+    const [spr, sc, dy] = obsSprite(A, o); cast(spr, o.x, o.y + dy, sc);
+    if (o.kind !== 'tree' || !o.edge) for (let i = 0; i < 2; i++) if (R() < 0.6) { const a = R() * 7; tuft(o.x + Math.cos(a) * o.r * 0.95, o.y + 8 + Math.sin(a) * o.r * 0.45, 12 + R() * 7, '#5f9a4e', '#86b85e'); }
+  }
+  T.teams.forEach((tm, team) => { const [x, y] = stallSpot(T, team); cast(A.stall[team], x, y, 1); });
+  // 兩隊的天色：左下晴天隊偏暖，右上月夜隊偏冷
+  g.save(); g.globalCompositeOperation = 'multiply';
+  const sky = g.createLinearGradient(S * 0.1, S * 0.9, S * 0.9, S * 0.1); SKY.forEach((c, i) => sky.addColorStop(i / 4, c)); g.fillStyle = sky; g.fillRect(0, 0, S, S); g.restore();
   // 小地圖用的縮圖
   const mini = document.createElement('canvas'); mini.width = mini.height = 220;
-  mini.getContext('2d').drawImage(c, 0, 0, 220, 220);
-  return { c, mini };
+  const mg = mini.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, 220, 220);
+  return { c, mini, glints, s: GS };
 }
 
-export function createRenderer(cv, T, map, heroArt) {
+// 太陽在左上：影子往右後方倒
+const SUN = { lean: 0.55, squash: 0.34, color: '34,48,42', alpha: 0.35 };
+// 天色：從晴天隊的角落到月夜隊的角落，五段
+const SKY = ['#ffeec6', '#fff6e0', '#fdfdfb', '#dfe2f4', '#bcc2e6'];
+const obsSprite = (A, o) => (o.kind === 'tree' ? [(o.edge ? A.darkTrees : A.trees)[Math.floor(o.v * 6) % 6], o.r / 52, 10] : o.kind === 'rock' ? [A.rocks[Math.floor(o.v * 6) % 6], o.r / 46, 10] : [A.rts.R.cactus[Math.floor(o.v * 7) + 1] || A.rts.R.cactus[2], o.r / 28, 6]);
+// 雜貨店位置：泉水旁邊、往基地外側
+const stallSpot = (T, team) => { const [fx, fy] = T.teams[team].fountain; return team ? [fx - 290, fy - 20] : [fx + 290, fy + 20]; };
+// 把造型圖染上天色（樹、石頭跟著地面變暖變冷）
+function tinted(src, col) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d');
+  g.drawImage(src, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0); return c;
+}
+
+export function createRenderer(cv, T, map, heroArt, groundScale = 0.75) {
   const ctx = cv.getContext('2d');
   const A = buildArt(T);
-  const ground = paintGround(T, map);
+  const ground = paintGround(T, map, groundScale, A);
+  const tints = new Map(); // 造型圖 × 天色，用到才染
+  const tintFor = (src, x, y) => { const q = clamp(Math.round(((x + T.world.size - y) / (2 * T.world.size) * 1.25 - 0.125) * 4), 0, 4), k = tints.get(src) || tints.set(src, []).get(src); return k[q] || (k[q] = q === 2 ? src : tinted(src, SKY[q])); };
+  const edgeTrees = new Map();
+  const casts2 = new Map(), shadowOf = (s) => { let v = casts2.get(s); if (!v) casts2.set(s, v = castShadow(s, SUPER, SUN)); return v; };
+  // 月夜隊那邊的螢火蟲（只是裝飾）
+  const flies = []; { const Rf = rng(33); for (let i = 0; i < 60; i++) flies.push({ x: 1900 + Rf() * 1600, y: 120 + Rf() * 1600, p: Rf() * 7, s: 0.5 + Rf() * 0.7 }); }
+  const flyGlow = document.createElement('canvas'); flyGlow.width = flyGlow.height = 32; { const g = flyGlow.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,225,1)'); gr.addColorStop(0.25, 'rgba(240,255,170,0.75)'); gr.addColorStop(1, 'rgba(210,255,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }
   // 地圖外面種一圈樹（只是裝飾、不擋路）：家在地圖角落，鏡頭會拍到邊界外一點點，那裡要是樹林不是一塊平平的綠色。
   // 樹冠是從樹根往上長的，所以上面那排種在邊界上、下面那排種遠一點，樹冠才不會蓋住地圖裡站人的地方
   const outer = [];
   {
     const S = T.world.size, Ro = rng(91);
-    const row = (at, step) => { for (let i = -220; i < S + 220; i += step) { const [x, y] = at(i); outer.push({ x: x + (Ro() - 0.5) * 30, y: y + (Ro() - 0.5) * 24, r: 60 + Ro() * 16, kind: 'tree', v: Ro(), edge: true }); } };
+    const row = (at, step) => { for (let i = -220; i < S + 220; i += step) { const [x, y] = at(i); outer.push({ x: x + (Ro() - 0.5) * 30, y: y + (Ro() - 0.5) * 24, r: 60 + Ro() * 16, kind: 'tree', v: Ro(), edge: true, out: true }); } };
     row((i) => [i, -8], 96); row((i) => [-64, i], 96); row((i) => [S + 64, i], 96);
     row((i) => [i, S + 168], 92); row((i) => [i + 46, S + 270], 100);
   }
@@ -191,14 +284,21 @@ export function createRenderer(cv, T, map, heroArt) {
   R.toScreen = (x, y) => [(x - R.cam.x) * R.cam.z + R.W / 2, (y - R.cam.y) * R.cam.z + R.H / 2];
 
   // ---------- 事件 → 特效 ----------
+  let hitSide = 1;
   R.onEvent = (V, e, me) => {
     const P = (x, y, o) => R.fx.push({ x, y, t: 0, ...o });
+    // 傷害數字輪流從左右兩邊飄出去，不蓋住血條和頭頂
     switch (e.e) {
       case 'hit': {
         const u = V.byId.get(e.id); if (u) { const a = st(e.id); a.flash = 1; a.sv -= 6; }
         const mine = me && (e.by === me.id || e.id === me.id);
         const tgt = V.byId.get(e.id);
-        if (mine || (tgt && tgt.kind === 'hero' && e.amt >= 20)) R.texts.push({ x: e.x + (Math.random() - 0.5) * 30, y: e.y - 70, s: (e.crit ? '暴擊 ' : '') + e.amt, col: e.id === (me && me.id) ? '#ff5a5a' : e.crit ? '#ffcf3a' : e.spell ? '#d7b8ff' : '#ffffff', t: 0, big: e.crit || e.amt > 150 });
+        if (!mine && !(tgt && tgt.kind === 'hero' && e.amt >= 20)) break;
+        hitSide = -hitSide;
+        // 附近剛跳出來的數字還沒飄走，就往上讓一行，不要疊成一團
+        const hx = e.x + hitSide * (62 + Math.random() * 14); let hy = e.y - 34;
+        for (let n = 0; n < 5 && R.texts.some((q) => q.t < 0.7 && Math.abs(q.x - hx) < 74 && Math.abs(q.y - ease.outCubic(q.t / 1.1) * 50 - hy) < 30); n++) hy -= 31;
+        R.texts.push({ x: hx, y: hy, dx: hitSide * 26, s: (e.crit ? '暴擊 ' : '') + e.amt, col: e.id === (me && me.id) ? '#ff5a5a' : e.crit ? '#ffcf3a' : e.spell ? '#d7b8ff' : '#ffffff', t: 0, big: e.crit || e.amt > 150 });
         break;
       }
       case 'heal': if (me && (e.id === me.id || V.vis[me.team].has(e.id))) R.texts.push({ x: e.x, y: e.y - 80, s: '+' + e.amt, col: '#7cf09a', t: 0 }); break;
@@ -246,14 +346,22 @@ export function createRenderer(cv, T, map, heroArt) {
     const cx = R.cam.x + sx / z, cy = R.cam.y + sy / z;
     // 地面
     ctx.fillStyle = '#4b7f52'; ctx.fillRect(0, 0, W, H);
-    const vx0 = cx - W / 2 / z, vy0 = cy - H / 2 / z, vw = W / z, vh = H / z;
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; // 每格都用高品質縮放的話，光這裡就吃掉一半時間；大圖改用先縮好的版本（mip）
+    // 鏡頭位置取整數點：地面能一點對一點貼，不糊也不用縮放
+    const zd = R.dpr * z, camX = Math.round(cx * zd - W * R.dpr / 2), camY = Math.round(cy * zd - H * R.dpr / 2);
+    const vx0 = camX / zd, vy0 = camY / zd, vw = W / z, vh = H / z;
     {
-      const gx = clamp(vx0 * GS, 0, ground.c.width), gy = clamp(vy0 * GS, 0, ground.c.height);
-      const gx1 = clamp((vx0 + vw) * GS, 0, ground.c.width), gy1 = clamp((vy0 + vh) * GS, 0, ground.c.height);
-      if (gx1 > gx && gy1 > gy) ctx.drawImage(ground.c, gx, gy, gx1 - gx, gy1 - gy, (gx / GS - vx0) * z, (gy / GS - vy0) * z, (gx1 - gx) / GS * z, (gy1 - gy) / GS * z);
+      const gs = ground.s, Q = ground.c.width;
+      if (Math.abs(zd - gs) < 1e-4) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const ax = clamp(camX, 0, Q), ay = clamp(camY, 0, Q), w = clamp(camX + cv.width, 0, Q) - ax, h = clamp(camY + cv.height, 0, Q) - ay;
+        if (w > 0 && h > 0) ctx.drawImage(ground.c, ax, ay, w, h, ax - camX, ay - camY, w, h);
+      } else {
+        const gx = clamp(vx0 * gs, 0, Q), gy = clamp(vy0 * gs, 0, Q), gx1 = clamp((vx0 + vw) * gs, 0, Q), gy1 = clamp((vy0 + vh) * gs, 0, Q);
+        if (gx1 > gx && gy1 > gy) ctx.drawImage(ground.c, gx, gy, gx1 - gx, gy1 - gy, (gx / gs - vx0) * z, (gy / gs - vy0) * z, (gx1 - gx) / gs * z, (gy1 - gy) / gs * z);
+      }
     }
-    ctx.setTransform(R.dpr * z, 0, 0, R.dpr * z, R.dpr * (W / 2 - cx * z), R.dpr * (H / 2 - cy * z));
+    ctx.setTransform(zd, 0, 0, zd, -camX, -camY);
     const inView = (x, y, m = 200) => x > vx0 - m && x < vx0 + vw + m && y > vy0 - m && y < vy0 + vh + m * 1.5;
     const tsec = now / 1000;
     // 水波
@@ -263,6 +371,13 @@ export function createRenderer(cv, T, map, heroArt) {
       if (!inView(x, y)) continue;
       const ph = (tsec * 0.8 + i * 0.3) % 1;
       ctx.globalAlpha = 0.5 * (1 - ph); ctx.beginPath(); ctx.ellipse(x, y, 10 + ph * 26, 4 + ph * 9, 0.785, 0, Math.PI * 2); ctx.stroke();
+    }
+    // 水面反光一閃一閃
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+    for (const w of ground.glints) {
+      if (!inView(w.x, w.y, 20)) continue;
+      const a = Math.sin(tsec * 1.5 + w.p); if (a < 0.05) continue;
+      ctx.globalAlpha = a * 0.8; ctx.beginPath(); ctx.moveTo(w.x - w.w, w.y); ctx.quadraticCurveTo(w.x, w.y - 3.5 * a, w.x + w.w, w.y); ctx.stroke();
     }
     ctx.globalAlpha = 1;
     // 沙浴池閃光
@@ -311,17 +426,23 @@ export function createRenderer(cv, T, map, heroArt) {
     }
     // 特效
     drawFx(V, tsec, me, false);
+    // 螢火蟲
+    for (const f of flies) {
+      const x = f.x + Math.sin(tsec * 0.4 * f.s + f.p) * 60, y = f.y + Math.cos(tsec * 0.53 * f.s + f.p * 2) * 36; if (!inView(x, y, 20)) continue;
+      const a = 0.5 + 0.5 * Math.sin(tsec * 2.2 * f.s + f.p * 3); ctx.globalAlpha = a * 0.9; ctx.drawImage(flyGlow, x - 9, y - 9, 18, 18);
+    }
+    ctx.globalAlpha = 1;
     // 戰爭迷霧
     drawFog(V, myTeam, vx0, vy0, vw, vh);
     // 血條（迷霧上面）
     for (const it of list) if (it.e) drawBars(V, it.e, it.x, it.yy, me);
     // 浮字
     for (const tx of R.texts) {
-      const k = tx.t / 1.1, y = tx.y - ease.outCubic(Math.min(1, k)) * 50;
+      const k = tx.t / 1.1, y = tx.y - ease.outCubic(Math.min(1, k)) * 50, x = tx.x + (tx.dx || 0) * ease.outCubic(Math.min(1, k));
       ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
       const sc = tx.big ? 1 + 0.5 * Math.max(0, 1 - tx.t * 5) : 1;
       ctx.font = `900 ${Math.round((tx.big ? 30 : 22) * sc)}px "jf-openhuninn", "Huninn", system-ui, sans-serif`; ctx.textAlign = 'center';
-      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,25,20,0.85)'; ctx.strokeText(tx.s, tx.x, y); ctx.fillStyle = tx.col; ctx.fillText(tx.s, tx.x, y);
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,25,20,0.85)'; ctx.strokeText(tx.s, x, y); ctx.fillStyle = tx.col; ctx.fillText(tx.s, x, y);
       ctx.globalAlpha = 1;
     }
     // 點地板的小圈圈
@@ -349,8 +470,7 @@ export function createRenderer(cv, T, map, heroArt) {
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     ctx.closePath(); ctx.fill();
   }
-  // 雜貨店位置：泉水旁邊、往基地外側
-  R.stallAt = (team) => { const [fx, fy] = T.teams[team].fountain; return team ? [fx - 290, fy - 20] : [fx + 290, fy + 20]; };
+  R.stallAt = (team) => stallSpot(T, team);
   function drawStall(team, x, y, t, me) {
     shadow(x, y + 4, 100, 22, 0.22);
     blit(A.stall[team], x, y);
@@ -373,15 +493,22 @@ export function createRenderer(cv, T, map, heroArt) {
   }
   function shadow(x, y, rx, ry = rx * 0.38, a = 0.22) { ctx.fillStyle = `rgba(50,40,20,${a})`; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
 
-  function drawObs(o, t) {
+  function drawObs(o, t) { // 影子已經畫在地面圖上（地圖外那圈裝飾樹除外）
+    const [s, sc, dy] = obsSprite(A, o), src = mip(tintFor(s.c, o.x, o.y), sc * R.cam.z * R.dpr / SUPER);
+    const w = (s.w || s.W) * sc, h = (s.h || s.H) * sc;
+    if (o.edge && Math.abs(R.dpr * R.cam.z - ground.s) < 1e-4) { // 邊界的樹牆不搖：先縮到剛好的大小，一點對一點貼（家門口一次有五十棵）
+      if (o.out) shadow(o.x + 8, o.y + 4, o.r * 0.9);
+      const zd = ground.s, q = Math.round(sc * 10) / 10, k = Math.round(q * 10), list = edgeTrees.get(src) || edgeTrees.set(src, []).get(src), cw = Math.round((s.w || s.W) * q * zd), ch = Math.round((s.h || s.H) * q * zd);
+      let c = list[k];
+      if (!c) { c = list[k] = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, cw, ch); }
+      const m = ctx.getTransform(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(c, Math.round(m.e + (o.x - s.ax * q) * zd), Math.round(m.f + (o.y + dy - s.ay * q) * zd)); ctx.setTransform(m); return;
+    }
     if (o.kind === 'tree') {
-      const s = (o.edge ? A.darkTrees : A.trees)[Math.floor(o.v * 6) % 6];
-      const sc = o.r / 52;
-      shadow(o.x + 8, o.y + 4, o.r * 0.9);
+      if (o.out) shadow(o.x + 8, o.y + 4, o.r * 0.9);
       const sway = Math.sin(t * 0.8 + o.v * 20) * 0.015;
-      ctx.save(); ctx.translate(o.x, o.y + 10); ctx.rotate(sway); blit(s, 0, 0, sc); ctx.restore();
-    } else if (o.kind === 'rock') { shadow(o.x + 6, o.y + 4, o.r * 0.9); blit(A.rocks[Math.floor(o.v * 6) % 6], o.x, o.y + 10, o.r / 46); }
-    else { const s = A.rts.R.cactus[Math.floor(o.v * 7) + 1] || A.rts.R.cactus[2]; shadow(o.x + 6, o.y + 4, o.r * 0.6); blit(s, o.x, o.y + 6, o.r / 28); }
+      ctx.save(); ctx.translate(o.x, o.y + dy); ctx.rotate(sway); ctx.drawImage(src, -s.ax * sc, -s.ay * sc, w, h); ctx.restore();
+    } else ctx.drawImage(src, o.x - s.ax * sc, o.y + dy - s.ay * sc, w, h);
   }
 
   function drawEnt(V, e, x, y, t, me) {
@@ -405,7 +532,7 @@ export function createRenderer(cv, T, map, heroArt) {
     }
     if (e.kind === 'tower') {
       const s = A.towers[e.team][e.tier];
-      shadow(x, y + 4, 60, 22, 0.25);
+      drawShadow(ctx, shadowOf(s), x, y + 6); shadow(x + 4, y + 6, 62, 22, 0.25);
       const hurt = a.flash > 0 ? (Math.random() - 0.5) * 3 : 0;
       blit(s, x + hurt, y + 8);
       A.drawBanner(ctx, x + 14, y + 8 - s.ay + s.top + 2, T.teams[e.team].color, t);
@@ -414,7 +541,7 @@ export function createRenderer(cv, T, map, heroArt) {
     }
     if (e.kind === 'core') {
       const s = A.rts.B.hourglass;
-      shadow(x, y + 6, 110, 40, 0.25);
+      drawShadow(ctx, shadowOf(s), x, y + 10); shadow(x, y + 6, 110, 40, 0.25);
       const top = y + 20 - s.ay;
       ctx.drawImage(s.c, x - s.ax, top, s.W, s.H);
       drawHourglass(ctx, x, top + s.glassAt + 4, 2.6, t, clamp(e.hp / e.maxHp, 0, 1));
@@ -720,6 +847,11 @@ export function createRenderer(cv, T, map, heroArt) {
 
   function drawBars(V, e, x, y, me) {
     if (e.kind === 'proj' || e.kind === 'courier') return;
+    // 大螢幕的血條和名字跟著介面放大（往上長，不蓋住身體）
+    const bs = clamp((R.ui || 1) / R.cam.z, 1, 1.25), up = e.kind === 'hero' ? 104 : e.kind === 'core' ? 195 : e.kind === 'tower' ? 166 : 58;
+    if (bs > 1.01) { ctx.save(); ctx.translate(x, y - up); ctx.scale(bs, bs); ctx.translate(-x, -(y - up)); bars(V, e, x, y, me); ctx.restore(); } else bars(V, e, x, y, me);
+  }
+  function bars(V, e, x, y, me) {
     const myTeam = me ? me.team : 0;
     if (e.kind === 'hero') {
       if ((e.buffs || []).some((b) => b.invis) && e.team !== myTeam) return;

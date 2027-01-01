@@ -3,6 +3,7 @@ import { buildSprites, drawHourglass, whiteOf, iconCanvas, INK } from './sprites
 import { ease, rng, clamp } from './util.js';
 import { T_WATER, T_ROCK } from './map.js';
 import { visibleToPlayer, exploredForPlayer, foe, auraR } from './sim.js';
+import { castShadow, drawShadow } from './light.js';
 import { minion, kiln, pavilion, windmill, drawBlades, drawBanner, TEAM_COLORS } from './minions.js';
 
 export const teamColor = (G, team) => (team < 0 ? '#fff1b0' : G.players[team] && G.players[team].faction === 'mold' ? '#8f67b8' : TEAM_COLORS[team % TEAM_COLORS.length]);
@@ -29,7 +30,7 @@ function downscale(img, h) {
   return c;
 }
 
-export function createRenderer(G, art) {
+export function createRenderer(G, art, baseScale = 1) {
   const sp = buildSprites();
   sp.B.tower_forest = kiln(); sp.B.tower_pond = pavilion(); sp.B.tower_wind = windmill();
   const tun = G.tuning;
@@ -111,15 +112,23 @@ export function createRenderer(G, art) {
   const depthOf = (e) => (e.kind === 'building' ? (e.ty + e.h) * G.T - (tun.buildings[e.type].farm ? 80 : 0) : e.kind === 'res' ? e.y + 10 : e.y);
   const resClusters = clusterRes(G);
 
-  const terrain = paintTerrain(G);
+  // 影子：建築與棕櫚先做好一張倒在地上的剪影，每格只貼圖
+  const shadows = new Map();
+  const shadowOf = (key, s, o) => { let v = shadows.get(key); if (!v) shadows.set(key, v = castShadow(s, sp.S, { alpha: 0.44, ...o })); return v; };
+  const terrain = paintTerrain(G, baseScale);
   for (const k of ['food', 'wood', 'sand']) terrain.icons[k] = iconCanvas(k, 16);
-  const fogC = document.createElement('canvas'); fogC.width = G.N; fogC.height = G.N;
+  const fogN = G.N + MIST_PAD * 2; // 霧比地圖大一圈，地圖外面也是雲，不會有一條直直的邊
+  const fogC = document.createElement('canvas'); fogC.width = fogC.height = fogN;
   const fogG = fogC.getContext('2d');
-  const fogImg = fogG.createImageData(G.N, G.N);
-  const fogBig = document.createElement('canvas'); fogBig.width = G.N * 4; fogBig.height = G.N * 4;
+  const fogImg = fogG.createImageData(fogN, fogN);
+  const fogBig = document.createElement('canvas'); fogBig.width = fogBig.height = terrain.mist.width;
   const fogBigG = fogBig.getContext('2d');
-  const canBlur = 'filter' in fogBigG;
+  // 沒探索過的遮罩（邊緣先糊過），拿來切「霧裡看得到地形輪廓」的那張圖
+  const maskC = document.createElement('canvas'); maskC.width = maskC.height = fogN * 3;
+  const maskG = maskC.getContext('2d');
+  const canBlur = 'filter' in maskG;
   let fogStamp = -1;
+  const seenNow = new Uint8Array(G.N * G.N).fill(9); // 上次畫的樣子：0 沒探索、1 探索過、2 看得到
 
   const fx = [];        // 粒子與飄字
   const marks = [];     // 指令標記
@@ -129,32 +138,42 @@ export function createRenderer(G, art) {
   function updateFog() {
     if (fogStamp === G.visT) return;
     fogStamp = G.visT;
-    const d = fogImg.data, N = G.N;
+    const d = fogImg.data, N = G.N, Q = fogBig.width, M = MIST_PAD;
     const P = G.players[G.me];
-    for (let i = 0; i < N * N; i++) {
-      const a = G.revealAll || P.vis[i] ? 0 : P.explored[i] ? 96 : 255;
-      d[i * 4] = 34; d[i * 4 + 1] = 27; d[i * 4 + 2] = 40; d[i * 4 + 3] = a;
-    }
-    fogG.putImageData(fogImg, 0, 0);
-    fogBigG.clearRect(0, 0, fogBig.width, fogBig.height);
-    fogBigG.imageSmoothingEnabled = true;
-    if (canBlur) fogBigG.filter = 'blur(5px)';
-    fogBigG.drawImage(fogC, -0.5 * 4, -0.5 * 4, fogBig.width + 4, fogBig.height + 4);
-    if (canBlur) fogBigG.filter = 'none';
+    let same = true;
+    for (let i = 0; i < N * N; i++) { const v = G.revealAll || P.vis[i] ? 2 : P.explored[i] ? 1 : 0; if (seenNow[i] !== v) { seenNow[i] = v; same = false; } }
+    if (same) return; // 視野沒變就不用重畫
+    const soft = (blur, out, r, g, b, alphaOf) => { // 一格一點的圖放大成邊緣柔和的遮罩
+      for (let y = 0, j = 0; y < fogN; y++) for (let x = 0; x < fogN; x++, j += 4) {
+        const ix = x - M, iy = y - M, inside = ix >= 0 && iy >= 0 && ix < N && iy < N;
+        d[j] = r; d[j + 1] = g; d[j + 2] = b; d[j + 3] = inside ? alphaOf[seenNow[iy * N + ix]] : out;
+      }
+      fogG.putImageData(fogImg, 0, 0);
+      maskG.clearRect(0, 0, maskC.width, maskC.height);
+      if (canBlur) maskG.filter = `blur(${blur}px)`;
+      maskG.drawImage(fogC, 0, 0, maskC.width, maskC.height);
+      if (canBlur) maskG.filter = 'none';
+    };
+    fogBigG.globalCompositeOperation = 'source-over';
+    fogBigG.clearRect(0, 0, Q, Q);
+    // 1. 沒探索過（和地圖外面）：遮罩切出霧裡的地形
+    soft(3.6, 255, 0, 0, 0, [255, 0, 0]);
+    fogBigG.drawImage(maskC, 0, 0, Q, Q);
+    fogBigG.globalCompositeOperation = 'source-in';
+    fogBigG.drawImage(terrain.mist, 0, 0);
+    fogBigG.globalCompositeOperation = 'source-over';
+    fogBigG.drawImage(terrain.mistEdge, 0, 0); // 地圖邊緣一圈固定有雲，接到外面
+    // 2. 探索過但現在看不到：只薄薄暗一層，墊在霧下面
+    soft(3, 72, 62, 48, 92, [72, 72, 0]);
+    fogBigG.globalCompositeOperation = 'destination-over';
+    fogBigG.drawImage(maskC, 0, 0, Q, Q);
+    fogBigG.globalCompositeOperation = 'source-over';
   }
-
-  // 地圖邊緣：往外慢慢暗下去。以前是一條 30 px 的硬邊，看起來像圖沒畫完
-  let edgeG = null;
-  function drawEdge(ctx, S) {
-    const w = 60, col = (a) => `rgba(34,27,40,${a})`;
-    if (!edgeG || edgeG.ctx !== ctx) {
-      const mk = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, col(1)); g.addColorStop(0.25, col(0.55)); g.addColorStop(0.6, col(0.15)); g.addColorStop(1, col(0)); return g; };
-      edgeG = { ctx, l: mk(0, 0, w, 0), r: mk(S, 0, S - w, 0), t: mk(0, 0, 0, w), b: mk(0, S, 0, S - w) };
-    }
-    ctx.fillStyle = edgeG.l; ctx.fillRect(-60, -60, w + 60, S + 120);
-    ctx.fillStyle = edgeG.r; ctx.fillRect(S - w, -60, w + 60, S + 120);
-    ctx.fillStyle = edgeG.t; ctx.fillRect(-60, -60, S + 120, w + 60);
-    ctx.fillStyle = edgeG.b; ctx.fillRect(-60, S - w, S + 120, w + 60);
+  // 把霧貼到畫面上（只貼看得到的那一塊）
+  function drawFog(ctx, x0, y0, x1, y1) {
+    const o = MIST_PAD * G.T, k = fogBig.width / (fogN * G.T), W = fogN * G.T;
+    const a = clamp(x0 + o, 0, W), b = clamp(y0 + o, 0, W), c = clamp(x1 + o, 0, W), e = clamp(y1 + o, 0, W);
+    if (c > a && e > b) ctx.drawImage(fogBig, a * k, b * k, (c - a) * k, (e - b) * k, a - o, b - o, c - a, e - b);
   }
 
   const isMold = (team) => team >= 0 && G.players[team] && G.players[team].faction === 'mold';
@@ -237,14 +256,22 @@ export function createRenderer(G, art) {
     ambient(dt);
     updateFog();
     ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
-    ctx.fillStyle = '#221b28'; ctx.fillRect(0, 0, V.w, V.h); // 地圖外面跟還沒探索的迷霧同一個顏色，接起來才沒有縫
-    ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -V.x * z * V.dpr, -V.y * z * V.dpr);
+    ctx.fillStyle = `rgb(${MIST})`; ctx.fillRect(0, 0, V.w, V.h); // 地圖外面跟迷霧同一個顏色，接起來才沒有縫
+    // 鏡頭位置取整數點，地面才能一點對一點貼，也不會邊移動邊糊
+    const camX = Math.round(V.x * z * V.dpr), camY = Math.round(V.y * z * V.dpr);
+    ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -camX, -camY);
     const vx0 = V.x, vy0 = V.y, vx1 = V.x + V.w / z, vy1 = V.y + V.h / z;
     // 地形
     const sx = clamp(vx0, 0, N * T), sy = clamp(vy0, 0, N * T);
     const ex = clamp(vx1, 0, N * T), ey = clamp(vy1, 0, N * T);
-    if (ex > sx && ey > sy) ctx.drawImage(terrain.c, sx * terrain.s, sy * terrain.s, (ex - sx) * terrain.s, (ey - sy) * terrain.s, sx, sy, ex - sx, ey - sy);
+    if (Math.abs(z * V.dpr - terrain.s) < 1e-4) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const Q = terrain.c.width, ax = clamp(camX, 0, Q), ay = clamp(camY, 0, Q), w = clamp(camX + Math.ceil(V.w * V.dpr), 0, Q) - ax, h = clamp(camY + Math.ceil(V.h * V.dpr), 0, Q) - ay;
+      if (w > 0 && h > 0) ctx.drawImage(terrain.c, ax, ay, w, h, ax - camX, ay - camY, w, h);
+      ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -camX, -camY);
+    } else if (ex > sx && ey > sy) ctx.drawImage(terrain.c, sx * terrain.s, sy * terrain.s, (ex - sx) * terrain.s, (ey - sy) * terrain.s, sx, sy, ex - sx, ey - sy);
     drawWater(ctx, t, vx0, vy0, vx1, vy1);
+    drawWind(ctx, t, vx0, vy0, vx1, vy1);
 
     // 地上的東西：果園、地基、選取圈、標記
     for (const b of G.list) {
@@ -260,8 +287,6 @@ export function createRenderer(G, art) {
     drawMarks(ctx, t);
     const hero = G.ents.get(G.players[G.me].heroId);
     if (hero && !hero.dead) drawAura(ctx, hero, t);
-    // 資源群的名牌（地上）
-    drawResLabels(ctx, V, t);
 
     // 依 y 排序畫
     const items = [];
@@ -282,13 +307,14 @@ export function createRenderer(G, art) {
     }
     for (let i = corpses.length - 1; i >= 0; i--) if (t - corpses[i].t0 > 0.9) corpses.splice(i, 1);
 
+    // 資源群的名牌：插在資源前面，不被別堆資源蓋住
+    drawResLabels(ctx, V, t);
     drawProj(ctx, t);
-    drawFx(ctx, t);
+    drawFx(ctx, t, Math.max(1, (V.ui || 1) / z));
 
     // 迷霧
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(fogBig, 0, 0, N * T, N * T);
-    drawEdge(ctx, N * T);
+    drawFog(ctx, vx0, vy0, vx1, vy1);
 
     // 血條（迷霧之上）
     for (const [, e] of items) if (e.kind === 'unit' || e.kind === 'building') drawHp(ctx, e, t, V);
@@ -317,6 +343,21 @@ export function createRenderer(G, art) {
       ctx.beginPath(); ctx.moveTo(w.x - 7, w.y); ctx.quadraticCurveTo(w.x, w.y - 2.5 * a, w.x + 7, w.y); ctx.stroke();
     }
     ctx.restore();
+  }
+
+  // 風吹過沙地：一道道淡淡的沙紋往右慢慢移、淡入淡出。位置由時間算出來，不用記狀態
+  const gust = windSprite();
+  function drawWind(ctx, t, vx0, vy0, vx1, vy1) {
+    const C = 260, W = G.N * G.T;
+    for (let gy = Math.floor(vy0 / C) - 1; gy <= vy1 / C; gy++) for (let gx = Math.floor((vx0 - 90) / C) - 1; gx <= vx1 / C; gx++) {
+      const h = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453) % 1, k = (t * 0.075 + h) % 1;
+      const cyc = Math.floor(t * 0.075 + h), h2 = Math.abs(Math.sin(gx * 39.3 + gy * 11.1 + cyc * 7.7) * 24634.63) % 1;
+      const x = (gx + h2) * C + k * 110, y = (gy + (h2 * 7.3) % 1) * C + k * 22;
+      if (x < 40 || y < 40 || x > W - 170 || y > W - 60 || !terrain.dry(x + 60, y + 14)) continue;
+      ctx.globalAlpha = Math.sin(k * Math.PI) * 0.75;
+      ctx.drawImage(gust, x, y, 132, 40);
+    }
+    ctx.globalAlpha = 1;
   }
 
   function drawFoundation(ctx, b) {
@@ -391,7 +432,7 @@ export function createRenderer(G, art) {
     // 影子
     ctx.save();
     ctx.fillStyle = isMold(u.team) ? 'rgba(40,50,40,0.28)' : 'rgba(80,50,20,0.25)';
-    ctx.beginPath(); ctx.ellipse(u.x + lx * 0.5, u.y + 1, u.r * 1.15 * (1 - bob * 0.03), u.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(u.x + lx * 0.5 + 3, u.y + 1, u.r * 1.2 * (1 - bob * 0.03), u.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
     if (!isMold(u.team)) { ctx.strokeStyle = isHero ? 'rgba(255,214,90,0.95)' : teamColor(G, u.team); ctx.globalAlpha = isHero ? 1 : 0.8; ctx.lineWidth = isHero ? 2.2 : 1.6; ctx.stroke(); }
     ctx.restore();
 
@@ -440,8 +481,10 @@ export function createRenderer(G, art) {
     const x = b.x - s.ax, y = (b.ty + b.h) * T - s.ay + (bd.farm ? 0 : 0);
     // 影子
     if (!bd.farm) {
-      ctx.save(); ctx.fillStyle = 'rgba(80,50,20,0.18)';
-      ctx.beginPath(); ctx.ellipse(b.x + 10, (b.ty + b.h) * T - 8, b.w * T * 0.52, b.h * T * 0.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const by = (b.ty + b.h) * T;
+      if (b.built >= 1) drawShadow(ctx, shadowOf(bk, s), b.x, by - b.h * T * 0.16);
+      ctx.fillStyle = 'rgba(74,44,20,0.34)'; // 貼地的深影，建築才不會飄
+      ctx.beginPath(); ctx.ellipse(b.x + 6, by - b.h * T * 0.17, b.w * T * 0.53, b.h * T * 0.25, 0, 0, Math.PI * 2); ctx.fill();
     }
     if (b.built < 1) {
       // 從底下長上來＋鷹架
@@ -486,7 +529,7 @@ export function createRenderer(G, art) {
       }
     }
     // 隊伍小旗（霉霉幫不插旗）
-    if (!isMold(b.team) && !bd.farm) drawBanner(ctx, b.x + b.w * T * 0.36, y + h - b.h * T * 0.55 - (b.type === 'tower' ? 40 : 6), teamColor(G, b.team), t);
+    if (!isMold(b.team) && !bd.farm) drawBanner(ctx, b.x + b.w * T * 0.36, (b.ty + b.h) * T - b.h * T * 0.55 - (b.type === 'tower' ? 40 : 6), teamColor(G, b.team), t);
     if (b.team === G.me && b.queue.length) {
       // 生產中：頭上冒出小沙漏
       const q = b.queue[0];
@@ -524,7 +567,10 @@ export function createRenderer(G, art) {
     const sway = e.type === 'palm' ? Math.sin(t * 0.9 + e.v * 9) * 0.018 : 0;
     const sc = e.type === 'palm' ? 0.82 + e.v * 0.22 : 1;
     ctx.save();
-    if (e.type === 'palm') { ctx.fillStyle = 'rgba(80,60,20,0.16)'; ctx.beginPath(); ctx.ellipse(e.x + 14, e.y + 12, 30 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.fill(); }
+    if (e.type === 'palm') drawShadow(ctx, shadowOf('palm' + Math.floor(e.v * 6) % 6, s, { alpha: 0.34 }), e.x, e.y + 14, sc);
+    else {
+      if (e.type === 'cactus') drawShadow(ctx, shadowOf('cactus' + Math.ceil(k * 7), s, { alpha: 0.34 }), e.x, e.y + 12);
+      ctx.fillStyle = 'rgba(90,55,20,0.2)'; ctx.beginPath(); ctx.ellipse(e.x + 7, e.y + 10, e.type === 'dune' ? 30 : 22, 8, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.translate(e.x + (e.type === 'palm' ? 0 : 0), e.y + (e.type === 'palm' ? 14 : 12));
     ctx.rotate(wob + sway);
     ctx.scale(sc, sc);
@@ -551,7 +597,7 @@ export function createRenderer(G, art) {
       const txt = `${name} ${amt}`;
       ctx.save();
       ctx.globalAlpha = a;
-      const sc = 1 / Math.max(0.75, z);
+      const sc = (V.ui || 1) / Math.max(0.75, z); // 大螢幕的名牌跟著介面放大
       ctx.translate(c.x, c.y + 26); ctx.scale(sc, sc);
       ctx.font = '700 13px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
       const tw = ctx.measureText(txt).width + 30;
@@ -600,7 +646,7 @@ export function createRenderer(G, art) {
     }
   }
 
-  function drawFx(ctx, t) {
+  function drawFx(ctx, t, uk = 1) {
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i], age = t - f.t0, k = age / f.life;
       if (k >= 1 || age < 0) { fx.splice(i, 1); continue; }
@@ -619,11 +665,11 @@ export function createRenderer(G, art) {
           const yy = f.y - ease.outCubic(Math.min(1, k * 1.5)) * 26;
           ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
           const ic = terrain.icons[f.res];
-          ctx.font = '700 14px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+          ctx.font = `700 ${14 * uk}px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
           ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.lineWidth = 4; ctx.strokeStyle = '#fffaf0'; ctx.strokeText(f.txt, f.x + 2, yy);
           ctx.fillStyle = INK; ctx.fillText(f.txt, f.x + 2, yy);
-          if (ic) ctx.drawImage(ic, f.x - 15, yy - 8, 16, 16);
+          if (ic) ctx.drawImage(ic, f.x - 15 * uk, yy - 8 * uk, 16 * uk, 16 * uk);
           break;
         }
       }
@@ -666,7 +712,14 @@ export function createRenderer(G, art) {
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     mctx.drawImage(terrain.mini, 0, 0, size, size);
     mctx.imageSmoothingEnabled = true;
-    mctx.drawImage(fogC, 0, 0, size, size);
+    { const k2 = fogBig.width / fogN, o = MIST_PAD * k2; mctx.globalAlpha = 0.68; mctx.drawImage(fogBig, o, o, N * k2, N * k2, 0, 0, size, size); mctx.globalAlpha = 1; } // 霧淡一點，地形輪廓才看得清楚
+    const ds = size / 220; // 點的大小跟著小地圖畫布走
+    // 資源：看過的才標，深色底襯一圈
+    for (const e of G.list) {
+      if (e.kind !== 'res' || e.dead || !exploredForPlayer(G, e)) continue;
+      mctx.fillStyle = '#3d2b22'; mctx.fillRect(e.x * k - 2.7 * ds, e.y * k - 2.7 * ds, 5.4 * ds, 5.4 * ds);
+      mctx.fillStyle = e.type === 'palm' ? '#4fa84a' : e.type === 'cactus' ? '#e5405f' : '#ffc93d'; mctx.fillRect(e.x * k - 1.7 * ds, e.y * k - 1.7 * ds, 3.4 * ds, 3.4 * ds);
+    }
     for (const e of G.list) {
       if (e.dead) continue;
       if (e.kind === 'res') continue;
@@ -674,10 +727,16 @@ export function createRenderer(G, art) {
       const isH = G.tuning.units[e.type] && G.tuning.units[e.type].role === 'hero';
       const col = isH ? '#ffd95a' : teamColor(G, e.team);
       mctx.fillStyle = col;
-      if (e.kind === 'building') { mctx.fillRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); mctx.strokeStyle = 'rgba(43,34,40,0.8)'; mctx.lineWidth = 1; mctx.strokeRect(e.tx * T * k, e.ty * T * k, Math.max(3, e.w * T * k), Math.max(3, e.h * T * k)); }
-      else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, isH ? 3 : 2, 0, Math.PI * 2); mctx.fill(); }
+      mctx.strokeStyle = 'rgba(43,34,40,0.9)'; mctx.lineWidth = ds;
+      if (e.kind === 'building') { const w = Math.max(5 * ds, e.w * T * k), h = Math.max(5 * ds, e.h * T * k); mctx.fillRect(e.x * k - w / 2, (e.ty + e.h / 2) * T * k - h / 2, w, h); mctx.strokeRect(e.x * k - w / 2, (e.ty + e.h / 2) * T * k - h / 2, w, h); }
+      else { mctx.beginPath(); mctx.arc(e.x * k, e.y * k, (isH ? 3.6 : 2.3) * ds, 0, Math.PI * 2); mctx.fill(); mctx.stroke(); }
     }
-    mctx.strokeStyle = '#fffaf0'; mctx.lineWidth = 1.5;
+    // 自己的主堡套一圈亮環，一眼就知道家在哪
+    for (const e of G.list) if (!e.dead && e.type === 'tower' && e.team === G.me) {
+      mctx.beginPath(); mctx.arc(e.x * k, e.y * k, 10 * ds, 0, Math.PI * 2);
+      mctx.strokeStyle = 'rgba(43,34,40,0.8)'; mctx.lineWidth = 4 * ds; mctx.stroke(); mctx.strokeStyle = '#7ff5e0'; mctx.lineWidth = 2 * ds; mctx.stroke();
+    }
+    mctx.strokeStyle = '#fffaf0'; mctx.lineWidth = 1.5 * ds;
     mctx.strokeRect(V.x * k, V.y * k, V.w / V.zoom * k, V.h / V.zoom * k);
     for (const p of V.pings) {
       const a = (G.t - p.t0) / 3; if (a > 1) continue;
@@ -725,11 +784,12 @@ function ring(ctx, x, y, r, k, col) {
 }
 
 // ---------- 地形：先畫好一大張 ----------
-function paintTerrain(G) {
+function paintTerrain(G, s) {
   const N = G.N, T = G.T, W = N * T;
-  const s = 1;                                  // 每個世界像素 1 個畫素
-  const c = document.createElement('canvas'); c.width = W * s; c.height = W * s;
-  const g = c.getContext('2d');
+  // 底圖（沙色、沙丘明暗、水）先用 1 倍畫，細節再畫在 s 倍的圖上。
+  // s 等於平常鏡頭的比例：遊戲中就是一點對一點貼上去，不用每格縮放，又快又清楚。手機維持 1 倍省記憶體
+  let c = document.createElement('canvas'); c.width = W; c.height = W;
+  let g = c.getContext('2d');
   const noise = G.map.noise;
   const R = rng(77);
   // 1. 底色（四分之一解析度算雜訊，再放大）
@@ -755,6 +815,15 @@ function paintTerrain(G) {
     col = mix(col, sandC, clamp((n2 - 0.62) * 3, 0, 0.6));
     const sw = mix(swB, swA, clamp((n1 - 0.3) * 2, 0, 1));
     col = mix(col, sw, ease.inOutSine(clamp((wv - 0.25) * 1.8, 0, 1)));
+    // 沙丘的明暗：太陽在左上，坡面迎光的一邊亮，越過稜線忽然暗下去再慢慢淡掉
+    if (wv < 0.5) {
+      const warp = noise(wx * 0.0032 + 9, wy * 0.0032, 2), p = (wx * 0.42 + wy * 0.9) / 330 + warp * 3.1, f = p - Math.floor(p);
+      const amp = clamp((noise(wx * 0.0021, wy * 0.0021 + 40, 2) - 0.34) * 3.2, 0, 1) * (1 - wv * 2);
+      const ridge = ease.inOutSine(clamp((f - 0.86) / 0.14, 0, 1)); // 稜線留一小段過渡，才不會像剪紙
+      const lee = f > 0.86 ? ridge : Math.max(0, 1 - f / 0.45) ** 1.5, sun = f > 0.5 ? ((f - 0.5) / 0.4) ** 1.4 * (1 - ridge) : 0;
+      col = mix(col, [204, 156, 100], amp * 0.46 * lee);
+      col = mix(col, [255, 243, 208], amp * 0.6 * Math.min(1, sun));
+    }
     const i = (y * qw + x) * 4;
     img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
   }
@@ -763,42 +832,6 @@ function paintTerrain(G) {
   g.drawImage(small, 0, 0, W, W);
   g.lineCap = 'round'; g.lineJoin = 'round';
 
-  // 2. 沙紋
-  for (let i = 0; i < 2600; i++) {
-    const x = R() * W, y = R() * W;
-    if (wetAt(x, y) > 0.45) continue;
-    const L = 14 + R() * 26;
-    const a = -0.35 + (noise(x * 0.004, y * 0.004, 2) - 0.5) * 0.9;
-    const dx = Math.cos(a) * L, dy = Math.sin(a) * L;
-    g.strokeStyle = 'rgba(190,140,75,0.16)'; g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2 + 1.5); g.quadraticCurveTo(x, y - 3 + 1.5, x + dx / 2, y + dy / 2 + 1.5); g.stroke();
-    g.strokeStyle = 'rgba(255,248,226,0.35)'; g.lineWidth = 1.3;
-    g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2); g.quadraticCurveTo(x, y - 3, x + dx / 2, y + dy / 2); g.stroke();
-  }
-  // 3. 小石子、草叢、泥坑
-  for (let i = 0; i < 1400; i++) {
-    const x = R() * W, y = R() * W, wv = wetAt(x, y);
-    const tx = Math.floor(x / T), ty = Math.floor(y / T);
-    if (G.map.terrain[ty * N + tx]) continue;
-    if (R() < 0.55) {
-      g.fillStyle = wv > 0.5 ? 'rgba(90,100,80,0.45)' : 'rgba(170,130,90,0.45)';
-      g.beginPath(); g.ellipse(x, y, 1.6 + R() * 2.2, 1.2 + R() * 1.4, 0, 0, Math.PI * 2); g.fill();
-    } else {
-      const col = wv > 0.5 ? `rgba(${70 + R() * 20},${110 + R() * 20},70,0.75)` : `rgba(${120 + R() * 30},${150 + R() * 20},80,0.7)`;
-      g.strokeStyle = col; g.lineWidth = 1.5;
-      for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * 1.6, y); g.quadraticCurveTo(x + k * 2.6, y - 5, x + k * 3.6, y - 7 - R() * 3); g.stroke(); }
-    }
-  }
-  for (let i = 0; i < 160; i++) {
-    const x = R() * W, y = R() * W;
-    if (wetAt(x, y) < 0.6) continue;
-    const tx = Math.floor(x / T), ty = Math.floor(y / T);
-    if (G.map.terrain[ty * N + tx]) continue;
-    const rx = 10 + R() * 18, ry = rx * 0.45;
-    g.fillStyle = 'rgba(96,120,110,0.55)'; g.beginPath(); g.ellipse(x, y, rx + 3, ry + 2, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(150,190,185,0.65)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - rx * 0.4, y - ry * 0.2); g.lineTo(x, y - ry * 0.35); g.stroke();
-  }
   // 水面：把水格先模糊一次，再逐點算等高線 → 圓滑的岸線
   const sm = new Float32Array(N * N);
   const isW = (x, y) => (x >= 0 && y >= 0 && x < N && y < N && G.map.terrain[y * N + x] === T_WATER ? 1 : 0);
@@ -861,6 +894,49 @@ function paintTerrain(G) {
     }
     g.putImageData(im, X0, Y0);
   }
+  // 底圖定稿，換到高解析的畫布畫細節
+  if (s !== 1) {
+    const big = document.createElement('canvas'); big.width = big.height = Math.round(W * s);
+    const bg = big.getContext('2d'); bg.imageSmoothingEnabled = true; bg.imageSmoothingQuality = 'high'; bg.drawImage(c, 0, 0, big.width, big.height);
+    bg.scale(s, s); bg.lineCap = 'round'; bg.lineJoin = 'round';
+    c = big; g = bg;
+  }
+  // 2. 沙紋
+  for (let i = 0; i < 2600; i++) {
+    const x = R() * W, y = R() * W;
+    if (wetAt(x, y) > 0.45 || field(x, y) > 0.16) continue;
+    const L = 14 + R() * 26;
+    const a = -0.35 + (noise(x * 0.004, y * 0.004, 2) - 0.5) * 0.9;
+    const dx = Math.cos(a) * L, dy = Math.sin(a) * L;
+    g.strokeStyle = 'rgba(190,140,75,0.16)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2 + 1.5); g.quadraticCurveTo(x, y - 3 + 1.5, x + dx / 2, y + dy / 2 + 1.5); g.stroke();
+    g.strokeStyle = 'rgba(255,248,226,0.35)'; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2); g.quadraticCurveTo(x, y - 3, x + dx / 2, y + dy / 2); g.stroke();
+  }
+  // 3. 小石子、草叢、泥坑
+  for (let i = 0; i < 1400; i++) {
+    const x = R() * W, y = R() * W, wv = wetAt(x, y);
+    const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    if (G.map.terrain[ty * N + tx]) continue;
+    if (R() < 0.55) {
+      g.fillStyle = wv > 0.5 ? 'rgba(90,100,80,0.45)' : 'rgba(170,130,90,0.45)';
+      g.beginPath(); g.ellipse(x, y, 1.6 + R() * 2.2, 1.2 + R() * 1.4, 0, 0, Math.PI * 2); g.fill();
+    } else {
+      const col = wv > 0.5 ? `rgba(${70 + R() * 20},${110 + R() * 20},70,0.75)` : `rgba(${120 + R() * 30},${150 + R() * 20},80,0.7)`;
+      g.strokeStyle = col; g.lineWidth = 1.5;
+      for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * 1.6, y); g.quadraticCurveTo(x + k * 2.6, y - 5, x + k * 3.6, y - 7 - R() * 3); g.stroke(); }
+    }
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = R() * W, y = R() * W;
+    if (wetAt(x, y) < 0.6) continue;
+    const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    if (G.map.terrain[ty * N + tx]) continue;
+    const rx = 10 + R() * 18, ry = rx * 0.45;
+    g.fillStyle = 'rgba(96,120,110,0.55)'; g.beginPath(); g.ellipse(x, y, rx + 3, ry + 2, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(150,190,185,0.65)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - rx * 0.4, y - ry * 0.2); g.lineTo(x, y - ry * 0.35); g.stroke();
+  }
   const water = [];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (G.map.terrain[y * N + x] === T_WATER && sm[y * N + x] > 0.62) water.push([(x + 0.5) * T, (y + 0.5) * T, wetAt((x + 0.5) * T, (y + 0.5) * T)]);
   const glints = [];
@@ -890,25 +966,131 @@ function paintTerrain(G) {
       g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(cx + ox - r * 0.3, cy + oy - r * 0.35, r * 0.35, r * 0.18, -0.3, 0, Math.PI * 2); g.fill();
     }
   }
-  // 6. 每個主堡前的石板小路
+  // 霧裡看到的樣子要在這裡存：主堡的石板路、資源旁的擺設都還沒畫，才不會洩漏對手的位置
+  const mist = paintMist(c, N, noise), mistEdge = mistRim(mist, N);
+  // 資源旁邊的小擺設：樹下有落葉和草，果叢旁有碎石小花，金沙旁有散落的沙粒
+  for (const e of G.list) if (e.kind === 'res') resDeco(g, e, R);
+  // 主堡腳下踩實的沙地
   for (const pt of G.list.filter((e) => e.type === 'tower')) {
-    for (let i = 0; i < 70; i++) {
-      const a = R() * Math.PI * 2, d = 95 + R() * 70;
-      const x = pt.x + Math.cos(a) * d, y = pt.y + 20 + Math.sin(a) * d * 0.75;
-      g.fillStyle = 'rgba(235,220,190,0.9)'; g.strokeStyle = 'rgba(150,110,70,0.55)'; g.lineWidth = 1.2;
-      g.beginPath(); g.ellipse(x, y, 6 + R() * 4, 4 + R() * 2, R(), 0, Math.PI * 2); g.fill(); g.stroke();
+    const gr = g.createRadialGradient(pt.x, pt.y + 24, 50, pt.x, pt.y + 24, 190);
+    gr.addColorStop(0, 'rgba(176,122,68,0.34)'); gr.addColorStop(0.6, 'rgba(186,134,78,0.18)'); gr.addColorStop(1, 'rgba(186,134,78,0)');
+    g.save(); g.translate(0, (pt.y + 24) * 0.28); g.scale(1, 0.72); g.fillStyle = gr; g.fillRect(pt.x - 200, pt.y - 200, 400, 440); g.restore();
+  }
+  // 主堡前的向陽面：左上照過來的一片暖光，右下收一點暗，視線自然落在家門口
+  for (const pt of G.list.filter((e) => e.type === 'tower')) {
+    for (const [dx, dy, q, col, a] of [[-90, -40, 300, '255,246,206', 0.42], [190, 190, 260, '150,92,58', 0.16]]) {
+      const gr = g.createRadialGradient(pt.x + dx, pt.y + dy, 20, pt.x + dx, pt.y + dy, q);
+      gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(pt.x + dx - q, pt.y + dy - q, q * 2, q * 2);
     }
   }
-  // 小地圖底圖
-  const mini = document.createElement('canvas'); mini.width = mini.height = 220;
-  const mg = mini.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, 220, 220);
-  // 資源點也畫在小地圖底圖上
-  for (const e of G.list) {
-    if (e.kind !== 'res') continue;
-    mg.fillStyle = e.type === 'palm' ? '#4f8a45' : e.type === 'cactus' ? '#d23c5a' : '#f2bd4e';
-    mg.fillRect(e.tx * 220 / N, e.ty * 220 / N, 3, 3);
+  // 6. 主堡外圍一圈石板、門口一條小路：順著圈排好，偶爾缺一塊
+  const slab = (x, y, rot) => {
+    const rx = 7 + R() * 2.5, ry = 4.4 + R() * 1.2;
+    g.fillStyle = 'rgba(96,60,30,0.22)'; g.beginPath(); g.ellipse(x + 1.5, y + 2, rx, ry, rot, 0, Math.PI * 2); g.fill();
+    g.fillStyle = R() < 0.5 ? '#ecdcb9' : '#e2cda3'; g.strokeStyle = 'rgba(120,84,50,0.7)'; g.lineWidth = 1.3;
+    g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fill(); g.stroke();
+  };
+  for (const pt of G.list.filter((e) => e.type === 'tower')) {
+    const cy = pt.y + 56;
+    for (const [rx, ry, n] of [[104, 52, 30], [123, 63, 36]]) for (let i = 0; i < n; i++) {
+      if (R() < 0.16) continue;
+      const a = (i + (rx > 110 ? 0.5 : 0)) / n * Math.PI * 2, x = pt.x + Math.cos(a) * (rx + R() * 4), y = cy + Math.sin(a) * (ry + R() * 3);
+      slab(x, y, Math.sin(a * 2) * -0.45);
+    }
+    for (let j = 0; j < 7; j++) for (let k = -1; k <= 1; k++) if (R() > j * 0.09) slab(pt.x + k * 18 + (j % 2 ? 7 : 0) + Math.sin(j * 0.6) * 10, cy + 74 + j * 11, R() * 0.3 - 0.15);
   }
+  // 小地圖底圖
+  const mini = document.createElement('canvas'); mini.width = mini.height = 440;
+  const mg = mini.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, 440, 440);
   const icons = {};
-  return { c, s, mini, glints, icons };
+  // 這裡是不是乾的沙地（風吹沙紋只在沙地上出現）
+  const dry = (x, y) => wetAt(x, y) < 0.4 && field(x, y) < 0.1;
+  return { c, s, mini, glints, icons, mist, mistEdge, dry };
 }
 function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+// 霧的底色（地圖外面也用這個顏色，才接得起來）
+const MIST = '136,124,154', MIST_RGB = [136, 124, 154], MIST_PAD = 8;
+// 還沒探索的地方：地形去掉顏色、壓暗，再蓋一層雲紋；地圖外面只有雲。整張圖先做好，遊戲中只用遮罩切出來貼
+function paintMist(terrain, N, noise) {
+  const P = 8, Q = (N + MIST_PAD * 2) * P, o = MIST_PAD * P, c = document.createElement('canvas'); c.width = c.height = Q;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+  if ('filter' in g) g.filter = 'blur(1.1px)'; // 隔著霧看，輪廓本來就是軟的
+  g.drawImage(terrain, o, o, N * P, N * P);
+  if ('filter' in g) g.filter = 'none';
+  const im = g.getImageData(0, 0, Q, Q), d = im.data, k = 40 / P;
+  // 雲紋用四分之一解析度算，再內插，省開場時間
+  const q = 4, n = Math.ceil(Q / q) + 2, cl = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const wx = x * q * k + 500, wy = y * q * k + 500, w = noise(wx * 0.0011, wy * 0.0016, 2);
+    cl[y * n + x] = ease.inOutSine(clamp((noise(wx * 0.0013 + w * 1.9, wy * 0.0026 + w * 1.2 + 30, 4) - 0.4) * 3, 0, 1));
+  }
+  const edge = 5 * P;
+  for (let y = 0; y < Q; y++) {
+    const gy = y / q, y0 = gy | 0, fy = gy - y0;
+    for (let x = 0; x < Q; x++) {
+      const gx = x / q, x0 = gx | 0, fx = gx - x0, j = y0 * n + x0, i = (y * Q + x) * 4;
+      const cloud = (cl[j] * (1 - fx) + cl[j + 1] * fx) * (1 - fy) + (cl[j + n] * (1 - fx) + cl[j + n + 1] * fx) * fy;
+      // 越靠近地圖邊，地形越淡，接到外面純粹的雲
+      const e = Math.min(x - o, y - o, Q - o - x, Q - o - y), show = ease.inOutSine(clamp(e / edge, 0, 1));
+      const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, a = 0.06 + cloud * 0.5;
+      for (let m = 0; m < 3; m++) {
+        const base = MIST_RGB[m] + show * Math.max(-46, (l * 0.8 + d[i + m] * 0.2 - 205) * 0.72);
+        d[i + m] = base + ([190, 180, 205][m] - base) * a;
+      }
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+
+// 只留地圖邊緣那一圈的霧：外面全滿，往裡面一格半淡到沒有
+function mistRim(mist, N) {
+  const Q = mist.width, P = 8, o = MIST_PAD * P, c = document.createElement('canvas'); c.width = c.height = Q;
+  const g = c.getContext('2d'); g.drawImage(mist, 0, 0);
+  const im = g.getImageData(0, 0, Q, Q), d = im.data, w = 1.6 * P;
+  for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
+    const e = Math.min(x - o, y - o, Q - 1 - o - x, Q - 1 - o - y);
+    if (e > 0) d[(y * Q + x) * 4 + 3] = 255 * (1 - ease.inOutSine(Math.min(1, e / w)));
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+
+function resDeco(g, e, R) {
+  const near = (rx, ry) => { const a = R() * Math.PI * 2, r = 0.55 + R() * 0.75; return [e.x + Math.cos(a) * rx * r, e.y + 10 + Math.sin(a) * ry * r]; };
+  const tuft = (x, y, h, c1, c2) => {
+    g.fillStyle = 'rgba(80,60,20,0.18)'; g.beginPath(); g.ellipse(x + 3, y + 1, h * 0.9, h * 0.28, 0, 0, Math.PI * 2); g.fill();
+    for (let k = -3; k <= 3; k++) { g.strokeStyle = k % 2 ? c1 : c2; g.lineWidth = 2; g.beginPath(); g.moveTo(x + k * 1.5, y); g.quadraticCurveTo(x + k * 2.2, y - h * 0.6, x + k * 3.4, y - h * (1 - Math.abs(k) * 0.13)); g.stroke(); }
+  };
+  const stone = (x, y, r) => {
+    g.fillStyle = 'rgba(80,50,20,0.22)'; g.beginPath(); g.ellipse(x + r * 0.5, y + r * 0.35, r * 1.15, r * 0.6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#c3ad8b'; g.strokeStyle = INK; g.lineWidth = 1.4; g.beginPath(); g.ellipse(x, y, r, r * 0.72, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,250,232,0.6)'; g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.25, r * 0.4, r * 0.2, -0.3, 0, Math.PI * 2); g.fill();
+  };
+  if (e.type === 'palm') {
+    const gr = g.createRadialGradient(e.x, e.y + 10, 4, e.x, e.y + 10, 46); gr.addColorStop(0, 'rgba(120,128,62,0.3)'); gr.addColorStop(1, 'rgba(120,128,62,0)');
+    g.fillStyle = gr; g.fillRect(e.x - 46, e.y - 36, 92, 92);
+    if (R() < 0.75) { const [x, y] = near(30, 18); tuft(x, y, 10 + R() * 5, '#6f9a4c', '#94b95f'); }
+    for (let i = 0; i < 3; i++) { const [x, y] = near(38, 22); g.fillStyle = R() < 0.5 ? 'rgba(150,158,72,0.8)' : 'rgba(186,142,70,0.8)'; g.beginPath(); g.ellipse(x, y, 5, 1.9, R() * 3, 0, Math.PI * 2); g.fill(); }
+    if (R() < 0.25) { const [x, y] = near(34, 20); stone(x, y, 4 + R() * 4); }
+  } else if (e.type === 'cactus') {
+    if (R() < 0.7) { const [x, y] = near(32, 16); stone(x, y, 3.5 + R() * 4); }
+    if (R() < 0.5) { const [x, y] = near(30, 18); tuft(x, y, 8 + R() * 3, '#8aa552', '#b0bd6c'); }
+    if (R() < 0.45) { const [x, y] = near(34, 18); for (let i = 0; i < 5; i++) { g.fillStyle = '#ff9fb0'; g.beginPath(); g.arc(x + Math.cos(i * 1.257) * 2.6, y + Math.sin(i * 1.257) * 2.2, 1.9, 0, Math.PI * 2); g.fill(); } g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(x, y, 1.6, 0, Math.PI * 2); g.fill(); }
+  } else {
+    for (let i = 0; i < 12; i++) { const [x, y] = near(40, 20); g.fillStyle = i % 3 ? 'rgba(232,170,52,0.75)' : 'rgba(255,247,205,0.95)'; g.beginPath(); g.ellipse(x, y, 1.4 + R() * 2, 1 + R(), 0, 0, Math.PI * 2); g.fill(); }
+    if (R() < 0.5) { const [x, y] = near(40, 20); stone(x, y, 3 + R() * 3); }
+  }
+}
+
+function windSprite() {
+  const c = document.createElement('canvas'); c.width = 264; c.height = 80;
+  const g = c.getContext('2d'); g.scale(2, 2); g.lineCap = 'round';
+  for (const [x, y, L] of [[6, 10, 84], [34, 20, 92], [14, 31, 62]]) {
+    const gr = g.createLinearGradient(x, 0, x + L, 0); gr.addColorStop(0, 'rgba(255,250,228,0)'); gr.addColorStop(0.55, 'rgba(255,250,228,0.85)'); gr.addColorStop(1, 'rgba(255,250,228,0)');
+    g.strokeStyle = gr; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + L * 0.3, y - 6, x + L * 0.55, y + 5, x + L, y - 2); g.stroke();
+  }
+  return c;
+}
