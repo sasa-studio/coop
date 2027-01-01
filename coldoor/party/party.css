@@ -54,6 +54,7 @@ h2{font:400 clamp(26px,5.6vw,34px)/1.25 var(--sign);margin-bottom:10px}
 .box li{display:flex;flex-direction:column}
 .box h3{margin:0;font:400 25px/1.2 var(--sign);color:var(--plate)}
 .box p{flex:1;margin:4px 0 10px;font-size:15px;line-height:1.55}
+.box p strong{display:block;font-weight:800}
 .box b{display:flex;align-items:center;justify-content:center;min-height:78px;padding:10px 14px;border-radius:6px;background:linear-gradient(168deg,#138076,#0c6a63 45%,#095850);box-shadow:inset 0 0 0 2px #0c6a63,inset 0 0 0 4px #fff;color:#fff;font:400 21px/1.3 var(--sign);text-align:center;text-wrap:balance}
 .box .pick b{background:var(--yel);box-shadow:inset 0 0 0 2px var(--yel),inset 0 0 0 4px var(--ink);color:var(--ink)}
 .split .btn{margin:18px 0 10px}
@@ -84,6 +85,7 @@ summary{padding:13px 0;font-weight:700;cursor:pointer}
 details p{padding:0 0 16px;font-size:15px}
 footer{padding:30px 20px 44px;text-align:center;font-size:15px;line-height:2}
 @media(max-width:900px){.box{grid-template-columns:1fr 1fr}}
-@media(max-width:400px){.box{gap:22px 12px}.box b{padding:10px 8px;font-size:19px}}
+@media(max-width:400px){.box{gap:22px 12px}.box p strong{display:block;font-weight:800}
+.box b{padding:10px 8px;font-size:19px}}
 @media(max-width:720px){.plates,.steps,.split,.fields{grid-template-columns:1fr}.plates{gap:24px}.plates b{min-height:84px}.steps{gap:20px}.lead{font-size:16px}.go .btn{flex:1 1 100%;max-width:340px}main{padding:0 12px}.hero{padding-top:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
