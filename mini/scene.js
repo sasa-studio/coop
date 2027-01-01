@@ -28,7 +28,7 @@ export class Backdrop {
     const make = () => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; return c; };
     const x0 = (cv.width - iw * z) / 2, y0 = line - f * ih * z, y1 = y0 + ih * z;
     this.lit = make();
-    const c = this.lit.getContext('2d'); c.imageSmoothingQuality = 'high';
+    const c = this.lit.getContext('2d', { alpha: false }); c.imageSmoothingQuality = 'high';
     c.fillStyle = o.floor; c.fillRect(0, 0, cv.width, cv.height);
     c.drawImage(im, x0, y0, iw * z, ih * z);
     if (y1 < cv.height + 1) {
@@ -41,7 +41,7 @@ export class Backdrop {
     this.dim = null;
     if (o.storm) {
       this.dim = make();
-      const d = this.dim.getContext('2d');
+      const d = this.dim.getContext('2d', { alpha: false });
       d.drawImage(this.lit, 0, 0); d.globalCompositeOperation = 'multiply'; d.fillStyle = o.storm; d.fillRect(0, 0, cv.width, cv.height);
     }
   }

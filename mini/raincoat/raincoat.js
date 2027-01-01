@@ -7,7 +7,7 @@ import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
 import { setupQuiz } from '../quiz.js?v=809eb69f';
-import { Backdrop, Aside, Pace, dprCap, phrases } from '../scene.js?v=410f29d9';
+import { Backdrop, Aside, Pace, dprCap, phrases } from '../scene.js?v=8dfd0c4a';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=961ad875';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -55,7 +55,7 @@ const exposure = (p) => Math.max(0.06, 1 - (p.top ? 0.55 : 0) - (p.pants ? 0.2 :
 const W = 400, H = 720;
 const INK = '#3b2a20';
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false }); // 每一格都整張畫滿，不用透明，貼圖比較快
 let view = { s: 1, ox: 0, oy: 0, dpr: 1 };
 const pace = new Pace();
 // 下方動作區（進度點、指示、大按鈕）放在哪：平常跟場景同一個比例；手機橫拿場景縮得很小，就搬到右邊空位放大，大拇指才好按
@@ -72,7 +72,7 @@ function resize() {
 // 手繪的雨夜路口。基準線是對街人行道的路緣；圖的下緣淡進柏油的顏色，整片地面都是濕的馬路
 const street = new Backdrop({
   tall: { src: 'bg_tall.webp?v=a191437e', key: 0.64 }, wide: { src: 'bg_wide.webp?v=32991253', key: 0.704 },
-  y: 388, reach: 690, floor: '#1d2130', veil: 'rgba(24,28,56,.24)',
+  y: 388, reach: 690, floor: '#1d2130', veil: 'rgba(24,28,56,.14)',
 });
 const aside = new Aside({ bottom: 450, maxUp: 104 });
 addEventListener('resize', resize); resize();
@@ -397,7 +397,10 @@ function drawHonk() {
 
 // 機車（側面，車頭朝右，停在沙沙後面）。坐墊掀開時往前翹，置物箱裡看得到還沒拿的雨衣。
 function drawScooter() {
-  const BODY = '#e8743b', BODY_D = '#c95f2c', DARK = '#2b2b33';
+  const DARK = '#2b2b33';
+  // 烤漆：上面受路燈的光、下面暗下去
+  const BODY = ctx.createLinearGradient(0, 314, 0, 402); BODY.addColorStop(0, '#f79a5c'); BODY.addColorStop(0.4, '#e57138'); BODY.addColorStop(1, '#b14c20');
+  const BODY_D = ctx.createLinearGradient(0, 372, 0, 404); BODY_D.addColorStop(0, '#d9692f'); BODY_D.addColorStop(1, '#94401d');
   const c = COAT[G.round];
   ctx.fillStyle = 'rgba(20,22,32,.34)'; ctx.beginPath(); ctx.ellipse(296, 426, 98, 8, 0, 0, 7); ctx.fill();
   // 車頭燈的光：越遠越淡（電腦、平板的畫面比 400 寬，光束尾端看得到，不能是一刀切的硬邊）
@@ -408,18 +411,22 @@ function drawScooter() {
   // 輪子
   for (const wx of [232, 360]) {
     ctx.beginPath(); ctx.arc(wx, 402, 22, 0, 7); paint(DARK);
+    ctx.beginPath(); ctx.arc(wx, 402, 16, Math.PI * 1.1, Math.PI * 1.7); stroke(2, 'rgba(255,255,255,.28)');
     ctx.beginPath(); ctx.arc(wx, 402, 9, 0, 7); paint('#c9ced8', 2.5);
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.3; ctx.beginPath(); ctx.moveTo(wx + Math.cos(a) * 3, 402 + Math.sin(a) * 3); ctx.lineTo(wx + Math.cos(a) * 7, 402 + Math.sin(a) * 7); stroke(1.6, '#7b8494'); }
   }
   // 前土除、車頭
   ctx.beginPath(); ctx.moveTo(334, 398); ctx.quadraticCurveTo(360, 362, 388, 398); ctx.lineTo(379, 400); ctx.quadraticCurveTo(360, 378, 344, 400); ctx.closePath(); paint(BODY_D);
   ctx.beginPath(); ctx.moveTo(338, 402); ctx.lineTo(329, 336); ctx.quadraticCurveTo(328, 317, 344, 315); ctx.lineTo(355, 317);
   ctx.quadraticCurveTo(370, 326, 366, 345); ctx.lineTo(357, 388); ctx.quadraticCurveTo(353, 402, 338, 402); ctx.closePath(); paint(BODY);
-  ctx.beginPath(); ctx.ellipse(363, 333, 5, 8, 0.15, 0, 7); paint('#fff3c4', 2.5);
+  ctx.beginPath(); ctx.moveTo(337, 324); ctx.quadraticCurveTo(334, 350, 341, 382); stroke(3.5, 'rgba(255,236,206,.5)');
+  ctx.beginPath(); ctx.ellipse(363, 333, 5, 8, 0.15, 0, 7); paint('#fff3c4', 2.5); glow(368, 334, 26, 22, '255,243,196', 0.6);
   // 踏板、後車身（輪拱挖掉）
   rr(296, 389, 48, 13, 6); paint(BODY_D);
   ctx.beginPath(); ctx.moveTo(200, 366); ctx.quadraticCurveTo(196, 344, 218, 342); ctx.lineTo(292, 344); ctx.quadraticCurveTo(305, 346, 305, 360);
   ctx.lineTo(305, 394); ctx.lineTo(268, 398); ctx.quadraticCurveTo(264, 373, 236, 372); ctx.quadraticCurveTo(210, 373, 206, 396); ctx.lineTo(200, 394); ctx.closePath(); paint(BODY);
-  ctx.fillStyle = '#fffaf1'; rr(226, 353, 60, 6, 3); ctx.fill();
+  ctx.fillStyle = '#fff1dc'; rr(226, 356, 60, 5, 2.5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(210, 349); ctx.lineTo(288, 349); stroke(2.5, 'rgba(255,236,206,.5)');
   // 尾燈
   ctx.fillStyle = 'rgba(255,90,79,.25)'; ctx.beginPath(); ctx.arc(199, 357, 13, 0, 7); ctx.fill();
   rr(195, 351, 8, 12, 3); paint('#ff5a4f', 2);
@@ -442,7 +449,7 @@ function drawScooter() {
     for (const [x, col] of stuff) { rr(x - 15, 329, 30, 17, 7); paint(col, 2.5); ctx.beginPath(); ctx.moveTo(x - 8, 336); ctx.lineTo(x + 8, 336); stroke(1.5); }
   }
   ctx.save(); ctx.translate(297, 343); ctx.rotate(open * 1.02);
-  rr(-88, -13, 88, 15, 7.5); paint('#4a372b');
+  rr(-88, -13, 88, 15, 7.5); const pad = ctx.createLinearGradient(0, -13, 0, 2); pad.addColorStop(0, '#6a5142'); pad.addColorStop(1, '#35261d'); paint(pad);
   ctx.beginPath(); ctx.moveTo(-76, -8); ctx.lineTo(-30, -8); stroke(2.5, 'rgba(255,255,255,.22)');
   ctx.restore();
 }

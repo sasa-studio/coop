@@ -7,7 +7,7 @@ import { logPlay } from '../rally.js';
 // 下面兩行的 ?v= 是那個檔的內容雜湊，由 mini/tests/stamp_versions.cjs 蓋上去（改了 quiz.js 或 grades.js 要重跑，測試會擋）。
 // 網址跟著內容變，瀏覽器裡還留著舊模組的人才不會拿到「新程式配舊設定」。
 import { setupQuiz } from '../quiz.js?v=809eb69f';
-import { Backdrop, Aside, Pace, dprCap, phrases } from '../scene.js?v=410f29d9';
+import { Backdrop, Aside, Pace, dprCap, phrases } from '../scene.js?v=8dfd0c4a';
 import { QUIZ, GRADES, gradeOf } from './grades.js?v=fc5b3f03';
 
 // ───────── 關卡資料（改數值改這裡；超過 2 倍要在 PR 列出） ─────────
@@ -70,7 +70,7 @@ const POLES = [150, 322];
 const BASKET = { x: 236, y: 640 };
 const INK = '#3b2a20';
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false }); // 每一格都整張畫滿，不用透明，貼圖比較快
 let view = { s: 1, ox: 0, oy: 0, dpr: 1 };
 const pace = new Pace();
 function resize() {
