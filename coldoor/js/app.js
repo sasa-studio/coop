@@ -12,6 +12,18 @@ const app = $('app');
 // ---- 計數（只記次數；連不上也不影響遊戲）與分享工具 ----
 const log = (name) => import('../../mini/rally.js').then((m) => m.logPlay(name)).catch(() => {});
 import('../../mini/visit.js').then((m) => m.countVisit('coldoor')).catch(() => {});
+// 題目盒入口：露出一半滿 1 秒算看到（代號＋v）、按了算一次（代號＋go）。每支裝置每天每種一次，自己人不算
+const SC = import('../../js/shop_count.js?v=1').catch(() => null);   // 先載好：點了馬上換頁，來不及現載
+const hit = (code) => SC.then((m) => m && m.hit(code)).catch(() => {});
+function offer(id, code) {
+  const box = $(id); box.hidden = !code;
+  if (box.eye) { box.eye.disconnect(); clearTimeout(box.wait); }
+  if (!code) return;
+  box.querySelector('a').onclick = () => hit(code + 'go');
+  if (!window.IntersectionObserver) return;
+  box.eye = new IntersectionObserver(([e]) => { clearTimeout(box.wait); if (e.isIntersecting) box.wait = setTimeout(() => { box.eye.disconnect(); hit(code + 'v'); }, 1000); }, { threshold: 0.5 });
+  box.eye.observe(box);
+}
 let SH = null; import('../../mini/share.js').then((m) => { SH = m; }).catch(() => {});
 
 // ---- 存檔：{ 局代號: { r:[結果], at:開始玩那天是第幾天 } } ----
@@ -102,6 +114,7 @@ function showHome() {
   const k = R.length;
   $('start').textContent = k ? `繼續敲第 ${k + 1} 扇門` : '敲第一扇門';
   $('h-note').textContent = locked ? `「${locked}」要用買到的完整連結才打得開。先玩今天的五扇門吧。` : pack ? `${pack.title}：${pack.note}` : `${label()}${day === now ? '，大家今天敲的是同一組門' : '（舊的門）'}。每扇 30 秒，免費、不用登入。`;
+  offer('h-offer', locked || (pack && pack.k) ? '' : 'cdhome');   // 已經買了的人不推銷
   $('h-friend').hidden = friend == null;
   if (friend != null) $('h-friend').textContent = `你朋友住在冷門街 ${friend} 號，換你了`;
 }
@@ -169,7 +182,7 @@ $('form').addEventListener('submit', (e) => {
   if (zhuyin(text)) { say('注音還沒選字，選好再推'); $('inp').focus({ preventScroll: true }); return; }
   const j = C.judge(door, text);
   if (j.ok) {
-    if (j.ok === first) { refuse('剛剛講過了，換一個'); return; }
+    if (j.ok === first) { refuse('剛剛答過了，換一個'); return; }
     accept(j.ok); return;
   }
   if (j.near && j.near !== first) { refuse('', j.near); return; }
@@ -257,7 +270,11 @@ function showEnd(fresh) {
   $('e-mail').href = `mailto:${MAIL}?subject=${encodeURIComponent('開冷門 ' + label() + ' 答案回報')}&body=${encodeURIComponent(missed.length ? '我覺得這些應該算對：\n' + missed.join('\n') : '我覺得這個答案應該算對：\n')}`;
   $('e-streak').textContent = pack ? '' : streak() > 1 ? `你已經連續 ${streak()} 天來敲門了。` : '';
   $('pack').textContent = pack ? '玩今天的門' : '玩尾牙包'; $('pack').href = pack ? './' : '?pack=weiya';
-  if ($('e-buy')) $('e-buy').hidden = !!(pack && pack.k);   // 已經是買來的題目包，就不再推銷
+  // 題目盒入口在門牌正下方，取代那句鼓勵的話。買來的題目包不推銷，照樣顯示鼓勵的話
+  const sell = !(pack && pack.k); $('e-say').hidden = sell;
+  $('eo-t').textContent = pack ? '下一輪換新題，盒裡 40 題都跟這包不同。' : '下次聚餐，印張桌卡，整桌掃碼就能玩。';
+  $('eo-go').textContent = pack ? '買派對題目盒｜8 包 NT$149' : '看 8 包例題｜NT$149'; $('eo-go').href = pack ? 'box/#buy' : 'box/#packs';
+  offer('e-offer', sell ? (pack ? 'cdpack' : 'cdday') : '');
   $('old').textContent = pack ? '再玩一次這包' : '舊的門';
   count();
 }
@@ -271,7 +288,7 @@ function rowOf(d, i) {
     const p = el('p'); p.append(el('b', 't' + t, C.TIERS[t].name), [...all.slice(off), ...all.slice(0, off)].slice(0, n).join('、')); more.append(p);
   };
   [5, 4, 3, 2, 1].forEach(line);
-  if (r.had) more.append(el('p', '', `你本來講「${r.had}」，又推了一次。`));
+  if (r.had) more.append(el('p', '', `你本來答「${r.had}」，又推了一次。`));
   if (r.tried && r.tried.length) more.append(el('p', '', `我們沒收到的：${r.tried.join('、')}`));
   box.append(sum, more); li.append(box); return li;
 }
@@ -344,9 +361,9 @@ $('help').onclick = () => {
   const tb = el('table');
   C.TIERS.forEach((t) => { if (!t) return; const tr = el('tr'); tr.append(el('td', '', t.name), el('td', '', t.people ? `門後 ${t.people} 個人` : '門後沒有人'), el('td', '', `${t.score} 分`)); tb.append(tr); });
   sheet('怎麼玩', [
-    el('p', '', '每扇門有一個題目。30 秒內講出一個對的答案，門就會開。'), tb,
-    el('p', '', '講錯不扣分，只是花時間，可以一直試。'),
-    el('p', '', '覺得太熱門，可以再推一次：15 秒講一個更冷的。沒推開的話，這扇門變 0 分。'),
+    el('p', '', '每扇門有一個題目。30 秒內打出一個對的答案，按「推門」，門就會開。'), tb,
+    el('p', '', '答錯不扣分，只是花時間，可以一直試。'),
+    el('p', '', '覺得太熱門，可以再推一次：15 秒內再打一個更冷的答案。沒推開的話，這扇門變 0 分。'),
     el('p', '', '冷熱是我們編輯估的，不是真人投票。每天半夜 12 點換新的五扇門。')], '知道了');
 };
 $('old').onclick = () => {
