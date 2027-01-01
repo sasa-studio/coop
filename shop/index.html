@@ -12,17 +12,18 @@
 <meta property="og:title" content="沙沙小店營業公告包">
 <meta property="og:description" content="讓沙沙當你小店的臨時店員：輸入店名，一鍵做出剛出爐、今日完售、明日店休等 IG 限時動態公告圖。">
 <meta property="og:url" content="https://sasa-games.web.app/shop/">
-<meta property="og:image" content="https://sasa-games.web.app/shop/og.jpg">
+<meta property="og:image" content="https://sasa-games.web.app/shop/og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="讓沙沙當你小店的臨時店員：輸入店名，一鍵做出剛出爐、今日完售、明日店休等 IG 限時動態公告圖。">
 <link rel="icon" href="art/sasa_hi.webp">
-<link rel="stylesheet" href="shop.css?v=20261223a">
+<link rel="stylesheet" href="shop.css?v=20270101a">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Product", "name": "沙沙小店營業公告包", "description": "輸入店名就能做出小店的 IG 限時動態公告圖：剛出爐、今日完售、明日店休等。一次買斷，沒有月費。", "image": "https://sasa-games.web.app/shop/og.jpg", "url": "https://sasa-games.web.app/shop/", "brand": {"@type": "Brand", "name": "沙漏工作室"}, "offers": [{"@type": "Offer", "name": "創始店家包（6 款）", "price": "499", "priceCurrency": "TWD", "availability": "https://schema.org/InStock", "url": "https://sasa-games.web.app/shop/#plans"}, {"@type": "Offer", "name": "完整版（12 款）", "price": "990", "priceCurrency": "TWD", "availability": "https://schema.org/InStock", "url": "https://sasa-games.web.app/shop/#plans"}]}</script>
 </head>
 <body>
 <header class="hero">
-  <img src="art/sasa_hi.webp" alt="" class="hero-sasa">
+  <img src="art/sasa_hi.webp" alt="" class="hero-sasa" width="512" height="512">
   <div>
     <h1><span class="nb">沙沙小店</span><span class="nb">營業公告包</span></h1>
     <p class="lead"><span class="nb">麵包剛出爐，</span><span class="nb">限動也好了。</span></p>
@@ -60,17 +61,8 @@
     <div class="cta"><button class="btn primary" type="button" data-buy="創始店家包 NT$499">用這個設定買 6 款 NT$499</button><button class="btn" type="button" data-buy="完整版 NT$990">買 12 款 NT$990</button></div>
   </section>
 
-  <section class="grid" id="grid"></section>
+  <section class="grid collapsed" id="grid" aria-label="公告圖，點圖可以放大"></section>
   <button class="btn more" id="more" type="button">看全部 12 款</button>
-
-  <section class="panel points">
-    <h2>讓沙沙幫你顧一下社群</h2>
-    <div class="point-row">
-      <div><b>① 一次打好店名</b><span>每張圖都帶上你的店名，存進手機相簿，忙起來也找得到。</span></div>
-      <div><b>② 讓熟客一眼看懂</b><span>「預訂已額滿」和「今日完售」分開寫，客人不會把預訂額滿看成全店賣光。</span></div>
-      <div><b>③ 公告也有你的溫度</b><span>一句「最後一顆也跟人回家了」，讓撲空的客人也能笑一下。</span></div>
-    </div>
-  </section>
 
   <section class="panel plans" id="plans">
     <h2>方案（一次買斷，沒有月費）</h2>
@@ -103,15 +95,41 @@
         <label>主色（試做區選的）<span class="accent-show"><i id="o-accent"></i><span id="o-accent-txt"></span></span></label>
         <label class="wide">想說的話（可留空：品牌色色號、想加的公告…）<textarea id="o-note" rows="3" maxlength="300"></textarea></label>
       </div>
+      <div class="summary" id="summary" aria-live="polite">
+        <canvas id="s-canvas" width="270" height="480" aria-label="訂單預覽：剛出爐"></canvas>
+        <div>
+          <b>送出前看一下，圖會照這個做</b>
+          <dl>
+            <dt>方案</dt><dd id="s-plan"></dd>
+            <dt>店名</dt><dd id="s-shop"></dd>
+            <dt>小字</dt><dd id="s-sub"></dd>
+            <dt>樣式</dt><dd id="s-look"></dd>
+          </dl>
+        </div>
+      </div>
       <label class="agree"><input type="checkbox" id="o-agree"> 我了解這是客製數位內容，檔案寄出後不適用七天解除權；寄出前可全額取消。</label>
       <p class="hint" id="o-msg" role="status"></p>
       <button class="btn primary" type="submit" id="o-send">送出訂單</button>
       <p class="hint">送出後會出現綠界的付款按鈕，可用 ATM 轉帳或到超商繳費；想先問清楚再付也可以。有問題寫信到 <b>sasastudio.tw@gmail.com</b>。</p>
     </form>
   </section>
+
+  <section class="panel points">
+    <h2>讓沙沙幫你顧一下社群</h2>
+    <div class="point-row">
+      <div><b>① 一次打好店名</b><span>每張圖都帶上你的店名，存進手機相簿，忙起來也找得到。</span></div>
+      <div><b>② 讓熟客一眼看懂</b><span>「預訂已額滿」和「今日完售」分開寫，客人不會把預訂額滿看成全店賣光。</span></div>
+      <div><b>③ 公告也有你的溫度</b><span>一句「最後一顆也跟人回家了」，讓撲空的客人也能笑一下。</span></div>
+    </div>
+  </section>
 </main>
-<footer class="foot"><a href="../store/" style="color:inherit">沙漏工作室所有作品</a>　·　<a href="../card/" style="color:inherit">電子賀卡</a>　·　<a href="../print/" style="color:inherit">AI 圖轉印刷檔</a>　·　免費體驗的圖片只在你的瀏覽器產生，不會上傳　·　<a href="../studio/" style="color:inherit">想做網站或客製貼圖？</a>　·　<a href="../gift/" style="color:inherit">交換禮物抽籤</a>　·　客服 sasastudio.tw@gmail.com<br>負責人聯絡信箱（付款與帳務）：<a href="mailto:jacky26822865@gmail.com" style="color:inherit">jacky26822865@gmail.com</a></footer>
-<script src="shop.js?v=20261229a"></script>
+<dialog class="viewer" id="viewer" aria-labelledby="v-title">
+  <div class="v-head"><div><b id="v-title"></b><span id="v-plan"></span></div><button class="btn" type="button" id="v-close">關閉</button></div>
+  <canvas id="v-canvas" width="1080" height="1920"></canvas>
+  <div class="v-foot"><button class="btn" type="button" id="v-prev">上一張</button><span id="v-count"></span><button class="btn" type="button" id="v-next">下一張</button><button class="btn primary" type="button" id="v-dl">下載試用圖</button></div>
+</dialog>
+<footer class="foot"><a href="../store/" style="color:inherit">沙漏工作室所有作品</a>　·　<a href="../card/" style="color:inherit">電子賀卡</a>　·　<a href="../print/" style="color:inherit">AI 圖轉印刷檔</a>　·　免費體驗的圖片只在你的瀏覽器產生，不會上傳　·　<a href="../studio/" style="color:inherit">想做網站或客製貼圖？</a>　·　<a href="../gift/" style="color:inherit">交換禮物抽籤</a>　·　客服 sasastudio.tw@gmail.com<br>© 2027 沙漏工作室　·　負責人聯絡信箱（付款與帳務）：<a href="mailto:jacky26822865@gmail.com" style="color:inherit">jacky26822865@gmail.com</a></footer>
+<script src="shop.js?v=20270101a"></script>
 <!-- 沙沙 LINE 貼圖宣傳（老闆 12/18：所有曝光點都要放） -->
 <script src="../js/line_promo.js?v=20261218" data-into="body > footer.foot"></script>
 <script type="module">import('../js/shop_count.js?v=1').then((m) => m.track('shop')).catch(() => {});</script>

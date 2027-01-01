@@ -1,4 +1,4 @@
-// 小店公告包、交換禮物池、接案頁（三頁共用 shop/shop.css）的自動試玩。不會送出訂單。
+// 小店公告包、交換禮物池、接案頁（三頁共用 shop/shop.css）的自動試玩。下單流程用假的雲端回應，不會真的送出訂單。
 // 用法：在 repo 根目錄開 python3 -m http.server 8765，再跑 NODE_PATH=$(npm root -g) node shop/tests/playtest.cjs
 const { chromium } = require('playwright');
 (async () => {
@@ -47,5 +47,41 @@ const { chromium } = require('playwright');
     ok(errs.length === 0 && miss.length === 0, `[${w}] 接案頁沒有錯誤、沒有抓不到的檔案${errs.concat(miss).slice(0, 3).join(' | ')}`);
     await ctx.close();
   }
+  // ---- 下單走到付款按鈕（手機；雲端全部用假回應，不會真的寫入，也不會點開綠界）----
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await ctx.newPage(); const orders = [], errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await ctx.route((u) => u.hostname !== 'localhost', (r) => {
+    const q = r.request(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (/identitytoolkit/.test(q.url())) return r.fulfill({ headers, json: { idToken: 't', localId: 'u', refreshToken: 'r' } });
+    if (/\/orders\//.test(q.url())) { if (q.method() === 'PUT') orders.push(JSON.parse(q.postData())); return r.fulfill({ headers, json: 1 }); }
+    return r.abort();
+  });
+  const payOk = async (name, link) => {
+    await p.waitForSelector('#pay-now'); await p.waitForSelector('#copy-id'); await p.waitForTimeout(200);
+    const box = await p.locator('#pay-now').boundingBox(); ok(box.y >= 0 && box.y + box.height <= 844, `${name}：送出後付款按鈕就在手機畫面裡（y=${Math.round(box.y)}）`);
+    ok((await p.getAttribute('#pay-now', 'href')) === link, `${name}：付款連結是綠界那一個`);
+    await p.click('#copy-id'); await p.waitForTimeout(100); const id = await p.locator('.copy-id code').innerText();
+    ok(/^\d{8}-[A-Z2-9]{4}$/.test(id) && (await p.evaluate(() => navigator.clipboard.readText())) === id, `${name}：一鍵複製訂單編號（${id}）`);
+  };
+  await p.goto('http://localhost:8765/shop/'); await p.waitForTimeout(800);
+  ok((await p.locator('.card:visible').count()) === 6, '公告包先顯示 6 款'); const top = await p.locator('.card').evaluateAll((e) => e.slice(0, 2).map((x) => x.getBoundingClientRect().top)); ok(top[0] === top[1], '手機上公告圖是兩欄');
+  await p.locator('.thumb').nth(5).click(); ok((await p.locator('#v-title').innerText()) === '預訂已額滿', '點縮圖會放大'); await p.click('#v-next'); ok((await p.locator('#v-title').innerText()) === '剛出爐', '沒展開時只在 6 款之間換'); await p.click('#v-close');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('.card .btn').first().click()]); const png = require('fs').readFileSync(await dl.path()); ok(png.readUInt32BE(16) === 1080 && png.readUInt32BE(20) === 1920, '下載的圖是 1080×1920');
+  await p.fill('#shop-name', '測試小店'); await p.click('#kind [data-k=cafe]'); await p.click('#style [data-s=kraft]'); await p.locator('#swatches button').nth(2).click(); await p.click('#try [data-buy*="990"]'); await p.waitForTimeout(300);
+  const sum = await p.locator('#summary').innerText(); ok(['完整版 NT$990', '測試小店', '咖啡廳', '牛皮紙手繪', '薄荷綠'].every((t) => sum.includes(t)), '試做區的設定有帶進訂單，送出前給客人核對');
+  await p.fill('#o-email', 'a@b.co'); await p.check('#o-agree'); await p.click('#o-send'); await payOk('公告包', 'https://p.ecpay.com.tw/B0696C0');
+  await p.goto('http://localhost:8765/gift/'); await p.fill('#o-email', 'a@b.co'); await p.check('#o-agree'); await p.click('#o-send'); await payOk('交換禮物池', 'https://p.ecpay.com.tw/5BDAF56');
+  // ---- 接案開關：排隊中／開放兩種都要能用 ----
+  await p.goto('http://localhost:8765/studio/'); await p.evaluate(() => { document.querySelector('#a-note').value = ''; });
+  const paused = (await p.getAttribute('html', 'data-intake')) !== 'open', other = paused ? 'open' : 'paused';
+  await ctx.route('**/studio/?other', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/data-intake="\w+"( *>)/, `data-intake="${other}"$1`) }); });
+  for (const [url, off] of [['', paused], ['?other', !paused]]) {
+    await p.goto('http://localhost:8765/studio/' + url); const t = await p.locator('main').innerText(), n = orders.length;
+    ok(off ? t.includes('目前排隊中') && !/詢價|一個工作天內/.test(t) : t.includes('送出詢價') && !/排隊/.test(t), `接案頁${off ? '排隊中' : '開放'}的文字沒有混在一起`);
+    await p.fill('#a-email', 'a@b.co'); if (!off) { await p.fill('#a-name', '測試'); await p.fill('#a-note', 'TEST'); }
+    await p.click('#a-send'); await p.waitForFunction(() => !document.querySelector('#a-send'));
+    ok(orders.length === n + 1 && orders[n].plan === (off ? '等通知：店家一頁式網站' : '店家一頁式網站'), `接案頁${off ? '排隊中只留信箱' : '開放時'}送得出去（${orders[n] && orders[n].plan}）`);
+  }
+  ok(errs.length === 0, '下單流程沒有程式錯誤' + errs.join('|'));
   await b.close(); console.log(fail ? `失敗 ${fail} 項` : '全部通過'); process.exit(fail ? 1 : 0);
 })();
