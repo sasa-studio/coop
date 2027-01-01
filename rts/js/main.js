@@ -17,6 +17,8 @@ const sfx = new Sfx();
 // 介面倍率：跟 style.css 的 --u 同一條公式（要一起改）。畫在畫布上的字、血條用它換算
 export const uiScale = (w, h) => (w >= 861 && h >= 720 ? clamp(Math.min(h / 720, w / 1280), 1, 1.6) : 1);
 // 開場的鏡頭：手機拉遠，大螢幕拉近（1080 高大約 1.4 倍），角色在大螢幕上才不會像小點
+// 地形圖的倍率：等於平常鏡頭的比例（貼圖不用縮放）；手機與太大的高解析螢幕不跟，省記憶體
+const groundScale = () => { const z = homeZoom() * V.dpr; return !isTouch && innerWidth >= 1000 && z > 1 && z <= 1.71 ? z : !isTouch && z > 1.71 ? 1.5 : 1; };
 const homeZoom = () => { const w = innerWidth, h = innerHeight; return Math.min(w, h) < 520 ? 0.72 : w < 1000 ? 0.85 : clamp(Math.min(h / 760, w / 1280), 1, 1.7); };
 const MAX_ZOOM = 2;
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -86,7 +88,7 @@ function newGame(c) {
   } else {
     G = createGame(tuning, { layout: 'twin', mode: 'net', seed, me: c.side, players: c.factions.map((f, i) => ({ faction: f, ctrl: 'human', name: i === c.side ? '你' : '朋友' })) });
   }
-  R = createRenderer(G, art);
+  R = createRenderer(G, art, groundScale());
   app.G = G; app.R = R;
   if (!ui) ui = createUI(app);
   ui.bind(G, R);
@@ -866,7 +868,7 @@ function netFrame(dt) {
     if (ls.snap) { // 對齊：用房主的戰場
       const s = ls.snap; ls.snap = null;
       G = restore(tuning, s.s, G.me); G.events = []; app.G = G;
-      R = createRenderer(G, art); app.R = R; ui.bind(G, R);
+      R = createRenderer(G, art, groundScale()); app.R = R; ui.bind(G, R);
       ls.tick = s.k; ls.desync = false;
     }
     ls.pushLocal();

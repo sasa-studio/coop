@@ -30,7 +30,7 @@ function downscale(img, h) {
   return c;
 }
 
-export function createRenderer(G, art) {
+export function createRenderer(G, art, baseScale = 1) {
   const sp = buildSprites();
   sp.B.tower_forest = kiln(); sp.B.tower_pond = pavilion(); sp.B.tower_wind = windmill();
   const tun = G.tuning;
@@ -115,18 +115,20 @@ export function createRenderer(G, art) {
   // 影子：建築與棕櫚先做好一張倒在地上的剪影，每格只貼圖
   const shadows = new Map();
   const shadowOf = (key, s, o) => { let v = shadows.get(key); if (!v) shadows.set(key, v = castShadow(s, sp.S, o)); return v; };
-  const terrain = paintTerrain(G);
+  const terrain = paintTerrain(G, baseScale);
   for (const k of ['food', 'wood', 'sand']) terrain.icons[k] = iconCanvas(k, 16);
-  const fogC = document.createElement('canvas'); fogC.width = G.N; fogC.height = G.N;
+  const fogN = G.N + MIST_PAD * 2; // 霧比地圖大一圈，地圖外面也是雲，不會有一條直直的邊
+  const fogC = document.createElement('canvas'); fogC.width = fogC.height = fogN;
   const fogG = fogC.getContext('2d');
-  const fogImg = fogG.createImageData(G.N, G.N);
+  const fogImg = fogG.createImageData(fogN, fogN);
   const fogBig = document.createElement('canvas'); fogBig.width = fogBig.height = terrain.mist.width;
   const fogBigG = fogBig.getContext('2d');
   // 沒探索過的遮罩（邊緣先糊過），拿來切「霧裡看得到地形輪廓」的那張圖
-  const maskC = document.createElement('canvas'); maskC.width = maskC.height = G.N * 4;
+  const maskC = document.createElement('canvas'); maskC.width = maskC.height = fogN * 3;
   const maskG = maskC.getContext('2d');
   const canBlur = 'filter' in maskG;
   let fogStamp = -1;
+  const seenNow = new Uint8Array(G.N * G.N).fill(9); // 上次畫的樣子：0 沒探索、1 探索過、2 看得到
 
   const fx = [];        // 粒子與飄字
   const marks = [];     // 指令標記
@@ -136,9 +138,16 @@ export function createRenderer(G, art) {
   function updateFog() {
     if (fogStamp === G.visT) return;
     fogStamp = G.visT;
-    const d = fogImg.data, N = G.N, Q = fogBig.width;
+    const d = fogImg.data, N = G.N, Q = fogBig.width, M = MIST_PAD;
     const P = G.players[G.me];
-    const soft = (blur) => { // fogC（一格一點）放大成邊緣柔和的遮罩
+    let same = true;
+    for (let i = 0; i < N * N; i++) { const v = G.revealAll || P.vis[i] ? 2 : P.explored[i] ? 1 : 0; if (seenNow[i] !== v) { seenNow[i] = v; same = false; } }
+    if (same) return; // 視野沒變就不用重畫
+    const soft = (blur, out, r, g, b, alphaOf) => { // 一格一點的圖放大成邊緣柔和的遮罩
+      for (let y = 0, j = 0; y < fogN; y++) for (let x = 0; x < fogN; x++, j += 4) {
+        const ix = x - M, iy = y - M, inside = ix >= 0 && iy >= 0 && ix < N && iy < N;
+        d[j] = r; d[j + 1] = g; d[j + 2] = b; d[j + 3] = inside ? alphaOf[seenNow[iy * N + ix]] : out;
+      }
       fogG.putImageData(fogImg, 0, 0);
       maskG.clearRect(0, 0, maskC.width, maskC.height);
       if (canBlur) maskG.filter = `blur(${blur}px)`;
@@ -147,33 +156,24 @@ export function createRenderer(G, art) {
     };
     fogBigG.globalCompositeOperation = 'source-over';
     fogBigG.clearRect(0, 0, Q, Q);
-    if (G.revealAll) return;
-    // 1. 沒探索過：遮罩切出霧裡的地形
-    for (let i = 0; i < N * N; i++) d[i * 4 + 3] = P.vis[i] || P.explored[i] ? 0 : 255;
-    soft(5);
+    // 1. 沒探索過（和地圖外面）：遮罩切出霧裡的地形
+    soft(3.6, 255, 0, 0, 0, [255, 0, 0]);
     fogBigG.drawImage(maskC, 0, 0, Q, Q);
     fogBigG.globalCompositeOperation = 'source-in';
     fogBigG.drawImage(terrain.mist, 0, 0);
+    fogBigG.globalCompositeOperation = 'source-over';
+    fogBigG.drawImage(terrain.mistEdge, 0, 0); // 地圖邊緣一圈固定有雲，接到外面
     // 2. 探索過但現在看不到：只薄薄暗一層，墊在霧下面
-    for (let i = 0; i < N * N; i++) { d[i * 4] = 62; d[i * 4 + 1] = 48; d[i * 4 + 2] = 92; d[i * 4 + 3] = P.vis[i] ? 0 : 72; }
-    soft(4);
+    soft(3, 72, 62, 48, 92, [72, 72, 0]);
     fogBigG.globalCompositeOperation = 'destination-over';
     fogBigG.drawImage(maskC, 0, 0, Q, Q);
     fogBigG.globalCompositeOperation = 'source-over';
   }
-
-  // 地圖邊緣：往外慢慢暗下去。以前是一條 30 px 的硬邊，看起來像圖沒畫完
-  let edgeG = null;
-  function drawEdge(ctx, S) {
-    const w = 60, col = (a) => `rgba(${MIST},${a})`;
-    if (!edgeG || edgeG.ctx !== ctx) {
-      const mk = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, col(1)); g.addColorStop(0.25, col(0.55)); g.addColorStop(0.6, col(0.15)); g.addColorStop(1, col(0)); return g; };
-      edgeG = { ctx, l: mk(0, 0, w, 0), r: mk(S, 0, S - w, 0), t: mk(0, 0, 0, w), b: mk(0, S, 0, S - w) };
-    }
-    ctx.fillStyle = edgeG.l; ctx.fillRect(-60, -60, w + 60, S + 120);
-    ctx.fillStyle = edgeG.r; ctx.fillRect(S - w, -60, w + 60, S + 120);
-    ctx.fillStyle = edgeG.t; ctx.fillRect(-60, -60, S + 120, w + 60);
-    ctx.fillStyle = edgeG.b; ctx.fillRect(-60, S - w, S + 120, w + 60);
+  // 把霧貼到畫面上（只貼看得到的那一塊）
+  function drawFog(ctx, x0, y0, x1, y1) {
+    const o = MIST_PAD * G.T, k = fogBig.width / (fogN * G.T), W = fogN * G.T;
+    const a = clamp(x0 + o, 0, W), b = clamp(y0 + o, 0, W), c = clamp(x1 + o, 0, W), e = clamp(y1 + o, 0, W);
+    if (c > a && e > b) ctx.drawImage(fogBig, a * k, b * k, (c - a) * k, (e - b) * k, a - o, b - o, c - a, e - b);
   }
 
   const isMold = (team) => team >= 0 && G.players[team] && G.players[team].faction === 'mold';
@@ -257,12 +257,19 @@ export function createRenderer(G, art) {
     updateFog();
     ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
     ctx.fillStyle = `rgb(${MIST})`; ctx.fillRect(0, 0, V.w, V.h); // 地圖外面跟迷霧同一個顏色，接起來才沒有縫
-    ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -V.x * z * V.dpr, -V.y * z * V.dpr);
+    // 鏡頭位置取整數點，地面才能一點對一點貼，也不會邊移動邊糊
+    const camX = Math.round(V.x * z * V.dpr), camY = Math.round(V.y * z * V.dpr);
+    ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -camX, -camY);
     const vx0 = V.x, vy0 = V.y, vx1 = V.x + V.w / z, vy1 = V.y + V.h / z;
     // 地形
     const sx = clamp(vx0, 0, N * T), sy = clamp(vy0, 0, N * T);
     const ex = clamp(vx1, 0, N * T), ey = clamp(vy1, 0, N * T);
-    if (ex > sx && ey > sy) ctx.drawImage(terrain.c, sx * terrain.s, sy * terrain.s, (ex - sx) * terrain.s, (ey - sy) * terrain.s, sx, sy, ex - sx, ey - sy);
+    if (Math.abs(z * V.dpr - terrain.s) < 1e-4) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const Q = terrain.c.width, ax = clamp(camX, 0, Q), ay = clamp(camY, 0, Q), w = clamp(camX + Math.ceil(V.w * V.dpr), 0, Q) - ax, h = clamp(camY + Math.ceil(V.h * V.dpr), 0, Q) - ay;
+      if (w > 0 && h > 0) ctx.drawImage(terrain.c, ax, ay, w, h, ax - camX, ay - camY, w, h);
+      ctx.setTransform(V.dpr * z, 0, 0, V.dpr * z, -camX, -camY);
+    } else if (ex > sx && ey > sy) ctx.drawImage(terrain.c, sx * terrain.s, sy * terrain.s, (ex - sx) * terrain.s, (ey - sy) * terrain.s, sx, sy, ex - sx, ey - sy);
     drawWater(ctx, t, vx0, vy0, vx1, vy1);
     drawWind(ctx, t, vx0, vy0, vx1, vy1);
 
@@ -280,8 +287,6 @@ export function createRenderer(G, art) {
     drawMarks(ctx, t);
     const hero = G.ents.get(G.players[G.me].heroId);
     if (hero && !hero.dead) drawAura(ctx, hero, t);
-    // 資源群的名牌（地上）
-    drawResLabels(ctx, V, t);
 
     // 依 y 排序畫
     const items = [];
@@ -302,13 +307,14 @@ export function createRenderer(G, art) {
     }
     for (let i = corpses.length - 1; i >= 0; i--) if (t - corpses[i].t0 > 0.9) corpses.splice(i, 1);
 
+    // 資源群的名牌：插在資源前面，不被別堆資源蓋住
+    drawResLabels(ctx, V, t);
     drawProj(ctx, t);
     drawFx(ctx, t, Math.max(1, (V.ui || 1) / z));
 
     // 迷霧
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(fogBig, 0, 0, N * T, N * T);
-    drawEdge(ctx, N * T);
+    drawFog(ctx, vx0, vy0, vx1, vy1);
 
     // 血條（迷霧之上）
     for (const [, e] of items) if (e.kind === 'unit' || e.kind === 'building') drawHp(ctx, e, t, V);
@@ -523,7 +529,7 @@ export function createRenderer(G, art) {
       }
     }
     // 隊伍小旗（霉霉幫不插旗）
-    if (!isMold(b.team) && !bd.farm) drawBanner(ctx, b.x + b.w * T * 0.36, y + h - b.h * T * 0.55 - (b.type === 'tower' ? 40 : 6), teamColor(G, b.team), t);
+    if (!isMold(b.team) && !bd.farm) drawBanner(ctx, b.x + b.w * T * 0.36, (b.ty + b.h) * T - b.h * T * 0.55 - (b.type === 'tower' ? 40 : 6), teamColor(G, b.team), t);
     if (b.team === G.me && b.queue.length) {
       // 生產中：頭上冒出小沙漏
       const q = b.queue[0];
@@ -704,7 +710,7 @@ export function createRenderer(G, art) {
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     mctx.drawImage(terrain.mini, 0, 0, size, size);
     mctx.imageSmoothingEnabled = true;
-    if (!G.revealAll) mctx.drawImage(fogBig, 0, 0, size, size);
+    { const k2 = fogBig.width / fogN, o = MIST_PAD * k2; mctx.drawImage(fogBig, o, o, N * k2, N * k2, 0, 0, size, size); }
     for (const e of G.list) {
       if (e.dead) continue;
       if (e.kind === 'res') continue;
@@ -763,10 +769,10 @@ function ring(ctx, x, y, r, k, col) {
 }
 
 // ---------- 地形：先畫好一大張 ----------
-function paintTerrain(G) {
+function paintTerrain(G, s) {
   const N = G.N, T = G.T, W = N * T;
-  // 底圖（沙色、沙丘明暗、水）先用 1 倍畫；大螢幕鏡頭會拉近，細節再畫在 1.4 倍的圖上才不糊。手機維持 1 倍省記憶體
-  const s = typeof innerWidth === 'number' && innerWidth >= 1200 && innerHeight >= 700 && !matchMedia('(pointer: coarse)').matches ? 1.4 : 1;
+  // 底圖（沙色、沙丘明暗、水）先用 1 倍畫，細節再畫在 s 倍的圖上。
+  // s 等於平常鏡頭的比例：遊戲中就是一點對一點貼上去，不用每格縮放，又快又清楚。手機維持 1 倍省記憶體
   let c = document.createElement('canvas'); c.width = W; c.height = W;
   let g = c.getContext('2d');
   const noise = G.map.noise;
@@ -798,8 +804,10 @@ function paintTerrain(G) {
     if (wv < 0.5) {
       const warp = noise(wx * 0.0032 + 9, wy * 0.0032, 2), p = (wx * 0.42 + wy * 0.9) / 330 + warp * 3.1, f = p - Math.floor(p);
       const amp = clamp((noise(wx * 0.0021, wy * 0.0021 + 40, 2) - 0.34) * 3.2, 0, 1) * (1 - wv * 2);
-      if (f < 0.34) col = mix(col, [196, 146, 92], amp * 0.46 * (1 - f / 0.34) ** 1.6);
-      else if (f > 0.6) col = mix(col, [255, 243, 205], amp * 0.55 * ((f - 0.6) / 0.4) ** 1.5);
+      const ridge = ease.inOutSine(clamp((f - 0.86) / 0.14, 0, 1)); // 稜線留一小段過渡，才不會像剪紙
+      const lee = f > 0.86 ? ridge : Math.max(0, 1 - f / 0.45) ** 1.5, sun = f > 0.5 ? ((f - 0.5) / 0.4) ** 1.4 * (1 - ridge) : 0;
+      col = mix(col, [204, 156, 100], amp * 0.34 * lee);
+      col = mix(col, [255, 243, 208], amp * 0.42 * Math.min(1, sun));
     }
     const i = (y * qw + x) * 4;
     img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
@@ -944,7 +952,7 @@ function paintTerrain(G) {
     }
   }
   // 霧裡看到的樣子要在這裡存：主堡的石板路、資源旁的擺設都還沒畫，才不會洩漏對手的位置
-  const mist = paintMist(c, N, noise);
+  const mist = paintMist(c, N, noise), mistEdge = mistRim(mist, N);
   // 資源旁邊的小擺設：樹下有落葉和草，果叢旁有碎石小花，金沙旁有散落的沙粒
   for (const e of G.list) if (e.kind === 'res') resDeco(g, e, R);
   // 主堡腳下踩實的沙地
@@ -953,14 +961,21 @@ function paintTerrain(G) {
     gr.addColorStop(0, 'rgba(176,122,68,0.34)'); gr.addColorStop(0.6, 'rgba(186,134,78,0.18)'); gr.addColorStop(1, 'rgba(186,134,78,0)');
     g.save(); g.translate(0, (pt.y + 24) * 0.28); g.scale(1, 0.72); g.fillStyle = gr; g.fillRect(pt.x - 200, pt.y - 200, 400, 440); g.restore();
   }
-  // 6. 每個主堡前的石板小路
+  // 6. 主堡外圍一圈石板、門口一條小路：順著圈排好，偶爾缺一塊
+  const slab = (x, y, rot) => {
+    const rx = 7 + R() * 2.5, ry = 4.4 + R() * 1.2;
+    g.fillStyle = 'rgba(96,60,30,0.22)'; g.beginPath(); g.ellipse(x + 1.5, y + 2, rx, ry, rot, 0, Math.PI * 2); g.fill();
+    g.fillStyle = R() < 0.5 ? '#ecdcb9' : '#e2cda3'; g.strokeStyle = 'rgba(120,84,50,0.7)'; g.lineWidth = 1.3;
+    g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fill(); g.stroke();
+  };
   for (const pt of G.list.filter((e) => e.type === 'tower')) {
-    for (let i = 0; i < 70; i++) {
-      const a = R() * Math.PI * 2, d = 95 + R() * 70;
-      const x = pt.x + Math.cos(a) * d, y = pt.y + 20 + Math.sin(a) * d * 0.75;
-      g.fillStyle = 'rgba(235,220,190,0.9)'; g.strokeStyle = 'rgba(150,110,70,0.55)'; g.lineWidth = 1.2;
-      g.beginPath(); g.ellipse(x, y, 6 + R() * 4, 4 + R() * 2, R(), 0, Math.PI * 2); g.fill(); g.stroke();
+    const cy = pt.y + 56;
+    for (const [rx, ry, n] of [[104, 52, 30], [123, 63, 36]]) for (let i = 0; i < n; i++) {
+      if (R() < 0.16) continue;
+      const a = (i + (rx > 110 ? 0.5 : 0)) / n * Math.PI * 2, x = pt.x + Math.cos(a) * (rx + R() * 4), y = cy + Math.sin(a) * (ry + R() * 3);
+      slab(x, y, Math.sin(a * 2) * -0.45);
     }
+    for (let j = 0; j < 7; j++) for (let k = -1; k <= 1; k++) if (R() > j * 0.09) slab(pt.x + k * 18 + (j % 2 ? 7 : 0) + Math.sin(j * 0.6) * 10, cy + 74 + j * 11, R() * 0.3 - 0.15);
   }
   // 小地圖底圖
   const mini = document.createElement('canvas'); mini.width = mini.height = 220;
@@ -974,34 +989,54 @@ function paintTerrain(G) {
   const icons = {};
   // 這裡是不是乾的沙地（風吹沙紋只在沙地上出現）
   const dry = (x, y) => wetAt(x, y) < 0.4 && field(x, y) < 0.1;
-  return { c, s, mini, glints, icons, mist, dry };
+  return { c, s, mini, glints, icons, mist, mistEdge, dry };
 }
 function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 
 // 霧的底色（地圖外面也用這個顏色，才接得起來）
-const MIST = '112,102,134';
-// 還沒探索的地方：地形去掉顏色、壓暗，再蓋一層雲紋。整張圖先做好，遊戲中只用遮罩切出來貼
+const MIST = '136,124,154', MIST_RGB = [136, 124, 154], MIST_PAD = 8;
+// 還沒探索的地方：地形去掉顏色、壓暗，再蓋一層雲紋；地圖外面只有雲。整張圖先做好，遊戲中只用遮罩切出來貼
 function paintMist(terrain, N, noise) {
-  const Q = N * 10, c = document.createElement('canvas'); c.width = c.height = Q;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(terrain, 0, 0, Q, Q);
-  const im = g.getImageData(0, 0, Q, Q), d = im.data, k = 40 / 10 * 2.5;
+  const P = 8, Q = (N + MIST_PAD * 2) * P, o = MIST_PAD * P, c = document.createElement('canvas'); c.width = c.height = Q;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+  if ('filter' in g) g.filter = 'blur(1.1px)'; // 隔著霧看，輪廓本來就是軟的
+  g.drawImage(terrain, o, o, N * P, N * P);
+  if ('filter' in g) g.filter = 'none';
+  const im = g.getImageData(0, 0, Q, Q), d = im.data, k = 40 / P;
   // 雲紋用四分之一解析度算，再內插，省開場時間
   const q = 4, n = Math.ceil(Q / q) + 2, cl = new Float32Array(n * n);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const wx = x * q * k, wy = y * q * k, w = noise(wx * 0.0011, wy * 0.0016, 2);
-    cl[y * n + x] = clamp((noise(wx * 0.0013 + w * 1.9, wy * 0.0026 + w * 1.2 + 30, 4) - 0.4) * 3, 0, 1);
+    const wx = x * q * k + 500, wy = y * q * k + 500, w = noise(wx * 0.0011, wy * 0.0016, 2);
+    cl[y * n + x] = ease.inOutSine(clamp((noise(wx * 0.0013 + w * 1.9, wy * 0.0026 + w * 1.2 + 30, 4) - 0.4) * 3, 0, 1));
   }
+  const edge = 5 * P;
   for (let y = 0; y < Q; y++) {
     const gy = y / q, y0 = gy | 0, fy = gy - y0;
     for (let x = 0; x < Q; x++) {
       const gx = x / q, x0 = gx | 0, fx = gx - x0, j = y0 * n + x0, i = (y * Q + x) * 4;
       const cloud = (cl[j] * (1 - fx) + cl[j + 1] * fx) * (1 - fy) + (cl[j + n] * (1 - fx) + cl[j + n + 1] * fx) * fy;
-      const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, a = 0.08 + cloud * 0.55;
+      // 越靠近地圖邊，地形越淡，接到外面純粹的雲
+      const e = Math.min(x - o, y - o, Q - o - x, Q - o - y), show = ease.inOutSine(clamp(e / edge, 0, 1));
+      const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, a = 0.06 + cloud * 0.5;
       for (let m = 0; m < 3; m++) {
-        const base = (l * 0.86 + d[i + m] * 0.14 - 205) * 0.78 + [108, 97, 126][m];
-        d[i + m] = base + ([172, 161, 190][m] - base) * a;
+        const base = MIST_RGB[m] + show * Math.max(-46, (l * 0.8 + d[i + m] * 0.2 - 205) * 0.72);
+        d[i + m] = base + ([190, 180, 205][m] - base) * a;
       }
+      d[i + 3] = 255;
     }
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+
+// 只留地圖邊緣那一圈的霧：外面全滿，往裡面一格半淡到沒有
+function mistRim(mist, N) {
+  const Q = mist.width, P = 8, o = MIST_PAD * P, c = document.createElement('canvas'); c.width = c.height = Q;
+  const g = c.getContext('2d'); g.drawImage(mist, 0, 0);
+  const im = g.getImageData(0, 0, Q, Q), d = im.data, w = 1.6 * P;
+  for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
+    const e = Math.min(x - o, y - o, Q - 1 - o - x, Q - 1 - o - y);
+    if (e > 0) d[(y * Q + x) * 4 + 3] = 255 * (1 - ease.inOutSine(Math.min(1, e / w)));
   }
   g.putImageData(im, 0, 0);
   return c;
