@@ -129,6 +129,7 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
 .preview { position: sticky; top: 16px; display: grid; gap: 10px; justify-items: center; }
 .phone { width: 320px; height: 640px; border-radius: 40px; border: 10px solid #2a221d; background: #2a221d; overflow: hidden; box-shadow: 0 30px 50px -30px rgba(40,20,10,.6); }
 .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 30px; background: #fff; display: block; }
+.phone iframe.fit { width: calc(100% / var(--k)); height: calc(100% / var(--k)); transform: scale(var(--k)); transform-origin: 0 0; }
 .pv-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--soft); }
 
 .custom { max-width: 1120px; margin: 10px auto 0; padding: 26px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
@@ -155,7 +156,8 @@ h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .03em; }
   .hero, .maker, .custom { grid-template-columns: 1fr; }
   .hero-deck { height: 220px; max-width: 420px; width: 100%; margin: 0 auto; }
   .preview { position: static; margin: 0 0 18px; }
-  .phone { width: min(320px, 86vw); height: min(600px, 150vw); }
+  /* 整台手機、重播和購買按鈕要放得進同一個畫面 */
+  .phone { --h: min(600px, 150vw, max(370px, 100svh - 190px)); height: var(--h); width: min(320px, 86vw, var(--h) * .57); }
 }
 @media (max-width: 560px) {
   .tpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

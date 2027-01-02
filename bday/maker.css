@@ -22,8 +22,10 @@ h2 { font-family: var(--serif); font-weight: 900; font-size: 24px; margin: 0 0 1
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .btn + .btn { margin-left: 6px; }
 .cta { display: flex; flex-wrap: wrap; gap: 8px; } .cta .btn + .btn { margin-left: 0; }
-.phone { justify-self: center; width: min(320px, 80vw); aspect-ratio: 9 / 17; border-radius: 34px; padding: 10px; background: #111; box-shadow: 0 30px 60px -30px rgba(29,35,80,.7); }
+.phone { justify-self: center; width: min(340px, 88vw); aspect-ratio: 9 / 17; border-radius: 34px; padding: 10px; background: #111; box-shadow: 0 30px 60px -30px rgba(29,35,80,.7); }
 .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 26px; background: var(--night); }
+/* 框裡照真手機的寬度（360px）排版，再整個縮小放進框（maker.js 算比例）；直接塞進 260px 寬，字和按鈕會被切掉 */
+.phone iframe.fit { position: absolute; left: 10px; top: 10px; width: 360px; height: calc((100% - 20px) / var(--k)); transform: scale(var(--k)); transform-origin: 0 0; border-radius: calc(26px / var(--k)); }
 .phone.small { width: 280px; position: sticky; top: 20px; }
 .make { max-width: 1100px; margin: 0 auto; padding: 30px 24px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 300px; gap: 36px; align-items: start; }
 form { display: grid; gap: 18px; }

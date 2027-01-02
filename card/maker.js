@@ -1,9 +1,9 @@
 // 賀卡製作頁：選版型、場合，寫字，右邊即時預覽，最後產生連結（付費版型要賀卡碼）。
 // 草稿只存在這台裝置的 localStorage；訂單只送張數與 email，不送卡片內容。
-import { SECRET_MAX, PW_MIN } from './secret.js?v=20270101b';
-import { L, T, isEn } from './lib.js?v=20270101b';
-import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20270101b';
-import { thumb } from './art.js?v=20270101b';
+import { SECRET_MAX, PW_MIN } from './secret.js?v=20270102a';
+import { L, T, isEn } from './lib.js?v=20270102a';
+import { TEMPLATES, OCCASIONS, EFFECTS, STICKERS, tpl, occ, encode, stamp, validCode, isGumroadKey, GUMROAD, A32 } from './lib.js?v=20270102a';
+import { thumb } from './art.js?v=20270102a';
 
 const $ = (s) => document.querySelector(s);
 const KEY = 'sasa-card-draft-v1';
@@ -26,7 +26,7 @@ const SAMPLES_ZH = [
   { t: 'letter', o: 'newyear', to: '阿公阿嬤', fx: 'lantern', st: 'sasa_congrats', m: '阿公阿嬤新年快樂！\n羊年身體健康，天天都睡得好。\n除夕下午就到家，記得幫我留一塊蘿蔔糕。', f: '孫子小宇' },
   { t: 'candle', o: 'bday', n: 5, to: '阿嬤', ti: '阿嬤生日快樂', m: '阿嬤，今年過年我會早點回去。\n幫我留一碗妳煮的麻油雞。\n要健健康康的喔！', f: '乖孫 小宇' },
   { t: 'bouquet', o: 'valentine', to: '小安', fx: 'petal', m: '第一次見面，你遲到了十分鐘\n\n但我一點都不在意\n\n因為你笑起來很好看\n\n往後的每個情人節\n\n都想跟你一起過', f: '阿哲' },
-  { t: 'letter', o: 'bday', to: '小安', m: '二十五歲生日快樂！\n今年換你許三個願望，我負責幫你吹蠟燭。\n晚上七點，老地方見。', f: '阿哲' },
+  { t: 'delivery', o: 'valentine', to: '桃桃', ti: '情人節，沙發上見', ch: '我：我去買鹽酥雞，妳要嗎\n桃桃：不用，我好飽\n桃桃：欸等一下\n我：幾片？\n桃桃：你怎麼知道我要說甜不辣\n桃桃：三片就好\n我：上次也說三片，結果吃了半包\n桃桃：誰叫你一直把袋子往我這邊推', qq: '那天妳說甜不辣要留多少？', qa: ['三片', '一片', '半包'], m: '好啦，袋子是我故意往妳那邊推的。\n妳說只吃三片，拿第四片之前，\n都會偷偷看我一眼。\n我每次都假裝在看電視，怕一笑妳就不拿了。\n情人節快樂，今晚也一起吃宵夜吧。', f: '阿牧' },
   { t: 'fold', o: 'thanks', to: '王老師', ti: '謝謝老師', m: '高三那年您說「慢慢來比較快」，\n我後來才懂。\n考上了，第一個想告訴您。', f: '307 的小瑜' },
   { t: 'scratch', o: 'love', to: '你', ti: '其實……', m: '其實從去年冬天，\n你借我那把傘開始，\n我就一直想跟你說：\n我喜歡你。', f: '' },
   { t: 'capsule', o: 'newyear', to: '明年的我們', ti: '新年快樂', at: '2028-01-01T00:00', m: '如果你在 2028 年第一天打開這顆膠囊：\n我們今年說好的事，做到幾件了？', f: '2027 年的我們' },
@@ -36,7 +36,7 @@ const SAMPLES_EN = [
   { t: 'letter', o: 'newyear', to: 'Grandma & Grandpa', fx: 'lantern', st: 'sasa_congrats', m: 'Happy New Year!\nWishing you good health and good sleep all through the Year of the Goat.\nI’ll be home on New Year’s Eve. Save me a slice of radish cake.', f: 'Your grandson Leo' },
   { t: 'candle', o: 'bday', n: 5, to: 'Grandma', ti: 'Happy Birthday, Grandma', m: 'Grandma, I’ll come home early this New Year.\nSave me a bowl of your sesame-oil chicken.\nStay healthy!', f: 'Your grandson Leo' },
   { t: 'bouquet', o: 'valentine', to: 'Anne', fx: 'petal', m: 'The first time we met, you were ten minutes late\n\nI didn’t mind at all\n\nbecause your smile is lovely\n\nEvery Valentine’s Day from now on\n\nI want to spend with you', f: 'Jay' },
-  { t: 'letter', o: 'bday', to: 'Anne', m: 'Happy 25th birthday!\nThis year you get three wishes, and I’ll blow out the candles for you.\n7 pm, our usual place.', f: 'Jay' },
+  { t: 'delivery', o: 'valentine', to: 'Mia', ti: 'Valentine’s, on the couch', ch: 'Me: Getting fries. Want some?\nMia: No thanks, I’m full\nMia: Wait\nMe: How many?\nMia: How did you know\nMia: Just three\nMe: You said three last time and ate half the bag\nMia: You kept pushing the bag toward me', qq: 'How many fries did you ask for?', qa: ['Three', 'One', 'Half the bag'], m: 'Fine. I was pushing the bag toward you on purpose.\nYou always sneak a look at me before the fourth one.\nI pretend to watch TV, because if I smile, you’ll stop.\nHappy Valentine’s Day. Late-night snacks again tonight?', f: 'Ben' },
   { t: 'fold', o: 'thanks', to: 'Ms. Wang', ti: 'Thank you, Ms. Wang', m: 'In senior year you told me “slow is smooth.”\nIt took me a while to get it.\nI got in, and you were the first person I wanted to tell.', f: 'Yu from class 307' },
   { t: 'scratch', o: 'love', to: 'you', ti: 'Actually…', m: 'Ever since last winter,\nwhen you lent me that umbrella,\nI’ve wanted to tell you:\nI like you.', f: '' },
   { t: 'capsule', o: 'newyear', to: 'Us, next year', ti: 'Happy New Year', at: '2028-01-01T00:00', m: 'If you open this on the first day of 2028:\nhow many of this year’s promises did we keep?', f: 'Us, in 2027' },
@@ -159,7 +159,7 @@ function renderPhotos() {
 $('#ph-file').addEventListener('change', async (e) => {
   const files = [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, MAX_PHOTOS - photos.length);
   e.target.value = ''; $('#ph-msg').textContent = files.length ? T('處理中…', 'Processing…') : '';
-  const { shrinkPhoto } = await import('./pack.js?v=20270101b');
+  const { shrinkPhoto } = await import('./pack.js?v=20270102a');
   for (const f of files) { try { photos.push(await shrinkPhoto(f)); } catch { $('#ph-msg').textContent = T(`有一張讀不了（${f.name}），換一張試試。`, `Couldn’t read ${f.name}. Try another photo.`); } }
   if ($('#ph-msg').textContent === T('處理中…', 'Processing…')) $('#ph-msg').textContent = '';
   renderPhotos(); changed();
@@ -171,7 +171,7 @@ $('#dl').addEventListener('click', async () => {
   const b = $('#dl'), msg = $('#dl-msg'); if (!lastD) return;
   b.disabled = true; msg.textContent = T('打包中…', 'Packing…');
   try {
-    const { buildHtml } = await import('./pack.js?v=20270101b');
+    const { buildHtml } = await import('./pack.js?v=20270102a');
     const html = await buildHtml({ d: lastD, sticker: draft.st, photos, lang: isEn() ? 'en' : 'zh' });
     const who = (draft.to || T('你', 'you')).replace(/[\\/:*?"<>|\s]/g, '');
     const name = T(`給${who}的卡片.html`, `card-for-${who}.html`);
@@ -194,7 +194,7 @@ function payload(d) {
 async function linkFor() {
   let d = draft;
   if (hasSecret()) {
-    const { seal } = await import('./secret.js?v=20270101b');
+    const { seal } = await import('./secret.js?v=20270102a');
     d = { ...draft, sx: await seal(secret.text, secret.pw) };
   }
   lastD = encode(payload(d));
@@ -358,12 +358,21 @@ $('#ask').addEventListener('submit', async (e) => {
 
 // 手機：預覽放在「送出去」前面，送出前一定看得到
 if (matchMedia('(max-width: 900px)').matches) $('#send').before($('.preview'));
+// 矮螢幕的預覽框會縮小，裡面照原本的寬度排版再縮，字和按鈕才不會擠在一起
+{
+  const f = $('#pv'), box = f.parentElement;
+  const fit = () => { const w = box.clientWidth; if (w > 0) { f.style.setProperty('--k', Math.min(1, w / 300)); f.classList.add('fit'); } };
+  fit(); if ('ResizeObserver' in window) new ResizeObserver(fit).observe(box); else addEventListener('resize', fit);
+}
 renderTpl(); renderOcc(); renderFx(); changed();
 $('#year').textContent = new Date().getFullYear();
 // 手機：選版型、場合、動態時看不到預覽，右下放一顆「看預覽」；看得到預覽、離開製作區、正在打字時收起來
 {
   const b = $('#see-pv'), vis = new Set(); let typing = false;
-  const sync = () => { const on = vis.has($('.steps')) && !vis.has(grid) && !vis.has($('.preview')) && !vis.has($('#send')) && !typing; b.classList.toggle('on', on); b.inert = !on; };
+  // 浮鈕停的位置下面有輸入欄就先收起來，不蓋住正在看的字
+  const covers = () => { const x = innerWidth - 16 - b.offsetWidth, y = innerHeight - 24 - b.offsetHeight; return [...document.querySelectorAll('.steps textarea, .steps input:not([type=file]), .steps select')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > x && r.bottom > y && r.top < innerHeight; }); };
+  let tick = 0; addEventListener('scroll', () => { tick = tick || requestAnimationFrame(() => { tick = 0; sync(); }); }, { passive: true });
+  const sync = () => { const on = vis.has($('.steps')) && !vis.has(grid) && !vis.has($('.preview')) && !vis.has($('#send')) && !typing && !covers(); b.classList.toggle('on', on); b.inert = !on; };
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((es) => { es.forEach((e) => (e.isIntersecting ? vis.add(e.target) : vis.delete(e.target))); sync(); }, { rootMargin: '-25% 0px' });
     ['.steps', '.preview', '#send'].forEach((s) => io.observe($(s)));
@@ -380,6 +389,9 @@ $('#year').textContent = new Date().getFullYear();
     if (TEMPLATES.some((t) => t.id === qt)) draft.t = qt;
     if (OCCASIONS.some((o) => o.id === qo)) draft.o = qo;
     renderTpl(); renderOcc(); changed();
+    // 停在選好的那一款，不是清單最上面；等整頁載完再捲，才不會被網址的 #make 拉回去
+    const go = () => requestAnimationFrame(() => grid.querySelector('[aria-checked="true"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    if (qt !== null && location.hash === '#make') { if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true }); }
     u.searchParams.delete('t'); u.searchParams.delete('o'); history.replaceState(history.state, '', u);
   }
 }
