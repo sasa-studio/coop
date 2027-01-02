@@ -79,7 +79,7 @@ SasaI18n.add({
   '互動版可以先寫完、看完整預覽，最後產生連結時才需要通行碼。': 'You can write and fully preview an interactive card first. The pass code is only needed to create the link.',
   '接著寫祝福': 'Next: write your message',
   '喜歡這張嗎？': 'Like this one?',
-  '用互動版送出去 NT$150／30 張': 'Send it interactive: NT$150 / 30 cards',
+  '看購買方式｜NT$150／30 張': 'How to buy: NT$150 / 30 cards',
   '每做一條新的連結用掉 1 張，同一張重按不會再扣。照片只放在下載的網頁檔，分享連結不含照片。': 'Each new link uses 1 card; pressing again on the same card is free. Photos go only in the downloaded web file, not in the shared link.',
   '看預覽': 'See preview',
   '付款頁怎麼填': 'How to fill in the checkout page',

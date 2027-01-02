@@ -163,6 +163,18 @@ const BASE = process.env.BASE || 'http://localhost:8765/card/';
         await q.click('.tpl:nth-child(1)'); await q.waitForTimeout(200); check(await q.isHidden('#pv-buy'), `${vp.width} 免費版型不推購買`); }
       await q.close();
     }
+    // 2027-01-02：小手機。選好的版型停在眼前、預覽和購買按鈕放得進同一個畫面、浮鈕不蓋住祝福
+    if (vp.isMobile) for (const [w, h] of [[360, 640], [320, 568]]) {
+      const c2 = await b.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true }), q = await c2.newPage();
+      await q.goto(BASE + '?t=bouquet&o=valentine#make'); await q.waitForTimeout(900);
+      check(await q.evaluate(() => { const r = document.querySelector('.tpl[aria-checked=true]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `${w} 「用這款做一張」停在選好的那一款`);
+      await q.fill('#f-m', '字'.repeat(90)); await q.evaluate(() => document.activeElement.blur());
+      const cover = await q.evaluate(async () => { const t = document.querySelector('#f-m'), z = document.querySelector('#see-pv'), y0 = t.getBoundingClientRect().top + scrollY; let on = 0, bad = 0; for (let y = y0 - innerHeight - 100; y < y0 + 300; y += 40) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 80)); if (!z.classList.contains('on')) continue; on++; const r = t.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > innerHeight - 24 - z.offsetHeight) bad++; } return [on > 0, bad]; });
+      check(cover[0] && !cover[1], `${w} 「看預覽」不會蓋住祝福 ${cover}`);
+      await q.evaluate(() => { const z = document.querySelector('#see-pv'); z.inert = false; z.click(); }); await q.waitForTimeout(1300);
+      check(await q.evaluate(() => { const r = document.querySelector('#pv-go').getBoundingClientRect(), t = document.querySelector('.phone').getBoundingClientRect(); return t.top >= 0 && r.bottom <= innerHeight; }), `${w} 預覽和購買按鈕在同一個畫面看得完整`);
+      await c2.close();
+    }
     if (vp.isMobile) { await p.evaluate(() => document.querySelector('.tpl:nth-child(4)').scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(400); check(!await pvOn(), '390 選版型時「看預覽」不會壓到版型標籤'); }
     const schema = await p.$$eval('script[type="application/ld+json"]', (e) => e.map((x) => JSON.parse(x.textContent)));
     const faq = await p.$$eval('.faq details', (e) => e.map((x) => [x.querySelector('summary').textContent, x.querySelector('p').textContent]));

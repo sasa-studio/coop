@@ -215,6 +215,24 @@ const KEY = 'A1B2C3D4-11111111-22222222-33333333';
       }
       ok(/^0,?0?,?0,1,1,1/.test(seen.join()) || seen.join() === '0,0,1,1,1,0' || seen.join() === '0,0,1,1,1,0,0', `${vp.name} ${lang} 「我也要做」只在第 3 到 5 幕走完時出現 ${seen}`);
     }
+    // 2027-01-02：首頁內嵌範例與直接開的範例，每一幕都不可切到劇情、按鈕不可出右邊、六朵雲都在看得到的範圍
+    if (vp.name !== 'desk') {
+      const sizes = vp.name === 'small' ? [[360, 640], [320, 568]] : [[390, 844]];
+      await Promise.all(sizes.flatMap(([w, h]) => ['fun', 'elder'].flatMap((sc) => [true, false].map(async (emb) => {
+        const cx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true }), q = await cx.newPage(), bad = [];
+        await q.goto(BASE + (emb ? `?s=${sc}` : `view.html?mute&s=${sc}`)); await q.waitForTimeout(800);
+        if (emb) await q.locator('#demo').scrollIntoViewIfNeeded();
+        const f = emb ? await (await q.$('#demo')).contentFrame() : q.mainFrame();
+        const look = async (tag) => { const r = await f.evaluate(() => { const s = document.querySelector('#scene'), n = document.querySelector('#next'), b = s.getBoundingClientRect(); return [s.scrollHeight - s.clientHeight <= 1, n.hidden || n.getBoundingClientRect().right <= innerWidth - 4, [...document.querySelectorAll('.cloud')].every((c) => { const z = c.getBoundingClientRect(); return z.top >= b.top - 1 && z.bottom <= b.bottom + 1 && z.left >= 0 && z.right <= innerWidth; })]; }); if (!r.every(Boolean)) bad.push(tag + ':' + r); };
+        for (let i = 1; i <= 7; i++) {
+          await q.waitForTimeout(700); if (i === 4) await look('雲');
+          if (i === 2) for (let k = 0; k < 3; k++) { await f.evaluate(() => document.querySelector('#tap').click()); await q.waitForTimeout(150); }
+          await f.evaluate(() => { document.querySelectorAll('.cloud').forEach((c) => c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))); const x = document.querySelector('#st, #cake'); if (x) x.click(); });
+          await f.waitForSelector('#next:not([hidden])', { state: 'attached', timeout: 12000 }); await q.waitForTimeout(600); if (i !== 4) await look(i); await f.evaluate(() => document.querySelector('#next').click());
+        }
+        ok(!bad.length, `${w} ${sc} ${emb ? '內嵌範例' : '直接開'}每一幕都沒有被切到 ${bad.join(' ')}`); await cx.close();
+      }))));
+    }
     await page.goto(BASE + '?lang=zh'); await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /lang/.test(x)); if (k) localStorage.removeItem(k); });
     await pv(page, {}); ok(!await page.locator('.mine').count(), `${vp.name} 試看版沒有「我也要做」`);
     await Promise.all([page.waitForURL(/#unlock/), page.click('.pend .main')]); await page.waitForTimeout(700);

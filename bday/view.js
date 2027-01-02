@@ -1,7 +1,7 @@
 // 生日氣象站觀看頁：溫馨篇《零點，替你留一盞星光》7 幕＋紀念卡。
 // 使用者內容一律用 textContent 放進畫面（網址可被任何人改，當不可信資料）。
-import { decode, clean, station, forecast, dateText, isGumroadKey, stampOk, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20270101b';
-import { LINES } from './scripts.js?v=20270101b';
+import { decode, clean, station, forecast, dateText, isGumroadKey, stampOk, GUMROAD, FREE_SCENES, countyName, t, isEN } from './lib.js?v=20270102a';
+import { LINES } from './scripts.js?v=20270102a';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -104,8 +104,14 @@ let mine = null;
 function showMine(on) {
   if (!DEMO) return;
   if (!mine) { mine = el('a', 'mine', t('我也要做', 'Make one')); mine.href = `./?s=${D.s}#who`; mine.target = '_top'; next.before(mine); }
-  mine.hidden = !on; ctrl.classList.remove('two');
-  if (on && ctrl.scrollWidth > ctrl.clientWidth) ctrl.classList.add('two'); // 一排放不下：進度點移到上面
+  mine.hidden = !on; ctrl.classList.remove('tight');
+  if (!on) return;
+  // 永遠只有一排，不搶劇情的高度：放不下先縮成文字連結，再放不下這一幕就不出現
+  const over = () => ctrl.scrollWidth > ctrl.clientWidth;
+  ctrl.classList.add('measure');
+  if (over()) ctrl.classList.add('tight');
+  if (over()) mine.hidden = true;
+  ctrl.classList.remove('measure');
 }
 function nextBtn(label = t('下一幕', 'Next'), withMine = false) {
   next.textContent = label; next.hidden = false; showMine(withMine); next.classList.remove('in'); void next.offsetWidth; next.classList.add('in');
@@ -165,7 +171,8 @@ const SCENES = [
     const POS = [[8, 8], [46, 2], [18, 34], [52, 30], [28, 58], [58, 62]];
     let left = POS.length;
     await new Promise((done) => POS.forEach(([x, y], i) => {
-      const b = el('button', 'cloud'); b.type = 'button'; b.setAttribute('aria-label', t('撥開雲', 'Push the cloud away')); b.style.left = x + '%'; b.style.top = y + '%'; b.innerHTML = cloudSVG();
+      const b = el('button', 'cloud'); b.type = 'button'; b.setAttribute('aria-label', t('撥開雲', 'Push the cloud away')); b.style.left = `calc((100% - var(--cw)) * ${x / 58})`; b.style.top = `calc((100% - var(--ch)) * ${y / 62})`; // 六朵都排在看得到的範圍
+      b.innerHTML = cloudSVG();
       const push = (dx) => { if (b.classList.contains('gone')) return; b.style.transform = `translate(${dx}px, -30px) scale(.9)`; b.classList.add('gone'); chime(76 + i * 2); if (--left === 0) done(); };
       let sx = null; b.addEventListener('pointerdown', (e) => { sx = e.clientX; });
       b.addEventListener('pointerup', (e) => { const dx = sx == null ? 0 : e.clientX - sx; push(dx > 20 ? 260 : dx < -20 ? -260 : (x < 40 ? -260 : 260)); });

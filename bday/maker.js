@@ -1,6 +1,6 @@
 // 生日氣象台製作頁：填資料 → 試看前兩幕 → 貼 Gumroad 通行碼 → 產生完整連結。
-import { COUNTIES, SCRIPTS, encode, clean, stamp, isGumroadKey, GUMROAD, keyMark, t, isEN } from './lib.js?v=20270101b';
-import { IDEAS } from './ideas.js?v=20270101b';
+import { COUNTIES, SCRIPTS, encode, clean, stamp, isGumroadKey, GUMROAD, keyMark, t, isEN } from './lib.js?v=20270102a';
+import { IDEAS } from './ideas.js?v=20270102a';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
@@ -44,6 +44,11 @@ form.addEventListener('input', () => { saveDraft(); keyOk = ''; $('#result').hid
 // 英文版做的連結帶 ?lang=en（收禮的人自己切過語言就照他的）
 const viewUrl = (d, preview, mute) => { const q = [preview && 'preview', mute && 'mute', isEN() && 'lang=en'].filter(Boolean).join('&'); return new URL(`view.html${q ? '?' + q : ''}#d=${encode(d)}`, location.href).href; };
 const pv = $('#pv');
+// 內嵌的手機畫面用 360px 寬排版再縮小，看起來跟真手機一樣
+document.querySelectorAll('.phone iframe').forEach((f) => {
+  const fit = () => { const w = f.parentElement.clientWidth - 20; if (w > 0) { f.style.setProperty('--k', w / 360); f.classList.add('fit'); } };
+  fit(); if ('ResizeObserver' in window) new ResizeObserver(fit).observe(f.parentElement); else addEventListener('resize', fit);
+});
 const sideOn = () => getComputedStyle($('.side')).display !== 'none';
 // 網址只有 # 後面不同時瀏覽器不會重載，所以每次換一個 r
 function showPv(u) { $('#pv-wait').hidden = true; frameGo(pv, u.replace('#d=', '&r=' + Date.now() + '#d=')); }
